@@ -1,6 +1,6 @@
 # Vela para Android TV
 
-[Descargar Vela.apk](https://github.com/LucasLG92/vela-tv/raw/refs/heads/descargas-tv/Vela.apk) · [Código de esta compilación](https://github.com/LucasLG92/vela-tv/commit/2695c368c822fd25c7e0da72dc03099f56b4a109)
+[Descargar Vela.apk](https://github.com/LucasLG92/vela-tv/raw/refs/heads/descargas-tv/Vela.apk) · [Código de esta compilación](https://github.com/LucasLG92/vela-tv/commit/6a5f95ea4b059b639dcc984500a4adf2b17b0adf)
 
 Abre el enlace desde un navegador de la televisión y abre el APK descargado. Al iniciar Vela puedes elegir Lite desde Android TV 8 o Full desde Android TV 11.
 
@@ -8,7 +8,7 @@ Esta compilación de main usa la firma local de las revisiones de prueba. Androi
 
 SHA-256 del APK
 
-`b1e62ef9b4225d9e7414690f5af4d092d4bbc616bb918882733ba58d6826b729`
+`ab01fb6ba3333b99eb25f15e14135f8b0967408434ab36fc0c41cfb913542cb8`
 
 SHA-256 del certificado de firma
 
