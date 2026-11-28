@@ -152,7 +152,13 @@ final class XtreamClient {
     static final class Response implements AutoCloseable {
         final HttpURLConnection connection;final InputStream in;final JsonReader reader;
         Response(String url,int limit)throws Exception{
-            connection=(HttpURLConnection)new URL(url).openConnection();connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(5000);connection.setReadTimeout(6000);connection.setRequestProperty("User-Agent","Vela");
+            this(LiveTvData.openConnection(url,5000,6000,"Vela"),limit);
+        }
+        static Response playlist(String url,int limit,boolean allowHttp)throws Exception{
+            return new Response(LiveTvData.connect(url,allowHttp,5000,6000,"Vela"),limit);
+        }
+        private Response(HttpURLConnection connection,int limit)throws Exception{
+            this.connection=connection;
             try{if(connection.getResponseCode()!=200||connection.getContentLengthLong()>limit)throw new IOException("Provider unavailable");
                 in=new NetworkBudget(connection.getInputStream(),limit,25_000_000_000L,System::nanoTime);reader=new JsonReader(new InputStreamReader(in,StandardCharsets.UTF_8));
             }catch(Exception failure){connection.disconnect();throw new IOException("Provider unavailable");}

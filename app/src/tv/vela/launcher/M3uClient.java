@@ -44,9 +44,9 @@ final class M3uClient {
             boolean ambiguous=metadata.has("epg")&&LiveTvData.prefs(context).getBoolean("m3u-guide-edited",false)&&epgUrl().isEmpty();
             if(metadata.optInt("headersVersion")==1&&!ambiguous)return false;
         }
-        try{String address=url();valid(address,allowHttp());String epg;
-            try(XtreamClient.Response response=new XtreamClient.Response(address,32*1024*1024);TvCatalogCache.Writer writer=cache.writer(source,response.connection.getContentLengthLong())){
-                epg=parse(new InputStreamReader(response.in,StandardCharsets.UTF_8),allowHttp(),writer,response.connection.getURL().toURI());
+        try{String address=url();boolean http=allowHttp();valid(address,http);String epg;
+            try(XtreamClient.Response response=XtreamClient.Response.playlist(address,32*1024*1024,http);TvCatalogCache.Writer writer=cache.writer(source,response.connection.getContentLengthLong())){
+                epg=parse(new InputStreamReader(response.in,StandardCharsets.UTF_8),http,writer,response.connection.getURL().toURI());
                 if(writer.size()==0)throw new IOException("No direct channels");writer.commit(new JSONObject().put("playlistEpg",epg).put("default",address.equals(LiveTvData.DEFAULT_M3U)).put("headersVersion",1).toString());
             }
             return false;
@@ -133,7 +133,7 @@ final class M3uClient {
         if(url.isEmpty())return metadata.optBoolean("default")?index(channels,LiveTvData.publicGuide(context,channels)):Collections.emptyMap();valid(url,allowHttp());
         final String address=url;
         Map<String,LiveTvData.Guide> byEpg=TvGuideFileCache.load(TvGuideFileCache.playlist(context,address),file->{
-            try(XtreamClient.Response response=new XtreamClient.Response(address,8*1024*1024);OutputStream out=new FileOutputStream(file)){
+            try(XtreamClient.Response response=XtreamClient.Response.playlist(address,8*1024*1024,allowHttp());OutputStream out=new FileOutputStream(file)){
                 LiveTvData.copy(response.in,out,8*1024*1024);
             }
         },file->readGuide(file,wanted));

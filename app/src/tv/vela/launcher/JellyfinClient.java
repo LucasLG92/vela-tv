@@ -153,8 +153,17 @@ final class JellyfinClient {
             }
         }
         f.seriesKey=episode||season?series:"";f.detailTitle=shortText(item.optString("Name"),320);f.title=shortText(item.optString(episode||season?"SeriesName":"Name",item.optString("Name")),320);if(f.title.isEmpty())return null;if(season&&!recent)f.title=shortText(item.optString("Name"),320);f.summary=shortText(item.optString("Overview"),1600);
-        JSONObject tags=item.optJSONObject("ImageTags");String primary=tags==null?"":tags.optString("Primary");String posterId=f.key;if((episode||season)&&!series.isEmpty()&&!item.optString("SeriesPrimaryImageTag").isEmpty()){posterId=series;primary=item.optString("SeriesPrimaryImageTag");}
-        f.thumb=primary.isEmpty()?"":imagePath(posterId,"Primary",primary);JSONArray backgrounds=item.optJSONArray("BackdropImageTags");String backdropId=key,backdrop=backgrounds==null?"":backgrounds.optString(0);
+        JSONObject tags=item.optJSONObject("ImageTags");
+        String primary=tags==null?"":tags.optString("Primary");
+        f.thumb=primary.isEmpty()?"":imagePath(key,"Primary",primary);
+        if(episode||(season&&(recent||f.thumb.isEmpty()))){
+            String seriesTag=item.optString("SeriesPrimaryImageTag");
+            if(!seriesTag.isEmpty()&&!series.isEmpty()){
+                String seriesPoster=imagePath(series,"Primary",seriesTag);
+                if(!seriesPoster.isEmpty())f.thumb=seriesPoster;
+            }
+        }
+        JSONArray backgrounds=item.optJSONArray("BackdropImageTags");String backdropId=key,backdrop=backgrounds==null?"":backgrounds.optString(0);
         if(backdrop.isEmpty()){backdropId=id(item.optString("ParentBackdropItemId"));JSONArray parent=item.optJSONArray("ParentBackdropImageTags");backdrop=parent==null?"":parent.optString(0);}
         f.art=backdrop.isEmpty()||backdropId.isEmpty()?f.thumb:imagePath(backdropId,"Backdrop",backdrop);String logo=tags==null?"":tags.optString("Logo");if(!logo.isEmpty())f.logo=imagePath(key,"Logo",logo);else if(!item.optString("ParentLogoImageTag").isEmpty())f.logo=imagePath(id(item.optString("ParentLogoItemId")),"Logo",item.optString("ParentLogoImageTag"));
         JSONObject data=item.optJSONObject("UserData");f.durationMs=Math.max(0,item.optLong("RunTimeTicks"))/10000;f.positionMs=data!=null&&data.has("PlaybackPositionTicks")?Math.max(0,data.optLong("PlaybackPositionTicks"))/10000:-1;

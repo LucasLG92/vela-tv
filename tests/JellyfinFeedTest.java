@@ -72,7 +72,25 @@ public final class JellyfinFeedTest {
         check(JellyfinClient.parse(started,false,false,24).size()==13,
                 "Browsing a season must still list each episode");
     }
+    static void seasonPosters()throws Exception{
+        JSONObject season=movie().put("Type","Season").put("SeriesId",series).put("SeriesName","Fixture series");
+        String seasonPoster=JellyfinClient.imagePath(item,"Primary","poster");
+        String seriesPoster=JellyfinClient.imagePath(series,"Primary","seriesposter");
+        PlexClient.Film latest=JellyfinClient.parseFilm(season,false,true);
+        check(latest.key.equals(series)&&latest.thumb.equals(seasonPoster),
+                "Latest season paired a season's poster tag with the series ID");
+        season.put("SeriesPrimaryImageTag","seriesposter");
+        check(JellyfinClient.parseFilm(season,false,true).thumb.equals(seriesPoster),
+                "Latest season should show the series poster when available");
+        PlexClient.Film nativeSeason=JellyfinClient.parseFilm(season,false,false);
+        check(nativeSeason.key.equals(item)&&nativeSeason.thumb.equals(seasonPoster),
+                "Season browser replaced the season's own poster with the series poster");
+        season.getJSONObject("ImageTags").remove("Primary");
+        check(JellyfinClient.parseFilm(season,false,false).thumb.equals(seriesPoster),
+                "Season without its own poster should use the series poster");
+    }
     public static void main(String[] args)throws Exception{
+        seasonPosters();
         crowdedResumeFeed();
         sharedIds();
         PlexClient.Film movie=JellyfinClient.parseFilm(movie(),true,false);check(movie!=null&&movie.provider.equals("Jellyfin")&&movie.packageName.equals(JellyfinClient.PACKAGE),"Source identity lost");check(movie.durationMs==10_800_000&&movie.positionMs==2_700_000&&movie.remainingMs()==8_100_000,"100ns ticks not converted to exact milliseconds");check(Math.abs(movie.progress-.25)<.001,"Progress mapping failed");check(movie.thumb.startsWith("/Items/"+item+"/Images/Primary?tag=")&&movie.art.contains("Backdrop")&&movie.logo.contains("Logo"),"Original image references lost");check(movie.addedAtMs>0&&movie.lastPlayedMs>movie.addedAtMs,"ISO timestamps, including tick precision, lost");

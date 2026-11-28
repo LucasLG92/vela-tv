@@ -119,6 +119,37 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
         }
     }
 
+    private static void checkPlaylistRedirects(Context c,Map<String,byte[]> replies,Map<String,String> redirects,long now)throws Exception{
+        String origin="https://playlist.example.invalid";
+        String address=origin+"/start.m3u?subscription=fixture", finalList=origin+"/edge/tv/list.m3u";
+        String clear="http://playlist.example.invalid/clear/list.m3u";
+        replies.put(clear,RefinementHttp.text("#EXTM3U\n#EXTINF:-1,Other channel\nlive.m3u8\n"));
+        TvGuideFileCache.playlist(c,origin+"/edge/guide.xml").delete();
+        redirects.put(address,"/handoff");
+        redirects.put(origin+"/handoff","edge/tv/list.m3u");
+        redirects.put(origin+"/edge/guide.xml","/daily/listings.xml");
+        replies.put(finalList,RefinementHttp.text("#EXTM3U x-tvg-url='../guide.xml'\n#EXTINF:-1 tvg-id='redirected' tvg-logo='logo.png',Demo\nlive/demo.m3u8\n"));
+        replies.put(origin+"/daily/listings.xml",schedule(true,"redirected","New address",now));
+        M3uClient client=new M3uClient(c);
+        client.configure(address,"",false);
+        if(client.refresh(true))throw new AssertionError("Cold redirect used a cached playlist");
+        List<LiveTvData.Channel> channels=client.page(null,"",null,0).channels;
+        LiveTvData.Channel channel=channels.get(0);
+        equal(origin+"/edge/tv/live/demo.m3u8",channel.streams.get(0));
+        equal(origin+"/edge/tv/logo.png",channel.logo);
+        equal("New address",client.guide(channels).get(channel.id).now.title);
+        equal(address,client.url());
+        for(String invalid:Arrays.asList(address,clear,"file:///invalid")){
+            redirects.put(origin+"/handoff",invalid);
+            if(!client.refresh(true))throw new AssertionError("Invalid redirect replaced the cached playlist");
+            equal(channel.id,client.page(null,"",null,0).channels.get(0).id);
+        }
+        redirects.put(origin+"/handoff",clear);
+        client.configure(address,"",true);
+        if(client.refresh(true))throw new AssertionError("Explicitly enabled HTTP redirect failed");
+        equal("http://playlist.example.invalid/clear/live.m3u8",client.page(null,"",null,0).channels.get(0).streams.get(0));
+    }
+
     private static Map<String,LiveTvData.Guide> loadFeed(Context c,boolean playlist,List<LiveTvData.Channel> channels)throws Exception{
         return playlist?new M3uClient(c).guide(channels):LiveTvData.publicGuide(c,channels);
     }
@@ -408,13 +439,14 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             boolean[] failFanart={false};
             List<String> requests=new ArrayList<>();
             Map<String,byte[]> cachedFeeds=new HashMap<>();
+            Map<String,String> redirects=new HashMap<>();
             RefinementHttp.install(url->{
                 if(cachedFeeds.containsKey(url.toString())){requests.add(url.toString());return cachedFeeds.get(url.toString());}
                 if(url.getHost().equals("playlist.example.invalid")){requests.add(url.toString());return playlistReply(url.toString(),now);}
                 calls[0]++;requests.add(url.toString());
                 if(failFanart[0]&&url.toString().equals(XmlTvGuide.DEFAULT_URL))return null;
                 return bytes.toByteArray();
-            },new HashSet<>(Arrays.asList("raw.githubusercontent.com","playlist.example.invalid","www.tdtchannels.com")));
+            },new HashSet<>(Arrays.asList("raw.githubusercontent.com","playlist.example.invalid","www.tdtchannels.com")),redirects);
             equal(expected[0],full.guide(channels).get(channels.get(0).id).now.title);
             if(!lite.refresh(channels,new CancellationSignal()))throw new AssertionError("Legacy antenna cache stayed fresh");
             equal(expected[0],lite.read(channels,now,now+900,new CancellationSignal()).get(channels.get(0).id).get(0).title);
@@ -446,6 +478,7 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             equal(plain+".gz",full.url());
             checkPlaylistSettings(c,requests);
             checkRelativePlaylist(c,cachedFeeds);
+            checkPlaylistRedirects(c,cachedFeeds,redirects,now);
             List<String> cacheFailures=new ArrayList<>();
             for(boolean custom:new boolean[]{true,false}){
                 try{checkCacheRecovery(c,custom,cachedFeeds,requests,now);}
@@ -457,7 +490,7 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             checkSearch(c,full,lite,now);
             checkTimeFormats(c,full,lite,now);
             checkProgrammeOnlyGuide(c,full,lite,now);
-            result.putString("result","PASS relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
+            result.putString("result","PASS redirected M3U and XMLTV, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
         }catch(Exception|AssertionError failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finally{
             SQLiteDatabase.deleteDatabase(fullDb);SQLiteDatabase.deleteDatabase(liteDb);

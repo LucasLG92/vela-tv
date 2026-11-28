@@ -120,12 +120,31 @@ final class LiveTvData {
     static boolean fresh(File file,long limit){long age=System.currentTimeMillis()-file.lastModified();return file.isFile()&&age>=0&&age<limit;}
     static byte[] read(File file,int limit)throws IOException{try(InputStream in=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,limit);return out.toByteArray();}}
     static void copy(InputStream in,OutputStream out,int limit)throws IOException{byte[] buffer=new byte[8192];int n,total=0;while((n=in.read(buffer))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if((total+=n)>limit)throw new IOException("Response too large");out.write(buffer,0,n);}}
-    static HttpURLConnection connect(String address)throws Exception{
-        for(int i=0;i<5;i++){
-            if(!https(address))throw new IOException("HTTPS required");HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","Vela/1.17");
-            int status=c.getResponseCode();if(status==200)return c;
-            String next=c.getHeaderField("Location");c.disconnect();if((status==301||status==302||status==303||status==307||status==308)&&next!=null){address=new URL(new URL(address),next).toString();continue;}throw new IOException("Source unavailable");
-        }throw new IOException("Too many redirects");
+    static HttpURLConnection openConnection(String address,int connectMs,int readMs,String agent)throws IOException{
+        HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();
+        connection.setConnectTimeout(connectMs);
+        connection.setReadTimeout(readMs);
+        connection.setInstanceFollowRedirects(false);
+        connection.setRequestProperty("User-Agent",agent);
+        return connection;
+    }
+    static HttpURLConnection connect(String address,boolean allowHttp,int connectMs,int readMs,String agent)throws IOException{
+        Set<String> seen=new HashSet<>();
+        for(int request=0;request<5;request++){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+            if(!(allowHttp?httpUrl(address):https(address))||!seen.add(address))throw new IOException("Invalid guide or playlist URL");
+            HttpURLConnection connection=openConnection(address,connectMs,readMs,agent);
+            boolean accepted=false;
+            try{
+                int status=connection.getResponseCode();
+                if(status==200){accepted=true;return connection;}
+                String location=connection.getHeaderField("Location");
+                if(!(status==301||status==302||status==303||status==307||status==308)
+                        ||location==null||location.trim().isEmpty())throw new IOException("Source unavailable");
+                address=new URL(connection.getURL(),location).toString();
+            }finally{if(!accepted)connection.disconnect();}
+        }
+        throw new IOException("Too many redirects");
     }
     static void download(String url,File file,int limit)throws Exception{
         File temporary=File.createTempFile("fetch-",".part",file.getParentFile());
@@ -135,7 +154,7 @@ final class LiveTvData {
         }finally{temporary.delete();}
     }
     private static void fetch(String url,File file,int limit)throws Exception{
-        HttpURLConnection connection=connect(url);
+        HttpURLConnection connection=connect(url,false,8000,12000,"Vela/1.17");
         try(InputStream in=connection.getInputStream();OutputStream out=new FileOutputStream(file)){
             copy(in,out,limit);
         }finally{connection.disconnect();}
