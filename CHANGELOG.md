@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.5-preview
+
+- M3U playlists support relative channel, logo and guide URLs. Live TV keeps the last usable guide when an update fails.
+- Plex resumes from the most recent playback position and clears empty recent additions. Jellyfin groups episodes before filling Continue watching.
+- [Release notes](guide/releases/2.7.5-preview.md).
+
 ## 2.7.4-preview
 
 - Full and Lite open Apps directly into a compact grid. In Full, a star beside an app name identifies a sidebar favorite.
