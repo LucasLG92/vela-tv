@@ -142,6 +142,9 @@ final class LiveTvData {
                 if(!(status==301||status==302||status==303||status==307||status==308)
                         ||location==null||location.trim().isEmpty())throw new IOException("Source unavailable");
                 address=new URL(connection.getURL(),location).toString();
+                // HTTP requests omit the fragment. Keep the raw path and signed query intact.
+                int fragment=address.indexOf('#');
+                if(fragment>=0)address=address.substring(0,fragment);
             }finally{if(!accepted)connection.disconnect();}
         }
         throw new IOException("Too many redirects");

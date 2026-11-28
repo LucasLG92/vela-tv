@@ -121,13 +121,13 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
 
     private static void checkPlaylistRedirects(Context c,Map<String,byte[]> replies,Map<String,String> redirects,long now)throws Exception{
         String origin="https://playlist.example.invalid";
-        String address=origin+"/start.m3u?subscription=fixture", finalList=origin+"/edge/tv/list.m3u";
+        String address=origin+"/start.m3u?subscription=fixture", finalList=origin+"/edge/tv/list.m3u?ticket=one%23two";
         String clear="http://playlist.example.invalid/clear/list.m3u";
         replies.put(clear,RefinementHttp.text("#EXTM3U\n#EXTINF:-1,Other channel\nlive.m3u8\n"));
         TvGuideFileCache.playlist(c,origin+"/edge/guide.xml").delete();
         redirects.put(address,"/handoff");
-        redirects.put(origin+"/handoff","edge/tv/list.m3u");
-        redirects.put(origin+"/edge/guide.xml","/daily/listings.xml");
+        redirects.put(origin+"/handoff","edge/tv/list.m3u?ticket=one%23two#channels");
+        redirects.put(origin+"/edge/guide.xml","/daily/listings.xml#today");
         replies.put(finalList,RefinementHttp.text("#EXTM3U x-tvg-url='../guide.xml'\n#EXTINF:-1 tvg-id='redirected' tvg-logo='logo.png',Demo\nlive/demo.m3u8\n"));
         replies.put(origin+"/daily/listings.xml",schedule(true,"redirected","New address",now));
         M3uClient client=new M3uClient(c);
@@ -139,7 +139,7 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
         equal(origin+"/edge/tv/logo.png",channel.logo);
         equal("New address",client.guide(channels).get(channel.id).now.title);
         equal(address,client.url());
-        for(String invalid:Arrays.asList(address,clear,"file:///invalid")){
+        for(String invalid:Arrays.asList(address,"#again",clear,"file:///invalid")){
             redirects.put(origin+"/handoff",invalid);
             if(!client.refresh(true))throw new AssertionError("Invalid redirect replaced the cached playlist");
             equal(channel.id,client.page(null,"",null,0).channels.get(0).id);
@@ -490,7 +490,7 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             checkSearch(c,full,lite,now);
             checkTimeFormats(c,full,lite,now);
             checkProgrammeOnlyGuide(c,full,lite,now);
-            result.putString("result","PASS redirected M3U and XMLTV, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
+            result.putString("result","PASS redirected M3U and XMLTV with fragments and escaped queries, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
         }catch(Exception|AssertionError failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finally{
             SQLiteDatabase.deleteDatabase(fullDb);SQLiteDatabase.deleteDatabase(liteDb);

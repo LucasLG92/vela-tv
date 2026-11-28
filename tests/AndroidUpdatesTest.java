@@ -27,6 +27,40 @@ public class AndroidUpdatesTest extends Instrumentation {
     private TextView control(UpdatesActivity a,String name)throws Exception{Field f=UpdatesScreen.class.getDeclaredField(name);f.setAccessible(true);return (TextView)f.get(a.screen);}
     private UpdatesActivity recreate(UpdatesActivity a)throws Exception{ActivityMonitor monitor=addMonitor(UpdatesActivity.class.getName(),null,false);ui(()->a.recreate());Activity next=monitor.waitForActivityWithTimeout(8000);removeMonitor(monitor);check(next instanceof UpdatesActivity&&next!=a,"Activity was not recreated");waitForIdleSync();return (UpdatesActivity)next;}
     private void hits(ActivityMonitor monitor,int count)throws Exception{long end=SystemClock.uptimeMillis()+8000;while(monitor.getHits()<count&&SystemClock.uptimeMillis()<end)Thread.sleep(20);idle();check(monitor.getHits()==count,"Expected installer launches "+count+", got "+monitor.getHits());}
+    private void checkAuxiliaryFeed(Context c,File future,ReleaseFeed.Release release)throws Exception{
+        final String catalog="https://raw.githubusercontent.com/LucasLG92/vela-tv/main/updates.json";
+        SharedPreferences prefs=Updates.prefs(c);
+        Map<String,?> saved=new HashMap<>(prefs.getAll());
+        AtomicInteger backups=new AtomicInteger();
+        byte[][] body={new JSONArray().put(release.json()).toString().getBytes("UTF-8")};
+        try{
+            prefs.edit().putBoolean("download",true).commit();
+            Updates.transport=url->{
+                if(url.equals(ReleaseFeed.API))throw new IOException("HTTP 403");
+                if(url.equals(catalog)){backups.incrementAndGet();return new ByteArrayInputStream(body[0]);}
+                if(url.equals(release.url))return new FileInputStream(future);
+                throw new IOException("Unexpected endpoint");
+            };
+            Updates.check(c);idle();
+            check(backups.get()==1&&Updates.ready(c,Updates.available(c))&&Updates.error().isEmpty(),"A rate-limited GitHub API hid the official update");
+            check(Updates.allowed(catalog)&&!Updates.allowed(catalog+"?ref=other")&&!Updates.allowed(catalog.replace("/main/","/other/")),"Incorrect auxiliary catalog origin");
+            ReleaseFeed.Release installed=release(future,Updates.version(c));
+            body[0]=new JSONArray().put(installed.json()).toString().getBytes("UTF-8");
+            Updates.check(c);idle();
+            check(Updates.error().isEmpty()&&Updates.ready(c,release),"An older catalog discarded the prepared APK");
+            body[0]="[]".getBytes("UTF-8");
+            Updates.check(c);idle();
+            check(!Updates.error().isEmpty()&&Updates.ready(c,release),"An invalid catalog reported success or discarded the prepared APK");
+            prefs.edit().putBoolean("previews",false).commit();
+            body[0]=new JSONArray().put(release.json()).toString().getBytes("UTF-8");
+            Updates.check(c);idle();
+            check(Updates.available(c)==null&&Updates.error().isEmpty(),"Auxiliary preview bypassed the stable channel");
+            int before=backups.get();
+            Updates.transport=url->{if(url.equals(ReleaseFeed.API))Updates.cancel();else backups.incrementAndGet();throw new IOException("Cancelled");};
+            Updates.check(c);idle();
+            check(backups.get()==before,"Cancelled check requested a backup feed");
+        }finally{restore(prefs,saved);Updates.apk(c).delete();}
+    }
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){
         Context c=getTargetContext();Bundle result=new Bundle();UpdatesActivity activity=null;Updates.Transport original=Updates.transport;SharedPreferences p=Updates.prefs(c);Map<String,?> before=new HashMap<>(p.getAll());File future=null,wrongSigner=null,wrongPackage=null;ActivityMonitor installer=null;
@@ -41,6 +75,7 @@ public class AndroidUpdatesTest extends Instrumentation {
             p.edit().putBoolean("automatic",false).putBoolean("download",false).putBoolean("previews",true).commit();check(!Updates.automaticEnabled(c)&&!Updates.automaticDownload(c),"Explicit opt-outs must override defaults");
             future=asset(c,"future.apk");wrongSigner=asset(c,"wrong-signer.apk");wrongPackage=asset(c,"wrong-package.apk");String version;try(InputStream in=getContext().getAssets().open("version.txt")){byte[] b=new byte[96];version=new String(b,0,in.read(b),"UTF-8");}
             ReleaseFeed.Release release=release(future,version);Updates.verify(c,future,release);
+            checkAuxiliaryFeed(c,future,release);
             rejected(c,wrongSigner,release(wrongSigner,version));rejected(c,wrongPackage,release(wrongPackage,version));File installed=new File(c.getApplicationInfo().sourceDir);rejected(c,installed,release(installed,Updates.version(c)));
             rejected(c,future,new ReleaseFeed.Release(release.tag,release.version,release.url,new String(new char[64]).replace('\0','0'),release.size,true));
             check(Updates.allowed(ReleaseFeed.API)&&Updates.allowed(release.url)&&Updates.allowed("https://release-assets.githubusercontent.com/example"),"Official endpoints blocked");
