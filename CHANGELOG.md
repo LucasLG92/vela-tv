@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.6-preview
+
+- M3U playlists and their XMLTV guides follow redirects. Relative streams and logos resolve from the final playlist address, and HTTP redirects respect the source setting.
+- Jellyfin shows the season’s own artwork in the season list and uses a matching poster when the series has no image.
+- [Release notes](guide/releases/2.7.6-preview.md).
+
 ## 2.7.5-preview
 
 - M3U playlists support relative channel, logo and guide URLs. Live TV keeps the last usable guide when an update fails.
