@@ -81,12 +81,32 @@ final class Updates {
         if((now<checked||now-checked>=DAY)&&(now<attempt||now-attempt>=HOUR))check(c);
         else {ReleaseFeed.Release release=available(c);long last=p.getLong("downloadAttempt",0);if(automaticDownload(c)&&release!=null&&!ready(c,release)&&(now<last||now-last>=HOUR))download(c);}
     }
+    private static JSONArray readFeed(String address,int limit)throws Exception{
+        try(InputStream in=transport.open(address);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            copy(in,out,limit,-1);
+            return new JSONArray(out.toString("UTF-8"));
+        }
+    }
+    private static ReleaseFeed.Release findRelease(Context c,ReleaseFeed.Release previous)throws Exception{
+        String installed=version(c);boolean includePreviews=previews(c);
+        try{
+            return ReleaseFeed.newest(readFeed(ReleaseFeed.API,1024*1024),installed,includePreviews);
+        }catch(Exception unavailable){
+            checkCancelled();
+            JSONArray catalog=readFeed(ReleaseFeed.FALLBACK,64*1024);
+            if(ReleaseFeed.newest(catalog,"0.0.0",true)==null)throw new IOException("Invalid auxiliary release feed");
+            ReleaseFeed.Release backup=ReleaseFeed.newest(catalog,installed,includePreviews);
+            // A catalog published before the last successful API check may be behind.
+            if(previous!=null&&(backup==null||ReleaseFeed.compare(previous.version,backup.version)>=0))return previous;
+            return backup;
+        }
+    }
     static void check(Context context){
         Context c=context.getApplicationContext();begin(CHECKING,()->{
             prefs(c).edit().putLong("attempt",System.currentTimeMillis()).apply();
-            byte[] bytes;try(InputStream in=transport.open(ReleaseFeed.API);ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,1024*1024,-1);bytes=out.toByteArray();}
-            ReleaseFeed.Release release=ReleaseFeed.newest(new JSONArray(new String(bytes,"UTF-8")),version(c),previews(c));
             ReleaseFeed.Release previous=available(c);
+            ReleaseFeed.Release release=findRelease(c,previous);
+            checkCancelled();
             SharedPreferences.Editor edit=prefs(c).edit().putLong("checked",System.currentTimeMillis());
             if(release==null){
                 edit.remove("release").remove("downloaded");
@@ -150,6 +170,7 @@ final class Updates {
     static boolean allowed(String address){
         try{URL url=new URL(address);if(!url.getProtocol().equals("https")||url.getUserInfo()!=null||(url.getPort()!=-1&&url.getPort()!=443))return false;
             String host=url.getHost();if(host.equals("api.github.com"))return address.equals(ReleaseFeed.API);
+            if(host.equals("raw.githubusercontent.com"))return address.equals(ReleaseFeed.FALLBACK);
             if(host.equals("github.com"))return url.getPath().startsWith("/LucasLG92/vela-tv/releases/download/");
             return host.equals("release-assets.githubusercontent.com")||host.equals("objects.githubusercontent.com")||host.equals("github-releases.githubusercontent.com");
         }catch(Exception invalid){return false;}

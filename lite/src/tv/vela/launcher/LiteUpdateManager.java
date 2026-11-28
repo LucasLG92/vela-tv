@@ -62,7 +62,8 @@ final class LiteUpdateManager {
             SharedPreferences.Editor edit=prefs(context).edit().putLong("checked",System.currentTimeMillis());
             if(release==null){
                 edit.remove("release").remove("downloaded");
-                status=LiteTvUi.t("No newer Lite release has been published.","No hay una versión Lite más reciente publicada.");
+                status=unified?LiteTvUi.t("No new releases in this channel.","No hay nuevas versiones en este canal.")
+                        :LiteTvUi.t("No newer Lite release has been published.","No hay una versión Lite más reciente publicada.");
             }else{
                 if(previous==null||!previous.tag.equals(release.tag)||!previous.sha256.equals(release.sha256))edit.remove("downloaded");
                 edit.putString("release",release.json().toString());

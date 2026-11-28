@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.7-preview
+
+- Full can find and download an official update from the repository catalog when the GitHub API is unavailable. A lagging catalog preserves a newer update that is already prepared.
+- Lite shows the update channel for the installed package. M3U and XMLTV redirects now support URL fragments and preserve encoded characters in signed URLs.
+- [Release notes](guide/releases/2.7.7-preview.md).
+
 ## 2.7.6-preview
 
 - M3U playlists and their XMLTV guides follow redirects. Relative streams and logos resolve from the final playlist address, and HTTP redirects respect the source setting.
