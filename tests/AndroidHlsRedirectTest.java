@@ -14,7 +14,10 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
         final ServerSocket server=new ServerSocket();final Set<String> paths=Collections.synchronizedSet(new HashSet<>());final Thread worker;volatile boolean closed,rotate;
         Fixture()throws IOException{server.bind(new InetSocketAddress("127.0.0.1",0));worker=new Thread(this::serve,"hls-test-origin");worker.setDaemon(true);worker.start();}
         String url(String path){return "http://127.0.0.1:"+server.getLocalPort()+path;}
-        void serve(){while(!closed)try(Socket socket=server.accept()){socket.setSoTimeout(2000);String[] first=VelaConnect.line(socket.getInputStream(),1024).split(" ");if(first.length<2)continue;String path=first[1];paths.add(path);int status=200;String location="";byte[] body;
+        void serve(){while(!closed)try(Socket socket=server.accept()){socket.setSoTimeout(2000);InputStream in=socket.getInputStream();
+            String[] first=VelaConnect.line(in,1024).split(" ");if(first.length<2)continue;
+            for(int headers=0;!VelaConnect.line(in,2048).isEmpty();headers++)if(headers>=32)throw new IOException("Too many fixture headers");
+            String path=first[1];paths.add(path);int status=200;String location="";byte[] body;
             if(path.equals("/p/master/live.m3u8"))body=text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nlevels/live.m3u8\n");
             else if(path.equals("/p/master/levels/live.m3u8")){status=307;location="../../edge/live.m3u8";body=new byte[0];}
             else if(path.equals("/p/edge/live.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\none.ts\n#EXTINF:4,\ntwo.ts\n#EXT-X-ENDLIST\n");
