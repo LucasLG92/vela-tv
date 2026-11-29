@@ -10,7 +10,7 @@ import java.util.*;
 
 /** Reopens a real Apps shortcut beyond the first search page, using owned synthetic streams. */
 public final class AndroidRecentChannelTest extends Instrumentation {
-    private Context context;private HomeActivity activity;private String profile,previous,language,phase="setup",source;
+    private Context context;private HomeActivity activity;private String profile,previous,language,phase="setup",source,otherSource;
     interface Ready {boolean value()throws Exception;}
     static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     Object field(Object o,String name)throws Exception{for(Class<?> t=o.getClass();t!=null;t=t.getSuperclass())try{Field f=t.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException next){}throw new NoSuchFieldException(name);}
@@ -19,10 +19,119 @@ public final class AndroidRecentChannelTest extends Instrumentation {
     void await(Ready ready)throws Exception{long end=SystemClock.elapsedRealtime()+15000;while(SystemClock.elapsedRealtime()<end){waitForIdleSync();if(ready.value())return;Thread.sleep(60);}throw new AssertionError("Timeout: "+phase);}
     View action(View root){if(root instanceof VelaRecentActivity.Card)return root;if(root instanceof android.view.ViewGroup)for(int i=0;i<((android.view.ViewGroup)root).getChildCount();i++){View found=action(((android.view.ViewGroup)root).getChildAt(i));if(found!=null)return found;}return null;}
     void openApps(Object home){ui(()->call(home,"showApps",new Class[]{View.class},activity.getCurrentFocus()));}
+    void key(int code){sendKeyDownUpSync(code);waitForIdleSync();}
+    void keyImmediately(HomeLiveTvView tv,int code){
+        tv.onKey(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+        tv.onKey(new KeyEvent(KeyEvent.ACTION_UP,code));
+    }
+    void backToChannels(HomeLiveTvView tv)throws Exception{
+        for(int i=0;i<4&&field(tv,"player")!=null;i++)key(KeyEvent.KEYCODE_BACK);
+        await(()->field(tv,"player")==null&&!(Boolean)field(tv,"loading"));
+    }
+    void checkGuide(HomeLiveTvView tv,String group,int page,int total,String id)throws Exception{
+        check(group.equals(field(tv,"group"))&&group.equals(field(tv,"displayedGroup")),"Wrong category on return");
+        check((Integer)field(tv,"total")==total&&(Integer)field(tv,"page")==page,"Wrong catalog page or total on return");
+        List<LiveTvData.Channel> visible=(List<LiveTvData.Channel>)field(tv,"guideChannels");
+        TvTimelineView timeline=(TvTimelineView)field(tv,"timeline");
+        check(timeline.hasFocus()&&visible.get((Integer)field(timeline,"row")).id.equals(id),"Guide focus did not follow "+id);
+        check(((LiveTvData.Channel)field(tv,"selected")).id.equals(id),"Guide selected another channel");
+        String scope=LiveTvData.hash(source);
+        check(group.equals(LiveTvData.prefs(context).getString("tv-group-"+scope,""))
+                &&LiveTvData.prefs(context).getInt("tv-page-"+scope,-1)==page
+                &&id.equals(LiveTvData.prefs(context).getString("last-"+scope,"")),"Saved position mixes categories or pages");
+    }
+    void chooseRow(LiveTvPlayer player,int index,String expected)throws Exception{
+        android.widget.ListView list=(android.widget.ListView)field(player,"quickList");
+        ui(()->{list.requestFocus();list.setSelection(index);});
+        await(()->list.hasFocus()&&list.getSelectedItemPosition()==index);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->player.selected.id.equals(expected));
+    }
+    void returnNavigation(HomeLiveTvView tv,LiveTvData.Channel anchor,M3uClient client)throws Exception{
+        phase="return-from-Apps-shortcut";
+        backToChannels(tv);
+        checkGuide(tv,"@all",1,31,anchor.id);
+        check(((List<?>)field(tv,"channels")).size()==12&&((List<?>)field(tv,"groups")).size()>3,"Direct tune discarded the channel page or provider categories");
+
+        List<LiveTvData.Channel> first=client.page(null,"",null,0).channels;
+        TvPersonalization history=new TvPersonalization(context,source);
+        for(LiveTvData.Channel ch:first.subList(0,2)){history.played(TvChannelLibrary.key(ch),ch.name);TvChannelLibrary.remember(context,source,ch);}
+        phase="immediate-Back-from-search";
+        LiveTvData.Channel nearby=client.page(null,"",null,1).channels.get(7);
+        ui(()->{tv.openSearch(nearby);keyImmediately(tv,KeyEvent.KEYCODE_BACK);});
+        await(()->field(tv,"player")==null&&!(Boolean)field(tv,"loading"));
+        checkGuide(tv,"@all",1,31,nearby.id);
+
+        phase="previous-channel-cancelled-by-Back";
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(tv,"player")!=null);
+        ui(()->{keyImmediately(tv,KeyEvent.KEYCODE_LAST_CHANNEL);keyImmediately(tv,KeyEvent.KEYCODE_BACK);});
+        java.util.concurrent.ThreadPoolExecutor worker=(java.util.concurrent.ThreadPoolExecutor)field(tv,"io");
+        await(()->worker.getActiveCount()==0&&worker.getQueue().isEmpty());
+        waitForIdleSync();
+        check(field(tv,"player")==null,"A late previous-channel request reopened playback");
+        checkGuide(tv,"@all",1,31,nearby.id);
+
+        phase="return-from-previous-channel";
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(tv,"player")!=null);
+        key(KeyEvent.KEYCODE_LAST_CHANNEL);
+        await(()->((LiveTvPlayer)field(tv,"player")).selected.id.equals(first.get(1).id));
+        backToChannels(tv);
+        checkGuide(tv,TvChannelLibrary.RECENT,0,2,first.get(1).id);
+
+        phase="return-from-drawer-page";
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(tv,"player")!=null);
+        LiveTvPlayer player=(LiveTvPlayer)field(tv,"player");
+        check(player.pickerRecent&&!player.pickerFavorites,"Recent guide and player pill disagree");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        View all=(View)field(player,"quickAll"),next=(View)field(player,"quickNext");
+        ui(all::performClick);
+        await(()->player.pickerTotal==31&&player.pickerPage==0);
+        ui(next::performClick);
+        await(()->player.pickerTotal==31&&player.pickerPage==1);
+        chooseRow(player,8,anchor.id);
+        backToChannels(tv);
+        checkGuide(tv,"@all",1,31,anchor.id);
+
+        phase="confirm-current-channel-in-another-list";
+        LiveTvData.toggle(context,source,anchor.id);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(tv,"player")!=null);
+        LiveTvPlayer samePlayer=(LiveTvPlayer)field(tv,"player");
+        LiveTvData.Channel playing=samePlayer.selected;
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        View favorites=(View)field(samePlayer,"quickFavorites");
+        ui(favorites::performClick);
+        await(()->samePlayer.pickerTotal==1&&samePlayer.pickerFavorites);
+        check(samePlayer.pickerChannels.get(0)!=playing,"Fixture must resolve a separate catalog record");
+        chooseRow(samePlayer,0,anchor.id);
+        check(field(tv,"player")==samePlayer&&samePlayer.selected==playing,"Confirming the live row retuned the player");
+        backToChannels(tv);
+        checkGuide(tv,"@favorites",0,1,anchor.id);
+    }
+    void switchSource(HomeLiveTvView tv,M3uClient client)throws Exception{
+        phase="source-change-with-player-open";
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(tv,"player")!=null);
+        ui(tv::pause);
+        client.configure("https://vela-fixture.invalid/other-channel-list.m3u","",false);
+        otherSource=M3uClient.identity(context);
+        LiveTvData.Channel other=new LiveTvData.Channel("other","Other channel","Other group","",Collections.singletonList("http://127.0.0.1:9/never-play/other.ts"));
+        try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(otherSource)){writer.add(other,false);writer.commit("{\"headersVersion\":1}");}
+        ui(()->{tv.resume();try{
+            check(field(tv,"player")==null&&((List<?>)field(tv,"channels")).isEmpty()
+                    &&((List<?>)field(tv,"guideChannels")).isEmpty(),"Old source remained visible while the new source loaded");
+        }catch(Exception e){throw new RuntimeException(e);}});
+        await(()->!(Boolean)field(tv,"loading"));
+        check(otherSource.equals(field(tv,"source"))&&(Integer)field(tv,"total")==1
+                &&((LiveTvData.Channel)field(tv,"selected")).id.equals(other.id),"New source returned old channels");
+    }
     public void onCreate(Bundle b){super.onCreate(b);start();}
     public void onStart(){Bundle result=new Bundle();context=getTargetContext();Map<String,?> before=new HashMap<>(LiveTvData.prefs(context).getAll());try{
         try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}
-        RefinementHttp.install(url->null);language=L10n.choice();previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"Recent Demo");VelaWorkspace.select(context,profile);L10n.choose(context,"en");Ui.init(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();
+        setInTouchMode(false);RefinementHttp.install(url->null);language=L10n.choice();previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"Recent Demo");VelaWorkspace.select(context,profile);L10n.choose(context,"en");Ui.init(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();
         M3uClient client=new M3uClient(context);client.configure("https://vela-fixture.invalid/recent-channels.m3u","",false);source=M3uClient.identity(context);
         LiveTvData.Channel target=new LiveTvData.Channel("recent-target","[ES] Canal Demo FHD","Demo","",Collections.singletonList("http://127.0.0.1:9/never-play/target.ts"));
         try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(source)){for(int i=1;i<=30;i++)writer.add(new LiveTvData.Channel("recent-"+i,"[ES] Canal Demo "+i+" HD","Demo","",Collections.singletonList("http://127.0.0.1:9/never-play/"+i+".ts")),false);writer.add(target,false);writer.commit("{}");}
@@ -33,12 +142,19 @@ public final class AndroidRecentChannelTest extends Instrumentation {
         TvPersonalization order=new TvPersonalization(context,source);order.order(Arrays.asList(TvChannelLibrary.key(client.page(null,title,null,1).channels.get(0)),TvChannelLibrary.key(target)));Set<String> chosen=new LinkedHashSet<>(Arrays.asList("recent-1",target.id));check(client.page(null,title,chosen,0).channels.get(0).id.equals(target.id),"Favourite search ordering or SQL bind positions failed");
         CancellationSignal cancelled=new CancellationSignal();cancelled.cancel();boolean stopped=false;try{new TvCatalogCache(context).page(source,null,title,null,0,cancelled);}catch(OperationCanceledException expected){stopped=true;}check(stopped,"Cancelled search still queried the catalogue");
         // Legacy reference with no shortlist: reproduces the original identity-vs-search bug.
+        LiveTvData.Channel anchor=client.page(null,"",null,1).channels.get(8);
+        LiveTvData.guideView(context,true);
+        String scope=LiveTvData.hash(source);
+        LiveTvData.prefs(context).edit().putString("tv-group-"+scope,"@all").putInt("tv-page-"+scope,1)
+                .putString("last-"+scope,anchor.id).commit();
         VelaRecentActivity.channel(context,target.id,title,source);
         activity=(HomeActivity)startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));Object home=field(activity,"home");phase="actual-recent-shortcut";openApps(home);await(()->action(activity.getWindow().getDecorView())!=null);
         android.widget.GridView grid=(android.widget.GridView)field(field(field(home,"panels"),"screen"),"grid");await(()->grid.getCount()>0&&grid.getChildCount()>0);
         View shortcut=action(activity.getWindow().getDecorView());ui(shortcut::requestFocus);await(()->activity.hasWindowFocus()&&shortcut.hasFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->field(home,"liveTv")!=null&&field(field(home,"liveTv"),"player")!=null);Object player=field(field(home,"liveTv"),"player");check(((LiveTvData.Channel)field(player,"selected")).id.equals(target.id),"Shortcut opened another channel or failed to open the player");
         check(TvChannelLibrary.resolveActivity(context,source,target.id,"A different channel")==null,"Reused channel ID ignored the original title");
+        HomeLiveTvView tv=(HomeLiveTvView)field(home,"liveTv");
+        returnNavigation(tv,anchor,client);
         phase="bounded-history-variants-and-visibility";new TvPersonalization(context,source).played(TvChannelLibrary.key(target),title);TvChannelLibrary.remember(context,source,target);
         LiveTvData.Channel replacement=new LiveTvData.Channel("recent-replacement","[ES] Canal Demo HD","Demo","",Collections.singletonList("http://127.0.0.1:9/never-play/replacement.ts"));
         try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(source)){writer.add(replacement,false);writer.commit("{}");}
@@ -47,8 +163,9 @@ public final class AndroidRecentChannelTest extends Instrumentation {
         check(TvChannelLibrary.resolveActivity(context,"another-source",target.id,title)==null,"Activity crossed source scope");
         phase="xtream-category-cache";String xc="xtream:owned-demo",prefix="xc:owned-demo:7";try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(prefix)){writer.add(target,false);writer.add(replacement,false);writer.commit("{}");}
         check(new TvCatalogCache(context).resolveHistory(xc,target.id,"")!=null,"Xtream category-only cache could not resolve an exact identity");check(new TvCatalogCache(context).page(xc,null,"CanalDemo",null,0).total==1,"Cached Xtream category search did not group its channel family");check(new TvCatalogCache(context).resolveHistory("xtream:other-demo",target.id,"")==null,"Xtream account scopes crossed");new TvCatalogCache(context).remove(prefix);
-        result.putString("result","PASS real Apps Recent activity OK opens the correct channel beyond 30 similar titles; legacy references without history, changed quality IDs, hidden/source checks and bounded Xtream category-cache resolution. Owned emulator and unreachable loopback streams only.");
-    }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));}finally{try{if(activity!=null)ui(activity::finish);if(source!=null)new TvCatalogCache(context).remove(source);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(language!=null)L10n.choose(context,language);SharedPreferences.Editor edit=LiveTvData.prefs(context).edit().clear();for(Map.Entry<String,?> e:before.entrySet()){Object v=e.getValue();if(v instanceof String)edit.putString(e.getKey(),(String)v);else if(v instanceof Boolean)edit.putBoolean(e.getKey(),(Boolean)v);else if(v instanceof Integer)edit.putInt(e.getKey(),(Integer)v);else if(v instanceof Long)edit.putLong(e.getKey(),(Long)v);else if(v instanceof Float)edit.putFloat(e.getKey(),(Float)v);else if(v instanceof Set)edit.putStringSet(e.getKey(),new HashSet<>((Set<String>)v));}edit.commit();}catch(Exception ignored){}}
+        switchSource(tv,client);
+        result.putString("result","PASS real remote Back restores the visited page, complete recent list and drawer selection; source change drops old rows. Apps Recent activity OK opens the correct channel beyond 30 similar titles; legacy references without history, changed quality IDs, hidden/source checks and bounded Xtream category-cache resolution. Owned emulator and unreachable loopback streams only.");
+    }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));}finally{try{if(activity!=null)ui(activity::finish);if(otherSource!=null)new TvCatalogCache(context).remove(otherSource);if(source!=null)new TvCatalogCache(context).remove(source);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(language!=null)L10n.choose(context,language);SharedPreferences.Editor edit=LiveTvData.prefs(context).edit().clear();for(Map.Entry<String,?> e:before.entrySet()){Object v=e.getValue();if(v instanceof String)edit.putString(e.getKey(),(String)v);else if(v instanceof Boolean)edit.putBoolean(e.getKey(),(Boolean)v);else if(v instanceof Integer)edit.putInt(e.getKey(),(Integer)v);else if(v instanceof Long)edit.putLong(e.getKey(),(Long)v);else if(v instanceof Float)edit.putFloat(e.getKey(),(Float)v);else if(v instanceof Set)edit.putStringSet(e.getKey(),new HashSet<>((Set<String>)v));}edit.commit();}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
     }
 }
