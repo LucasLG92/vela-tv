@@ -81,6 +81,7 @@ final class CinemaHomeView extends FrameLayout {
     private List<PlexClient.Section> catalogSections=Collections.emptyList();
     private PlexClient.Section catalogSection;
     private PlexClient.LibraryPage catalogPage;
+    private final CatalogFilters.PageHistory catalogHistory=new CatalogFilters.PageHistory();
     private Future<?> catalogWork;
     private int catalogGeneration,requestedOffset;
     private String requestedSection="";
@@ -169,7 +170,7 @@ final class CinemaHomeView extends FrameLayout {
         catalogFilter=button(Ui.tr("Filtros ▾","Filters ▾","Filtros ▾"),20);LayoutParams fp=new LayoutParams(200,48);fp.leftMargin=376;pager.addView(catalogFilter,fp);catalogFilter.setOnClickListener(v->showCatalogFilters(false));
         catalogSort=button("",20);catalogSort.setSingleLine();catalogSort.setEllipsize(android.text.TextUtils.TruncateAt.END);LayoutParams so=new LayoutParams(300,48);so.leftMargin=592;pager.addView(catalogSort,so);catalogSort.setOnClickListener(v->showCatalogFilters(true));
         pageStatus=text("",20,DIM,Ui.medium);pageStatus.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);LayoutParams ps=new LayoutParams(310,48);ps.leftMargin=914;pager.addView(pageStatus,ps);
-        pagePrevious=button(Ui.tr("‹ Anterior","‹ Previous","‹ Anterior"),20);LayoutParams pp=new LayoutParams(172,48);pp.leftMargin=1250;pager.addView(pagePrevious,pp);pagePrevious.setOnClickListener(v->{if(!catalogLoading&&catalogPage!=null&&catalogPage.offset>0)loadCatalog(catalogSection.key,Math.max(0,catalogPage.offset-PlexClient.PAGE_SIZE),true);});
+        pagePrevious=button(Ui.tr("‹ Anterior","‹ Previous","‹ Anterior"),20);LayoutParams pp=new LayoutParams(172,48);pp.leftMargin=1250;pager.addView(pagePrevious,pp);pagePrevious.setOnClickListener(v->{if(!catalogLoading&&catalogPage!=null&&catalogHistory.hasPrevious())loadCatalog(catalogSection.key,catalogHistory.previous(),true);});
         pageNext=button(Ui.tr("Seguinte ›","Next ›","Siguiente ›"),20);LayoutParams pn=new LayoutParams(202,48);pn.leftMargin=1440;pager.addView(pageNext,pn);pageNext.setOnClickListener(v->{if(catalogLoading)return;if(catalogError)loadCatalog(requestedSection,requestedOffset,true);else if(catalogPage!=null&&catalogPage.hasNext())loadCatalog(catalogSection.key,catalogPage.nextOffset(),true);});
         scrim=new View(activity);scrim.setBackground(VelaNavigation.shade());scrim.setAlpha(0);stage.addView(scrim,new LayoutParams(870,1080));
         sidebar=new VelaNavigation.Capsule(activity);
@@ -504,7 +505,7 @@ final class CinemaHomeView extends FrameLayout {
         startHeader();
         refreshSidebarApps();
         String id=plex.home("both").identity()+"|home:"+homeLibrary.identity();
-        if(!id.equals(displayedServer)){cancelCatalog();catalogError=false;catalogSections=Collections.emptyList();catalogSection=null;catalogPage=null;catalogQueries.clear();catalogQuery=new CatalogFilters.Query();requestedSection="";requestedOffset=0;selected=null;images.clear();displayedServer=id;collectionGeneration++;if(collectionWork!=null)collectionWork.cancel(true);collectionRows.clear();homeRows.clear();extraResume=Collections.emptyList();collectionSignature="";films=homeLibrary.cached();refreshedAt=0;libraryDirty=false;showFilms();}
+        if(!id.equals(displayedServer)){cancelCatalog();catalogError=false;catalogSections=Collections.emptyList();catalogSection=null;resetCatalogPage();catalogQueries.clear();catalogQuery=new CatalogFilters.Query();requestedSection="";requestedOffset=0;selected=null;images.clear();displayedServer=id;collectionGeneration++;if(collectionWork!=null)collectionWork.cancel(true);collectionRows.clear();homeRows.clear();extraResume=Collections.emptyList();collectionSignature="";films=homeLibrary.cached();refreshedAt=0;libraryDirty=false;showFilms();}
         else if(libraryDirty){films=homeLibrary.cached();libraryDirty=false;if(!browsing())showFilms();}
         if(artReleased||heroBitmap==null||(selected!=null&&!heroKey.equals(selected.provider+selected.key))){artReleased=false;if(selected!=null)selectFilm(selected);main.post(visiblePosters);}
         updateAccount();loadCollections();main.removeCallbacks(tick);tick.run();
@@ -606,10 +607,11 @@ final class CinemaHomeView extends FrameLayout {
     private int sectionPosterWidth(){return Appearance.posterWidth(activity)+46;}
     private boolean browsing(){return filter==1||filter==2||filter==4;}
     private boolean accepts(PlexClient.Section section,int kind){return kind==4||(kind==1&&section.type.equals("movie"))||(kind==2&&section.type.equals("show"));}
+    private void resetCatalogPage(){catalogPage=null;catalogHistory.clear();}
     private void cancelCatalog(){catalogGeneration++;catalogLoading=false;if(catalogWork!=null){catalogWork.cancel(true);catalogWork=null;}}
     private void changeFilter(int kind){
         if(filterSheet!=null)closeOverlay();cancelCatalog();
-        if(kind!=filter){catalogPage=null;requestedOffset=0;requestedSection=catalogSection!=null&&accepts(catalogSection,kind)?catalogSection.key:"";}
+        if(kind!=filter){resetCatalogPage();requestedOffset=0;requestedSection=catalogSection!=null&&accepts(catalogSection,kind)?catalogSection.key:"";}
         if(catalogSection!=null&&!accepts(catalogSection,kind))catalogSection=null;
         filter=kind;catalogError=false;showFilms();if(kind==0)loadCollections();
         if(browsing()&&plex.connected()&&catalogPage==null)loadCatalog(requestedSection,0,false);
@@ -629,6 +631,9 @@ final class CinemaHomeView extends FrameLayout {
                 final PlexClient.LibraryPage page=section==null?null:plex.page(section,offset,query);
                 main.post(()->{
                     if(closed||!active||epoch!=catalogGeneration||filter!=kind||!server.equals(plex.identity()))return;
+                    if(catalogPage!=null&&page!=null&&section.key.equals(catalogSection.key))
+                        catalogHistory.arrived(catalogPage.offset,page.offset);
+                    else catalogHistory.clear();
                     catalogLoading=false;catalogWork=null;catalogSections=sections;catalogSection=section;catalogPage=page;catalogQuery=query;
                     if(section!=null)requestedSection=section.key;
                     selected=null;showFilms();
@@ -646,14 +651,14 @@ final class CinemaHomeView extends FrameLayout {
         String status=catalogLoading?Ui.tr("Carregando…","Loading…","Cargando…"):catalogError?Ui.tr("Sem conexão · Tentar novamente","Offline · Retry","Sin conexión · Reintentar"):"";
         if(status.isEmpty()&&catalogPage!=null){int start=catalogPage.received==0?0:catalogPage.offset+1,end=catalogPage.offset+catalogPage.received;status=start+"–"+end+(catalogPage.total<0?"":Ui.tr(" de "," of "," de ")+catalogPage.total);}
         pageStatus.setText(status);
-        pagePrevious.setEnabled(!catalogLoading&&catalogPage!=null&&catalogPage.offset>0);pagePrevious.setAlpha(pagePrevious.isEnabled()?1:.4f);
+        pagePrevious.setEnabled(!catalogLoading&&catalogPage!=null&&catalogHistory.hasPrevious());pagePrevious.setAlpha(pagePrevious.isEnabled()?1:.4f);
         pageNext.setText(catalogError?Ui.tr("Tentar novamente","Retry","Reintentar"):Ui.tr("Seguinte ›","Next ›","Siguiente ›"));
         pageNext.setEnabled(!catalogLoading&&(catalogError||(catalogPage!=null&&catalogPage.hasNext())));pageNext.setAlpha(pageNext.isEnabled()?1:.4f);
     }
     private void showCatalogFilters(boolean sorting){
         if(catalogLoading||catalogSection==null)return;final String identity=plex.identity(),section=catalogSection.key;PlexClient.Section source=catalogSection;
         startOverlay(sorting?Ui.tr("Ordenar biblioteca","Sort library","Ordenar biblioteca"):Ui.tr("Filtrar biblioteca","Filter library","Filtrar biblioteca"),sorting?catalogSort:catalogFilter);
-        filterSheet=new CatalogFilterSheet(activity,plex,source,catalogQuery,sorting,io,query->{if(!active||closed||!identity.equals(plex.identity())||catalogSection==null||!section.equals(catalogSection.key))return;catalogQueries.put(section,query.copy());catalogQuery=query;closeOverlay();catalogPage=null;selected=null;showFilms();loadCatalog(section,0,true);},this::closeOverlay);LayoutParams p=new LayoutParams(1920,870);p.topMargin=170;overlay.addView(filterSheet,p);
+        filterSheet=new CatalogFilterSheet(activity,plex,source,catalogQuery,sorting,io,query->{if(!active||closed||!identity.equals(plex.identity())||catalogSection==null||!section.equals(catalogSection.key))return;catalogQueries.put(section,query.copy());catalogQuery=query;closeOverlay();resetCatalogPage();selected=null;showFilms();loadCatalog(section,0,true);},this::closeOverlay);LayoutParams p=new LayoutParams(1920,870);p.topMargin=170;overlay.addView(filterSheet,p);
     }
     private void releaseFilterSheet(){if(filterSheet!=null){filterSheet.release();filterSheet=null;}}
     private boolean firstPoster(View view){for(Shelf row:shelves)if(!row.items.isEmpty()&&view==row.items.get(0))return true;return false;}
@@ -973,13 +978,57 @@ final class CinemaHomeView extends FrameLayout {
         }
         if(!path.isEmpty())detailImage=film.tvSource?images.loadTv(path,320,480,b->{if(detailSheet==sheet)sheet.image.setImageBitmap(b);}):images.load(path,320,480,b->{if(detailSheet==sheet)sheet.image.setImageBitmap(b);});
         TextView primary=sheet.action(L10n.text("Open in ")+film.provider,film.continuing?ContinueWatching.remaining(film):"",()->{closeOverlay();selectFilm(film);openFilm();});
-        if(!film.tvSource&&(film.type.equals("show")||film.type.equals("season")))sheet.action(film.type.equals("show")?L10n.text("Seasons"):L10n.text("Episodes"),L10n.text("Browse without leaving Vela"),()->showChildren(film,0));
+        if(!film.tvSource&&(film.type.equals("show")||film.type.equals("season")))sheet.action(film.type.equals("show")?L10n.text("Seasons"):L10n.text("Episodes"),L10n.text("Browse without leaving Vela"),()->showChildren(film));
         if(plex.canMarkWatched(film)){watchedMark=sheet.action(L10n.text("Mark as watched"),L10n.text("Updates your connected server"),()->markWatched(film,account));sheet.actions.removeView(watchedMark);sheet.actions.addView(watchedMark,0);primary=watchedMark;}
         try{org.json.JSONObject ref=plex.reference(film);if(ref!=null)sheet.action(VelaWatchlist.contains(activity,ref.optString("id"))?L10n.text("Remove from Watch later"):L10n.text("Save for later"),"",()->{try{VelaWatchlist.toggle(activity,ref);showWatchedMenu(film,detailOrigin);}catch(Exception bad){sheet.description.setText(L10n.text("Could not save this item."));}});}catch(Exception ignored){}
         if(film.alternative!=null)sheet.action(L10n.text("Also available on ")+film.alternative.provider,"",()->showWatchedMenu(film.alternative,detailOrigin));sheet.action(L10n.text("Back"),"",this::closeOverlay);primary.requestFocus();
         if(!film.tvSource)detailWork=io.submit(()->{try{if(!account.equals(plex.identityFor(film)))return;PlexClient.Film fresh=plex.detail(film);main.post(()->{if(active&&!closed&&detailGeneration==token&&detailSheet==sheet&&!watchedBusy&&account.equals(plex.identityFor(film))&&fresh!=null){sheet.metadata.setText(fresh.meta+(film.continuing?" · "+ContinueWatching.remaining(film):""));sheet.description.setText(fresh.summary.isEmpty()?L10n.text("No description supplied by this source."):fresh.summary);}});}catch(Exception unavailable){}});return true;
     }
-    private void showChildren(PlexClient.Film parent,int offset){View origin=detailOrigin;startDetailOverlay(origin);final int token=++detailGeneration;String account=plex.identityFor(parent);detailSheet=new VelaContentDetails(activity,parent.title,L10n.text(parent.type.equals("show")?"Seasons":"Episodes"),parent.summary,-1);VelaContentDetails sheet=detailSheet;LayoutParams bounds=new LayoutParams(1390,790);bounds.leftMargin=180;bounds.topMargin=78;overlay.addView(sheet,bounds);if(!parent.thumb.isEmpty())detailImage=images.load(parent.thumb,320,480,b->{if(detailSheet==sheet)sheet.image.setImageBitmap(b);});sheet.action(L10n.text("Loading…"),"",()->{}).setEnabled(false);detailWork=io.submit(()->{try{if(!account.equals(plex.identityFor(parent)))return;PlexClient.LibraryPage page=plex.children(parent,offset);main.post(()->{if(!active||closed||token!=detailGeneration||detailSheet!=sheet||!account.equals(plex.identityFor(parent)))return;sheet.actions.removeAllViews();TextView first=null;for(PlexClient.Film child:page.films){String label=child.episodeLabel.isEmpty()?child.title:child.episodeLabel+" · "+(child.detailTitle.isEmpty()?child.title:child.detailTitle);TextView row=sheet.action(label,child.meta,()->{if(child.type.equals("season"))showChildren(child,0);else showWatchedMenu(child,detailOrigin);});if(first==null)first=row;}if(page.films.isEmpty())sheet.description.setText(L10n.text("No items on this page."));if(offset>0)sheet.action(L10n.text("‹ Previous"),"",()->showChildren(parent,Math.max(0,offset-PlexClient.PAGE_SIZE)));if(page.hasNext())sheet.action(L10n.text("Next ›"),"",()->showChildren(parent,page.nextOffset()));TextView back=sheet.action(L10n.text("Back to details"),"",()->showWatchedMenu(parent,detailOrigin));(first==null?back:first).requestFocus();});}catch(Exception error){main.post(()->{if(detailSheet!=sheet)return;sheet.actions.removeAllViews();sheet.description.setText(L10n.text("Could not load this page. Your library is unchanged."));sheet.action(L10n.text("Retry"),"",()->showChildren(parent,offset)).requestFocus();sheet.action(L10n.text("Back to details"),"",()->showWatchedMenu(parent,detailOrigin));});}});}
+    private void showChildren(PlexClient.Film parent){
+        loadChildren(parent,0,0,new CatalogFilters.PageHistory());
+    }
+    private void loadChildren(PlexClient.Film parent,int from,int offset,CatalogFilters.PageHistory history){
+        startDetailOverlay(detailOrigin);
+        final int token=++detailGeneration;
+        String account=plex.identityFor(parent);
+        VelaContentDetails sheet=new VelaContentDetails(activity,parent.title,L10n.text(parent.type.equals("show")?"Seasons":"Episodes"),parent.summary,-1);
+        detailSheet=sheet;
+        LayoutParams bounds=new LayoutParams(1390,790);bounds.leftMargin=180;bounds.topMargin=78;overlay.addView(sheet,bounds);
+        if(!parent.thumb.isEmpty())detailImage=images.load(parent.thumb,320,480,b->{if(detailSheet==sheet)sheet.image.setImageBitmap(b);});
+        sheet.action(L10n.text("Loading…"),"",()->{}).setEnabled(false);
+        detailWork=io.submit(()->{
+            try{
+                if(!account.equals(plex.identityFor(parent)))return;
+                PlexClient.LibraryPage page=plex.children(parent,offset);
+                main.post(()->{
+                    if(!active||closed||token!=detailGeneration||detailSheet!=sheet||!account.equals(plex.identityFor(parent)))return;
+                    history.arrived(from,page.offset);
+                    sheet.actions.removeAllViews();TextView first=null;
+                    for(PlexClient.Film child:page.films){
+                        String label=child.episodeLabel.isEmpty()?child.title:child.episodeLabel+" · "+(child.detailTitle.isEmpty()?child.title:child.detailTitle);
+                        TextView row=sheet.action(label,child.meta,()->{
+                            if(child.type.equals("season"))showChildren(child);
+                            else showWatchedMenu(child,detailOrigin);
+                        });
+                        if(first==null)first=row;
+                    }
+                    if(page.films.isEmpty())sheet.description.setText(L10n.text("No items on this page."));
+                    if(history.hasPrevious())sheet.action(L10n.text("‹ Previous"),"",()->loadChildren(parent,page.offset,history.previous(),history));
+                    if(page.hasNext())sheet.action(L10n.text("Next ›"),"",()->loadChildren(parent,page.offset,page.nextOffset(),history));
+                    TextView back=sheet.action(L10n.text("Back to details"),"",()->showWatchedMenu(parent,detailOrigin));
+                    (first==null?back:first).requestFocus();
+                });
+            }catch(Exception error){
+                main.post(()->{
+                    if(!active||closed||token!=detailGeneration||detailSheet!=sheet||!account.equals(plex.identityFor(parent)))return;
+                    sheet.actions.removeAllViews();
+                    sheet.description.setText(L10n.text("Could not load this page. Your library is unchanged."));
+                    sheet.action(L10n.text("Retry"),"",()->loadChildren(parent,from,offset,history)).requestFocus();
+                    sheet.action(L10n.text("Back to details"),"",()->showWatchedMenu(parent,detailOrigin));
+                });
+            }
+        });
+    }
     private void cancelDetails(){detailGeneration++;if(detailWork!=null){detailWork.cancel(true);detailWork=null;}if(detailImage!=null){detailImage.cancel();detailImage=null;}if(detailSheet!=null){detailSheet.image.setImageDrawable(null);detailSheet=null;}}
     private void markWatched(PlexClient.Film film,String account){
         if(watchedBusy)return;watchedBusy=true;TextView status=watchedStatus,action=watchedMark;if(action!=null)action.setEnabled(false);status.setText(Ui.tr("Salvando no servidor…","Saving to the server…","Guardando en el servidor…"));

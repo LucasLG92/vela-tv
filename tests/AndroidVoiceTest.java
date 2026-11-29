@@ -15,8 +15,13 @@ public final class AndroidVoiceTest extends Instrumentation {
     interface Ready{boolean ready()throws Exception;}
     void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     Object field(Object o,String name)throws Exception{for(Class<?> t=o.getClass();t!=null;t=t.getSuperclass())try{Field f=t.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException next){}throw new NoSuchFieldException(name);}
-    void ui(Runnable job){Throwable[] error={null};runOnMainSync(()->{try{job.run();}catch(Throwable e){error[0]=e;}});waitForIdleSync();if(error[0]!=null)throw new AssertionError(error[0]);}
-    void await(Ready ready)throws Exception{long end=SystemClock.elapsedRealtime()+15000;while(SystemClock.elapsedRealtime()<end){waitForIdleSync();if(ready.ready())return;Thread.sleep(50);}throw new AssertionError("Timeout: "+phase);}
+    // An active listening animation can keep the UI busy past the recognizer timeout.
+    void ui(Runnable job){Throwable[] error={null};runOnMainSync(()->{try{job.run();}catch(Throwable e){error[0]=e;}});if(error[0]!=null)throw new AssertionError(error[0]);}
+    void await(Ready ready)throws Exception{long end=SystemClock.elapsedRealtime()+15000;while(SystemClock.elapsedRealtime()<end){
+        boolean[] done={false};
+        ui(()->{try{done[0]=ready.ready();}catch(Exception failure){throw new RuntimeException(failure);}});
+        if(done[0])return;Thread.sleep(50);
+    }throw new AssertionError("Timeout: "+phase);}
     VelaHub actual()throws Exception{return (VelaHub)field(activity,"hub");}
     void key(int code,int action){ui(()->activity.dispatchKeyEvent(new KeyEvent(action,code)));}
     void parse(String words,String query,int target,boolean open){VelaVoice.Request r=VelaVoice.parse(words);check(r.query.equals(query)&&r.target==target&&r.open==open,"Wrong command: "+words+" -> "+r.query+" / "+r.target);}
@@ -68,7 +73,18 @@ public final class AndroidVoiceTest extends Instrumentation {
         // The sole listening surface is the rail; capture and processing never create a prompt or dim Home.
         ui(integrated::start);FakeSpeech motion=engines.get(engines.size()-1);ui(()->{motion.listener.onReadyForSpeech(new Bundle());motion.listener.onRmsChanged(9);});
         Object panel=field(integrated,"panel"),signal=field(panel,"signal");check(field(panel,"strip")==null&&((View)panel).getBackground()==null,"Listening created a transcript panel or darkened Home");
-        View sidebar=activity.findViewById(android.R.id.content).findViewWithTag("vela-sidebar");if(sidebar!=null){android.view.ViewGroup.LayoutParams original=sidebar.getLayoutParams();int width=original.width;ui(()->{original.width=332;sidebar.setLayoutParams(original);});Thread.sleep(150);check(((View)signal).getWidth()>=350,"Expanded drawer still uses collapsed voice bounds");contourPixels(signal);ui(()->{original.width=width;sidebar.setLayoutParams(original);});}Thread.sleep(220);float phaseBefore=(Float)field(signal,"phase");Thread.sleep(100);check((Float)field(signal,"phase")!=phaseBefore&&(Float)field(signal,"energy")>0,"Reactive rail did not animate");
+        View sidebar=activity.findViewById(android.R.id.content).findViewWithTag("vela-sidebar");
+        if(sidebar!=null){
+            android.view.ViewGroup.LayoutParams original=sidebar.getLayoutParams();
+            int width=original.width;
+            ui(()->{original.width=332;sidebar.setLayoutParams(original);});
+            await(()->((View)signal).getWidth()>=350);
+            contourPixels(signal);
+            ui(()->{original.width=width;sidebar.setLayoutParams(original);});
+        }
+        float[] phaseBefore={0};
+        ui(()->{try{phaseBefore[0]=(Float)field(signal,"phase");}catch(Exception e){throw new RuntimeException(e);}motion.listener.onRmsChanged(9);});
+        await(()->(Float)field(signal,"phase")!=phaseBefore[0]&&(Float)field(signal,"energy")>0);
         contourPixels(signal);key(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_DOWN);key(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_UP);check(motion.stopped==1,"OK did not finish quiet listening");check(field(panel,"strip")==null&&((View)panel).getBackground()==null,"Processing displayed a bottom panel");check(!(Boolean)field(signal,"ready")&&(Boolean)field(signal,"processing")&&field(signal,"pulse")!=null,"Processing lost its quieter indicator");ui(integrated::cancel);check(field(signal,"pulse")==null&&motion.destroyed==1,"Closing voice retained an animation clock");
         String namespace=lite?"lite_home":"visuals",motionKey=lite?"reduce_motion":"reducedMotion";VelaWorkspace.prefs(context,namespace).edit().putBoolean(motionKey,true).commit();
         ui(integrated::start);FakeSpeech reduced=engines.get(engines.size()-1);ui(()->reduced.listener.onReadyForSpeech(new Bundle()));Object staticSignal=field(field(integrated,"panel"),"signal");check(field(staticSignal,"pulse")==null&&(Boolean)field(staticSignal,"ready"),"Reduced motion started a voice animation");ui(integrated::cancel);VelaWorkspace.prefs(context,namespace).edit().putBoolean(motionKey,false).commit();

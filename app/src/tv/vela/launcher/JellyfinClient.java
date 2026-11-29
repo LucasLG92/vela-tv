@@ -118,7 +118,7 @@ final class JellyfinClient {
         Session scope=stored();String before=identity(scope),uid=scope.userId;List<PlexClient.Film> out=resume(scope);
         String latest="&limit=24&fields="+FIELDS+"&includeItemTypes=Movie,Episode&groupItems=true&enableImages=true&imageTypeLimit=1&enableUserData=true";
         byte[] bytes;try{bytes=bytes(scope.server.base,"/Items/Latest?userId="+uid+latest,scope.token,null,2*1024*1024,false);}catch(Status error){if(error.status!=404)throw error;bytes=bytes(scope.server.base,"/Users/"+uid+"/Items/Latest?"+latest.substring(1),scope.token,null,2*1024*1024,false);}
-        List<PlexClient.Film> recent=parse(new JSONArray(new String(bytes,StandardCharsets.UTF_8)),false,true,24);recent.sort((a,b)->Long.compare(b.addedAtMs,a.addedAtMs));out.addAll(recent.subList(0,Math.min(12,recent.size())));
+        List<PlexClient.Film> recent=parse(new JSONArray(new String(bytes,StandardCharsets.UTF_8)),false,true,24);out.addAll(recent.subList(0,Math.min(12,recent.size())));
         if(before.equals(identity()))prefs.edit().putString("cache",cache(out).toString()).apply();return out;
     }
     static List<PlexClient.Film> withNextEpisodes(List<PlexClient.Film> resume,JSONObject response)throws IOException{
@@ -130,13 +130,19 @@ final class JellyfinClient {
     void markWatched(String item,String expectedIdentity)throws Exception{Session scope=stored();String path=watchedPath(item,scope.userId);if(scope.token.isEmpty()||!expectedIdentity.equals(identity(scope)))throw new IOException("Jellyfin account changed");try{json(scope.server.base,path,scope.token,new JSONObject());}catch(Status error){if(error.status!=404)throw error;json(scope.server.base,"/Users/"+scope.userId+"/PlayedItems/"+id(item),scope.token,new JSONObject());}if(expectedIdentity.equals(identity()))prefs.edit().remove("cache").commit();}
     static List<PlexClient.Film> parse(JSONArray items,boolean resume,boolean recent,int limit)throws IOException{
         if(items!=null&&items.length()>24)throw new IOException("Too many Jellyfin items");
-        List<PlexClient.Film> out=new ArrayList<>();
-        Set<String> seen=new HashSet<>(),startedSeries=new HashSet<>();
-        for(int i=0;items!=null&&i<items.length()&&out.size()<limit;i++){
+        List<PlexClient.Film> candidates=new ArrayList<>();
+        for(int i=0;items!=null&&i<items.length();i++){
             JSONObject item=items.optJSONObject(i);
             if(item==null)continue;
             PlexClient.Film film=parseFilm(item,resume,recent);
-            if(film==null||!seen.add(film.key))continue;
+            if(film!=null)candidates.add(film);
+        }
+        if(recent)candidates.sort((a,b)->Long.compare(b.addedAtMs,a.addedAtMs));
+        List<PlexClient.Film> out=new ArrayList<>();
+        Set<String> seen=new HashSet<>(),startedSeries=new HashSet<>();
+        for(PlexClient.Film film:candidates){
+            if(out.size()>=limit)break;
+            if(!seen.add(film.key))continue;
             if(resume&&!film.seriesKey.isEmpty()&&!startedSeries.add(film.seriesKey))continue;
             out.add(film);
         }

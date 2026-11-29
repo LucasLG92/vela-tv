@@ -77,6 +77,16 @@ public class PlexFeedTest {
         JSONObject older=new JSONObject(movie.toString()).put("addedAt",100),newer=new JSONObject(show.toString()).put("addedAt",400);
         JSONObject orderedHome=new JSONObject().put("MediaContainer",new JSONObject().put("Hub",new JSONArray().put(resume).put(recent)));
         PlexClient.mergeRecent(orderedHome,new JSONObject().put("MediaContainer",new JSONObject().put("Metadata",new JSONArray().put(older).put(season).put(newer).put(older))));
+        JSONArray sectionsByDate=new JSONArray();
+        for(int section=0;section<6;section++){
+            JSONArray media=new JSONArray();
+            for(int index=0;index<8;index++)media.put(new JSONObject(movie.toString()).put("ratingKey",String.valueOf(1000+section*8+index)).put("addedAt",section*100+index));
+            sectionsByDate.put(new JSONObject().put("hubIdentifier","home.movies.recent").put("Metadata",media));
+        }
+        JSONObject newestSeason=new JSONObject(season.toString()).put("addedAt",1500);
+        sectionsByDate.put(new JSONObject().put("hubIdentifier","home.shows.recent").put("Metadata",new JSONArray().put(season).put(newestSeason)));
+        List<PlexClient.Film> acrossLibraries=PlexClient.parseHubs(new JSONObject().put("MediaContainer",new JSONObject().put("Hub",sectionsByDate)));
+        require(acrossLibraries.size()==12&&acrossLibraries.get(0).key.equals("series-1")&&acrossLibraries.get(0).addedAtMs==1500000L&&acrossLibraries.get(1).key.equals("1047"),"Latest additions in later libraries or newer seasons disappeared");
         List<PlexClient.Film> ordered=PlexClient.parseHubs(orderedHome);require(ordered.size()==5&&ordered.get(2).key.equals("13")&&ordered.get(3).key.equals("series-1")&&ordered.get(4).key.equals("11"),"recent feed must sort by addedAt, deduplicate within the row and preserve resume");
         require(ordered.get(3).externalIds.isEmpty(),"Recent series must never inherit season identifiers");
         require(ordered.get(3).thumb.equals("/series/poster")&&ordered.get(3).title.equals("Recent series")&&ordered.get(3).addedAtMs==300000,"new season must use the series title and original poster");

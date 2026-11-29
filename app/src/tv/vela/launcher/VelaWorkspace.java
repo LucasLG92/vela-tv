@@ -169,19 +169,45 @@ final class VelaWorkspace {
     static synchronized void saveUndo(Context c)throws IOException{saveUndo(c,snapshot(c));}
     private static void saveUndo(Context c,JSONObject current)throws IOException{File temp=new File(c.getFilesDir(),"vela-undo.tmp");try(FileOutputStream out=new FileOutputStream(temp)){write(current,out);out.getFD().sync();}if(!temp.renameTo(undoFile(c))){temp.delete();throw new IOException("Could not save recovery copy");}}
     static boolean canUndo(Context c){return undoFile(c).isFile();}
-    static void undo(Context c)throws IOException{JSONObject before;try(InputStream in=new FileInputStream(undoFile(c))){before=read(in);}apply(c,before,false);}
+    static synchronized void undo(Context c)throws IOException{
+        JSONObject before;
+        try(InputStream in=new FileInputStream(undoFile(c))){before=read(in);}
+        restore(c,before,false,true);
+    }
     private static void put(SharedPreferences.Editor e,String k,Object v){if(v instanceof String)e.putString(k,(String)v);else if(v instanceof Boolean)e.putBoolean(k,(Boolean)v);else if(v instanceof Integer)e.putInt(k,(Integer)v);else if(v instanceof Long)e.putLong(k,(Long)v);else if(v instanceof Float)e.putFloat(k,(Float)v);else e.putStringSet(k,(Set<String>)v);}
+    private static String programmeSetting(String section){
+        if(section.equals("vela-programmes"))return "rules";
+        if(section.equals("vela-epg-fixes"))return "entries";
+        if(section.equals("lite_tv"))return "online_guide";
+        if(section.startsWith(CHANNEL_PREFS))return "hidden";
+        return null;
+    }
     static synchronized void apply(Context c,JSONObject j,boolean save)throws IOException{
+        restore(c,j,save,false);
+    }
+    private static void restore(Context c,JSONObject j,boolean save,boolean localUndo)throws IOException{
         Map<String,SharedPreferences> destinations=new LinkedHashMap<>();Map<String,Map<String,?>> previous=new LinkedHashMap<>();
         try{
             validateSnapshot(j);JSONObject current=snapshot(c);
-            JSONObject old=current.getJSONObject("settings"),data=VelaAntennaBackup.prepare(c,j,old);boolean same=j.getString("edition").equals(VelaEdition.lite(c)?"lite":"full");Set<String> names=new TreeSet<>();for(Iterator<String> it=old.keys();it.hasNext();)names.add(it.next());for(Iterator<String> it=data.keys();it.hasNext();)names.add(it.next());
-            for(String n:names){if(!same&&!sharedSection(n))continue;SharedPreferences p=prefs(c,n);destinations.put(n,p);previous.put(n,new HashMap<>(p.getAll()));}
+            JSONObject old=current.getJSONObject("settings");
+            boolean same=j.getString("edition").equals(VelaEdition.lite(c)?"lite":"full");
+            JSONObject data=same?VelaAntennaBackup.prepare(c,j,old,localUndo):j.getJSONObject("settings");
+            boolean programmeChanges=false;
+            Set<String> names=new TreeSet<>();for(Iterator<String> it=old.keys();it.hasNext();)names.add(it.next());for(Iterator<String> it=data.keys();it.hasNext();)names.add(it.next());
+            for(String n:names){if(!same&&!sharedSection(n))continue;SharedPreferences p=prefs(c,n);destinations.put(n,p);previous.put(n,new HashMap<>(p.getAll()));
+                String key=programmeSetting(n);
+                if(key!=null){
+                    JSONObject incoming=data.optJSONObject(n);
+                    Object restored=incoming==null?null:incoming.opt(key);
+                    if(!Objects.equals(previous.get(n).get(key),restored))programmeChanges=true;
+                }
+            }
             if(save)saveUndo(c,current);
             for(Map.Entry<String,SharedPreferences> entry:destinations.entrySet()){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();String n=entry.getKey();SharedPreferences.Editor edit=entry.getValue().edit();for(String k:previous.get(n).keySet())if(allowed(n,k))edit.remove(k);JSONObject values=data.optJSONObject(n);if(values!=null)for(Iterator<String> keys=values.keys();keys.hasNext();){String k=keys.next();put(edit,k,validate(n,k,values.get(k)));}if(!edit.commit())throw new IOException("Write failed");
             }
-            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();registry(c).edit().putLong("revision",System.nanoTime()).commit();VelaShows.cancel(c);VelaShows.prefs(c).edit().remove("airings").remove("scan").remove("shown").commit();VelaShows.schedule(c);
+            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();registry(c).edit().putLong("revision",System.nanoTime()).commit();
+            if(programmeChanges)VelaShows.invalidate(c);
         }catch(JSONException|RuntimeException|IOException failure){
             for(Map.Entry<String,SharedPreferences> entry:destinations.entrySet()){String n=entry.getKey();SharedPreferences.Editor edit=entry.getValue().edit();for(String k:entry.getValue().getAll().keySet())if(allowed(n,k))edit.remove(k);for(Map.Entry<String,?> before:previous.get(n).entrySet())if(allowed(n,before.getKey()))put(edit,before.getKey(),before.getValue());edit.commit();}
             throw new IOException(t("Restore failed; previous settings recovered.","No se pudo restaurar; se han recuperado los ajustes anteriores."),failure);

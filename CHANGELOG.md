@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.8-preview
+
+- Restoring or pairing settings between editions preserves local programme reminders. Antenna favourites and channel order match stations more accurately after a retune, and local Undo works when the tuner is unavailable.
+- Recent additions in Plex and Jellyfin use the newest entry before grouping a series. Plex ranks recent additions across library sections before filling the home row.
+- Library filters preserve long title searches, allow applying changes after leaving a loading option list, and page through server choices even when the total is unknown.
+- Previous returns to the last page you visited in a library, filter, season or episode list, including when the server sends short pages.
+- [Release notes](guide/releases/2.7.8-preview.md).
+
 ## 2.7.7-preview
 
 - Full can find and download an official update from the repository catalog when the GitHub API is unavailable. A lagging catalog preserves a newer update that is already prepared.
