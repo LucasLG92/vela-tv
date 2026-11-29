@@ -68,15 +68,49 @@ final class LiveTvLogos {
             }));
         }catch(RejectedExecutionException ignored){}
     }
-    private Bitmap image(String url,boolean privateLogo,boolean local){try{
+    private Bitmap image(String url,boolean privateLogo,boolean local){
         if(url.isEmpty()||Thread.currentThread().isInterrupted()||!(local?AntennaClient.localLogo(url):LiveTvData.https(url)||privateLogo&&url.startsWith("http://")))return null;
         File file=LiveTvData.cached(context,"logo-"+LiveTvData.hash(url)+".img");
-        boolean downloaded=!LiveTvData.fresh(file,7*86400_000L);
-        if(downloaded){if(local){try(InputStream in=context.getContentResolver().openInputStream(android.net.Uri.parse(url));OutputStream out=new FileOutputStream(file)){if(in==null)throw new IOException("Logo unavailable");LiveTvData.copy(in,out,512*1024);}catch(Exception unavailable){file.delete();throw unavailable;}}else if(privateLogo)XtreamClient.logo(url,file);else LiveTvData.download(url,file,512*1024);}
-        BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),options);if(options.outWidth<=0||options.outHeight<=0||options.outWidth>8192||options.outHeight>8192)return null;
-        options.inSampleSize=1;while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>256)options.inSampleSize*=2;options.inJustDecodeBounds=false;Bitmap decoded=BitmapFactory.decodeFile(file.getPath(),options);if(decoded==null)return null;
-        float scale=Math.min(1,128f/Math.max(decoded.getWidth(),decoded.getHeight()));Bitmap bitmap=scale<1?Bitmap.createScaledBitmap(decoded,Math.max(1,Math.round(decoded.getWidth()*scale)),Math.max(1,Math.round(decoded.getHeight()*scale)),true):decoded;if(bitmap!=decoded)decoded.recycle();if(downloaded)prune(context);return bitmap;
-    }catch(Exception unavailable){return null;}}
+        boolean fresh=LiveTvData.fresh(file,7*86400_000L);
+        if(fresh){
+            Bitmap cached=decode(file);
+            if(cached!=null)return cached;
+        }
+        File pending=null;
+        try{
+            pending=File.createTempFile("fetch-",".part",file.getParentFile());
+            if(local){
+                try(InputStream in=context.getContentResolver().openInputStream(android.net.Uri.parse(url));OutputStream out=new FileOutputStream(pending)){
+                    if(in==null)throw new IOException("Logo unavailable");
+                    LiveTvData.copy(in,out,512*1024);
+                }
+            }else if(privateLogo)XtreamClient.logo(url,pending);
+            else LiveTvData.download(url,pending,512*1024);
+            Bitmap candidate=decode(pending);
+            if(candidate!=null){
+                if(pending.renameTo(file))prune(context);
+                return candidate;
+            }
+        }catch(Exception unavailable){
+            // A stale logo remains usable while its provider is unavailable.
+        }finally{if(pending!=null)pending.delete();}
+        return !fresh&&file.isFile()&&!Thread.currentThread().isInterrupted()?decode(file):null;
+    }
+    private static Bitmap decode(File file){
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),options);
+        if(options.outWidth<=0||options.outHeight<=0||options.outWidth>8192||options.outHeight>8192)return null;
+        options.inSampleSize=1;
+        while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>256)options.inSampleSize*=2;
+        options.inJustDecodeBounds=false;
+        Bitmap decoded=BitmapFactory.decodeFile(file.getPath(),options);
+        if(decoded==null)return null;
+        float scale=Math.min(1,128f/Math.max(decoded.getWidth(),decoded.getHeight()));
+        if(scale==1)return decoded;
+        Bitmap resized=Bitmap.createScaledBitmap(decoded,Math.max(1,Math.round(decoded.getWidth()*scale)),Math.max(1,Math.round(decoded.getHeight()*scale)),true);
+        if(resized!=decoded)decoded.recycle();
+        return resized;
+    }
     void page(){epoch++;for(Future<?> job:jobs.values())job.cancel(true);jobs.clear();bindings.clear();io.purge();}
     void close(){closed=true;page();io.shutdownNow();main.removeCallbacksAndMessages(null);cache.evictAll();}
     static synchronized void prune(Context c){File folder=LiveTvData.cached(c,"epg.json").getParentFile();File[] parts=folder.listFiles((dir,name)->name.startsWith("fetch-")&&name.endsWith(".part"));if(parts!=null)for(File part:parts)if(System.currentTimeMillis()-part.lastModified()>3600_000)part.delete();File[] files=folder.listFiles((dir,name)->name.startsWith("logo-")&&name.endsWith(".img"));if(files==null)return;Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());long bytes=0;for(int i=0;i<files.length;i++){bytes+=files[i].length();if(i>=64||bytes>4*1024*1024)files[i].delete();}}

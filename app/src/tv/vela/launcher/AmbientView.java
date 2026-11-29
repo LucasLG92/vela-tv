@@ -135,7 +135,7 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
     }
     private void updateInfo(){
         java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("HH:mm",Ui.locale());
-        String zone=weatherSnapshot==null?"":weatherSnapshot.zone;
+        String zone=weather==null?"":weather.zone();
         if(!zone.isEmpty()&&Arrays.asList(java.util.TimeZone.getAvailableIDs()).contains(zone))format.setTimeZone(java.util.TimeZone.getTimeZone(zone));
         clock.setText(format.format(new Date()));
         boolean enabled=AmbientPrefs.weather(getContext());weatherText.setVisibility(enabled?VISIBLE:GONE);weatherCity.setVisibility(enabled?VISIBLE:GONE);
@@ -146,7 +146,12 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
             String icon=AmbientWeather.icon(weatherSnapshot.code,weatherSnapshot.day);
             if(!icon.isEmpty()&&!icon.equals(weatherSymbol))try(java.io.InputStream in=getContext().getAssets().open("symbols/"+icon+".png")){weatherIcon.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));weatherSymbol=icon;}catch(java.io.IOException ignored){}
             weatherIcon.setVisibility(icon.isEmpty()?GONE:VISIBLE);
-        }else{weatherIcon.setVisibility(GONE);weatherText.setText(weatherMessage.isEmpty()?L10n.text("Weather unavailable"):weatherMessage);AmbientWeather.Place place=AmbientWeather.manual(getContext());weatherCity.setText(place==null?"":place.name);}
+        }else{
+            weatherIcon.setVisibility(GONE);
+            weatherText.setText(weatherMessage.isEmpty()?L10n.text("Weather unavailable"):weatherMessage);
+            AmbientWeather.Place place=weather==null?null:weather.place();
+            weatherCity.setText(place==null?"":place.name);
+        }
     }
     private void message(String text){status.setText(text);status.setVisibility(VISIBLE);veil.setAlpha(currentPhoto==null?1:0);}
     private void resizeVideo(){if(videoWidth<=0||videoHeight<=0||getWidth()==0)return;float scale=Math.max(getWidth()/(float)videoWidth,getHeight()/(float)videoHeight);video.setLayoutParams(new LayoutParams(Math.round(videoWidth*scale),Math.round(videoHeight*scale),Gravity.CENTER));}

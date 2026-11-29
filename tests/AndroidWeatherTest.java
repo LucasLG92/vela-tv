@@ -63,13 +63,95 @@ public class AndroidWeatherTest extends Instrumentation {
                     "Automatic location without a provider did not show the saved Madrid forecast immediately");
         }finally{runOnMainSync(settings::finish);}
     }
+    private String value(Object view,String fieldName)throws Exception {
+        return ((TextView)field(view,fieldName)).getText().toString();
+    }
+
+    private boolean clockIn(AmbientView view,TimeZone zone)throws Exception {
+        java.text.SimpleDateFormat time=new java.text.SimpleDateFormat("HH:mm",Ui.locale());
+        time.setTimeZone(zone);
+        long now=System.currentTimeMillis();
+        String shown=value(view,"clock");
+        return shown.equals(time.format(new Date(now)))||shown.equals(time.format(new Date(now-1000)));
+    }
+
+    private void offlineLocationDisplays(Context c)throws Exception {
+        SharedPreferences prefs=AmbientWeather.prefs(c);
+        SharedPreferences widgets=VelaWidgets.prefs(c);
+        Map<String,?> savedWidgets=new HashMap<>(widgets.getAll());
+        TimeZone previousZone=TimeZone.getDefault();
+        java.net.ProxySelector previousProxy=java.net.ProxySelector.getDefault();
+        Context noProvider=new ContextWrapper(c){
+            @Override public Context getApplicationContext(){return this;}
+            @Override public Object getSystemService(String name){return LOCATION_SERVICE.equals(name)?null:super.getSystemService(name);}
+        };
+        AmbientView[] dream={null};
+        VelaWidgets.Strip[] strip={null};
+        try{
+            java.net.ProxySelector.setDefault(new java.net.ProxySelector(){
+                @Override public List<java.net.Proxy> select(java.net.URI uri){
+                    if("api.open-meteo.com".equals(uri.getHost()))throw new IllegalStateException("Offline forecast fixture");
+                    return previousProxy==null?Collections.singletonList(java.net.Proxy.NO_PROXY):previousProxy.select(uri);
+                }
+                @Override public void connectFailed(java.net.URI uri,java.net.SocketAddress address,IOException failure){}
+            });
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+            AmbientPrefs.get(c).edit().putBoolean("info_v2",true).putBoolean("clock",true)
+                    .putBoolean("weather",true).putString("style","aerial").commit();
+            AmbientWeather.Place city=new AmbientWeather.Place("Kathmandu","Kathmandu",27.72,85.32,"Asia/Kathmandu");
+            AmbientWeather.select(c,city);
+            String body="{\"timezone\":\"Asia/Kathmandu\",\"current\":{\"temperature_2m\":21,\"weather_code\":0,\"is_day\":1}}";
+            prefs.edit().putString("cacheKey",city.key()).putString("cache",body)
+                    .putLong("cacheAt",System.currentTimeMillis()).commit();
+            runOnMainSync(()->{dream[0]=new AmbientView(c,true);dream[0].start();});
+            check(clockIn(dream[0],TimeZone.getTimeZone(city.zone))&&value(dream[0],"weatherText").contains("21 °C"),
+                    "Fresh Kathmandu forecast or city clock missing");
+            runOnMainSync(dream[0]::stop);
+            prefs.edit().putLong("cacheAt",System.currentTimeMillis()-AmbientWeather.MAX_AGE-1000).commit();
+            runOnMainSync(dream[0]::start);
+            await(()->value(dream[0],"weatherText").equals(L10n.text("Weather unavailable")),"Expired temperature survived forecast failure");
+            List<String> failures=new ArrayList<>();
+            if(!clockIn(dream[0],TimeZone.getTimeZone(city.zone)))failures.add("Expired forecast changed the Kathmandu clock to "+value(dream[0],"clock"));
+            runOnMainSync(dream[0]::stop);
+
+            AmbientWeather.Place other=new AmbientWeather.Place("Honolulu","Honolulu",21.31,-157.86,"Pacific/Honolulu");
+            AmbientWeather.select(c,other);
+            runOnMainSync(dream[0]::start);
+            await(()->value(dream[0],"weatherText").equals(L10n.text("Weather unavailable")),"Previous city temperature after selecting Honolulu");
+            if(!clockIn(dream[0],TimeZone.getTimeZone(other.zone))||!other.name.equals(value(dream[0],"weatherCity"))
+                    ||((View)field(dream[0],"weatherIcon")).getVisibility()==View.VISIBLE)failures.add("Offline city change retained the prior clock, city or symbol");
+            runOnMainSync(dream[0]::stop);
+            AmbientPrefs.get(c).edit().putBoolean("weather",false).commit();
+            runOnMainSync(dream[0]::start);
+            if(!clockIn(dream[0],TimeZone.getDefault()))failures.add("Clock-only screensaver did not use the TV zone");
+            runOnMainSync(dream[0]::stop);
+            AmbientPrefs.get(c).edit().putBoolean("weather",true).commit();
+
+            // No manual fallback. The last approximate TV position is recent enough to retry.
+            prefs.edit().clear().putString("city","").putString("mode","auto").putString("autoLat","40.42")
+                    .putString("autoLon","-3.7").putLong("autoAt",System.currentTimeMillis()).commit();
+            VelaWidgets.State chosen=new VelaWidgets.State();chosen.items.add("weather");VelaWidgets.save(c,chosen);
+            runOnMainSync(()->{strip[0]=new VelaWidgets.Strip(noProvider);strip[0].start();});
+            await(()->L10n.text("Weather unavailable").equals(field(strip[0],"message")),"Automatic forecast never reported the outage");
+            if(!value(strip[0],"city").contains(L10n.text("TV location")))failures.add("Known TV location labelled "+value(strip[0],"city"));
+            runOnMainSync(()->{strip[0].stop();dream[0]=new AmbientView(noProvider,true);dream[0].start();});
+            await(()->value(dream[0],"weatherText").equals(L10n.text("Weather unavailable")),"Ambient automatic forecast never reported the outage");
+            if(!value(dream[0],"weatherCity").equals(L10n.text("TV location")))failures.add("Ambient lost the known TV location");
+            check(failures.isEmpty(),failures.toString());
+        }finally{
+            runOnMainSync(()->{if(strip[0]!=null)strip[0].stop();if(dream[0]!=null)dream[0].stop();});
+            java.net.ProxySelector.setDefault(previousProxy);TimeZone.setDefault(previousZone);
+            restore(widgets,savedWidgets);
+        }
+    }
     public void onCreate(Bundle args){super.onCreate(args);cacheOnly=args!=null&&"true".equals(args.getString("cache-only"));start();}
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();Map<String,?> ambient=new HashMap<>(AmbientPrefs.get(c).getAll()),weather=new HashMap<>(AmbientWeather.prefs(c).getAll());SettingsActivity activity=null;
         try{
             automaticFallbackCache(c);
             if(cacheOnly){
-                result.putString("result","PASS automatic location preserves and displays the cached forecast for the fallback city.");
+                offlineLocationDisplays(c);
+                result.putString("result","PASS offline manual and automatic locations, cached weather and screensaver clock on resume.");
                 return;
             }
             AmbientPrefs.get(c).edit().clear().commit();check(AmbientPrefs.clock(c)&&AmbientPrefs.weather(c),"Clock/weather not enabled by default");

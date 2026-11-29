@@ -112,6 +112,11 @@ final class AmbientWeather {
             }
         }finally{connection.disconnect();}
     }
+    Place place(){return selected;}
+    String zone(){
+        if(selected==null)return "";
+        return selected.zone.isEmpty()&&last!=null?last.zone:selected.zone;
+    }
     void start(){
         if(closed)return;
         if(!"auto".equals(mode(context))){use(manual(context));return;}

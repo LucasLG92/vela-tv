@@ -342,7 +342,10 @@ final class CinemaHomeView extends FrameLayout {
     void searchChannel(LiveTvData.Channel channel){openLiveTv();if(liveTv!=null)liveTv.openSearch(channel);}
     boolean showingUpdates(){return panels!=null&&panels.showingUpdates();}
     boolean canShowInstaller(){return panels!=null&&panels.updatesActive();}
-    private void startHeader(){headerStatus.start();main.removeCallbacks(tick);main.post(tick);}
+    private void startHeader(){
+        if(panels!=null&&panels.fullscreen())return;
+        headerStatus.start();main.removeCallbacks(tick);main.post(tick);
+    }
     private void sharedChrome(){for(View chrome:new View[]{pageTitle,headerStatus,updateHint})if(chrome.getParent()==surface){LayoutParams p=(LayoutParams)chrome.getLayoutParams();surface.removeView(chrome);sharedHeader.addView(chrome,p);}}
     private void openPanel(Intent intent){openPanel(intent,null);}
     private void openPanel(Intent intent,Bundle saved){
@@ -354,7 +357,7 @@ final class CinemaHomeView extends FrameLayout {
             public void contentFocused(){setSidebar(false);styleSidebar();}
             public void changed(){refreshSidebarApps();styleSidebar();if(((HomeActivity)activity).foreground()){headerStatus.stop();startHeader();}}
             public void title(String text){pageTitle.setText(text);refreshSidebarApps();styleSidebar();}
-            public void fullscreen(boolean enabled){sidebar.setVisibility(enabled?GONE:VISIBLE);pageTitle.setVisibility(enabled?GONE:VISIBLE);headerStatus.setVisibility(enabled?GONE:VISIBLE);if(enabled)headerStatus.stop();else if(!closed&&((HomeActivity)activity).foreground())startHeader();}
+            public void fullscreen(boolean enabled){sidebar.setVisibility(enabled?GONE:VISIBLE);pageTitle.setVisibility(enabled?GONE:VISIBLE);headerStatus.setVisibility(enabled?GONE:VISIBLE);if(enabled){main.removeCallbacks(tick);headerStatus.stop();}else if(!closed&&((HomeActivity)activity).foreground())startHeader();}
             public void exit(){boolean tv=panelReturnLive;closePanel(false);if(tv)openLiveTv(panelReturnLiveHome);else if(!openStart())resume();}
         });stage.addView(panels,stage.indexOfChild(sharedHeader),new LayoutParams(1920,1080));setSidebar(false);
         if(saved==null)panels.root(intent);else panels.restore(saved);if(((HomeActivity)activity).foreground())panels.resume();startHeader();styleSidebar();

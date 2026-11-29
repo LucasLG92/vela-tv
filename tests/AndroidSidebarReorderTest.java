@@ -33,7 +33,10 @@ public class AndroidSidebarReorderTest extends Instrumentation {
     }
     private void visible(String pkg)throws Exception{
         Thread.sleep(180);Rect rect=new Rect();FrameLayout button=buttons().get(position(pkg));
-        check(button.hasFocus()&&button.getGlobalVisibleRect(rect)&&rect.height()>=50,"Moving app lost focus or scrolled out of view");
+        RectF bounds=new RectF(0,0,button.getWidth(),button.getHeight());
+        Matrix transform=new Matrix();button.transformMatrixToGlobal(transform);transform.mapRect(bounds);
+        check(button.hasFocus()&&button.getGlobalVisibleRect(rect)&&rect.height()+1>=bounds.height(),
+                "Moving app lost focus or scrolled out of view");
     }
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){

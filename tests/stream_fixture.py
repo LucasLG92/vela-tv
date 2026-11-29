@@ -12,7 +12,7 @@ args=parser.parse_args()
 segments=sorted(args.media_dir.glob('segment*.ts'))
 assert len(segments)>=8, 'Generate at least eight owned synthetic 2-second MPEG-TS segments'
 started=time.monotonic();lock=threading.Lock();hits=Counter();denied=Counter()
-png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1kAAAAASUVORK5CYII=')
+png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQmPAAAAI0AYG/Mx05AAAAAElFTkSuQmCC')
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
