@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.26-preview
+
+- IPTV audio, subtitle and picture choices now belong to the channel in its playlist or Xtream account. A change to the channel's display name keeps those choices when its ID stays the same.
+- Antenna zoom is saved per tuner service. Previously saved display-name preferences are imported when that channel is used.
+- Subtitles stay behind the player controls and channel picker, even when the first cue arrives with a menu open. Turning subtitles off clears the current cue while a recording is paused.
+- [Release notes](guide/releases/2.7.26-preview.md).
+
 ## 2.7.25-preview
 
 - Full remembers which IPTV audio or subtitle track you chose when a channel offers multiple distinguishable tracks in one language. Switching playback engines recognizes equivalent language codes.

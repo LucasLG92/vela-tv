@@ -1,7 +1,5 @@
 package tv.vela.launcher;
 
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
@@ -18,16 +16,17 @@ import java.util.*;
 /** The bounded Media3 network engine; never runs alongside MediaPlayer. */
 final class VelaDvrPlayer {
     interface Events {void ready();void frame();void size(int height);void failed();default void failed(VelaPlaybackRecovery.Failure reason){failed();}void captions(String text);default void ended(){}default void tracksChanged(){}}
-    private final ExoPlayer engine;private final Context context;private final String channel;private boolean ready;private volatile boolean closed;int seeks;
+    private final ExoPlayer engine;private final VelaPlaybackPanel.ChannelChoices choices;private boolean ready;private volatile boolean closed;int seeks;
+    private final Events events;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final VelaFrameRate frameRate;
     private final VideoCadence cadence=new VideoCadence();
     private Format observedFormat;private boolean sampled;private volatile boolean timingUnavailable;private int liveWindowRecoveries;
-    VelaDvrPlayer(android.app.Activity c,String name,Surface surface,String loopback,Events events){
-        this(c,name,surface,loopback,Collections.emptyMap(),VelaPlaybackPolicy.buffer(c),events);
+    VelaDvrPlayer(android.app.Activity c,VelaPlaybackPanel.ChannelChoices choices,Surface surface,String loopback,Events events){
+        this(c,choices,surface,loopback,Collections.emptyMap(),VelaPlaybackPolicy.buffer(c),events);
     }
-    VelaDvrPlayer(android.app.Activity c,String name,Surface surface,String loopback,Map<String,String> headers,VelaPlaybackPolicy.Buffer profile,Events events){
-        context=c;channel=name;
+    VelaDvrPlayer(android.app.Activity c,VelaPlaybackPanel.ChannelChoices choices,Surface surface,String loopback,Map<String,String> headers,VelaPlaybackPolicy.Buffer profile,Events events){
+        this.choices=choices;this.events=events;
         DefaultLoadControl limits=new DefaultLoadControl.Builder().setBufferDurationsMs(profile.minMs,profile.maxMs,profile.startMs,profile.rebufferMs).setTargetBufferBytes(profile.bytes).setPrioritizeTimeOverSizeThresholds(false).build();
         int matching=VelaFrameRate.mode(c);frameRate=matching==VelaFrameRate.OFF?null:new VelaFrameRate(c,surface,matching);
         engine=new ExoPlayer.Builder(c,new DefaultRenderersFactory(c).setEnableDecoderFallback(true)).setLoadControl(limits).setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF).build();
@@ -44,7 +43,17 @@ final class VelaDvrPlayer {
             @Override public void onRenderedFirstFrame(){if(!closed)events.frame();}
             @Override public void onVideoSizeChanged(VideoSize size){if(!closed)events.size(size.height);}
             @Override public void onPlayerError(PlaybackException error){if(closed)return;if(error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW&&engine.getPlayWhenReady()&&liveWindowRecoveries++==0){try{engine.seekToDefaultPosition();engine.prepare();engine.play();return;}catch(RuntimeException unavailable){events.failed(VelaPlaybackRecovery.Failure.NETWORK);return;}}events.failed(classify(error));}
-            @Override public void onCues(CueGroup cues){StringBuilder text=new StringBuilder();for(androidx.media3.common.text.Cue cue:cues.cues)if(cue.text!=null){if(text.length()>0)text.append('\n');if(text.length()<4096)text.append(cue.text);}if(!closed)events.captions(text.toString());}
+            @Override public void onCues(CueGroup cues){
+                if(closed||engine.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))return;
+                StringBuilder text=new StringBuilder();
+                for(androidx.media3.common.text.Cue cue:cues.cues){
+                    if(cue.text==null||cue.text.length()==0)continue;
+                    if(text.length()>0)text.append('\n');
+                    text.append(cue.text,0,Math.min(cue.text.length(),4096-text.length()));
+                    if(text.length()==4096)break;
+                }
+                events.captions(text.toString());
+            }
             @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,Player.PositionInfo newPosition,int reason){if(reason==Player.DISCONTINUITY_REASON_SEEK)seeks++;}
             @Override public void onTracksChanged(Tracks tracks){if(closed)return;restore();events.tracksChanged();if(frameRate!=null&&audioOnly()){timingUnavailable=true;frameRate.unknown();}}
             @Override public void onIsPlayingChanged(boolean playing){if(!closed&&playing&&audioOnly())events.frame();}
@@ -75,8 +84,7 @@ final class VelaDvrPlayer {
     int width(){return engine.getVideoSize().width;}int height(){return engine.getVideoSize().height;}
     void close(){if(closed)return;closed=true;main.removeCallbacksAndMessages(null);try{engine.release();}finally{if(frameRate!=null)frameRate.close();}}
     private void restore(){
-        SharedPreferences prefs=VelaPlaybackPanel.prefs(context);
-        String audio=prefs.getString(VelaPlaybackPanel.key(channel,"audio"),""),sub=prefs.getString(VelaPlaybackPanel.key(channel,"sub"),"");
+        String audio=choices.track("audio"),sub=choices.track("sub");
         if(audio.isEmpty()&&sub.isEmpty())return;
         TrackSelectionParameters before=engine.getTrackSelectionParameters();
         TrackSelectionParameters.Builder next=before.buildUpon();
@@ -101,7 +109,7 @@ final class VelaDvrPlayer {
         for(VelaIptvTrack track:tracks){
             subtitles|=track.type==VelaPlaybackPanel.Group.SUBTITLES;
             items.add(new VelaPlaybackPanel.Item(track.type,track.displayTitle(tracks),track.selected,track.choiceId(tracks),()->{
-                VelaPlaybackPanel.prefs(context).edit().putString(VelaPlaybackPanel.key(channel,track.field()),track.value).apply();
+                choices.saveTrack(track.field(),track.value);
                 TrackSelectionParameters.Builder next=engine.getTrackSelectionParameters().buildUpon();
                 select(next,track);
                 engine.setTrackSelectionParameters(next.build());
@@ -109,7 +117,8 @@ final class VelaDvrPlayer {
         }
         if(subtitles)items.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.SUBTITLES,L10n.text("Off"),
                 !current.isTypeSelected(C.TRACK_TYPE_TEXT),"off",()->{
-            VelaPlaybackPanel.prefs(context).edit().putString(VelaPlaybackPanel.key(channel,"sub"),"off").apply();
+            choices.saveTrack("sub","off");
+            events.captions("");
             engine.setTrackSelectionParameters(engine.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());
         }));
         Set<String> formats=new LinkedHashSet<>();
