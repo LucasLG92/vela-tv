@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v2.7.19-preview",
+    "draft": false,
+    "prerelease": true,
+    "assets": [
+      {
+        "name": "Vela-2.7.19-preview.apk",
+        "state": "uploaded",
+        "size": 3168752,
+        "digest": "sha256:208615de200575590ff2790a365b3cb76d4b3cfb574bcfb8bd9242e590911bff",
+        "browser_download_url": "https://github.com/LucasLG92/vela-tv/releases/download/v2.7.19-preview/Vela-2.7.19-preview.apk"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.7.18-preview",
     "draft": false,
     "prerelease": true,
@@ -192,20 +206,6 @@
         "size": 3156462,
         "digest": "sha256:9ae90fee0b0a485f421fb635caffec38040f0760ad03880f449c99059800e1bf",
         "browser_download_url": "https://github.com/LucasLG92/vela-tv/releases/download/v2.7.5-preview/Vela-2.7.5-preview.apk"
-      }
-    ]
-  },
-  {
-    "tag_name": "v2.7.4-preview",
-    "draft": false,
-    "prerelease": true,
-    "assets": [
-      {
-        "name": "Vela-2.7.4-preview.apk",
-        "state": "uploaded",
-        "size": 5106157,
-        "digest": "sha256:94772f54070d9f3641d36fcd8c6210a440731fc5435b96e339517088d053622e",
-        "browser_download_url": "https://github.com/LucasLG92/vela-tv/releases/download/v2.7.4-preview/Vela-2.7.4-preview.apk"
       }
     ]
   }
