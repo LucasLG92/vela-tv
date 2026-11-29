@@ -51,7 +51,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
                 }
                 Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal cancel){
                     List<LiveTvData.Programme> items=new ArrayList<>();
-                    for(long t=from;t<to;t+=1800)items.add(new LiveTvData.Programme(t,t+1800,"Programme "+t));
+                    for(long t=from;t<to;t+=1800)items.add(new LiveTvData.Programme(t,t+1800,"Programme "+t,""));
                     return Collections.singletonMap(page.get(0).id,items);
                 }
             };
@@ -85,12 +85,12 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         TvTimelineView grid=null;
         for(int n=0;n<100;n++){
             waitForIdleSync();grid=(TvTimelineView)gridField.get(page);
-            if(grid!=null&&grid.programme()!=null)break;
+            if(grid!=null&&grid.isShown()&&activity.hasWindowFocus()&&grid.programme()!=null)break;
             SystemClock.sleep(50);
         }
         check(grid!=null&&grid.programme()!=null,"Lite antenna fixture did not load");
         TvTimelineView ready=grid;long start=ready.programme().start;
-        ui(ready::requestFocus);
+        ui(()->check(ready.requestFocus()&&ready.hasWindowFocus(),"Antenna guide is not ready for remote input"));
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
         check(ready.programme().start>start&&!ready.followsNow(),"Right did not browse future antenna programmes");
         sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();
@@ -176,6 +176,21 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(timeline.programme()==next,"Live selection did not follow the programme boundary");
         ui(()->{timeline.cursor(current.end-1);timeline.minute(current.end);});
         check(timeline.programme()==current,"Clock tick stole a manual selection");
+        phase="overlapping broadcasts and remote navigation";
+        LiveTvData.Programme magazine=new LiveTvData.Programme(from,from+9000,"Magazine","");
+        LiveTvData.Programme bulletin=new LiveTvData.Programme(from+2700,from+5400,"Bulletin","");
+        Map<String,List<LiveTvData.Programme>> overlaps=Collections.singletonMap(channel.id,Arrays.asList(magazine,bulletin));
+        ui(()->{timeline.data(Collections.singletonList(channel),overlaps,from,channel,false);timeline.cursor(from+100);});
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(timeline.programme()==bulletin&&described==bulletin,"Right skipped the bulletin inside the magazine");
+        check(LiteTvUi.current(overlaps,channel,bulletin.start)==bulletin,"Antenna playback showed the interrupted magazine");
+        RecordingCanvas interrupted=draw();
+        interrupted.title("Bulletin");
+        for(int i=1;i<interrupted.blocks.size();i++)check(interrupted.blocks.get(i-1).right<=interrupted.blocks.get(i).left,"Guide painted overlapping blocks");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(timeline.programme()==magazine&&timeline.cursorTime()==bulletin.end,"Magazine did not resume at the end of the bulletin");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.programme()==bulletin,"Left skipped the bulletin from the resumed magazine");
         phase="honest empty guide";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from,channel,false));check(timeline.programme()==null&&described==null,"Completed empty guide retained stale listings");
         phase="new time window";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from+5400,channel,true));check(timeline.programme()==null,"New window borrowed old guide data");
         phase="rebound channel isolation";LiveTvData.Channel rebound=demo(lite);ui(()->{timeline.data(Collections.singletonList(channel),schedule,from,channel,false);timeline.data(Collections.singletonList(rebound),Collections.emptyMap(),from,rebound,true);});check(timeline.programme()==null,"Rebound channel records borrowed the previous guide");

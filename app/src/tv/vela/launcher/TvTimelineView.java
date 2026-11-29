@@ -28,6 +28,7 @@ final class TvTimelineView extends FrameLayout {
     private final SimpleDateFormat date=new SimpleDateFormat("EEE d MMM",Ui.locale());
     private final List<LiveTvData.Channel> channels=new ArrayList<>();
     private Map<String,List<LiveTvData.Programme>> programmes=Collections.emptyMap();
+    private final List<List<ProgrammeSchedule.Slot>> rowSlots=new ArrayList<>();
     private final Actions actions;
     private final String[] names=new String[ROWS],qualities=new String[ROWS];
     private String dateLabel="";
@@ -60,6 +61,11 @@ final class TvTimelineView extends FrameLayout {
             Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);
         }
         Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;start=from;now=System.currentTimeMillis()/1000;loading=waiting;channels.clear();channels.addAll(visible.subList(0,count));programmes=retained;setFocusable(!channels.isEmpty());
+        rowSlots.clear();
+        for(LiveTvData.Channel channel:channels){
+            List<LiveTvData.Programme> list=programmes.getOrDefault(channel.id,Collections.emptyList());
+            rowSlots.add(ProgrammeSchedule.slots(list,start,start+SECONDS));
+        }
         row=pageChanged?0:Math.max(0,Math.min(row,channels.size()-1));if(selected!=null)for(int i=0;i<channels.size();i++)if(channels.get(i).id.equals(selected.id))row=i;
         if(cursor<start||cursor>=start+SECONDS)cursor=Math.max(start,Math.min(start+SECONDS-1,now));
         invalidate();notifySelection();
@@ -83,7 +89,12 @@ final class TvTimelineView extends FrameLayout {
         invalidate();
     }
     private List<LiveTvData.Programme> schedule(){return channels.isEmpty()?Collections.emptyList():programmes.getOrDefault(channels.get(row).id,Collections.emptyList());}
-    LiveTvData.Programme programme(){for(LiveTvData.Programme p:schedule())if(p.start<=cursor&&p.end>cursor)return p;return null;}
+    private ProgrammeSchedule.Slot selectedSlot(){
+        if(!channels.isEmpty())for(ProgrammeSchedule.Slot slot:rowSlots.get(row))
+            if(slot.start<=cursor&&cursor<slot.end)return slot;
+        return null;
+    }
+    LiveTvData.Programme programme(){ProgrammeSchedule.Slot slot=selectedSlot();return slot==null?null:slot.programme;}
     private void describe(){if(channels.isEmpty())return;LiveTvData.Programme p=programme();LiveTvData.Channel c=channels.get(row);setContentDescription((favoriteIds.contains(c.id)?"★ ":"")+names[row]+" · "+(p==null?Ui.tr("Sem programação","No programme information","Sin programación"):p.title+" · "+time(p.start)+"–"+time(p.end)));}
     private void notifySelection(){if(channels.isEmpty())return;describe();actions.selected(channels.get(row),programme());}
     private final android.util.LruCache<Long,String> times=new android.util.LruCache<>(96);
@@ -141,10 +152,11 @@ final class TvTimelineView extends FrameLayout {
             if(favoriteIds.contains(channels.get(i).id))label(c,"★",LABEL-31,top+22,22,12,VelaTheme.SECONDARY,Ui.medium);
             label(c,names[i],80,top+36+(rowHeight-ROW)/2f,LABEL-106,21,VelaTheme.WHITE,Ui.medium);
             label(c,qualities[i],80,top+60+(rowHeight-ROW)/2f,LABEL-106,13,VelaTheme.MUTED,Ui.medium);
-            List<LiveTvData.Programme> list=programmes.getOrDefault(channels.get(i).id,Collections.emptyList());long edge=start;
             c.save();c.clipRect(LABEL,top,w,top+rowHeight-2);
-            for(LiveTvData.Programme p:list){if(p.end<=start||p.start>=start+SECONDS)continue;if(p.start>edge)block(c,edge,Math.min(p.start,start+SECONDS),top,null,focused);block(c,Math.max(start,p.start),Math.min(start+SECONDS,p.end),top,p,focused);edge=Math.max(edge,p.end);}
-            if(edge<start+SECONDS)block(c,edge,start+SECONDS,top,null,focused);c.restore();
+            for(ProgrammeSchedule.Slot slot:rowSlots.get(i)){
+                block(c,Math.max(start,slot.start),Math.min(start+SECONDS,slot.end),top,slot.programme,focused);
+            }
+            c.restore();
         }
         if(onAir){
             float px=hand;
@@ -165,7 +177,7 @@ final class TvTimelineView extends FrameLayout {
             if(focused&&cursor>=from&&cursor<to){paint.setColor(focusColor);float mid=(left+right)/2;c.drawRect(mid-1,top+8,mid+1,top+rowHeight-16,paint);}
             return;
         }
-        boolean chosen=focused&&(p==null?cursor>=from&&cursor<to:p.start<=cursor&&p.end>cursor);paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x10455B65:0x076B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
+        boolean chosen=focused&&cursor>=from&&cursor<to;paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x10455B65:0x076B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
         if(!chosen){paint.setColor(0x10FFFFFF);c.drawRect(right,top+15,right+1,top+rowHeight-22,paint);}
         if(right-left<104)return;
         String title=p==null?(loading?Ui.tr("Carregando…","Loading…","Cargando…"):Ui.tr("Sem programação","No programme information","Sin programación")):p.title;
@@ -182,7 +194,7 @@ final class TvTimelineView extends FrameLayout {
         if(remote.key(event))return true;
         if(channels.isEmpty())return super.onKeyDown(key,event);
         if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){int direction=key==KeyEvent.KEYCODE_DPAD_UP?-1:1,target=row+direction;if(target<0||target>=channels.size()){if(actions.channels(direction))return true;return super.onKeyDown(key,event);}row=target;invalidate();notifySelection();return true;}
-        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;LiveTvData.Programme p=programme();long target=p==null?cursor+direction*1800:direction>0?p.end:p.start-1;if(target<start||target>=start+SECONDS){if(direction<0&&start<=present(now)&&!actions.history()){return super.onKeyDown(key,event);}actions.time(direction,target);}else cursor(target);return true;}
+        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;ProgrammeSchedule.Slot slot=selectedSlot();long target=slot==null||slot.programme==null?cursor+direction*1800:direction>0?slot.end:slot.start-1;if(target<start||target>=start+SECONDS){if(direction<0&&start<=present(now)&&!actions.history()){return super.onKeyDown(key,event);}actions.time(direction,target);}else cursor(target);return true;}
         return super.onKeyDown(key,event);
     }
     @Override protected void onDetachedFromWindow(){remote.cancel();super.onDetachedFromWindow();}

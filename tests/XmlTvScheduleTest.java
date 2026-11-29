@@ -99,7 +99,11 @@ public final class XmlTvScheduleTest extends Instrumentation {
                     && rows.get(1).start == MIDNIGHT - 600 && rows.get(2).start == MIDNIGHT + 4800,
                     "Lost chronological order or a repeated title");
         }
-        LiveTvData.Guide slots = full.read(CHANNELS, MIDNIGHT).get(STATION.id);
+        LiveTvData.Guide slots = full.read(CHANNELS, MIDNIGHT - 601).get(STATION.id);
+        check(slots.current(MIDNIGHT).title.equals("Update")
+                && slots.current(MIDNIGHT + 1800).title.equals("Magazine"),
+                "The player did not follow the interruption in its existing guide");
+        slots = full.read(CHANNELS, MIDNIGHT).get(STATION.id);
         check(slots.now.title.equals("Update") && slots.next.start == MIDNIGHT + 4800,
                 "Wrong now or next during overlap");
         slots = full.read(CHANNELS, MIDNIGHT + 1800).get(STATION.id);
@@ -107,6 +111,36 @@ public final class XmlTvScheduleTest extends Instrumentation {
                 "Missing original or repeat when update ends");
         slots = full.read(CHANNELS, MIDNIGHT + 4800).get(STATION.id);
         check(slots.now.start == MIDNIGHT + 4800 && slots.next == null, "Wrong repeat at exact start");
+    }
+
+    private static void checkCorrectionWindow(Context context, boolean lite) throws Exception {
+        String records = programme("Reference", "202611290000", "202611290100", "")
+                + programme("Delayed broadcast", "202611281000", "202611281100", "")
+                + programme("Last evening", "202612011100", "202612011200", "");
+        CancellationSignal signal = new CancellationSignal();
+        XmlTvGuide fullGuide = lite ? null : new XmlTvGuide(context);
+        LiteXmlTvGuide liteGuide = lite ? new LiteXmlTvGuide(context) : null;
+        try {
+            for (int offset : new int[]{840, -720}) {
+                VelaGuideFix.set(context, STATION.name, "clock", offset);
+                long from = offset > 0 ? MIDNIGHT : MIDNIGHT + 47 * 3600;
+                List<LiveTvData.Programme> slots;
+                if (lite) {
+                    liteGuide.importGuide(new ByteArrayInputStream(document(records)), CHANNELS, MIDNIGHT, signal);
+                    slots = liteGuide.read(CHANNELS, from, from + 3600, signal).get(STATION.id);
+                } else {
+                    fullGuide.importGuide(new ByteArrayInputStream(document(records)),
+                            LiveTvData.hash(fullGuide.url()), MIDNIGHT);
+                    slots = fullGuide.window(CHANNELS, from).get(STATION.id);
+                }
+                String title = offset > 0 ? "Delayed broadcast" : "Last evening";
+                check(slots != null && slots.size() == 1 && slots.get(0).title.equals(title)
+                        && slots.get(0).start == from && slots.get(0).end == from + 3600,
+                        "Missing corrected programme at " + offset + " minutes: " + title);
+            }
+        } finally {
+            VelaGuideFix.reset(context, STATION.name);
+        }
     }
 
     private static void checkExpiry(Context context) throws Exception {
@@ -147,6 +181,17 @@ public final class XmlTvScheduleTest extends Instrumentation {
                     "Wrong Lite cached title");
             check(requests[0] == (expired ? 2 : 0), "Unexpected refresh count at " + minutes + " minutes");
         }
+        try {
+            VelaGuideFix.set(context, STATION.name, "", -720);
+            full.guide(CHANNELS);
+            check(lite.refresh(CHANNELS, signal) && requests[0] == 4,
+                    "An otherwise fresh cache suppressed the new time correction");
+            full.guide(CHANNELS);
+            check(!lite.refresh(CHANNELS, signal) && requests[0] == 4,
+                    "An unchanged correction caused another network request");
+        } finally {
+            VelaGuideFix.reset(context, STATION.name);
+        }
     }
 
     @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
@@ -164,6 +209,11 @@ public final class XmlTvScheduleTest extends Instrumentation {
         for (boolean lite : new boolean[]{false, true}) {
             String key = lite ? "Lite timestamps" : "Full timestamps";
             try { checkTimes(context, lite); result.putString(key, "PASS"); }
+            catch (Throwable e) { result.putString(key, e.toString()); }
+        }
+        for (boolean lite : new boolean[]{false, true}) {
+            String key = lite ? "Lite corrected coverage" : "Full corrected coverage";
+            try { checkCorrectionWindow(context, lite); result.putString(key, "PASS"); }
             catch (Throwable e) { result.putString(key, e.toString()); }
         }
         try { checkClump(context); result.putString("Full clump", "PASS"); }
