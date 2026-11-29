@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.15-preview
+
+- Restoring a backup with the remote keeps focus inside the confirmation. Selecting OK, cancelling and returning from a restore now keep the TV remote in the tools panel. An asynchronous refresh respects focus moved to the header.
+- [Release notes](guide/releases/2.7.15-preview.md).
+
 ## 2.7.14-preview
 
 - Your first local settings backup can be restored from the same screen. Large IPTV group selections now survive a backup and restore. An export that exceeds the backup size limit keeps the previous document intact.

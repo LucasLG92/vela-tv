@@ -18,6 +18,12 @@ public final class AndroidWorkspaceTest extends Instrumentation {
     private Activity activity;private VelaHub hub;private String phase="setup";private final Bundle result=new Bundle();private Context context;private boolean lite;
     private void check(boolean value,String why){if(!value)throw new AssertionError(why);}
     private Object get(Object o,String name)throws Exception{for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException next){}throw new NoSuchFieldException(name);}
+    private View localRestoreAction()throws Exception{
+        for(View control:(List<View>)get(hub,"controls"))
+            if(((TextView)control).getText().toString().equals(L10n.text("Restore this TV's backup")))return control;
+        throw new AssertionError("The local backup cannot be restored without leaving the backup screen");
+    }
+
     private void firstLocalBackup(View[] categories)throws Exception{
         String original=VelaWorkspace.active(context);
         String profile=VelaWorkspace.create(context,"Local backup");
@@ -28,16 +34,37 @@ public final class AndroidWorkspaceTest extends Instrumentation {
             ui(()->{View save=((List<View>)quiet(hub,"controls")).get(0);save.requestFocus();save.performClick();});
             await(()->((TextView)get(hub,"status")).getText().toString().equals(L10n.text("Backup saved.")));
             check(((List<View>)get(hub,"controls")).get(0).hasFocus(),"Saving the first backup moved remote focus");
-            TextView restore=null;
-            for(View control:(List<View>)get(hub,"controls")){
-                TextView option=(TextView)control;
-                if(option.getText().toString().equals(L10n.text("Restore this TV's backup")))restore=option;
-            }
-            check(restore!=null,"The first local backup cannot be restored without leaving the backup screen");
-            TextView restoreAction=restore;
-            ui(()->{restoreAction.requestFocus();restoreAction.performClick();});
+            ui(localRestoreAction()::requestFocus);
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             await(()->get(hub,"pending")!=null);
-            ui(()->((List<View>)quiet(hub,"controls")).get(1).performClick());
+            List<View> preview=(List<View>)get(hub,"controls");
+            check(preview.get(0).hasFocus(),"Restore confirmation sent the remote focus outside the panel");
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            check(preview.get(1).hasFocus(),"Cannot reach Cancel with the remote");
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            await(()->get(hub,"pending")==null);
+            check(hub.hasFocus(),"Cancelling the preview sent focus outside the backup panel");
+
+            ui(localRestoreAction()::requestFocus);
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            await(()->get(hub,"pending")!=null);
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            await(()->((TextView)get(hub,"status")).getText().toString().equals(
+                    VelaWorkspace.t("Settings restored. Close this panel to apply them.","Ajustes restaurados. Cierra este panel para aplicarlos.")));
+            check(hub.hasFocus()&&VelaWorkspace.canUndo(context),"Restore lost remote focus or its recovery copy");
+            if(!lite){
+                View action=localRestoreAction();
+                java.util.concurrent.atomic.AtomicReference<View> outside=new java.util.concurrent.atomic.AtomicReference<>();
+                ui(()->{
+                    action.requestFocus();action.performClick();
+                    check(((VelaHub.Host)quiet(hub,"host")).header(action),"Could not focus the header");
+                    outside.set(activity.getCurrentFocus());
+                });
+                await(()->get(hub,"pending")!=null);
+                check(outside.get()!=null&&!hub.hasFocus()&&outside.get()==activity.getCurrentFocus(),
+                        "Loading the preview stole focus back from the header");
+                ui(()->{View cancel=((List<View>)quiet(hub,"controls")).get(1);cancel.requestFocus();cancel.performClick();});
+            }
             try(InputStream in=new FileInputStream(localCopy)){check(!VelaWorkspace.read(in).toString().contains("never-export-sentinel"),"Local backup exported a credential");}context.getSharedPreferences("vela-workspace",0).edit().putString("document-profile-"+VelaHub.IMPORT,"not-the-active-profile").commit();ui(()->hub.result(VelaHub.IMPORT,Activity.RESULT_OK,new Intent().setData(android.net.Uri.parse("content://example.invalid/owned-document"))));check(((TextView)get(hub,"status")).getText().toString().equals(L10n.text("The profile changed. Choose the file again in this profile."))&&get(hub,"pending")==null,"A stale document result entered a different profile");
         }finally{
             VelaWorkspace.select(context,original);
