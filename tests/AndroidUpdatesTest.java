@@ -42,6 +42,45 @@ public class AndroidUpdatesTest extends Instrumentation {
     private void restore(SharedPreferences p,Map<String,?> map){SharedPreferences.Editor e=p.edit().clear();for(Map.Entry<String,?> item:map.entrySet()){Object v=item.getValue();if(v instanceof Boolean)e.putBoolean(item.getKey(),(Boolean)v);else if(v instanceof Long)e.putLong(item.getKey(),(Long)v);else if(v instanceof String)e.putString(item.getKey(),(String)v);}e.commit();}
     private TextView control(UpdatesActivity a,String name)throws Exception{Field f=UpdatesScreen.class.getDeclaredField(name);f.setAccessible(true);return (TextView)f.get(a.screen);}
     private UpdatesActivity recreate(UpdatesActivity a)throws Exception{ActivityMonitor monitor=addMonitor(a.getClass().getName(),null,false);ui(()->a.recreate());Activity next=monitor.waitForActivityWithTimeout(8000);removeMonitor(monitor);check(next instanceof UpdatesActivity&&next!=a,"Activity was not recreated");waitForIdleSync();return (UpdatesActivity)next;}
+    private void verifyInstallerGrant(Context context) {
+        String authority=context.getPackageName()+".updates";
+        Uri apk=Updates.installIntent(context).getData();
+        int read=Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        class InstallerProbe extends Activity {
+            int installerUid=-1;
+            boolean fail;
+            InstallerProbe(){attachBaseContext(context);}
+            @Override public void startActivityForResult(Intent intent,int request) {
+                ComponentName component=intent.getComponent();
+                check(component!=null&&request==UpdateInstaller.REQUEST,"Missing explicit installer");
+                try {
+                    installerUid=context.getPackageManager().getApplicationInfo(component.getPackageName(),0).uid;
+                } catch(PackageManager.NameNotFoundException missing){throw new AssertionError(missing);}
+                check(context.checkUriPermission(apk,-1,installerUid,read)==PackageManager.PERMISSION_GRANTED,
+                        "Installer has no read grant before its entry activity starts");
+                check(context.checkUriPermission(apk,-1,installerUid,Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==PackageManager.PERMISSION_DENIED,
+                        "Installer received write access");
+                Uri other=apk.buildUpon().path("/another.apk").build();
+                check(context.checkUriPermission(other,-1,installerUid,read)==PackageManager.PERMISSION_DENIED,
+                        "Installer grant covers another file");
+                if(fail)throw new ActivityNotFoundException("Installer unavailable");
+            }
+        }
+        InstallerProbe probe=new InstallerProbe();
+        try {
+            UpdateInstaller.launch(probe,Updates.installIntent(context));
+            UpdateInstaller.release(context,authority);
+            check(context.checkUriPermission(apk,-1,probe.installerUid,read)==PackageManager.PERMISSION_DENIED,
+                    "Installer still has read access after returning");
+            probe.fail=true;
+            try {
+                UpdateInstaller.launch(probe,Updates.installIntent(context));
+                throw new AssertionError("Missing installer failure");
+            } catch(ActivityNotFoundException expected){}
+            check(context.checkUriPermission(apk,-1,probe.installerUid,read)==PackageManager.PERMISSION_DENIED,
+                    "Failed installer launch retained read access");
+        } finally {UpdateInstaller.release(context,authority);}
+    }
     private void hits(ActivityMonitor monitor,int count)throws Exception{long end=SystemClock.uptimeMillis()+8000;while(monitor.getHits()<count&&SystemClock.uptimeMillis()<end)Thread.sleep(20);idle();check(monitor.getHits()==count,"Expected installer launches "+count+", got "+monitor.getHits());}
     private void checkAuxiliaryFeed(Context c,File future,ReleaseFeed.Release release)throws Exception{
         final String catalog="https://raw.githubusercontent.com/LucasLG92/vela-tv/main/updates.json";
@@ -148,6 +187,7 @@ public class AndroidUpdatesTest extends Instrumentation {
             check(UpdateFiles.cleanup(c)&&!Updates.apk(c).exists(),"Already installed APK was retained");check(staged.renameTo(Updates.apk(c)),"Cannot restore pending fixture");
             Uri uri=Updates.installIntent(c).getData();try(ParcelFileDescriptor descriptor=c.getContentResolver().openFileDescriptor(uri,"r")){check(descriptor!=null&&descriptor.getStatSize()==release.size,"Installer cannot read private APK");}
             boolean denied=false;try{c.getContentResolver().openFileDescriptor(uri,"rw");}catch(Exception expected){denied=true;}check(denied,"APK provider permits writing");denied=false;try{c.getContentResolver().openFileDescriptor(Uri.parse("content://"+c.getPackageName()+".updates/../shared_prefs/plex.xml"),"r");}catch(Exception expected){denied=true;}check(denied,"Provider allows traversal");
+            ui(()->verifyInstallerGrant(c));
             ProviderInfo provider=c.getPackageManager().resolveContentProvider(c.getPackageName()+".updates",0);check(provider!=null&&!provider.exported&&provider.grantUriPermissions,"Provider exported or installer grant missing");Intent intent=Updates.installIntent(c);check((intent.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0&&intent.getClipData()!=null&&intent.resolveActivity(c.getPackageManager())!=null,"System installer intent/grant unavailable");
             // Exercise the actual default flow: one metadata request, one verified download, no installer.
             Updates.apk(c).delete();requests.set(0);Updates.transport=url->{requests.incrementAndGet();return url.equals(ReleaseFeed.API)?new ByteArrayInputStream(feed):new FileInputStream(valid);};

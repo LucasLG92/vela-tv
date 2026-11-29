@@ -142,7 +142,7 @@ final class Updates {
         File target=apk(c),part=UpdateFiles.partial(c);
         try{
             try(InputStream in=transport.open(release.url);FileOutputStream out=new FileOutputStream(part)){copy(in,out,ReleaseFeed.MAX_APK,release.size);out.getFD().sync();}
-            verify(c,part,release);checkCancelled();if(target.exists()&&!target.delete())throw new IOException();if(!part.renameTo(target))throw new IOException();
+            verify(c,part,release);checkCancelled();UpdateInstaller.release(c,c.getPackageName()+".updates");if(target.exists()&&!target.delete())throw new IOException();if(!part.renameTo(target))throw new IOException();
             if(!prefs(c).edit().putString("downloaded",release.tag).commit())throw new IOException("Cannot save download");
         }finally{part.delete();}
         }
@@ -156,7 +156,7 @@ final class Updates {
         Set<Signature> before=new HashSet<>(Arrays.asList(installed.signingInfo.getApkContentsSigners())),after=new HashSet<>(Arrays.asList(archive.signingInfo.getApkContentsSigners()));
         if(before.isEmpty()||!before.equals(after))throw new IOException("Signer mismatch");
     }
-    static Intent installIntent(Context c){Uri uri=Uri.parse("content://"+c.getPackageName()+".updates/update.apk");Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT,true);intent.setClipData(ClipData.newRawUri("Vela update",uri));return intent;}
+    static Intent installIntent(Context c){return UpdateInstaller.intent(c.getPackageName()+".updates");}
     static void install(Activity activity){
         Context c=activity.getApplicationContext();ReleaseFeed.Release release=available(c);if(!installationRequested(c))return;WeakReference<Activity> owner=new WeakReference<>(activity);
         begin(VERIFYING,()->{
@@ -173,7 +173,7 @@ final class Updates {
             Activity target=owner.get();if(target==null||target.isFinishing()||target.isDestroyed()||(target instanceof UpdatesActivity&&!((UpdatesActivity)target).canShowInstaller())||(target instanceof HomeActivity&&!((HomeActivity)target).canShowInstaller()))return;
             if(cancelled||!installationRequested(c))return;
             if(!clearInstallationRequest(c)){error=Ui.tr("Não foi possível preparar a instalação. Tente novamente.","Could not prepare installation. Please try again.","No se ha podido preparar la instalación. Vuelve a intentarlo.");return;}
-            try{target.startActivityForResult(installIntent(target),902);}catch(ActivityNotFoundException|SecurityException missing){error=Ui.tr("Não foi possível abrir o instalador. Verifique a permissão de instalação e tente novamente.","Could not open the installer. Check install permission and try again.","No se ha podido abrir el instalador. Comprueba el permiso de instalación e inténtalo de nuevo.");}
+            try{UpdateInstaller.launch(target,installIntent(target));}catch(ActivityNotFoundException|SecurityException missing){error=Ui.tr("Não foi possível abrir o instalador. Verifique a permissão de instalação e tente novamente.","Could not open the installer. Check install permission and try again.","No se ha podido abrir el instalador. Comprueba el permiso de instalación e inténtalo de nuevo.");}
         });
     }
     static synchronized void cancel(Context c){cancelled=true;clearInstallationRequest(c);HttpURLConnection current=connection;if(current!=null)current.disconnect();}

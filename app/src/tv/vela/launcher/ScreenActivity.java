@@ -25,7 +25,7 @@ abstract class ScreenActivity extends Activity {
     @Override protected void onDestroy(){if(screen!=null)screen.destroy();super.onDestroy();}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!routeEntry()&&screen!=null)screen.onNewIntent(i);}
     @Override protected void onSaveInstanceState(Bundle b){if(screen!=null)screen.onSaveInstanceState(b);super.onSaveInstanceState(b);}
-    @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(screen!=null)screen.onActivityResult(code,result,data);}
+    @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==UpdateInstaller.REQUEST)UpdateInstaller.release(this,getPackageName()+".updates");if(screen!=null)screen.onActivityResult(code,result,data);}
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){super.onRequestPermissionsResult(code,names,results);if(screen!=null)screen.onRequestPermissionsResult(code,names,results);}
     @Override public boolean dispatchKeyEvent(KeyEvent event){return screen!=null&&screen.dispatchKeyEvent(event)||super.dispatchKeyEvent(event);}
     @Override public void onBackPressed(){if(screen!=null)screen.onBackPressed();else super.onBackPressed();}

@@ -4,40 +4,107 @@ import android.app.Instrumentation;
 import android.content.*;
 import android.os.Bundle;
 import java.io.*;
-import java.security.MessageDigest;
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.*;
+import java.util.Locale;
 import org.json.*;
 
 /** Seeds/cleans a disposable fixture; the host tests real Settings and process death. */
 public final class AndroidUpdatePermissionTest extends Instrumentation {
+    private static final String[] UPDATE_KEYS={"automatic","download","previews","release","downloaded","installRequest","installRequestedAt"};
+    private static final String[] SETUP_KEYS={"complete","initialized"};
     private String phase;
     public void onCreate(Bundle args){super.onCreate(args);phase=args.getString("phase","");start();}
     private void check(boolean yes,String why){if(!yes)throw new AssertionError(why);}
+
+    private JSONObject snapshot(SharedPreferences prefs,String[] keys)throws JSONException{
+        JSONObject saved=new JSONObject();
+        for(String key:keys)if(prefs.contains(key))saved.put(key,prefs.getAll().get(key));
+        return saved;
+    }
+    private void restore(SharedPreferences prefs,String[] keys,JSONObject saved)throws JSONException{
+        SharedPreferences.Editor edit=prefs.edit();
+        for(String key:keys){
+            Object value=saved.opt(key);
+            if(value==null)edit.remove(key);
+            else if(value instanceof Boolean)edit.putBoolean(key,(Boolean)value);
+            else if(key.equals("installRequestedAt"))edit.putLong(key,saved.getLong(key));
+            else edit.putString(key,saved.getString(key));
+        }
+        check(edit.commit(),"Cannot restore fixture preferences");
+    }
+    private void cleanup(Context c,File backup)throws Exception{
+        JSONObject saved=new JSONObject(new String(Files.readAllBytes(backup.toPath()),StandardCharsets.UTF_8));
+        restore(Updates.prefs(c),UPDATE_KEYS,saved.getJSONObject("updates"));
+        restore(Personalization.prefs(c),SETUP_KEYS,saved.getJSONObject("setup"));
+        Files.deleteIfExists(Updates.apk(c).toPath());
+        Files.delete(backup.toPath());
+    }
+    private void prepare(Context c,File backup,Bundle result)throws Exception{
+        File apk=Updates.apk(c);
+        check(!apk.exists(),"Existing update APK; use a clean emulator");
+        check(!backup.exists(),"Unfinished permission fixture; run its cleanup first");
+        File stage=File.createTempFile("permission-test-",".apk",c.getCacheDir());
+        try{
+            MessageDigest hash=MessageDigest.getInstance("SHA-256");
+            try(InputStream source=new DigestInputStream(getContext().getAssets().open("future.apk"),hash)){
+                Files.copy(source,stage.toPath(),StandardCopyOption.REPLACE_EXISTING);
+            }
+            String version;
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(getContext().getAssets().open("version.txt"),StandardCharsets.UTF_8))){
+                version=reader.readLine();
+            }
+            StringBuilder digest=new StringBuilder();
+            for(byte b:hash.digest())digest.append(String.format(Locale.ROOT,"%02x",b&255));
+            ReleaseFeed.Release release=new ReleaseFeed.Release("v"+version,version,ReleaseFeed.REPO+"/releases/download/v"+version+"/Vela-"+version+".apk",digest.toString(),stage.length(),true);
+            Updates.verify(c,stage,release);
+            Ui.init(c);
+            result.putString("installLabel",Ui.tr("Instalar ","Install ","Instalar ")+version);
+            result.putString("updatesLabel",Ui.tr("Atualizações","Updates","Actualizaciones"));
+            result.putString("denial",Ui.tr("Permissão não concedida. Você pode tentar instalar novamente.","Permission not granted. You can try installing again.","No se ha concedido el permiso. Puedes volver a intentar la instalación."));
+            SharedPreferences updates=Updates.prefs(c),setup=Personalization.prefs(c);
+            JSONObject saved=new JSONObject().put("updates",snapshot(updates,UPDATE_KEYS)).put("setup",snapshot(setup,SETUP_KEYS));
+            Files.createDirectories(apk.getParentFile().toPath());
+            Files.write(backup.toPath(),saved.toString().getBytes(StandardCharsets.UTF_8),StandardOpenOption.CREATE_NEW);
+            try{
+                Files.move(stage.toPath(),apk.toPath());
+            }catch(Exception failed){
+                Files.delete(backup.toPath());
+                throw failed;
+            }
+            try{
+                check(setup.edit().putBoolean("initialized",true).putBoolean("complete",true).commit(),"Cannot prepare setup");
+                check(updates.edit().putBoolean("automatic",false).putBoolean("download",false).putBoolean("previews",true)
+                        .remove("installRequest").remove("installRequestedAt").putString("release",release.json().toString())
+                        .putString("downloaded",release.tag).commit(),"Cannot save fixture");
+            }catch(Exception|AssertionError failed){
+                cleanup(c,backup);
+                throw failed;
+            }
+        }finally{Files.deleteIfExists(stage.toPath());}
+    }
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();
         try{
             check(TestEmulator.running(this),"Clean emulator required");
             check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected(),"Never run with personal accounts");
-            SharedPreferences p=Updates.prefs(c);File backup=new File(c.getCacheDir(),"permission-test-preferences.json");
-            if(phase.equals("prepare")){
-                File personal=new File(c.getCacheDir(),"permission-test-personalization.json");if(!personal.exists())try(OutputStream out=new FileOutputStream(personal)){out.write(new JSONObject(Personalization.prefs(c).getAll()).toString().getBytes("UTF-8"));}Personalization.complete(c);
-                if(!backup.exists())try(OutputStream out=new FileOutputStream(backup)){out.write(new JSONObject(p.getAll()).toString().getBytes("UTF-8"));}
-                File apk=Updates.apk(c);apk.getParentFile().mkdirs();
-                try(InputStream in=getContext().getAssets().open("future.apk");OutputStream out=new FileOutputStream(apk)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
-                MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(apk)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}
-                StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
-                String version;try(InputStream in=getContext().getAssets().open("version.txt")){byte[] b=new byte[96];version=new String(b,0,in.read(b),"UTF-8");}
-                ReleaseFeed.Release release=new ReleaseFeed.Release("v"+version,version,ReleaseFeed.REPO+"/releases/download/v"+version+"/Vela-"+version+".apk",hash.toString(),apk.length(),true);
-                Updates.verify(c,apk,release);check(p.edit().clear().putBoolean("automatic",false).putBoolean("download",false).putBoolean("previews",true).putString("release",release.json().toString()).putString("downloaded",release.tag).commit(),"Cannot save fixture");
-            }else if(phase.equals("queue")){
-                check(Updates.requestInstallation(c),"Cannot persist explicit request");
-            }else if(phase.equals("cleanup")){
-                check(backup.isFile(),"Missing backup");byte[] bytes=new byte[(int)backup.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(backup))){in.readFully(bytes);}
-                JSONObject previous=new JSONObject(new String(bytes,"UTF-8"));SharedPreferences.Editor edit=p.edit().clear();
-                for(Iterator<String> keys=previous.keys();keys.hasNext();){String key=keys.next();Object value=previous.get(key);if(value instanceof Boolean)edit.putBoolean(key,(Boolean)value);else if(value instanceof Number)edit.putLong(key,((Number)value).longValue());else if(value instanceof String)edit.putString(key,(String)value);else throw new AssertionError("Unexpected preference type");}
-                check(edit.commit(),"Cannot restore preferences");backup.delete();Updates.apk(c).delete();
-                File personal=new File(c.getCacheDir(),"permission-test-personalization.json");if(personal.isFile()){byte[] data=new byte[(int)personal.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(personal))){in.readFully(data);}JSONObject old=new JSONObject(new String(data,"UTF-8"));SharedPreferences.Editor restore=Personalization.prefs(c).edit().clear();for(Iterator<String> keys=old.keys();keys.hasNext();){String key=keys.next();Object value=old.get(key);if(value instanceof Boolean)restore.putBoolean(key,(Boolean)value);else if(value instanceof Number)restore.putLong(key,((Number)value).longValue());else if(value instanceof String)restore.putString(key,(String)value);}check(restore.commit(),"Cannot restore setup preferences");personal.delete();}
-            }else throw new AssertionError("Unknown test phase");
+            File backup=new File(c.getCacheDir(),"permission-test-state.json");
+            if(phase.equals("prepare"))prepare(c,backup,result);
+            else if(phase.equals("queue"))check(Updates.requestInstallation(c),"Cannot persist explicit request");
+            else if(phase.equals("consumed")){
+                Intent intent=Updates.installIntent(c);
+                android.content.pm.ActivityInfo installer=intent.resolveActivityInfo(c.getPackageManager(),
+                        android.content.pm.PackageManager.MATCH_DEFAULT_ONLY|android.content.pm.PackageManager.MATCH_SYSTEM_ONLY);
+                check(installer!=null,"Cannot resolve the system installer");
+                check(c.checkUriPermission(intent.getData(),-1,installer.applicationInfo.uid,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        ==android.content.pm.PackageManager.PERMISSION_DENIED,"Installer retained read access after cancellation");
+                SharedPreferences p=Updates.prefs(c);
+                check(p.getString("installRequest","").isEmpty()&&!p.contains("installRequestedAt"),"Installer request still pending after returning");
+                check(Updates.ready(c,Updates.available(c)),"Verified download missing after cancellation");
+            }else if(phase.equals("cleanup"))cleanup(c,backup);
+            else throw new AssertionError("Unknown test phase");
+            result.putString("pid",String.valueOf(android.os.Process.myPid()));
             result.putString("result","PASS permission fixture "+phase);
         }catch(Throwable failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finish(result.containsKey("error")?1:-1,result);

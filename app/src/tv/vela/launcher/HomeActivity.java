@@ -163,7 +163,7 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
         }
         super.startActivity(intent);VelaRecentActivity.launched(this,intent);
     }
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==VelaVoice.REQUEST){voice.result(this,result,data);deliverVoice();return;}if(request==VelaHub.EXPORT||request==VelaHub.IMPORT){if(hub==null)tools(1);hub.result(request,result,data);return;}if(home!=null)home.activityResult(request,result,data);}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==UpdateInstaller.REQUEST)UpdateInstaller.release(this,getPackageName()+".updates");if(request==VelaVoice.REQUEST){voice.result(this,result,data);deliverVoice();return;}if(request==VelaHub.EXPORT||request==VelaHub.IMPORT){if(hub==null)tools(1);hub.result(request,result,data);return;}if(home!=null)home.activityResult(request,result,data);}
     @Override protected void onSaveInstanceState(Bundle state){voice.save(state);if(hub!=null)state.putInt("velaTools",hub.page());if(home!=null){Bundle screens=home.savePanels();if(screens!=null)state.putBundle("velaScreens",screens);}super.onSaveInstanceState(state);}
 
     void afterTools(java.util.function.Consumer<CinemaHomeView> action){if(hub!=null)hub.close();if(!destroying&&home!=null)action.accept(home);}

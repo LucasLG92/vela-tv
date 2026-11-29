@@ -97,7 +97,7 @@ final class LiteUpdateManager {
     }
     private JSONArray readFeed(String address)throws Exception{try(InputStream in=transport.open(address);ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,address.equals(fallback())?64*1024:1024*1024,-1);return new JSONArray(new String(out.toByteArray(),"UTF-8"));}}
     void download(){LiteReleaseFeed.Release r=available();if(r!=null)begin(LiteTvUi.t("Downloading…","Descargando…"),()->downloadInside(r));}
-    private void downloadInside(LiteReleaseFeed.Release r)throws Exception{checkCancelled();status=LiteTvUi.t("Downloading…","Descargando…");changed();File part=partial(context);prefs(context).edit().putLong("downloadAttempt",System.currentTimeMillis()).remove("downloaded").apply();try{try(InputStream in=transport.open(r.url);FileOutputStream out=new FileOutputStream(part)){copy(in,out,LiteReleaseFeed.MAX_APK,r.size);out.getFD().sync();}verify(context,part,r,()->cancelled);checkCancelled();if(apk(context).exists()&&!apk(context).delete())throw new IOException();if(!part.renameTo(apk(context)))throw new IOException();prefs(context).edit().putString("downloaded",r.tag).commit();status=LiteTvUi.t("Update ready to install.","Actualización lista para instalar.");progress=0;}finally{part.delete();}}
+    private void downloadInside(LiteReleaseFeed.Release r)throws Exception{checkCancelled();status=LiteTvUi.t("Downloading…","Descargando…");changed();File part=partial(context);prefs(context).edit().putLong("downloadAttempt",System.currentTimeMillis()).remove("downloaded").apply();try{try(InputStream in=transport.open(r.url);FileOutputStream out=new FileOutputStream(part)){copy(in,out,LiteReleaseFeed.MAX_APK,r.size);out.getFD().sync();}verify(context,part,r,()->cancelled);checkCancelled();UpdateInstaller.release(context,authority(context));if(apk(context).exists()&&!apk(context).delete())throw new IOException();if(!part.renameTo(apk(context)))throw new IOException();prefs(context).edit().putString("downloaded",r.tag).commit();status=LiteTvUi.t("Update ready to install.","Actualización lista para instalar.");progress=0;}finally{part.delete();}}
     static void verify(Context context,File file,LiteReleaseFeed.Release release)throws Exception{
         verify(context,file,release,()->false);
     }
@@ -143,14 +143,14 @@ final class LiteUpdateManager {
                 return;
             }
             try{
-                target.startActivityForResult(installIntent(target),902);
+                UpdateInstaller.launch(target,installIntent(target));
                 status=LiteTvUi.t("Confirm the installation on your TV.","Confirma la instalación en la TV.");
             }catch(ActivityNotFoundException|SecurityException missing){
                 status=LiteTvUi.t("Could not open the installer.","No se ha podido abrir el instalador.");
             }
         });
     }
-    static Intent installIntent(Context c){Uri uri=Uri.parse("content://"+authority(c)+"/update.apk");Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT,true);intent.setClipData(ClipData.newRawUri("Vela Lite update",uri));return intent;}
+    static Intent installIntent(Context c){return UpdateInstaller.intent(authority(c));}
     synchronized void cancel(){cancelled=true;prefs(context).edit().remove("installRequest").remove("installAt").commit();HttpURLConnection c=connection;if(c!=null)c.disconnect();status=LiteTvUi.t("Update cancelled.","Actualización cancelada.");}
     private void checkCancelled()throws InterruptedIOException{if(cancelled||Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
     private void copy(InputStream in,OutputStream out,long limit,long expected)throws Exception{byte[] buffer=new byte[8192];long total=0,start=SystemClock.elapsedRealtime(),notified=0;for(int n;(n=in.read(buffer))!=-1;){checkCancelled();if((total+=n)>limit||expected>0&&total>expected||SystemClock.elapsedRealtime()-start>120000)throw new IOException("Transfer limit");out.write(buffer,0,n);if(expected>0&&SystemClock.elapsedRealtime()-notified>250){progress=(int)(total*100/expected);notified=SystemClock.elapsedRealtime();changed();}}checkCancelled();if(expected>0&&total!=expected)throw new IOException("Incomplete download");}

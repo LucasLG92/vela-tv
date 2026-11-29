@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.13-preview
+
+- On some Android TVs, returning from install permissions could leave an update stuck before Android showed the confirmation. Full and Lite keep the system installer’s read access through that transition and withdraw it when it returns.
+- [Release notes](guide/releases/2.7.13-preview.md).
+
 ## 2.7.12-preview
 
 - Cancelling an update before the Android installer opens now keeps it closed in Full and Lite. Lite keeps an already verified APK for a later installation. An interrupted release check preserves the previously available update.
