@@ -46,12 +46,15 @@ final class TvTimelineView extends FrameLayout {
         setOnLongClickListener(v->{if(!channels.isEmpty())actions.options(channels.get(row));return true;});
         setOnFocusChangeListener((v,focused)->{if(!focused)remote.cancel();invalidate();if(focused)notifySelection();});
     }
-    static long present(long now){return now-now%1800;}
+    static long present(long now){
+        long offset=TimeZone.getDefault().getOffset(now*1000)/1000;
+        return now-Math.floorMod(now+offset,1800L);
+    }
     void rowHeight(int pixels){rowHeight=Math.max(ROW,Math.min(180,pixels));requestLayout();invalidate();}
     void data(List<LiveTvData.Channel> visible,Map<String,List<LiveTvData.Programme>> values,long from,LiveTvData.Channel selected,boolean waiting){
         int count=Math.min(VelaReading.rows(getContext()),visible.size());boolean pageChanged=channels.size()!=count,sameRecords=!pageChanged;for(int i=0;i<Math.min(channels.size(),count);i++){pageChanged|=!channels.get(i).id.equals(visible.get(i).id);sameRecords&=channels.get(i)==visible.get(i);}
         boolean changed=from!=start;
-        if(changed||dateLabel.isEmpty()){stamp.setTime(from*1000);dateLabel=date.format(stamp);}
+        updateDate(from,changed);
         if(!sameRecords){
             for(int i=0;i<count;i++){
                 LiveTvData.Channel channel=visible.get(i);
@@ -84,11 +87,11 @@ final class TvTimelineView extends FrameLayout {
     long cursorTime(){return cursor;}
     void minute(long value){
         now=value;
+        updateDate(start,false);
         if(followClock&&value>=start&&value<start+SECONDS){cursor=value;notifySelection();}
         else if(hasFocus())notifySelection();
         invalidate();
     }
-    private List<LiveTvData.Programme> schedule(){return channels.isEmpty()?Collections.emptyList():programmes.getOrDefault(channels.get(row).id,Collections.emptyList());}
     private ProgrammeSchedule.Slot selectedSlot(){
         if(!channels.isEmpty())for(ProgrammeSchedule.Slot slot:rowSlots.get(row))
             if(slot.start<=cursor&&cursor<slot.end)return slot;
@@ -104,10 +107,33 @@ final class TvTimelineView extends FrameLayout {
         if(cached==null){stamp.setTime(value*1000);cached=clock.format(stamp);times.put(minute,cached);}
         return cached;
     }
-    LiveTvData.Programme following(LiveTvData.Programme selected){
-        if(selected==null)return null;
-        for(LiveTvData.Programme p:schedule())if(p.start>=selected.end)return p;
+    private void updateDate(long from,boolean changed){
+        TimeZone zone=TimeZone.getDefault();
+        if(!clock.getTimeZone().equals(zone)){
+            clock.setTimeZone(zone);
+            date.setTimeZone(zone);
+            times.evictAll();
+            changed=true;
+        }
+        if(changed||dateLabel.isEmpty()){
+            stamp.setTime(from*1000);
+            dateLabel=date.format(stamp);
+        }
+    }
+    ProgrammeSchedule.Slot following(LiveTvData.Programme selected){
+        ProgrammeSchedule.Slot current=selectedSlot();
+        if(current==null||current.programme!=selected)return null;
+        for(ProgrammeSchedule.Slot slot:rowSlots.get(row))
+            if(slot.start>=current.end&&slot.programme!=null)return slot;
         return null;
+    }
+    private long horizontalTarget(int direction){
+        ProgrammeSchedule.Slot slot=selectedSlot();
+        long step=cursor+direction*1800;
+        if(slot==null)return step;
+        long edge=direction>0?slot.end:slot.start-1;
+        if(slot.programme!=null)return edge;
+        return direction>0?Math.min(step,edge):Math.max(step,edge);
     }
     static String startsIn(long seconds){
         long minutes=Math.max(1,(seconds+59)/60),h=minutes/60,m=minutes%60;
@@ -194,7 +220,7 @@ final class TvTimelineView extends FrameLayout {
         if(remote.key(event))return true;
         if(channels.isEmpty())return super.onKeyDown(key,event);
         if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){int direction=key==KeyEvent.KEYCODE_DPAD_UP?-1:1,target=row+direction;if(target<0||target>=channels.size()){if(actions.channels(direction))return true;return super.onKeyDown(key,event);}row=target;invalidate();notifySelection();return true;}
-        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;ProgrammeSchedule.Slot slot=selectedSlot();long target=slot==null||slot.programme==null?cursor+direction*1800:direction>0?slot.end:slot.start-1;if(target<start||target>=start+SECONDS){if(direction<0&&start<=present(now)&&!actions.history()){return super.onKeyDown(key,event);}actions.time(direction,target);}else cursor(target);return true;}
+        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;long target=horizontalTarget(direction);if(target<start||target>=start+SECONDS){if(direction<0&&start<=present(now)&&!actions.history()){return super.onKeyDown(key,event);}actions.time(direction,target);}else cursor(target);return true;}
         return super.onKeyDown(key,event);
     }
     @Override protected void onDetachedFromWindow(){remote.cancel();super.onDetachedFromWindow();}

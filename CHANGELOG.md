@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.21-preview
+
+- Full and Lite recover an XMLTV programme's missing end time from the next start on the same channel, including when listings arrive out of order.
+- Moving across a guide gap with the remote now stops at short programmes. Coming up shows intervening broadcasts and the time an interrupted programme resumes.
+- The guide aligns its half-hour markers to local time and updates its labels when the TV changes time zone.
+- [Release notes](guide/releases/2.7.21-preview.md).
+
 ## 2.7.20-preview
 
 - A guide refresh can add a followed broadcast even when a previously notified programme starts at the same time or later. Full and Lite keep visible reminders together and respect dismissed ones.

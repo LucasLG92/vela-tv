@@ -10,6 +10,7 @@ import android.os.CancellationSignal;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -111,6 +112,44 @@ public final class XmlTvScheduleTest extends Instrumentation {
                 "Missing original or repeat when update ends");
         slots = full.read(CHANNELS, MIDNIGHT + 4800).get(STATION.id);
         check(slots.now.start == MIDNIGHT + 4800 && slots.next == null, "Wrong repeat at exact start");
+    }
+
+    private static void checkMissingStops(Context context) throws Exception {
+        String midnight = "202611290000", one = "202611290100", two = "202611290200";
+        String records = "<programme channel='clock' start='" + two + "'><title>Last</title></programme>"
+                + "<programme channel='clock' start='" + one + "'><title>Next</title></programme>"
+                + "<programme channel='other' start='202611290010'><title>Other channel</title></programme>"
+                + programme("Invalid stop", "202611290015", "bad", "")
+                + programme("Explicit overlap", "202611282330", "202611290130", "")
+                + "<programme channel='clock' start='" + midnight + "'><title>News</title><desc>Edition</desc></programme>"
+                + "<programme channel='clock' start='" + midnight + "'><title>Weather</title></programme>";
+        byte[] schedule = document(records);
+        CancellationSignal signal = new CancellationSignal();
+        XmlTvGuide full = new XmlTvGuide(context);
+        full.importGuide(new ByteArrayInputStream(schedule), LiveTvData.hash(full.url()), MIDNIGHT);
+        LiteXmlTvGuide lite = new LiteXmlTvGuide(context);
+        lite.importGuide(new ByteArrayInputStream(schedule), CHANNELS, MIDNIGHT, signal);
+        for (List<LiveTvData.Programme> rows : Arrays.asList(
+                full.window(CHANNELS, MIDNIGHT).get(STATION.id),
+                lite.read(CHANNELS, MIDNIGHT, MIDNIGHT + 10800, signal).get(STATION.id))) {
+            check(rows != null && rows.size() == 4, "Wrong inferred row count");
+            for (LiveTvData.Programme row : rows) {
+                if (row.title.equals("Explicit overlap")) check(row.end == MIDNIGHT + 5400, "Explicit end changed");
+                else if (row.title.equals("Next")) check(row.end == MIDNIGHT + 7200, "Missing next inferred end");
+                else {
+                    check(row.start == MIDNIGHT && row.end == MIDNIGHT + 3600, "Wrong clump end");
+                    check(row.title.equals("Weather") || row.title.equals("News") && row.description.equals("Edition"),
+                            "Missing inferred metadata");
+                }
+            }
+        }
+        String xml = new String(schedule, StandardCharsets.UTF_8);
+        LiveTvData.Guide guide = M3uClient.xmlGuide(new StringReader(xml), Collections.singleton("clock"), MIDNIGHT).get("clock");
+        check(guide.now.start == MIDNIGHT && guide.now.end == MIDNIGHT + 3600
+                && guide.next.start == guide.now.end && guide.next.end == MIDNIGHT + 7200,
+                "M3U chose the wrong inferred interval");
+        guide = M3uClient.xmlGuide(new StringReader(xml), Collections.singleton("clock"), MIDNIGHT + 3600).get("clock");
+        check(guide.now.title.equals("Next") && guide.next == null, "Unbounded last M3U airing");
     }
 
     private static void checkCorrectionWindow(Context context, boolean lite) throws Exception {
@@ -216,6 +255,8 @@ public final class XmlTvScheduleTest extends Instrumentation {
             try { checkCorrectionWindow(context, lite); result.putString(key, "PASS"); }
             catch (Throwable e) { result.putString(key, e.toString()); }
         }
+        try { checkMissingStops(context); result.putString("Missing stops", "PASS"); }
+        catch (Throwable e) { result.putString("Missing stops", e.toString()); }
         try { checkClump(context); result.putString("Full clump", "PASS"); }
         catch (Throwable e) { result.putString("Full clump", e.toString()); }
         try { checkOverlaps(context); result.putString("Overlaps and repeats", "PASS"); }
