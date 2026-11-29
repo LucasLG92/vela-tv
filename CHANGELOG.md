@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.24-preview
+
+- Lite can check for a newer release even when a previous download is available or has failed.
+- If the GitHub API is unavailable, Full and Lite recover an unfinished download when the published catalog corrects the APK for the same version.
+- Lite removes abandoned partial downloads on the next app start and can retry after the TV clock moves backward.
+- In Full, the remote returns to Check now after a failed check or to the available update after a successful check. Returning to Settings only continues an installation requested for that exact release.
+- [Release notes](guide/releases/2.7.24-preview.md).
+
 ## 2.7.23-preview
 
 - In Full, returning from a channel shortcut restores the guide category and page. Previous channel and Recent use the actual viewing history.
