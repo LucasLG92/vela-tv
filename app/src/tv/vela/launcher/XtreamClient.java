@@ -99,7 +99,7 @@ final class XtreamClient {
         Account a=account();String source="xc:"+a.id+":"+category;
         if(force||!cache.fresh(source,15*60_000)){
             try{Map<String,String> names=new HashMap<>();if(category.equals("*"))for(Category item:categories())names.put(item.id,item.name);
-                try(Response response=new Response(endpoint(a,"get_live_streams",category.equals("*")?"":"&category_id="+enc(category)),16*1024*1024);TvCatalogCache.Writer writer=cache.writer(source,response.connection.getContentLengthLong())){
+                try(Response response=new Response(endpoint(a,"get_live_streams",category.equals("*")?"":"&category_id="+enc(category)),16*1024*1024);TvCatalogCache.Writer writer=cache.writer(source)){
                     JsonReader r=response.reader;r.beginArray();int count=0;long importDeadline=System.nanoTime()+120_000_000_000L;
                     while(r.hasNext()){
                         if(Thread.currentThread().isInterrupted()||System.nanoTime()>importDeadline)throw new InterruptedIOException("Import cancelled or timed out");if(++count>MAX_STREAMS)throw new IOException("Channel limit");String id="",title="",logo="",group=category,type="live",archive="",archiveDays="";

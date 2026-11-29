@@ -45,7 +45,7 @@ final class M3uClient {
             if(metadata.optInt("headersVersion")==1&&!ambiguous)return false;
         }
         try{String address=url();boolean http=allowHttp();valid(address,http);String epg;
-            try(XtreamClient.Response response=XtreamClient.Response.playlist(address,32*1024*1024,http);TvCatalogCache.Writer writer=cache.writer(source,response.connection.getContentLengthLong())){
+            try(XtreamClient.Response response=XtreamClient.Response.playlist(address,32*1024*1024,http);TvCatalogCache.Writer writer=cache.writer(source)){
                 epg=parse(new InputStreamReader(response.in,StandardCharsets.UTF_8),http,writer,response.connection.getURL().toURI());
                 if(writer.size()==0)throw new IOException("No direct channels");writer.commit(new JSONObject().put("playlistEpg",epg).put("default",address.equals(LiveTvData.DEFAULT_M3U)).put("headersVersion",1).toString());
             }

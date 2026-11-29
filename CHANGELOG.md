@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.11-preview
+
+- Large IPTV catalogues use the space actually available in the channel cache. If an import fails, the previous channel lists remain available offline.
+- [Release notes](guide/releases/2.7.11-preview.md).
+
 ## 2.7.10-preview
 
 - Home, the screensaver and guide updates schedule the next minute before drawing so the clock and programmes advance when rendering spans a minute boundary.
