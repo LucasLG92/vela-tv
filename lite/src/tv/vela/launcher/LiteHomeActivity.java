@@ -33,7 +33,17 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private final LruCache<String,Bitmap> appIcons=new LruCache<String,Bitmap>(512*1024){protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}};
     private final Runnable tick=new Runnable(){public void run(){if(!visible)return;scanProgrammes();if(headerWidgets!=null)headerWidgets.updateClock();main.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
     private final Runnable inputsChanged=()->{if(this.visible&&this.section==INPUTS)renderInputs(true);};
-    private final BroadcastReceiver packagesChanged=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(visible&&section==APPS)show(APPS,false);}};
+    private BroadcastReceiver packageReceiver;
+    private VelaStartApps inputAppStrip;
+    private void packagesChanged(String pkg){
+        inputApps=null;
+        if(!visible||hub!=null)return;
+        if(section==APPS)show(APPS,false);
+        else if(section==INPUTS&&inputAppStrip!=null&&inputAppStrip.isAttachedToWindow()){
+            inputApps=VelaStartApps.read(this);
+            inputAppStrip.update(inputApps);
+        }
+    }
     private VelaSpotlight inputLight;private FrameLayout windowRoot,shell,scene,content,pager,heroWell;private VelaNavigation.Capsule rail;private View stage,scrim,heroPlaceholder;private ImageView heroImage;private VelaWidgets.Strip headerWidgets;private TextView heading,footer,heroName,heroPort,heroOpen;private TvInputs.Entry featured;
     private LiteAntennaGuide guide;private LiteAntennaPlayer player;private LiteUpdateManager updates;private LiteSettingsView settingsView;private int settingsCategory;private final LiteUpdateManager.Listener updateListener=this::refreshUpdates;
     private final View[] navigation=new View[4];private final TextView[] navigationLabels=new TextView[4];private final ImageView[] navigationIcons=new ImageView[4];private boolean sidebarOpen;private FrameLayout profileAction;private TextView railTitle,railProfile;
@@ -42,7 +52,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private List<LiteCatalog.App> apps=Collections.emptyList();private int section=INPUTS,inputPage,appPage,generation;
     private VelaAutoTune.Session autoTune;
     private void resumeAutoTune(){if(autoTune==null)autoTune=new VelaAutoTune.Session(this,new VelaAutoTune.Host(){public String source(){return "antenna";}public boolean allowed(){return visible;}public void tune(VelaAutoTune.Plan plan){try{resumeActivity(plan.activity(VelaWorkspace.active(LiteHomeActivity.this)));}catch(org.json.JSONException unavailable){}}});autoTune.resume();}
-    private String selectedPort="";private TvInputs.Entry editing;private boolean visible,registered,consumeOkUp,rebuildingInputs;
+    private String selectedPort="";private TvInputs.Entry editing;private boolean visible,consumeOkUp,rebuildingInputs;
 
     protected TvInputs.Source createInputsSource(){return new TvInputs.SystemSource(this);}
     protected LiteCatalog.Tuner readTuner(){return LiteCatalog.tuner(this);}
@@ -85,9 +95,9 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private List<LiteCatalog.App> inputApps;
     private View inputApps(int y){
         if(inputApps==null)inputApps=VelaStartApps.read(this);
-        View strip=new VelaStartApps(this,inputApps,()->show(APPS,false));
-        put(content,strip,64,y,1654,70);
-        return strip;
+        inputAppStrip=new VelaStartApps(this,inputApps,()->show(APPS,false));
+        put(content,inputAppStrip,64,y,1654,70);
+        return inputAppStrip;
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);if(VelaEdition.route(this,"lite"))return;voice.restore(state);long homeCreated=SystemClock.elapsedRealtimeNanos();Ui.init(this);updates=LiteUpdateManager.get(this);section=startSection();inputSource=createInputsSource();selectedPort=preferences().getString("selected_port","");
@@ -95,12 +105,11 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         buildShell();VelaPerformance.firstFrame(shell,homeCreated);int tools=state==null?getIntent().getIntExtra("velaTools",-1):state.getInt("velaTools",-1);getIntent().removeExtra("velaTools");if(tools>=0)tools(tools);
         receiveSearch(getIntent());
     }
-    @Override public void onResume(){super.onResume();if(isFinishing()||shell==null||VelaEdition.route(this,"lite"))return;visible=true;if(voiceSearchUI!=null)voiceSearchUI.resume();if(headerWidgets!=null)headerWidgets.start();hideSystemBars();IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
-        if(Build.VERSION.SDK_INT>=33)registerReceiver(packagesChanged,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(packagesChanged,filter);registered=true;
+    @Override public void onResume(){super.onResume();if(isFinishing()||shell==null||VelaEdition.route(this,"lite"))return;visible=true;if(voiceSearchUI!=null)voiceSearchUI.resume();if(headerWidgets!=null)headerWidgets.start();hideSystemBars();packageReceiver=LiteCatalog.watchPackages(this,this::packagesChanged);
         if(hub==null)show(section==PROFILE?INPUTS:section,false);else stage.setVisibility(View.VISIBLE);tick.run();VelaShows.schedule(this);startSync();updates.observe(updateListener);if(allowAutomaticChecks())updates.automaticCheck();if(hub==null&&updates.requested()&&getPackageManager().canRequestPackageInstalls()){show(UPDATES,false);updates.resumeInstall(this);}
         if(!deliverVoice()&&hub!=null)hub.resumeSearch();resumeAutoTune();
     }
-    @Override public void onPause(){if(shell==null){super.onPause();return;}visible=false;inputApps=null;if(voiceSearchUI!=null)voiceSearchUI.pause();if(autoTune!=null)autoTune.pause();if(remote!=null)remote.cancel();if(headerWidgets!=null)headerWidgets.stop();stopSync();if(programmes!=null)programmes.pause();if(hub!=null)hub.pause();updates.forget(updateListener);main.removeCallbacksAndMessages(null);closeTelevision();inputSource.stop();releaseImages();content.removeAllViews();settingsView=null;tiles.clear();if(registered){unregisterReceiver(packagesChanged);registered=false;}if(channelMenu!=null)channelMenu.close();super.onPause();}
+    @Override public void onPause(){if(shell==null){super.onPause();return;}visible=false;inputApps=null;inputAppStrip=null;if(voiceSearchUI!=null)voiceSearchUI.pause();if(autoTune!=null)autoTune.pause();if(remote!=null)remote.cancel();if(headerWidgets!=null)headerWidgets.stop();stopSync();if(programmes!=null)programmes.pause();if(hub!=null)hub.pause();updates.forget(updateListener);main.removeCallbacksAndMessages(null);closeTelevision();inputSource.stop();releaseImages();content.removeAllViews();settingsView=null;tiles.clear();if(packageReceiver!=null){unregisterReceiver(packageReceiver);packageReceiver=null;}if(channelMenu!=null)channelMenu.close();super.onPause();}
     @Override public void onDestroy(){if(shell==null){super.onDestroy();return;}destroying=true;if(voiceSearchUI!=null)voiceSearchUI.cancel();if(headerWidgets!=null)headerWidgets.stop();if(programmes!=null)programmes.close();if(hub!=null)hub.close();if(shell!=null&&shell.getViewTreeObserver().isAlive())shell.getViewTreeObserver().removeOnGlobalLayoutListener(reading);main.removeCallbacksAndMessages(null);closeTelevision();inputSource.stop();releaseImages();if(shell!=null&&shell.getViewTreeObserver().isAlive()){shell.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);shell.getViewTreeObserver().removeOnGlobalLayoutListener(reading);}super.onDestroy();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);appIcons.evictAll();}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);voice.save(out);out.putInt("section",section==PROFILE?INPUTS:section);out.putInt("input_page",inputPage);out.putInt("app_page",appPage);out.putInt("settings_category",settingsCategory);if(hub!=null)out.putInt("velaTools",hub.page());}
@@ -154,7 +163,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(visible&&headerWidgets!=null)headerWidgets.start();
         if(hub!=null){hub.close();if(destroying)return;}
         if(destination>=SETTINGS&&VelaSessions.blocked(this)){tools(4);return;}
-        section=destination;inputApps=null;inputSource.stop();main.removeCallbacks(inputsChanged);resetContent();setSidebar(false);styleNavigation();FrameLayout.LayoutParams footerBounds=(FrameLayout.LayoutParams)footer.getLayoutParams();footerBounds.leftMargin=188;footerBounds.topMargin=988;footerBounds.width=1100;footer.setLayoutParams(footerBounds);
+        section=destination;inputApps=null;inputAppStrip=null;inputSource.stop();main.removeCallbacks(inputsChanged);resetContent();setSidebar(false);styleNavigation();FrameLayout.LayoutParams footerBounds=(FrameLayout.LayoutParams)footer.getLayoutParams();footerBounds.leftMargin=188;footerBounds.topMargin=988;footerBounds.width=1100;footer.setLayoutParams(footerBounds);
         if(destination==INPUTS){heading.setText(VelaLayout.title(this,"inputs"));devices=new DeviceIcons(this);inputSource.start(()->{main.removeCallbacks(inputsChanged);main.postDelayed(inputsChanged,150);});renderInputs();}
         else if(destination==TV)renderTelevision();else if(destination==APPS)loadApps();else if(destination==SETTINGS||destination==LICENSES||destination==TV_SETTINGS||destination==UPDATES||destination==APPEARANCE)renderSettings(destination);
         if(keepNavigation&&destination<4)navigation[destination].requestFocus();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.9-preview
+
+- Full and Lite read guide times with abbreviated precision and offsets such as `-03:30`. Full keeps the next programme visible when several entries share the current time slot.
+- Local HLS pause follows media redirects with fragments and preserves the buffer across temporary playlist outages. Streams with external audio or subtitles use the original master playlist to preserve the available tracks.
+- When a playlist skips a segment, local pause preserves the identity and timing boundary of the media already buffered and removes failed partial downloads.
+- Full and Lite refresh app shortcuts after a package update, including when the app changes its Android TV launch activity.
+- [Release notes](guide/releases/2.7.9-preview.md).
+
 ## 2.7.8-preview
 
 - Restoring or pairing settings between editions preserves local programme reminders. Antenna favourites and channel order match stations more accurately after a retune, and local Undo works when the tuner is unavailable.

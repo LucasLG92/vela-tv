@@ -50,6 +50,14 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(field(player,"buffer")!=null&&player.dvr!=null,"Returning from the background lost local pause on the same working HLS signal");
         stop();
         phase="explicit system fallback from local pause";
+        phase="subtitles delivered as an external HLS rendition";
+        tune(channel("subtitled","/subtitled/master.m3u8"));decoded();
+        List<VelaPlaybackPanel.Item> tracks=new ArrayList<>();
+        ui(()->{if(player.dvr!=null)player.dvr.items(tracks);});
+        boolean captions=false;
+        for(VelaPlaybackPanel.Item item:tracks)if(item.group==VelaPlaybackPanel.Group.SUBTITLES&&item.title.equals("Vela captions"))captions=true;
+        check(captions,"The provider's subtitle track disappeared when local pause was enabled");
+        stop();
         VelaPlaybackPanel.prefs(context).edit().putInt("engine",VelaPlaybackPolicy.SYSTEM).commit();
         tune(channel("local-pause-fallback","/short.m3u8"));decoded();
         check(field(player,"buffer")!=null&&player.dvr!=null,"Local pause did not start with its required Media3 engine");

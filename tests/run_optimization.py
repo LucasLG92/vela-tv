@@ -21,7 +21,7 @@ out=root/'out/optimization-tests';(out/'classes').mkdir(parents=True,exist_ok=Tr
 pkg='tv.vela.launcher'+('.lite' if a.lite else '');testpkg=pkg+'.optimization.tests'
 (out/'manifest.xml').write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="'+testpkg+'"><uses-permission android:name="android.permission.INTERNET"/><application/><instrumentation android:name="tv.vela.launcher.'+cls+'" android:targetPackage="'+pkg+'"'+('' if a.lite else ' android:targetProcesses="tv.vela.launcher:home"')+'/></manifest>',encoding='utf8')
 run([bt/('aapt2'+exe),'link','-o',out/'base.apk','-I',android,'--manifest',out/'manifest.xml','--min-sdk-version','26' if a.lite else '30','--target-sdk-version','33'])
-run([jdk/('bin/javac'+exe),'-encoding','UTF-8','-source','8','-target','8','-cp',os.pathsep.join([str(root/'out/classes'),str(android)]),'-d',out/'classes',repo/('tests/'+cls+'.java')])
+run([jdk/('bin/javac'+exe),'-encoding','UTF-8','-source','8','-target','8','-cp',os.pathsep.join([str(root/'out/classes'),str(android)]),'-d',out/'classes',repo/'tests/TestEmulator.java',repo/('tests/'+cls+'.java')])
 run([jdk/('bin/jar'+exe),'cf',out/'classes.jar','-C',out/'classes','.'])
 run([bt/('d8'+bat),'--min-api','26' if a.lite else '30','--lib',android,'--output',out,out/'classes.jar'])
 run([jdk/('bin/jar'+exe),'uf',out/'base.apk','-C',out,'classes.dex'])

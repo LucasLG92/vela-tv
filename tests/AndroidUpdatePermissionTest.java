@@ -16,7 +16,7 @@ public final class AndroidUpdatePermissionTest extends Instrumentation {
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();
         try{
-            check(android.os.Build.FINGERPRINT.contains("generic")||android.os.Build.MODEL.contains("sdk"),"Clean emulator required");
+            check(TestEmulator.running(this),"Clean emulator required");
             check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected(),"Never run with personal accounts");
             SharedPreferences p=Updates.prefs(c);File backup=new File(c.getCacheDir(),"permission-test-preferences.json");
             if(phase.equals("prepare")){

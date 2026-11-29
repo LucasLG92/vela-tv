@@ -167,7 +167,33 @@ final class XmlTvGuide {
     }
     String logo(LiveTvData.Channel ch)throws Exception{return logo(ch,VelaGuideFix.alias(context,ch.name));}
     String logo(LiveTvData.Channel ch,String mapping)throws Exception{String address=url();if(address.isEmpty())return "";try(SQLiteDatabase db=open();Cursor meta=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){if(!meta.moveToFirst()||!meta.getString(0).equals(LiveTvData.hash(address)))return "";String id=mapping;if(id.isEmpty())id=resolve(db,exact(ch.epgId));String country=TvChannelNames.country(ch);if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));if(id.isEmpty())return "";try(Cursor logo=db.rawQuery("SELECT image FROM logos WHERE channel=?",new String[]{id})){return logo.moveToFirst()?secrets.decode(logo.getString(0)):"";}}}
-    Map<String,LiveTvData.Guide> read(List<LiveTvData.Channel> visible,long now){Map<String,LiveTvData.Guide> result=new HashMap<>();try(SQLiteDatabase db=open()){int count=0;for(LiveTvData.Channel ch:visible){if(++count>LiveTvData.PAGE_SIZE||Thread.currentThread().isInterrupted())break;String id=VelaGuideFix.alias(context,ch.name);if(id.isEmpty())id=resolve(db,exact(ch.epgId));String country=TvChannelNames.country(ch);if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));if(id.isEmpty())continue;long offset=VelaGuideFix.offset(context,ch.name);LiveTvData.Guide guide=new LiveTvData.Guide();try(Cursor rows=db.rawQuery("SELECT start,end,title,description,image FROM programmes WHERE channel=? AND end>? ORDER BY start LIMIT 8",new String[]{id,Long.toString(now-offset)})){while(rows.moveToNext())guide.add(new LiveTvData.Programme(rows.getLong(0)+offset,rows.getLong(1)+offset,rows.getString(2),rows.getString(3),rows.getString(4)),now);}if(guide.now!=null||guide.next!=null)result.put(ch.id,guide);}}return result;}
+    Map<String,LiveTvData.Guide> read(List<LiveTvData.Channel> visible,long now){
+        Map<String,LiveTvData.Guide> result=new HashMap<>();
+        try(SQLiteDatabase db=open()){
+            int count=0;
+            for(LiveTvData.Channel ch:visible){
+                if(++count>LiveTvData.PAGE_SIZE||Thread.currentThread().isInterrupted())break;
+                String id=VelaGuideFix.alias(context,ch.name);
+                if(id.isEmpty())id=resolve(db,exact(ch.epgId));
+                String country=TvChannelNames.country(ch);
+                if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));
+                if(id.isEmpty())continue;
+                long offset=VelaGuideFix.offset(context,ch.name);
+                String time=Long.toString(now-offset);
+                LiveTvData.Guide guide=new LiveTvData.Guide();
+                // XMLTV can list multiple programmes in one slot. Select current and next independently.
+                String sql="SELECT start,end,title,description,image FROM programmes WHERE rowid IN ("
+                        +"(SELECT rowid FROM programmes WHERE channel=? AND start<=? AND end>? ORDER BY start DESC,end,rowid LIMIT 1),"
+                        +"(SELECT rowid FROM programmes WHERE channel=? AND start>? ORDER BY start,end,rowid LIMIT 1))";
+                try(Cursor rows=db.rawQuery(sql,new String[]{id,time,time,id,time})){
+                    while(rows.moveToNext())guide.add(new LiveTvData.Programme(rows.getLong(0)+offset,rows.getLong(1)+offset,
+                            rows.getString(2),rows.getString(3),rows.getString(4)),now);
+                }
+                if(guide.now!=null||guide.next!=null)result.put(ch.id,guide);
+            }
+        }
+        return result;
+    }
     Map<String,List<LiveTvData.Programme>> window(List<LiveTvData.Channel> visible,long start)throws Exception{
         Map<String,List<LiveTvData.Programme>> result=new HashMap<>();String address=url();if(address.isEmpty())return result;
         synchronized(XmlTvGuide.class){try(SQLiteDatabase db=open();Cursor meta=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){

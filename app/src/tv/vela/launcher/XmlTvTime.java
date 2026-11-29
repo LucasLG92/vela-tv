@@ -13,13 +13,12 @@ final class XmlTvTime {
         String text = value.trim();
         int digits = 0;
         while (digits < text.length() && text.charAt(digits) >= '0' && text.charAt(digits) <= '9') digits++;
-        if (digits < 12 || digits > 14) return 0;
+        if (digits < 10 || digits > 14) return 0;
 
-        int second = digits > 12 ? (text.charAt(12) - '0') * 10 : 0;
-        if (digits == 14) second += text.charAt(13) - '0';
         try {
             LocalDateTime time = LocalDateTime.of(number(text, 0, 4), number(text, 4, 2),
-                    number(text, 6, 2), number(text, 8, 2), number(text, 10, 2), second);
+                    number(text, 6, 2), number(text, 8, 2),
+                    clockPair(text, 10, digits), clockPair(text, 12, digits));
             String zone = text.substring(digits).trim();
             return time.toEpochSecond(offset(zone));
         } catch (DateTimeException invalid) {
@@ -33,10 +32,18 @@ final class XmlTvTime {
             case "BST": case "CET": return ZoneOffset.ofHours(1);
             case "CEST": return ZoneOffset.ofHours(2);
             default:
-                if (zone.length() != 5 || (zone.charAt(0) != '+' && zone.charAt(0) != '-'))
+                int length = zone.length();
+                if ((length != 3 && length != 5 && length != 6) || (zone.charAt(0) != '+' && zone.charAt(0) != '-'))
                     throw new DateTimeException("Invalid XMLTV offset");
                 return ZoneOffset.of(zone);
         }
+    }
+
+    // Fill omitted trailing clock digits with zero, down to the hour.
+    private static int clockPair(String text, int from, int digits) {
+        if (from >= digits) return 0;
+        if (from + 1 == digits) return (text.charAt(from) - '0') * 10;
+        return number(text, from, 2);
     }
 
     private static int number(String text, int from, int length) {

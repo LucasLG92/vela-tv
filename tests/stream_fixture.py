@@ -42,6 +42,12 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('/401.m3u8') or path.endswith('/401.ts') or path=='/denied.m3u8':self.body(b'',code=403);return
         if path.endswith('/101.m3u8') or path in ('/missing.m3u8','/broken.ts'):self.body(b'',code=404);return
         if path=='/transient.m3u8' and number==1:self.body(b'',code=503);return
+        if path=='/subtitled/master.m3u8':
+            manifest=('#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="cc",NAME="Vela captions",LANGUAGE="es",DEFAULT=NO,AUTOSELECT=YES,URI="subtitles.m3u8"\n'
+                      '#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2",SUBTITLES="cc"\nlive.m3u8\n')
+            self.body(manifest.encode(),'application/vnd.apple.mpegurl');return
+        if path=='/subtitled/cue.vtt':
+            self.body(b'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nVela captions\n','text/vtt');return
         if path.endswith('/master.m3u8'):
             self.body(b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360\nlive.m3u8\n','application/vnd.apple.mpegurl');return
         if path=='/radio.aac':
@@ -61,6 +67,9 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('.m3u8'):
             end=8+int((time.monotonic()-started)/2);begin=end-6
             text='#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:'+str(begin)+'\n'
+            if path=='/subtitled/subtitles.m3u8':
+                text+=('#EXTINF:2,\ncue.vtt\n')*(end-begin)
+                self.body(text.encode(),'application/vnd.apple.mpegurl');return
             prefix=path.rsplit('/',1)[0]
             for i in range(begin,end):
                 if i%len(segments)==0:text+='#EXT-X-DISCONTINUITY\n'

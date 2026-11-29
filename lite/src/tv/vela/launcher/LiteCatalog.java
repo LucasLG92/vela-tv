@@ -16,6 +16,26 @@ final class LiteCatalog {
         final String title;final Intent intent;
         Tuner(String title,Intent intent){this.title=title;this.intent=intent;}
     }
+    static BroadcastReceiver watchPackages(Context context, java.util.function.Consumer<String> changed) {
+        IntentFilter filter = new IntentFilter();
+        filter.addDataScheme("package");
+        filter.addAction(Intent.ACTION_PACKAGE_ADDED);
+        filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        filter.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent intent) {
+                // An upgrade emits removal and addition before the final replacement notification.
+                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                        && !Intent.ACTION_PACKAGE_REPLACED.equals(intent.getAction())) return;
+                if (intent.getData() != null) changed.accept(intent.getData().getSchemeSpecificPart());
+            }
+        };
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else context.registerReceiver(receiver, filter);
+        return receiver;
+    }
     static List<App> apps(Context c){
         PackageManager pm=c.getPackageManager();Map<String,App> result=new LinkedHashMap<>();
         for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}){
