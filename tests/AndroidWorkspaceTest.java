@@ -18,6 +18,33 @@ public final class AndroidWorkspaceTest extends Instrumentation {
     private Activity activity;private VelaHub hub;private String phase="setup";private final Bundle result=new Bundle();private Context context;private boolean lite;
     private void check(boolean value,String why){if(!value)throw new AssertionError(why);}
     private Object get(Object o,String name)throws Exception{for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException next){}throw new NoSuchFieldException(name);}
+    private void firstLocalBackup(View[] categories)throws Exception{
+        String original=VelaWorkspace.active(context);
+        String profile=VelaWorkspace.create(context,"Local backup");
+        try{
+            VelaWorkspace.select(context,profile);
+            File localCopy=new File(context.getFilesDir(),"vela-settings-"+profile+".json");
+            ui(()->categories[1].performClick());
+            ui(()->{View save=((List<View>)quiet(hub,"controls")).get(0);save.requestFocus();save.performClick();});
+            await(()->((TextView)get(hub,"status")).getText().toString().equals(L10n.text("Backup saved.")));
+            check(((List<View>)get(hub,"controls")).get(0).hasFocus(),"Saving the first backup moved remote focus");
+            TextView restore=null;
+            for(View control:(List<View>)get(hub,"controls")){
+                TextView option=(TextView)control;
+                if(option.getText().toString().equals(L10n.text("Restore this TV's backup")))restore=option;
+            }
+            check(restore!=null,"The first local backup cannot be restored without leaving the backup screen");
+            TextView restoreAction=restore;
+            ui(()->{restoreAction.requestFocus();restoreAction.performClick();});
+            await(()->get(hub,"pending")!=null);
+            ui(()->((List<View>)quiet(hub,"controls")).get(1).performClick());
+            try(InputStream in=new FileInputStream(localCopy)){check(!VelaWorkspace.read(in).toString().contains("never-export-sentinel"),"Local backup exported a credential");}context.getSharedPreferences("vela-workspace",0).edit().putString("document-profile-"+VelaHub.IMPORT,"not-the-active-profile").commit();ui(()->hub.result(VelaHub.IMPORT,Activity.RESULT_OK,new Intent().setData(android.net.Uri.parse("content://example.invalid/owned-document"))));check(((TextView)get(hub,"status")).getText().toString().equals(L10n.text("The profile changed. Choose the file again in this profile."))&&get(hub,"pending")==null,"A stale document result entered a different profile");
+        }finally{
+            VelaWorkspace.select(context,original);
+            VelaWorkspace.delete(context,profile);
+        }
+    }
+
     private void overwriteDocument()throws Exception{
         String original=VelaWorkspace.active(context);
         String profile=VelaWorkspace.create(context,"USB backup");
@@ -306,31 +333,14 @@ public final class AndroidWorkspaceTest extends Instrumentation {
         VelaWorkspace.prefs(context,"visuals").edit().putInt("appearance_color",0).commit();
         phase="native-activity";String name=lite?"tv.vela.launcher.LiteHomeActivity":"tv.vela.launcher.HomeActivity";activity=startActivitySync(new Intent().setClassName(context.getPackageName(),name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("velaTools",2));await(()->get(activity,"hub")!=null);hub=(VelaHub)get(activity,"hub");
         phase="native-theme-and-focus";View[] categories=(View[])get(hub,"categories");check(categories.length==10&&categories[2].hasFocus(),"Tools did not enter the selected category");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();check(((List<View>)get(hub,"controls")).get(0).hasFocus(),"Right did not enter tool options");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);waitForIdleSync();View focus=activity.getCurrentFocus();boolean inside=false;for(View v=focus;v!=null;){if(v==hub){inside=true;break;}android.view.ViewParent parent=v.getParent();v=parent instanceof View?(View)parent:null;}check(inside,"Remote focus escaped behind the tools panel");ui(()->((List<View>)quiet(hub,"controls")).get(0).requestFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();check(categories[2].hasFocus(),"Left did not return to tool categories");
-        phase="native-file-flows";
-        File localCopy=new File(context.getFilesDir(),"vela-settings-default.json");
-        check(!localCopy.exists(),"The first-backup test needs a fresh profile");
-        ui(()->categories[1].performClick());
-        ui(()->{View save=((List<View>)quiet(hub,"controls")).get(0);save.requestFocus();save.performClick();});
-        await(()->((TextView)get(hub,"status")).getText().toString().equals(L10n.text("Backup saved.")));
-        check(((List<View>)get(hub,"controls")).get(0).hasFocus(),"Saving the first backup moved remote focus");
-        TextView restore=null;
-        for(View control:(List<View>)get(hub,"controls")){
-            TextView option=(TextView)control;
-            if(option.getText().toString().equals(L10n.text("Restore this TV's backup")))restore=option;
-        }
-        check(restore!=null,"The first local backup cannot be restored without leaving the backup screen");
-        TextView restoreAction=restore;
-        ui(()->{restoreAction.requestFocus();restoreAction.performClick();});
-        await(()->get(hub,"pending")!=null);
-        ui(()->((List<View>)quiet(hub,"controls")).get(1).performClick());
-        try(InputStream in=new FileInputStream(localCopy)){check(!VelaWorkspace.read(in).toString().contains("never-export-sentinel"),"Local backup exported a credential");}context.getSharedPreferences("vela-workspace",0).edit().putString("document-profile-"+VelaHub.IMPORT,"not-the-active-profile").commit();ui(()->hub.result(VelaHub.IMPORT,Activity.RESULT_OK,new Intent().setData(android.net.Uri.parse("content://example.invalid/owned-document"))));check(((TextView)get(hub,"status")).getText().toString().equals(L10n.text("The profile changed. Choose the file again in this profile."))&&get(hub,"pending")==null,"A stale document result entered a different profile");
+        phase="native-file-flows";firstLocalBackup(categories);
         if(Build.VERSION.SDK_INT>=29){phase="overwrite-validated-document";overwriteDocument();}
         phase="native-captures";for(int tab:new int[]{2,1,4,5,3,0}){final int at=tab;ui(()->categories[at].performClick());capture("workspace-"+tab+"-demo.png");}check(hub.getContext()==activity,"Tools opened in a separate activity");
         phase="native-large-text";VelaReading.prefs(context).edit().putInt("text",2).putInt("margin",3).commit();ui(()->((VelaHub.Owner)activity).tools(2));hub=(VelaHub)get(activity,"hub");View[] largeCategories=(View[])get(hub,"categories");capture("workspace-large-demo.png");for(View category:largeCategories){TextView view=(TextView)category;if(view.getLayout()!=null)check(view.getLayout().getHeight()<=view.getHeight()-view.getPaddingTop()-view.getPaddingBottom()+3,"Large category text is clipped");}LinearLayout options=(LinearLayout)get(hub,"options");for(int i=0;i<options.getChildCount();i++)if(options.getChildAt(i) instanceof TextView){TextView view=(TextView)options.getChildAt(i);if(view.getLayout()!=null)check(view.getLayout().getHeight()<=view.getHeight()-view.getPaddingTop()-view.getPaddingBottom()+3,"Large text is clipped");}
         phase="native-search-and-cancellation";ui(()->largeCategories[0].performClick());EditText field=(EditText)get(hub,"input");ui(()->{field.setText("YouTube");field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);});await(()->!(Boolean)get(get(hub,"searchView"),"loading"));capture("workspace-search-demo.png");
         phase="release";ui(hub::close);check(((ExecutorService)get(hub,"worker")).isShutdown(),"Closed tools retained a worker");hub=null;VelaShows.cancel(context);
         result.putString("result","PASS "+context.getPackageName()+": credential-free export/import, strict schema/size/reserved-key rejection, first local backup immediately restorable, complete restore and undo, per-profile persistence/deletion, cross-edition compatibility, local-channel-only EPG search with accents/pagination/cancellation, recurring title matching, notification opt-in, guide density, shortcut collision, themed integrated Activity/D-pad focus, large-text reflow, native demo captures and worker release. Emulator only.");
-    }catch(Throwable failure){result.putString("phase",phase);result.putString("error",android.util.Log.getStackTraceString(failure));}finally{if(activity!=null)ui(()->{if(hub!=null)hub.close();activity.finish();});VelaShows.cancel(context);new File(context.getFilesDir(),"vela-settings-default.json").delete();VelaWorkspace.registry(context).edit().clear().commit();for(String n:new String[]{"vela-reading","vela-remote","vela-programmes","visuals","sidebar_apps","lite_home","lite_tv","live-tv"})context.getSharedPreferences(n,0).edit().clear().commit();}finish(result.containsKey("error")?1:-1,result);}
+    }catch(Throwable failure){result.putString("phase",phase);result.putString("error",android.util.Log.getStackTraceString(failure));}finally{if(activity!=null)ui(()->{if(hub!=null)hub.close();activity.finish();});VelaShows.cancel(context);VelaWorkspace.registry(context).edit().clear().commit();for(String n:new String[]{"vela-reading","vela-remote","vela-programmes","visuals","sidebar_apps","lite_home","lite_tv","live-tv"})context.getSharedPreferences(n,0).edit().clear().commit();}finish(result.containsKey("error")?1:-1,result);}
     private Object quiet(Object o,String n){try{return get(o,n);}catch(Exception e){throw new IllegalStateException(e);}}
     private void capture(String name)throws Exception{Thread.sleep(180);waitForIdleSync();Bitmap image=getUiAutomation().takeScreenshot();check(image!=null,"Native screenshot missing");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),name))){image.compress(Bitmap.CompressFormat.PNG,100,out);}image.recycle();}
 }
