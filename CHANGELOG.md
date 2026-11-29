@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.18-preview
+
+- The Full channel browser keeps remote focus inside an empty category. Pressing Up or Down moves through the categories, and returning across an empty list restores the previous channel position.
+- Switching between Channels and Guide in Settings keeps the remote in the content pane when you return.
+- [Release notes](guide/releases/2.7.18-preview.md).
+
 ## 2.7.17-preview
 
 - Full keeps both the current and the upcoming programme when the primary and provider guides each supply part of the schedule. Home, the channel picker and Live TV share this behaviour.
