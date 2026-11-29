@@ -17,7 +17,7 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
     private LiveTvPlayer player;
     private Activity activity;
     private boolean tour;
-    private String previousLanguage,previousMode;
+    private String previousLanguage,previousMode,previousProfile,profile;
     private final List<LiveTvData.Channel> lineup=new ArrayList<>();
     private final Map<String,LiveTvData.Guide> listings=new HashMap<>();
     private static final String origin="http://127.0.0.1:38421/";
@@ -71,10 +71,48 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
     private static TvTrackInfo subtitles(String id,String language,String name){
         return new TvTrackInfo.Builder(TvTrackInfo.TYPE_SUBTITLE,id).setLanguage(language).setDescription(name).build();
     }
+    private void checkOnMain(Runnable test){
+        AssertionError[] error={null};
+        runOnMainSync(()->{try{test.run();}catch(AssertionError failure){error[0]=failure;}});
+        if(error[0]!=null)throw error[0];
+    }
+    private List<VelaPlaybackPanel.Item> pictureItems(){
+        try{
+            java.lang.reflect.Method method=LiveTvPlayer.class.getDeclaredMethod("playbackItems");
+            method.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<VelaPlaybackPanel.Item> all=(List<VelaPlaybackPanel.Item>)method.invoke(player);
+            List<VelaPlaybackPanel.Item> picture=new ArrayList<>();
+            for(VelaPlaybackPanel.Item item:all)if(item.group==VelaPlaybackPanel.Group.PICTURE)picture.add(item);
+            return picture;
+        }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+    private void independentPictureChoices(){
+        String name="Test channel "+UUID.randomUUID();
+        List<String> movie=Collections.singletonList(origin+"cine.mp4");
+        LiveTvData.Channel one=new LiveTvData.Channel(name+"-1",name,"group A","",movie);
+        LiveTvData.Channel two=new LiveTvData.Channel(name+"-2",name,"group B","",movie);
+        player.pause();player.select(one);pictureItems().get(2).action.run();
+        check(pictureItems().get(2).selected,"The picture menu did not show the chosen mode");
+        player.select(two);
+        check(pictureItems().get(0).selected,"Two IPTV channels with the same name shared a picture choice");
+        player.select(new LiveTvData.Channel(one.id,name+" HD",one.group,"",movie));
+        check(pictureItems().get(2).selected,"Renaming an existing channel reset its picture choice");
+        LiveTvData.Channel accountA=new LiveTvData.Channel("xc-1",name,"g","",movie,"1",name+"-a");
+        LiveTvData.Channel accountB=new LiveTvData.Channel("xc-1",name,"g","",movie,"1",name+"-b");
+        player.select(accountA);pictureItems().get(1).action.run();player.select(accountB);
+        check(pictureItems().get(0).selected,"Two Xtream accounts shared a picture mode through the same stream ID");
+        player.select(accountA);
+        check(pictureItems().get(1).selected,"Switching accounts lost the first account's picture mode");
+    }
     private void tunerPreferences(){
         String input="test."+UUID.randomUUID();
         LiveTvData.Channel one=new LiveTvData.Channel(1,input,"1",input,false,false,false);
         LiveTvData.Channel two=new LiveTvData.Channel(2,input,"2",input,false,false,false);
+        VelaPlaybackPanel.ChannelChoices first=new VelaPlaybackPanel.ChannelChoices(activity,"antenna",one);
+        VelaPlaybackPanel.ChannelChoices second=new VelaPlaybackPanel.ChannelChoices(activity,"antenna",two);
+        first.setPicture(1);
+        check(first.picture()==1&&second.picture()==0,"Two tuner services inherited one zoom setting");
         TestTuner tuner=new TestTuner(activity);
         tuner.subtitles=Arrays.asList(subtitles("default","en","English"),subtitles("off","es","Spanish"));
         List<VelaPlaybackPanel.Item> items=new ArrayList<>();
@@ -139,7 +177,10 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
                 InputStream input=new ParcelFileDescriptor.AutoCloseInputStream(property)){
                 check(input.read()=='1',"Use an emulator");
             }
-            setInTouchMode(false);Context c=getTargetContext();previousMode=VelaEdition.mode(c);VelaEdition.select(c,"full");Ui.init(c);previousLanguage=L10n.choice();L10n.choose(c,"es");Ui.init(c);
+            setInTouchMode(false);Context c=getTargetContext();
+            Ui.init(c);previousLanguage=L10n.choice();previousMode=VelaEdition.mode(c);
+            previousProfile=VelaWorkspace.active(c);profile=VelaWorkspace.create(c,"Broadcast fixture");
+            VelaWorkspace.select(c,profile);VelaEdition.select(c,"full");L10n.choose(c,"es");Ui.init(c);
             String[] names={"La 1","La 2","Antena 3","Cuatro","laSexta","24h"},logos={"tve-1-es","tve-2-es","antena-3-es","cuatro-es","lasexta-es","24h-es"};
             String[] titles={"El viaje del agua","Sintel","Una noche en el museo","Horizontes","El mundo en imágenes","Diario 24"};
             long now=System.currentTimeMillis()/1000;
@@ -176,7 +217,7 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             cancelKey(KeyEvent.KEYCODE_BACK);
             check(tray.findFocus()==pictureChoice,"Cancelled Back left the picture choices");
             key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
-            check(VelaPlaybackPanel.prefs(getTargetContext()).getInt(VelaPlaybackPanel.key(player.selected.name,"aspect"),0)==1,"Picture option did not apply");
+            checkOnMain(()->check(pictureItems().get(1).selected,"Picture option did not apply"));
             key(KeyEvent.KEYCODE_DPAD_CENTER);key(KeyEvent.KEYCODE_DPAD_LEFT);key(KeyEvent.KEYCODE_DPAD_CENTER);
             key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
             View advancedChoice=tray.findFocus();
@@ -189,10 +230,22 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             check(!view("quickDrawer").isShown()&&player.rendered,"Back should return to the same playing channel");
             if(recorder!=null){try(InputStream stdout=new ParcelFileDescriptor.AutoCloseInputStream(recorder)){byte[] buffer=new byte[256];while(stdout.read(buffer)!=-1){}}}
             heldPlayPause();
-            runOnMainSync(this::tunerPreferences);
+            checkOnMain(this::tunerPreferences);
             trayTrackOrder();
-            result.putString("result","PASS tuner IDs, same-name channels, track reordering, single toggle per Play/Pause press, native opening, clean video, OK info, left controls, right channel list, return to a decoded local film.");
+            checkOnMain(this::independentPictureChoices);
+            result.putString("result","PASS picture choices by service and Xtream account, tuner IDs, same-name channels, track reordering, single toggle per Play/Pause press, native opening, clean video, OK info, left controls, right channel list, return to a decoded local film.");
         }catch(Throwable error){result.putString("error",android.util.Log.getStackTraceString(error));}
-        finally{if(activity!=null)runOnMainSync(()->{if(player!=null)player.pause();activity.finish();});if(previousLanguage!=null)L10n.choose(getTargetContext(),previousLanguage);if("lite".equals(previousMode))VelaEdition.select(getTargetContext(),"lite");finish(result.containsKey("error")?1:-1,result);}
+        finally{
+            if(activity!=null)runOnMainSync(()->{if(player!=null)player.pause();activity.finish();});
+            try{
+                if(profile!=null){
+                    VelaWorkspace.select(getTargetContext(),previousProfile);
+                    VelaWorkspace.delete(getTargetContext(),profile);
+                }
+            }catch(IOException failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
+            if(previousLanguage!=null)L10n.choose(getTargetContext(),previousLanguage);
+            if("lite".equals(previousMode))VelaEdition.select(getTargetContext(),"lite");
+            finish(result.containsKey("error")?1:-1,result);
+        }
     }
 }

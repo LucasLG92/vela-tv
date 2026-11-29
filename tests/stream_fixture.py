@@ -15,6 +15,14 @@ assert len(segments)>=8, 'Generate at least eight owned synthetic 2-second MPEG-
 started=time.monotonic();lock=threading.Lock();hits=Counter();denied=Counter()
 png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQmPAAAAI0AYG/Mx05AAAAAElFTkSuQmCC')
 
+@lru_cache(maxsize=64)
+def video_start_pts(segment):
+    output=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
+        '-show_entries','stream=start_pts,time_base','-of','json',str(segment)])
+    stream=json.loads(output)['streams'][0]
+    assert stream['time_base']=='1/90000', 'Expected MPEG-TS presentation timestamps'
+    return stream['start_pts']
+
 @lru_cache(maxsize=1)
 def audio_fixture():
     with tempfile.TemporaryDirectory() as tmp:
@@ -35,6 +43,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url=urllib.parse.urlsplit(self.path);path=url.path
         with lock:hits[path]+=1;number=hits[path]
+        replay=path.startswith('/subtitled/replay/')
+        if replay:path=path.replace('/subtitled/replay/','/subtitled/',1)
         if path=='/metrics':
             with lock:payload={'hits':dict(hits),'denied':dict(denied)}
             self.body(json.dumps(payload).encode());return
@@ -63,8 +73,14 @@ class Handler(BaseHTTPRequestHandler):
             manifest+='#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2",SUBTITLES="cc"\nlive.m3u8\n'
             self.body(manifest.encode(),'application/vnd.apple.mpegurl');return
         if path in ('/subtitled/subtitles.vtt','/subtitled/sdh.vtt'):
+            try:
+                index=int(urllib.parse.parse_qs(url.query)['segment'][0])
+                if not 0<=index<len(segments):raise ValueError()
+            except (KeyError,ValueError):
+                self.body(b'',code=400);return
+            pts=video_start_pts(segments[index])
             cue='Accessible captions' if path.endswith('sdh.vtt') else 'Vela captions'
-            self.body(f'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n{cue}\n'.encode(),'text/vtt');return
+            self.body(f'WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:{pts}\n\n00:00:00.000 --> 00:00:01.600\n{cue}\n'.encode(),'text/vtt');return
         if path.endswith('/master.m3u8'):
             self.body(b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360\nlive.m3u8\n','application/vnd.apple.mpegurl');return
         if path=='/audio.mp4':
@@ -96,15 +112,18 @@ class Handler(BaseHTTPRequestHandler):
             self.body(b'#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nsegment000.ts\n#EXTINF:2,\nsegment001.ts\n#EXT-X-ENDLIST\n','application/vnd.apple.mpegurl');return
         if path.endswith('.m3u8'):
             end=8+int((time.monotonic()-started)/2);begin=end-6
+            if replay:begin,end=0,len(segments)
             text='#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:'+str(begin)+'\n'
-            if path in ('/subtitled/subtitles.m3u8','/subtitled/sdh.m3u8'):
-                cue=Path(path).stem+'.vtt'
-                text+=(f'#EXTINF:2,\n{cue}\n')*(end-begin)
-                self.body(text.encode(),'application/vnd.apple.mpegurl');return
+            subtitle=path in ('/subtitled/subtitles.m3u8','/subtitled/sdh.m3u8')
+            if path.startswith('/subtitled/') and not replay:
+                text+=f'#EXT-X-DISCONTINUITY-SEQUENCE:{(begin-1)//len(segments)}\n'
             prefix=path.rsplit('/',1)[0]
             for i in range(begin,end):
-                if i%len(segments)==0:text+='#EXT-X-DISCONTINUITY\n'
-                text+='#EXTINF:2,\n'+prefix+'/'+segments[i%len(segments)].name+'\n'
+                index=i%len(segments)
+                if index==0 and not replay:text+='#EXT-X-DISCONTINUITY\n'
+                uri=Path(path).stem+f'.vtt?segment={index}' if subtitle else prefix+'/'+segments[index].name
+                text+='#EXTINF:2,\n'+uri+'\n'
+            if replay:text+='#EXT-X-ENDLIST\n'
             self.body(text.encode(),'application/vnd.apple.mpegurl');return
         candidate=args.media_dir/path.rsplit('/',1)[-1]
         if candidate in segments:self.body(candidate.read_bytes(),'video/mp2t');return

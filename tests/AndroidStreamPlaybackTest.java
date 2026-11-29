@@ -49,6 +49,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         ui(player::resume);decoded();
         check(field(player,"buffer")!=null&&player.dvr!=null,"Returning from the background lost local pause on the same working HLS signal");
         stop();
+        captionPresentation();
         subtitleChoices();
         phase="explicit system fallback from local pause";
         VelaPlaybackPanel.prefs(context).edit().putInt("engine",VelaPlaybackPolicy.SYSTEM).commit();
@@ -119,12 +120,16 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(second!=null&&!second.selected,"Expected the saved English track and an alternate Spanish track");
         ui(second.action);
         await(()->{VelaPlaybackPanel.Item item=audio(spanish);return item!=null&&item.selected;});
+        phase="same-name IPTV channels keep independent audio in the system player";
         prefs.edit().putInt("engine",VelaPlaybackPolicy.SYSTEM).commit();
-        tune(channel);decoded();
+        tune(channel("second-two-audio","/audio.mp4"));decoded();
+        await(()->Arrays.asList("en","eng").contains(systemAudio()));
+        LiveTvData.Channel renamed=new LiveTvData.Channel(channel.id,"Updated name",channel.group,channel.logo,channel.streams);
+        tune(renamed);decoded();
         await(()->Arrays.asList("es","spa").contains(systemAudio()));
         phase="restoring legacy three-letter Spanish in Media3";
         prefs.edit().putInt("engine",VelaPlaybackPolicy.MEDIA3).putString(key,"lang:spa").commit();
-        tune(channel);decoded();
+        tune(channel("import-three-letter","/audio.mp4"));decoded();
         await(()->{VelaPlaybackPanel.Item item=audio(spanish);return item!=null&&item.selected;});
         stop();prefs.edit().remove(key).putInt("engine",VelaPlaybackPolicy.AUTO).commit();
     }
@@ -150,8 +155,88 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         base=args.getString("fixture","");URI uri=new URI(base);check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getRawPath().isEmpty(),"Owned loopback fixture required");
         check(!new XtreamClient(context).connected()&&!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts are not allowed");previous=VelaWorkspace.active(context);mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,"full");profile=VelaWorkspace.create(context,"Playback fixture");VelaWorkspace.select(context,profile);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();new XmlTvGuide(context).configure("");Ui.init(context);VelaFrameRate.mode(context,0);VelaPlaybackPanel.prefs(context).edit().putInt("buffer",0).commit();policy();
         activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
-        m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, disk-ring headers, explicit system TS, reordered same-language subtitles, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
+        m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
     }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}finally{try{if(player!=null)ui(player::pause);if(profile!=null)new XtreamClient(context).disconnect();if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(mode!=null){if(mode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,mode);}}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
+    }
+
+    boolean captionOnScreen(String expected)throws Exception{
+        android.widget.TextView view=(android.widget.TextView)field(player,"captions");
+        if(view==null)return expected.isEmpty();
+        boolean[] matches={false};
+        runOnMainSync(()->{
+            boolean shown=view.isShown()&&view.getGlobalVisibleRect(new android.graphics.Rect())&&view.getLayout()!=null;
+            matches[0]=expected.contentEquals(view.getText())&&(expected.isEmpty()?!shown:shown);
+        });
+        return matches[0];
+    }
+    void pressPlayerKey(int code){
+        ui(()->{player.key(new KeyEvent(KeyEvent.ACTION_DOWN,code));player.key(new KeyEvent(KeyEvent.ACTION_UP,code));});
+    }
+    void checkCaptionLayer(String overlayField)throws Exception{
+        View caption=(View)field(player,"captions");
+        View overlay=(View)field(player,overlayField);
+        check(overlay!=null,"Playback overlay did not open: "+overlayField);
+        boolean[] covered={false};
+        runOnMainSync(()->{
+            View layer=overlay;
+            while(layer.getParent() instanceof View&&layer.getParent()!=player)layer=(View)layer.getParent();
+            int captionIndex=player.indexOfChild(caption);
+            covered[0]=overlay.isShown()&&captionIndex>=0&&captionIndex<player.indexOfChild(layer);
+        });
+        check(covered[0],"Subtitle drawn over "+overlayField);
+    }
+    void captionPresentation()throws Exception{
+        phase="rendering the first HLS subtitle while playback options are open";
+        LiveTvData.Channel original=channel("caption-presentation","/subtitled/master.m3u8");
+        String key=VelaPlaybackPanel.key(original.name,"sub");
+        SharedPreferences prefs=VelaPlaybackPanel.prefs(context);
+        String previousChoice=prefs.getString(key,null);
+        prefs.edit().putString(key,"off").commit();
+        tune(original);decoded();awaitSubtitle(L10n.text("Off"));
+        pressPlayerKey(KeyEvent.KEYCODE_MENU);
+        ui(subtitle("Vela SDH").action);awaitSubtitle("Vela SDH");
+        await(()->field(player,"captions")!=null);
+        checkCaptionLayer("controls");
+        pressPlayerKey(KeyEvent.KEYCODE_MENU);
+        await(()->captionOnScreen("Accessible captions"));
+        phase="rendering the alternate HLS subtitle and its scheduled gap";
+        ui(subtitle("Vela captions").action);awaitSubtitle("Vela captions");
+        await(()->captionOnScreen("Vela captions"));
+        await(()->captionOnScreen(""));
+        await(()->captionOnScreen("Vela captions"));
+        pressPlayerKey(KeyEvent.KEYCODE_DPAD_RIGHT);
+        checkCaptionLayer("quickDrawer");
+        pressPlayerKey(KeyEvent.KEYCODE_BACK);
+        await(()->captionOnScreen("Vela captions"));
+        phase="clearing HLS subtitles when disabled, suspended or tuned away";
+        ui(subtitle(L10n.text("Off")).action);awaitSubtitle(L10n.text("Off"));
+        await(()->captionOnScreen(""));
+        ui(subtitle("Vela SDH").action);await(()->captionOnScreen("Accessible captions"));
+        stop();check(captionOnScreen(""),"Background playback retained a subtitle");
+        ui(player::resume);decoded();await(()->captionOnScreen("Accessible captions"));
+        ui(()->player.select(channel("no-captions","/live.m3u8")));
+        check(captionOnScreen(""),"Channel change retained a subtitle");
+        decoded();check(captionOnScreen(""),"Previous channel repainted a subtitle");
+        phase="disabling a subtitle on a paused HLS recording";
+        long end=System.currentTimeMillis()/1000-60;
+        LiveTvData.Programme recording=new LiveTvData.Programme(end-24,end,"Recorded fixture");
+        ui(()->player.selectReplay(original,recording,base+"/subtitled/replay/master.m3u8"));
+        decoded();await(()->captionOnScreen("Accessible captions"));
+        android.widget.TextView cue=(android.widget.TextView)field(player,"captions");
+        boolean[] held={false};
+        await(()->{
+            ui(()->{
+                if(cue.isShown()&&"Accessible captions".contentEquals(cue.getText()))
+                    held[0]=player.key(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+            });
+            return held[0];
+        });
+        check((Boolean)field(player,"paused")&&captionOnScreen("Accessible captions"),"Pausing lost the active cue");
+        ui(subtitle(L10n.text("Off")).action);awaitSubtitle(L10n.text("Off"));
+        await(()->captionOnScreen(""));
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+        check(!(Boolean)field(player,"paused")&&captionOnScreen(""),"Resuming repainted a disabled subtitle");stop();
+        prefs.edit().putString(key,previousChoice).commit();
     }
 }

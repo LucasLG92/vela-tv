@@ -124,8 +124,43 @@ final class VelaPlaybackPanel extends FrameLayout {
     void close(){if(closed)return;closed=true;removeCallbacks(updateDetails);buttons.clear();list.removeAllViews();if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);exit.run();}
     static SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"vela-playback");}
     static String key(String name,String field){return VelaGuideFix.key(name)+"-"+field;}
+    /** Channel IDs are local to a playlist, account or tuner input. Keep the profile fixed for this tune. */
+    static final class ChannelChoices {
+        private final SharedPreferences saved;
+        private final String prefix,name;
+        private final boolean tuner;
+        ChannelChoices(Context context,String source,LiveTvData.Channel channel){
+            saved=prefs(context);name=channel.name;tuner=channel.antenna();
+            prefix=tuner?tunerPrefix(channel):"iptv-"+LiveTvData.hash(source+"\n"+channel.id)+"-";
+        }
+        String track(String field){
+            String value=saved.getString(prefix+field,null);
+            if(value!=null)return value;
+            value=saved.getString(key(name,field),"");
+            if(value.equals("off")||value.startsWith("lang:")||value.startsWith("iptv2|")){
+                saveTrack(field,value);
+                return value;
+            }
+            return "";
+        }
+        void saveTrack(String field,String value){saved.edit().putString(prefix+field,value).apply();}
+        int picture(){
+            int value=saved.getInt(prefix+"aspect",-1);
+            if(value<0){
+                value=saved.getInt(key(name,"aspect"),-1);
+                if(value<0)return 0;
+                if(value>(tuner?1:2))value=0;
+                setPicture(value);
+            }
+            return value;
+        }
+        void setPicture(int mode){saved.edit().putInt(prefix+"aspect",mode).apply();}
+    }
+    private static String tunerPrefix(LiveTvData.Channel channel){
+        return "tuner-"+LiveTvData.hash(channel.inputId+"\n"+channel.id)+"-";
+    }
     private static String tunerKey(LiveTvData.Channel channel,int type){
-        return "tuner-"+LiveTvData.hash(channel.inputId+"\n"+channel.id)+(type==TvTrackInfo.TYPE_AUDIO?"-audio":"-sub");
+        return tunerPrefix(channel)+(type==TvTrackInfo.TYPE_AUDIO?"audio":"sub");
     }
     private static String language(TvTrackInfo track){
         return track.getLanguage()==null?"":track.getLanguage().toLowerCase(Locale.ROOT);
