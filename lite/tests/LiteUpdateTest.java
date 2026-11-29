@@ -5,7 +5,15 @@ import android.app.*;import android.content.*;import android.net.Uri;import andr
 /** Owned emulator only. Signed fixtures are parsed and streamed; installer intents are intercepted. */
 public final class LiteUpdateTest extends Instrumentation {
     private Home activity;private String phase="start";private LiteUpdateManager manager;private LiteUpdateManager.Transport originalTransport;
+    private final java.util.concurrent.atomic.AtomicBoolean cancelAtVerification=new java.util.concurrent.atomic.AtomicBoolean();
     public static final class Home extends LiteHomeActivity {
+        Runnable beforeHandoff;
+        @Override boolean canShowInstaller(){
+            Runnable action=beforeHandoff;
+            beforeHandoff=null;
+            if(action!=null)action.run();
+            return super.canShowInstaller();
+        }
         Intent installer;boolean rejectInstaller;volatile int rejectedLaunches;
         final java.util.concurrent.CountDownLatch rejection=new java.util.concurrent.CountDownLatch(1);
         protected boolean allowAutomaticChecks(){return false;}
@@ -36,7 +44,15 @@ public final class LiteUpdateTest extends Instrumentation {
                 InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){
             check(in.read()=='1',"Owned emulator only");
         }
-        check(c.getPackageName().equals("tv.vela.launcher.lite"),"Wrong target");LiteUpdateManager.prefs(c).edit().clear().commit();activity=(Home)startActivitySync(new Intent(c,LiteHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));manager=LiteUpdateManager.get(c);originalTransport=manager.transport;File fixture=new File(c.getExternalFilesDir(null),"update-test/update.apk");check(fixture.isFile(),"Signed update fixture missing");String sha=hash(fixture);JSONObject good=release(fixture,"lite-v99.0.0-fixture","Vela-Lite-99.0.0-fixture.apk",sha);JSONArray feed=new JSONArray().put(release(fixture,"v99.0.0-preview","Vela-99.0.0-preview.apk",sha)).put(good);LiteReleaseFeed.Release r=LiteReleaseFeed.newest(feed,LiteUpdateManager.version(c),true);check(r!=null&&r.version.equals("99.0.0-fixture"),"Full Vela leaked into Lite feed");check(LiteReleaseFeed.newest(new JSONArray().put(good),"999.0.0",true)==null,"Downgrade offered");check(!LiteUpdateManager.allowed("http://github.com/LucasLG92/vela-tv/releases/download/lite-v1/a.apk")&&!LiteUpdateManager.allowed("https://github.com/other/repo/releases/download/lite-v1/a.apk"),"Unsafe update origin allowed");
+        check(c.getPackageName().equals("tv.vela.launcher.lite"),"Wrong target");LiteUpdateManager.prefs(c).edit().clear().commit();
+        manager=LiteUpdateManager.get(new ContextWrapper(c){
+            @Override public Context getApplicationContext(){return this;}
+            @Override public File getFilesDir(){
+                if(Looper.myLooper()!=Looper.getMainLooper()&&cancelAtVerification.getAndSet(false))manager.cancel();
+                return super.getFilesDir();
+            }
+        });
+        activity=(Home)startActivitySync(new Intent(c,LiteHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));manager=LiteUpdateManager.get(c);originalTransport=manager.transport;File fixture=new File(c.getExternalFilesDir(null),"update-test/update.apk");check(fixture.isFile(),"Signed update fixture missing");String sha=hash(fixture);JSONObject good=release(fixture,"lite-v99.0.0-fixture","Vela-Lite-99.0.0-fixture.apk",sha);JSONArray feed=new JSONArray().put(release(fixture,"v99.0.0-preview","Vela-99.0.0-preview.apk",sha)).put(good);LiteReleaseFeed.Release r=LiteReleaseFeed.newest(feed,LiteUpdateManager.version(c),true);check(r!=null&&r.version.equals("99.0.0-fixture"),"Full Vela leaked into Lite feed");check(LiteReleaseFeed.newest(new JSONArray().put(good),"999.0.0",true)==null,"Downgrade offered");check(!LiteUpdateManager.allowed("http://github.com/LucasLG92/vela-tv/releases/download/lite-v1/a.apk")&&!LiteUpdateManager.allowed("https://github.com/other/repo/releases/download/lite-v1/a.apk"),"Unsafe update origin allowed");
         phase="automatic-download-and-integrity";check(manager.automatic()&&manager.autoDownload(),"Automatic updates not enabled by default");final int[] calls={0};manager.transport=url->{calls[0]++;return url.equals(LiteReleaseFeed.API)?new ByteArrayInputStream(feed.toString().getBytes("UTF-8")):new FileInputStream(fixture);};ui(manager::check);await(()->!manager.busy()&&manager.ready());check(calls[0]==2,"Unexpected requests or automatic download missing");LiteUpdateManager.verify(c,LiteUpdateManager.apk(c),r);int checked=calls[0];ui(manager::automaticCheck);Thread.sleep(150);check(calls[0]==checked,"Automatic check polled without interval");
         phase="api-limit-fallback";check(LiteUpdateManager.allowed(LiteReleaseFeed.FALLBACK)&&!LiteUpdateManager.allowed(LiteReleaseFeed.FALLBACK+"?other=1")&&!LiteUpdateManager.allowed("https://raw.githubusercontent.com/other/repo/main/lite/updates.json"),"Auxiliary feed origin not exact");final java.util.List<String> requests=new ArrayList<>();manager.transport=url->{requests.add(url);if(url.equals(LiteReleaseFeed.API))throw new IOException("HTTP 403 rate limit");if(url.equals(LiteReleaseFeed.FALLBACK))return new ByteArrayInputStream(new JSONArray().put(good).toString().getBytes("UTF-8"));return new FileInputStream(fixture);};LiteUpdateManager.apk(c).delete();LiteUpdateManager.prefs(c).edit().remove("downloaded").commit();ui(manager::check);await(()->!manager.busy()&&manager.ready());check(requests.equals(Arrays.asList(LiteReleaseFeed.API,LiteReleaseFeed.FALLBACK,r.url)),"Wrong fallback requests: "+requests);LiteUpdateManager.verify(c,LiteUpdateManager.apk(c),r);
         phase="older-fallback";
@@ -62,6 +78,40 @@ public final class LiteUpdateTest extends Instrumentation {
         for(String name:new String[]{"wrong-package","wrong-signer"}){File bad=new File(c.getExternalFilesDir(null),"update-test/"+name+".apk");LiteReleaseFeed.Release wrong=new LiteReleaseFeed.Release(r.tag,r.version,r.url,hash(bad),bad.length(),true);boolean rejected=false;try{LiteUpdateManager.verify(c,bad,wrong);}catch(Exception expected){rejected=true;}check(rejected,"Accepted "+name);}
         try(RandomAccessFile file=new RandomAccessFile(LiteUpdateManager.apk(c),"rw")){file.seek(128);int b=file.read();file.seek(128);file.write(b^1);}boolean rejected=false;try{LiteUpdateManager.verify(c,LiteUpdateManager.apk(c),r);}catch(Exception expected){rejected=true;}check(rejected,"Tampered hash accepted");ui(manager::download);await(()->!manager.busy()&&manager.ready());
         phase="permission-return-resumes-installer";shell("appops set tv.vela.launcher.lite REQUEST_INSTALL_PACKAGES deny");IntentFilter pf=new IntentFilter(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);pf.addAction(Settings.ACTION_SECURITY_SETTINGS);pf.addDataScheme("package");permission=addMonitor(pf,new ActivityResult(Activity.RESULT_CANCELED,null),true);IntentFilter af=new IntentFilter(Intent.ACTION_VIEW);af.addDataType("application/vnd.android.package-archive");installer=addMonitor(af,new ActivityResult(Activity.RESULT_CANCELED,null),true);ui(()->manager.requestInstall(activity));check(permission.getHits()==1&&manager.requested(),"Explicit install not retained: hits="+permission.getHits()+", pending="+manager.requested()+", allowed="+activity.getPackageManager().canRequestPackageInstalls());shell("appops set tv.vela.launcher.lite REQUEST_INSTALL_PACKAGES allow");ui(()->{callActivityOnPause(activity);callActivityOnResume(activity);});ActivityMonitor seen=installer;await(()->seen.getHits()==1&&!manager.requested());check(activity.installer!=null&&(activity.installer.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0&&activity.installer.getClipData()!=null,"Installer URI grant missing");Uri uri=activity.installer.getData();check(uri.toString().equals("content://tv.vela.launcher.lite.updates/update.apk"),"Wrong provider URI");try(ParcelFileDescriptor fd=c.getContentResolver().openFileDescriptor(uri,"r")){check(fd.getStatSize()==fixture.length(),"Provider did not expose exact verified APK");}rejected=false;try{c.getContentResolver().openFileDescriptor(Uri.parse("content://tv.vela.launcher.lite.updates/other"),"r");}catch(FileNotFoundException expected){rejected=true;}check(rejected,"Provider exposed an unrelated path");
+        phase="cancelled-verified-installer";
+        ui(()->{activity.beforeHandoff=()->{manager.cancel();manager.check();};manager.requestInstall(activity);});
+        await(()->!manager.busy());
+        ui(()->{callActivityOnPause(activity);callActivityOnResume(activity);});
+        await(()->!manager.busy());
+        check(!manager.requested()&&manager.ready()&&seen.getHits()==1,"Cancelled verified installer reopened or discarded the prepared APK");
+        phase="cancelled-during-verification";
+        ui(()->{cancelAtVerification.set(true);manager.requestInstall(activity);});
+        await(()->!manager.busy());
+        check(!cancelAtVerification.get()&&!manager.requested()&&manager.ready()&&seen.getHits()==1,"Cancellation during verification discarded the prepared APK");
+        phase="cancelled-feed-eof";
+        long previousCheck=LiteUpdateManager.prefs(c).getLong("checked",0);
+        manager.transport=url->new ByteArrayInputStream("[]".getBytes("UTF-8")){
+            @Override public synchronized int read(byte[] bytes,int offset,int length){
+                int n=super.read(bytes,offset,length);
+                if(n==-1)manager.cancel();
+                return n;
+            }
+        };
+        ui(manager::check);await(()->!manager.busy());
+        check(manager.ready()&&LiteUpdateManager.prefs(c).getLong("checked",0)==previousCheck,"Cancellation at feed EOF replaced the verified APK");
+        java.util.concurrent.atomic.AtomicInteger interruptedFeeds=new java.util.concurrent.atomic.AtomicInteger();
+        manager.transport=url->{
+            interruptedFeeds.incrementAndGet();
+            return new InputStream(){
+                boolean started;
+                @Override public int read()throws IOException{
+                    if(!started){started=true;return '[';}
+                    throw new IOException("Connection closed during response");
+                }
+            };
+        };
+        ui(manager::check);await(()->!manager.busy());
+        check(interruptedFeeds.get()==2&&manager.ready()&&LiteUpdateManager.prefs(c).getLong("checked",0)==previousCheck,"Interrupted feeds changed the cached APK or successful-check time");
         phase="unavailable-installer-needs-explicit-retry";
         runOnMainSync(()->{activity.rejectInstaller=true;manager.requestInstall(activity);});
         check(activity.rejection.await(5,java.util.concurrent.TimeUnit.SECONDS),"Installer handoff was never attempted");
@@ -70,7 +120,13 @@ public final class LiteUpdateTest extends Instrumentation {
         check(activity.rejectedLaunches==1&&seen.getHits()==1,"Activity resume reopened the unavailable installer");
         ui(()->{activity.rejectInstaller=false;manager.requestInstall(activity);});
         await(()->seen.getHits()==2&&!manager.requested());
+        phase="invalid-prepared-installer";
+        try(RandomAccessFile file=new RandomAccessFile(LiteUpdateManager.apk(c),"rw")){
+            file.seek(128);int value=file.read();file.seek(128);file.write(value^1);
+        }
+        ui(()->manager.requestInstall(activity));await(()->!manager.busy());
+        check(!manager.requested()&&!manager.ready()&&!LiteUpdateManager.apk(c).exists()&&seen.getHits()==2,"Corrupt prepared APK survived installer verification");
         phase="navigation-and-light-appearance";View[] nav=(View[])field(activity,"navigation");ui(nav[2]::requestFocus);sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();check(nav[3].hasFocus(),"Apps did not move to Settings");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);waitForIdleSync();check(nav[2].hasFocus(),"Settings did not move back to Apps");
-        phase="post-update-cleanup";Files.copy(Paths.get(c.getApplicationInfo().sourceDir),LiteUpdateManager.apk(c).toPath(),StandardCopyOption.REPLACE_EXISTING);LiteUpdateManager.prefs(c).edit().putLong("cleaned",-1).commit();ui(manager::cleanup);check(!LiteUpdateManager.apk(c).exists(),"Installed APK not cleaned automatically");result.putString("result","PASS: isolated Lite release feed, defaults on, one check/download without polling, API 403 auxiliary fallback with exact source and verified download, cached update retained when offline or auxiliary metadata invalid, real signed APK hash/package/signer verification, tamper rejection, explicit permission request survives pause/resume and opens intercepted installer exactly once, URI read grant/provider exact path, installed APK cleanup, Apps ↔ Settings remote navigation. No APK fixture installed, no network request.");
+        phase="post-update-cleanup";Files.copy(Paths.get(c.getApplicationInfo().sourceDir),LiteUpdateManager.apk(c).toPath(),StandardCopyOption.REPLACE_EXISTING);LiteUpdateManager.prefs(c).edit().putLong("cleaned",-1).commit();ui(manager::cleanup);check(!LiteUpdateManager.apk(c).exists(),"Installed APK not cleaned automatically");result.putString("result","PASS: isolated Lite release feed, defaults on, one check/download without polling, API 403 auxiliary fallback with exact source and verified download, cached update retained when offline or auxiliary metadata invalid, real signed APK hash/package/signer verification, tamper rejection, cancellation during verification, before installer handoff and at catalog EOF, explicit permission request survives pause/resume and opens intercepted installer exactly once, URI read grant/provider exact path, installed APK cleanup, Apps ↔ Settings remote navigation. No APK fixture installed, no network request.");
     }catch(Throwable e){result.putString("phase",phase);result.putString("error",android.util.Log.getStackTraceString(e));}finally{if(permission!=null)removeMonitor(permission);if(installer!=null)removeMonitor(installer);if(manager!=null&&originalTransport!=null)manager.transport=originalTransport;LiteUpdateManager.prefs(c).edit().clear().commit();LiteUpdateManager.apk(c).delete();if(activity!=null)ui(activity::finish);}finish(result.containsKey("error")?1:-1,result);}
 }

@@ -75,10 +75,22 @@ final class VelaWorkspace {
     private static LinkedHashMap<String,String> readProfiles(String catalogue){LinkedHashMap<String,String> out=new LinkedHashMap<>();out.put(DEFAULT,t("Main","Principal"));try{JSONArray a=new JSONArray(catalogue);for(int i=0;i<Math.min(a.length(),MAX_PROFILES-1);i++){JSONObject p=a.getJSONObject(i);String id=p.getString("id"),name=clean(p.getString("name"),32);if(lowerHex(id,0,16)&&!name.isEmpty())out.put(id,name);}}catch(JSONException|ClassCastException ignored){}return out;}
     static synchronized String create(Context c,String name)throws IOException{LinkedHashMap<String,String> all=profiles(c);name=clean(name,32);if(name.isEmpty()||all.size()>=MAX_PROFILES)throw new IOException(t("Choose a name; at most six profiles.","Elige un nombre; máximo seis perfiles."));for(String n:all.values())if(normal(n).equals(normal(name)))throw new IOException(t("That name is already in use.","Ese nombre ya existe."));String id=UUID.randomUUID().toString().replace("-","").substring(0,16);all.put(id,name);saveProfiles(c,all);return id;}
     private static void saveProfiles(Context c,Map<String,String> all)throws IOException{JSONArray a=new JSONArray();try{for(Map.Entry<String,String> e:all.entrySet())if(!e.getKey().equals(DEFAULT))a.put(new JSONObject().put("id",e.getKey()).put("name",e.getValue()));if(!registry(c).edit().putString("profiles",a.toString()).commit())throw new IOException("Save failed");}catch(JSONException bad){throw new IOException(bad);}}
-    static synchronized void select(Context c,String id)throws IOException{if(!profiles(c).containsKey(id)||!registry(c).edit().putString("active",id).commit())throw new IOException("Unknown profile");}
+    static synchronized void select(Context c,String id)throws IOException{
+        if(!profiles(c).containsKey(id))throw new IOException("Unknown profile");
+        if(id.equals(active(c)))return;
+        if(!registry(c).edit().putString("active",id).commit())throw new IOException("Cannot select profile");
+        VelaShows.dismissNotifications(c);
+        VelaShows.schedule(c);
+    }
     static synchronized void delete(Context c,String id)throws IOException{if(DEFAULT.equals(id)||!profiles(c).containsKey(id))throw new IOException("Invalid profile");if(active(c).equals(id))select(c,DEFAULT);LinkedHashMap<String,String> all=profiles(c);all.remove(id);saveProfiles(c,all);File[] files=new File(c.getApplicationInfo().dataDir,"shared_prefs").listFiles();if(files!=null)for(File file:files)if(file.getName().startsWith("vp-"+id+"-")&&file.getName().endsWith(".xml")){String name=file.getName().substring(0,file.getName().length()-4);c.getSharedPreferences(name,0).edit().clear().commit();c.deleteSharedPreferences(name);}File undo=new File(c.getFilesDir(),"vela-undo-"+id+".json");undo.delete();new File(c.getFilesDir(),"vela-settings-"+id+".json").delete();registry(c).edit().remove("names-"+id).commit();SharedPreferences.Editor sync=VelaSync.prefs(c).edit();for(String key:VelaSync.prefs(c).getAll().keySet())if(key.startsWith(id+"-"))sync.remove(key);sync.commit();VelaConnect.privatePrefs(c).edit().remove("host-token-"+id).remove(id+"-peer").commit();}
     static String t(String en,String es){return Ui.tr(en,en,es);}
-    static String clean(String s,int limit){if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}]"," ").trim();return s.substring(0,Math.min(limit,s.length()));}
+    static String clean(String s,int limit){
+        if(s==null)return "";
+        s=s.replaceAll("[\\p{Cntrl}]"," ").trim();
+        int end=Math.min(limit,s.length());
+        if(end>0&&end<s.length()&&Character.isSurrogatePair(s.charAt(end-1),s.charAt(end)))end--;
+        return s.substring(0,end);
+    }
     static String normal(String s){return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT).trim();}
     private static void depth(String text)throws IOException{int level=0;boolean quoted=false,escaped=false,done=false;for(int i=0;i<text.length();i++){char ch=text.charAt(i);if(quoted){if(escaped)escaped=false;else if(ch=='\\')escaped=true;else if(ch=='"')quoted=false;continue;}if(i==0&&ch=='\uFEFF')continue;if(done&&!Character.isWhitespace(ch))throw new IOException("Trailing backup content");if(ch=='"')quoted=true;else if(ch=='{'||ch=='['){if(++level>8)throw new IOException("Backup nesting limit");}else if(ch=='}'||ch==']'){if(--level<0)throw new IOException("Invalid backup structure");if(level==0)done=true;}}if(level!=0||quoted)throw new IOException("Incomplete backup");}
     private static boolean namespace(String n){return SETTINGS_SECTIONS.contains(n)||n.startsWith(CHANNEL_PREFS)&&lowerHex(n,CHANNEL_PREFS.length(),64);}

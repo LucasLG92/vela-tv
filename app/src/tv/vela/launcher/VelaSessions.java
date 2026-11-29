@@ -42,7 +42,7 @@ final class VelaSessions {
     static void enterGuest(Context c)throws IOException{
         if(!configured(c)||blocked(c))throw new IOException("Unlock first");String id=prefs(c).getString("guest","");
         if(!VelaWorkspace.profiles(c).containsKey(id)){String base=L10n.text("Guest"),name=base;for(int n=2;nameExists(c,name)&&n<=VelaWorkspace.MAX_PROFILES;n++)name=base+" "+n;id=VelaWorkspace.create(c,name);if(!prefs(c).edit().putString("guest",id).commit())throw new IOException("Guest write failed");}
-        if(!prefs(c).edit().putString("return",VelaWorkspace.active(c)).commit())throw new IOException("Guest write failed");VelaShows.cancel(c);VelaWorkspace.select(c,id);VelaShows.schedule(c);lock();
+        if(!prefs(c).edit().putString("return",VelaWorkspace.active(c)).commit())throw new IOException("Guest write failed");VelaWorkspace.select(c,id);lock();
     }
-    static void exitGuest(Context c)throws Exception{if(SystemClock.elapsedRealtime()>=unlockedUntil)throw new IOException("Locked");String id=prefs(c).getString("return","default");VelaShows.cancel(c);VelaWorkspace.select(c,VelaWorkspace.profiles(c).containsKey(id)?id:"default");VelaShows.schedule(c);}
+    static void exitGuest(Context c)throws Exception{if(SystemClock.elapsedRealtime()>=unlockedUntil)throw new IOException("Locked");String id=prefs(c).getString("return","default");VelaWorkspace.select(c,VelaWorkspace.profiles(c).containsKey(id)?id:"default");}
 }

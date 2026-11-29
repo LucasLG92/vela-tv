@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.12-preview
+
+- Cancelling an update before the Android installer opens now keeps it closed in Full and Lite. Lite keeps an already verified APK for a later installation. An interrupted release check preserves the previously available update.
+- Changing profiles or turning off programme alerts dismisses that profile's notifications on the TV. Following a programme retains its full guide title up to 240 characters, so long titles with a common prefix can be followed independently.
+- [Release notes](guide/releases/2.7.12-preview.md).
+
 ## 2.7.11-preview
 
 - Large IPTV catalogues use the space actually available in the channel cache. If an import fails, the previous channel lists remain available offline.

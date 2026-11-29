@@ -16,6 +16,22 @@ import org.json.*;
 
 /** Real signed APK verification, bounded transfers, private provider and TV controls. */
 public class AndroidUpdatesTest extends Instrumentation {
+    public static final class Home extends UpdatesActivity {
+        Context verificationContext;
+        @Override public Context getApplicationContext(){
+            return verificationContext!=null?verificationContext:super.getApplicationContext();
+        }
+        Runnable beforeHandoff;
+        @Override boolean canShowInstaller(){
+            Runnable action=beforeHandoff;
+            beforeHandoff=null;
+            if(action!=null)action.run();
+            return super.canShowInstaller();
+        }
+    }
+    @Override public Activity newActivity(ClassLoader loader,String name,Intent i)throws InstantiationException,IllegalAccessException,ClassNotFoundException{
+        return name.equals(UpdatesActivity.class.getName())?new Home():super.newActivity(loader,name,i);
+    }
     private void check(boolean yes,String why){if(!yes)throw new AssertionError(why);}
     private void ui(Runnable job){runOnMainSync(job);waitForIdleSync();}
     private void idle()throws Exception{long end=SystemClock.uptimeMillis()+15_000;while(Updates.state()!=Updates.IDLE&&SystemClock.uptimeMillis()<end)Thread.sleep(20);waitForIdleSync();check(Updates.state()==Updates.IDLE,"Worker stuck");}
@@ -25,7 +41,7 @@ public class AndroidUpdatesTest extends Instrumentation {
     private ReleaseFeed.Release release(File file,String version)throws Exception{return new ReleaseFeed.Release("v"+version,version,ReleaseFeed.REPO+"/releases/download/v"+version+"/Vela-"+version+".apk",hash(file),file.length(),true);}
     private void restore(SharedPreferences p,Map<String,?> map){SharedPreferences.Editor e=p.edit().clear();for(Map.Entry<String,?> item:map.entrySet()){Object v=item.getValue();if(v instanceof Boolean)e.putBoolean(item.getKey(),(Boolean)v);else if(v instanceof Long)e.putLong(item.getKey(),(Long)v);else if(v instanceof String)e.putString(item.getKey(),(String)v);}e.commit();}
     private TextView control(UpdatesActivity a,String name)throws Exception{Field f=UpdatesScreen.class.getDeclaredField(name);f.setAccessible(true);return (TextView)f.get(a.screen);}
-    private UpdatesActivity recreate(UpdatesActivity a)throws Exception{ActivityMonitor monitor=addMonitor(UpdatesActivity.class.getName(),null,false);ui(()->a.recreate());Activity next=monitor.waitForActivityWithTimeout(8000);removeMonitor(monitor);check(next instanceof UpdatesActivity&&next!=a,"Activity was not recreated");waitForIdleSync();return (UpdatesActivity)next;}
+    private UpdatesActivity recreate(UpdatesActivity a)throws Exception{ActivityMonitor monitor=addMonitor(a.getClass().getName(),null,false);ui(()->a.recreate());Activity next=monitor.waitForActivityWithTimeout(8000);removeMonitor(monitor);check(next instanceof UpdatesActivity&&next!=a,"Activity was not recreated");waitForIdleSync();return (UpdatesActivity)next;}
     private void hits(ActivityMonitor monitor,int count)throws Exception{long end=SystemClock.uptimeMillis()+8000;while(monitor.getHits()<count&&SystemClock.uptimeMillis()<end)Thread.sleep(20);idle();check(monitor.getHits()==count,"Expected installer launches "+count+", got "+monitor.getHits());}
     private void checkAuxiliaryFeed(Context c,File future,ReleaseFeed.Release release)throws Exception{
         final String catalog="https://raw.githubusercontent.com/LucasLG92/vela-tv/main/updates.json";
@@ -51,12 +67,36 @@ public class AndroidUpdatesTest extends Instrumentation {
             body[0]="[]".getBytes("UTF-8");
             Updates.check(c);idle();
             check(!Updates.error().isEmpty()&&Updates.ready(c,release),"An invalid catalog reported success or discarded the prepared APK");
+            long checked=prefs.getLong("checked",0);
+            Updates.transport=url->new ByteArrayInputStream("[]".getBytes("UTF-8")){
+                @Override public synchronized int read(byte[] bytes,int offset,int length){
+                    int n=super.read(bytes,offset,length);
+                    if(n==-1)Updates.cancel(c);
+                    return n;
+                }
+            };
+            Updates.check(c);idle();
+            check(Updates.ready(c,release)&&prefs.getLong("checked",0)==checked,"Cancellation at feed EOF replaced the verified APK");
+            java.util.concurrent.atomic.AtomicInteger interruptedFeeds=new java.util.concurrent.atomic.AtomicInteger();
+            Updates.transport=url->{
+                interruptedFeeds.incrementAndGet();
+                return new InputStream(){
+                    boolean started;
+                    @Override public int read()throws IOException{
+                        if(!started){started=true;return '[';}
+                        throw new IOException("Connection closed during response");
+                    }
+                };
+            };
+            Updates.check(c);idle();
+            check(interruptedFeeds.get()==2&&Updates.ready(c,release)&&prefs.getLong("checked",0)==checked,"Interrupted feeds changed the cached APK or successful-check time");
+            Updates.transport=url->{if(url.equals(ReleaseFeed.API))throw new IOException("HTTP 403");return new ByteArrayInputStream(body[0]);};
             prefs.edit().putBoolean("previews",false).commit();
             body[0]=new JSONArray().put(release.json()).toString().getBytes("UTF-8");
             Updates.check(c);idle();
             check(Updates.available(c)==null&&Updates.error().isEmpty(),"Auxiliary preview bypassed the stable channel");
             int before=backups.get();
-            Updates.transport=url->{if(url.equals(ReleaseFeed.API))Updates.cancel();else backups.incrementAndGet();throw new IOException("Cancelled");};
+            Updates.transport=url->{if(url.equals(ReleaseFeed.API))Updates.cancel(c);else backups.incrementAndGet();throw new IOException("Cancelled");};
             Updates.check(c);idle();
             check(backups.get()==before,"Cancelled check requested a backup feed");
         }finally{restore(prefs,saved);Updates.apk(c).delete();}
@@ -75,9 +115,9 @@ public class AndroidUpdatesTest extends Instrumentation {
             p.edit().putBoolean("automatic",false).putBoolean("download",false).putBoolean("previews",true).commit();check(!Updates.automaticEnabled(c)&&!Updates.automaticDownload(c),"Explicit opt-outs must override defaults");
             future=asset(c,"future.apk");wrongSigner=asset(c,"wrong-signer.apk");wrongPackage=asset(c,"wrong-package.apk");String version;try(InputStream in=getContext().getAssets().open("version.txt")){byte[] b=new byte[96];version=new String(b,0,in.read(b),"UTF-8");}
             ReleaseFeed.Release release=release(future,version);Updates.verify(c,future,release);
-            checkAuxiliaryFeed(c,future,release);
             rejected(c,wrongSigner,release(wrongSigner,version));rejected(c,wrongPackage,release(wrongPackage,version));File installed=new File(c.getApplicationInfo().sourceDir);rejected(c,installed,release(installed,Updates.version(c)));
             rejected(c,future,new ReleaseFeed.Release(release.tag,release.version,release.url,new String(new char[64]).replace('\0','0'),release.size,true));
+            checkAuxiliaryFeed(c,future,release);
             check(Updates.allowed(ReleaseFeed.API)&&Updates.allowed(release.url)&&Updates.allowed("https://release-assets.githubusercontent.com/example"),"Official endpoints blocked");
             for(String url:new String[]{"http://github.com/LucasLG92/vela-tv/releases/download/x/a.apk","https://github.com/evil/vela-tv/releases/download/a.apk","https://github.com.evil.example/a","https://user:pass@github.com/LucasLG92/vela-tv/releases/download/x/a","https://objects.githubusercontent.com:444/a"})check(!Updates.allowed(url),"Unsafe redirect allowed");
             byte[] feed=new JSONArray().put(release.json()).toString().getBytes("UTF-8");AtomicInteger requests=new AtomicInteger();Updates.transport=url->{requests.incrementAndGet();return new ByteArrayInputStream(feed);};
@@ -86,7 +126,7 @@ public class AndroidUpdatesTest extends Instrumentation {
             p.edit().putLong("checked",System.currentTimeMillis()-86_400_001L).putLong("attempt",0).commit();Updates.automatic(c);idle();check(requests.get()==2,"Daily check never retried");p.edit().putBoolean("automatic",false).commit();
             Updates.transport=url->new ByteArrayInputStream(new byte[32]);Updates.download(c);idle();check(!Updates.ready(c,release)&&!Updates.error().isEmpty(),"Truncated download accepted");check(!new File(Updates.apk(c).getParentFile(),"incoming.part").exists(),"Partial download leaked");
             Updates.transport=url->new ByteArrayInputStream(new byte[(int)release.size+1]);Updates.download(c);idle();check(!Updates.ready(c,release),"Oversized download accepted");
-            Updates.transport=url->new InputStream(){public int read()throws IOException{try{Thread.sleep(5);}catch(InterruptedException e){throw new IOException(e);}return 0;}public int read(byte[] b,int offset,int count)throws IOException{read();b[offset]=0;return 1;}};Updates.download(c);Thread.sleep(40);Updates.cancel();idle();check(!Updates.ready(c,release)&&!new File(Updates.apk(c).getParentFile(),"incoming.part").exists(),"Cancelled transfer left an installable APK");
+            Updates.transport=url->new InputStream(){public int read()throws IOException{try{Thread.sleep(5);}catch(InterruptedException e){throw new IOException(e);}return 0;}public int read(byte[] b,int offset,int count)throws IOException{read();b[offset]=0;return 1;}};Updates.download(c);Thread.sleep(40);Updates.cancel(c);idle();check(!Updates.ready(c,release)&&!new File(Updates.apk(c).getParentFile(),"incoming.part").exists(),"Cancelled transfer left an installable APK");
             File valid=future;Updates.transport=url->new FileInputStream(valid);Updates.download(c);idle();check(Updates.ready(c,release)&&Updates.error().isEmpty(),"Valid signed download rejected");
             JSONObject changed=release.json();
             changed.getJSONArray("assets").getJSONObject(0).put("digest","sha256:"+new String(new char[64]).replace('\0','0'));
@@ -127,6 +167,24 @@ public class AndroidUpdatesTest extends Instrumentation {
             Updates.requestInstallation(c);p.edit().remove("downloaded").commit();check(!Updates.installationRequested(c),"Missing download accepted");p.edit().putString("downloaded",release.tag).commit();
             IntentFilter installFilter=new IntentFilter(Intent.ACTION_VIEW);installFilter.addDataType("application/vnd.android.package-archive");installFilter.addDataScheme("content");installer=addMonitor(installFilter,new ActivityResult(Activity.RESULT_CANCELED,null),true);
             check(c.getPackageManager().canRequestPackageInstalls(),"Runner must grant fixture install permission before instrumentation starts");
+            Home owner=(Home)activity;
+            java.util.concurrent.atomic.AtomicBoolean cancelInWorker=new java.util.concurrent.atomic.AtomicBoolean(true);
+            ui(()->{
+                owner.verificationContext=new ContextWrapper(c){
+                    @Override public File getCacheDir(){
+                        if(Looper.myLooper()!=Looper.getMainLooper()&&cancelInWorker.getAndSet(false))Updates.cancel(c);
+                        return super.getCacheDir();
+                    }
+                };
+                Updates.requestInstallation(c);Updates.install(owner);
+            });
+            idle();
+            check(!cancelInWorker.get()&&!Updates.installationRequested(c)&&Updates.ready(c,release)&&installer.getHits()==0,"Cancelled verification did not preserve the prepared APK");
+            ui(()->{owner.verificationContext=null;owner.beforeHandoff=()->{Updates.cancel(c);Updates.check(c);};Updates.requestInstallation(c);Updates.install(owner);});
+            idle();
+            check(installer.getHits()==0,"Installer launched after cancellation at the main-thread handoff");
+            activity=recreate(activity);idle();
+            check(installer.getHits()==0&&!Updates.installationRequested(c)&&Updates.ready(c,release),"Cancelled verified installer launched or remained pending after recreation");
             Updates.requestInstallation(c);activity=recreate(activity);hits(installer,1);check(!Updates.installationRequested(c),"Install request not consumed before handing off to Android");
             activity=recreate(activity);idle();check(installer.getHits()==1,"Cancelled installation reopened automatically");
             UpdatesActivity retry=activity;ui(()->{try{control(retry,"action").performClick();}catch(Exception e){throw new RuntimeException(e);}});hits(installer,2);check(UpdateFiles.cleanup(c)&&Updates.ready(c,release),"Cleanup discarded cancelled installation instead of allowing retry");
@@ -135,9 +193,9 @@ public class AndroidUpdatesTest extends Instrumentation {
             Updates.requestInstallation(c);activity=recreate(activity);idle();check(installer.getHits()==2&&!Updates.installationRequested(c)&&!Updates.error().isEmpty(),"Tampered APK resumed into installer");
             check(!Updates.ready(c,release),"Rejected cached APK remained ready instead of allowing a fresh download");
             check(plex.equals(new PlexClient(c).prefs.getAll())&&visuals.equals(Visuals.prefs(c).getAll())&&setup.equals(Personalization.prefs(c).getAll())&&Arrays.equals(apps,SidebarApps.slots(c)),"Updater changed accounts, appearance or apps");
-            result.putString("result","PASS real signed future APK accepted; wrong signer, package, downgrade, hash, truncation, oversize and cancellation rejected. Default automatic check/download, explicit opt-outs, daily limits, private read-only installer grant and remote controls verified. Explicit install survives activity recreation after permission; expiry, changed APK, cancellation, retry, duplicate launch and post-permission tampering checked. No system installation confirmed. Accounts, appearance, setup and apps preserved.");
+            result.putString("result","PASS real signed future APK accepted; wrong signer, package, downgrade, hash, truncation, oversize and cancellation rejected. Default automatic check/download, explicit opt-outs, daily limits, private read-only installer grant and remote controls verified. Explicit install survives activity recreation after permission; expiry, changed APK, cancellation, retry, duplicate launch and post-permission tampering checked. Cancellation covered during verification, at installer handoff and at catalog EOF. No system installation confirmed. Accounts, appearance, setup and apps preserved.");
         }catch(Throwable e){result.putString("error",android.util.Log.getStackTraceString(e));}
-        finally{if(installer!=null)removeMonitor(installer);if(activity!=null){UpdatesActivity a=activity;ui(()->a.finish());}Updates.cancel();try{idle();}catch(Exception ignored){}Updates.transport=original;restore(p,before);for(File file:new File[]{future,wrongSigner,wrongPackage,Updates.apk(c)})if(file!=null)file.delete();}
+        finally{if(installer!=null)removeMonitor(installer);if(activity!=null){UpdatesActivity a=activity;ui(()->a.finish());}Updates.cancel(c);try{idle();}catch(Exception ignored){}Updates.transport=original;restore(p,before);for(File file:new File[]{future,wrongSigner,wrongPackage,Updates.apk(c)})if(file!=null)file.delete();}
         finish(result.containsKey("error")?1:-1,result);
     }
 }
