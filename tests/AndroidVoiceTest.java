@@ -59,17 +59,52 @@ public final class AndroidVoiceTest extends Instrumentation {
         try{android.graphics.RectF b=bar[0];int samples=0;for(int y=(int)b.top+40;y<b.bottom-40;y+=19)for(int x=(int)b.left+8;x<b.right-8;x+=17){if(Math.abs(x-(b.left+38))<25&&Math.abs(y-(b.top+64))<25)continue;check((image[0].getPixel(x,y)>>>24)==0,"Voice light leaked inside the sidebar");samples++;}check(samples>50,"Contour pixel check sampled too little");check((image[0].getPixel((int)b.left-1,(int)b.centerY())>>>24)>0,"The exterior voice contour is missing");}
         finally{if(image[0]!=null)image[0].recycle();}
     }
+    void chooseKeyboardAfterSpeechError(){
+        ui(integrated::start);
+        FakeSpeech engine=engines.get(engines.size()-1);
+        ui(()->engine.listener.onError(SpeechRecognizer.ERROR_NO_MATCH));
+        key(KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.ACTION_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.ACTION_UP);
+        key(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_UP);
+        check(!integrated.active(),"Use keyboard kept the voice prompt open");
+    }
     void productionKeys()throws Exception{
         try(ParcelFileDescriptor grant=getUiAutomation().executeShellCommand("pm grant "+context.getPackageName()+" android.permission.RECORD_AUDIO");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(grant)){while(in.read()!=-1){}}
-        ui(()->{integrated=new VelaVoiceSearch(activity,new VelaVoiceSearch.Host(){public void phrase(String text){((VelaHub.Owner)activity).tools(0);try{actual().voiceQuery(VelaVoice.parse(text));}catch(Exception e){throw new RuntimeException(e);}}public void keyboard(){((VelaHub.Owner)activity).tools(0);}},owner->{FakeSpeech engine=new FakeSpeech();engines.add(engine);return engine;});try{Field f=activity.getClass().getDeclaredField("voiceSearchUI");f.setAccessible(true);f.set(activity,integrated);}catch(Exception e){throw new RuntimeException(e);}});
+        ui(()->{
+            ((VelaHub.Owner)activity).requestVoice();
+            try{
+                Field controller=activity.getClass().getDeclaredField("voiceSearchUI");
+                controller.setAccessible(true);
+                VelaVoiceSearch original=(VelaVoiceSearch)controller.get(activity);
+                original.cancel();
+                VelaVoiceSearch.Host host=(VelaVoiceSearch.Host)field(original,"host");
+                integrated=new VelaVoiceSearch(activity,host,owner->{
+                    FakeSpeech engine=new FakeSpeech();engines.add(engine);return engine;
+                });
+                controller.set(activity,integrated);
+            }catch(Exception failure){throw new AssertionError(failure);}
+        });
         monitor=addMonitor(new IntentFilter(RecognizerIntent.ACTION_RECOGNIZE_SPEECH),null,true);
         for(int code:new int[]{KeyEvent.KEYCODE_SEARCH,KeyEvent.KEYCODE_PROG_RED,KeyEvent.KEYCODE_F6}){
             if(code!=KeyEvent.KEYCODE_SEARCH)VelaRemote.assign(context,"voice_key",code);
             int before=engines.size();key(code,KeyEvent.ACTION_DOWN);check(engines.size()==before,"Voice started before key release");key(code,KeyEvent.ACTION_UP);await(()->engines.size()==before+1&&integrated.active());
             FakeSpeech engine=engines.get(before);runOnMainSync(()->{engine.listener.onReadyForSpeech(new Bundle());engine.listener.onRmsChanged(5);engine.listener.onPartialResults(words("busca la película Dune"));});
             if(code==KeyEvent.KEYCODE_F6){check(integrated.active(),"Listening UI closed before capture");Thread.sleep(300);Bitmap image=getUiAutomation().takeScreenshot();try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"voice-integrated-"+(lite?"lite":"full")+".png"))){image.compress(Bitmap.CompressFormat.PNG,100,out);}finally{image.recycle();}}
-            ui(()->engine.listener.onResults(words("busca la película Dune")));await(()->!integrated.active()&&actual()!=null&&((EditText)field(actual(),"input")).getText().toString().equals("Dune"));check(engine.destroyed==1&&monitor.getHits()==0,"Vela launched an external voice window or retained a recognizer");
+            ui(()->engine.listener.onResults(words("busca la película Dune")));await(()->!integrated.active()&&field(integrated,"closing")==null&&actual()!=null&&((EditText)field(actual(),"input")).getText().toString().equals("Dune"));check(engine.destroyed==1&&monitor.getHits()==0,"Vela launched an external voice window or retained a recognizer");
         }
+        phase="keyboard fallback preserves current search";
+        VelaHub current=actual();
+        VelaSearchView search=(VelaSearchView)field(current,"searchView");
+        ui(()->{search.input.requestFocus();search.input.setText("Arrival");search.input.setSelection(3);});
+        chooseKeyboardAfterSpeechError();
+        check(actual()==current&&search.input.hasFocus()&&"Arrival".contentEquals(search.input.getText())&&search.input.getSelectionStart()==3,"Use keyboard discarded the draft or moved its cursor");
+        check("Dune".equals(field(current,"query")),"Use keyboard replaced the submitted search with its draft");
+        ui(()->((VelaHub.Owner)activity).tools(4));
+        chooseKeyboardAfterSpeechError();
+        VelaSearchView fresh=(VelaSearchView)field(actual(),"searchView");
+        check(fresh!=null&&fresh.input.hasFocus()&&fresh.input.length()==0,"Keyboard from Profiles reused a closed draft or failed to focus the new editor");
+        phase="production-keys";
         // The sole listening surface is the rail; capture and processing never create a prompt or dim Home.
         ui(integrated::start);FakeSpeech motion=engines.get(engines.size()-1);ui(()->{motion.listener.onReadyForSpeech(new Bundle());motion.listener.onRmsChanged(9);});
         Object panel=field(integrated,"panel"),signal=field(panel,"signal");check(field(panel,"strip")==null&&((View)panel).getBackground()==null,"Listening created a transcript panel or darkened Home");
@@ -144,7 +179,7 @@ public final class AndroidVoiceTest extends Instrumentation {
     public void onStart(){Bundle result=new Bundle();context=getTargetContext();try{
         try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}RefinementHttp.install(url->null);previousMode=VelaEdition.prefs(context).getString("mode","");String requested=arguments.getString("fixture","");if(requested.equals("unified-lite"))VelaEdition.select(context,"lite");if(requested.equals("unified-full"))VelaEdition.select(context,"full");lite=context.getPackageName().endsWith(".lite")||context.getSharedPreferences("vela-edition",0).getString("mode","").equals("lite");previous=VelaWorkspace.active(context);language=L10n.choice();profile=VelaWorkspace.create(context,"Voice Demo");VelaWorkspace.select(context,profile);L10n.choose(context,"en");Ui.init(context);context.getSharedPreferences("personalization",0).edit().putBoolean("initialized",true).putBoolean("complete",true).commit();VelaWorkspace.prefs(context,lite?"lite_updates":"updates").edit().putBoolean("automatic",false).commit();
         phase="grammar";grammar();activity=startActivitySync(new Intent().setClassName(context.getPackageName(),"tv.vela.launcher."+(lite?"LiteHomeActivity":"HomeActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));phase="session";session();phase="production-keys";productionKeys();phase="real-recognizer-roundtrip";roundTrip();phase="app-aliases";appAliases();phase="actual-installed-app-command";openInstalledApp();phase="themed-results";fixtures();
-        result.putString("result","PASS six-language commands, Google language independence, Vela-only Search/remote/F6 bindings, native listening UI, Google keys preserved, lifecycle cancellation, stale-profile refusal and cancelled release, single request, one-use saved results, profile isolation, actual external recognizer Activity pause/result/resume, literal Android ACTION_SEARCH, searchable manifest, one text lookup, ambiguous selection, app/channel intent separation, Tonight discovery and disconnected HDMI guard. Synthetic speech only; no physical microphone or account.");
+        result.putString("result","PASS six-language commands, Google language independence, Vela-only Search/remote/F6 bindings, native listening UI, Google keys preserved, lifecycle cancellation, stale-profile refusal and cancelled release, single request, one-use saved results, profile isolation, keyboard fallback with the submitted query, draft and cursor preserved, actual external recognizer Activity pause/result/resume, literal Android ACTION_SEARCH, searchable manifest, one text lookup, ambiguous selection, app/channel intent separation, Tonight discovery and disconnected HDMI guard. Synthetic speech only; no physical microphone or account.");
     }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));try{VelaHub h=actual();result.putString("diagnosis","appLaunches="+(launch==null?-1:launch.getHits())+" window="+activity.hasWindowFocus()+" foreground="+field(activity,lite?"visible":"foreground")+" hub="+(h!=null)+(h==null?"":" query="+field(h,"query")+" status="+((TextView)field(h,"status")).getText()+" rows="+((List<?>)field(h,"controls")).size()));}catch(Exception ignored){}}finally{try{if(integrated!=null)ui(integrated::cancel);if(monitor!=null)removeMonitor(monitor);if(launch!=null)removeMonitor(launch);if(fixture!=null)ui(fixture::close);if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(language!=null)L10n.choose(context,language);if(previousMode!=null){if(previousMode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,previousMode);}}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
     }

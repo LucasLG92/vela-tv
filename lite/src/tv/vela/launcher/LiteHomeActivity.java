@@ -64,7 +64,10 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(!visible)return false;
         if(voiceSearchUI==null)voiceSearchUI=new VelaVoiceSearch(this,new VelaVoiceSearch.Host(){
             public void phrase(String text){if(!visible)return;if(hub==null)tools(0);if(hub!=null)hub.voiceQuery(VelaVoice.parse(text));}
-            public void keyboard(){tools(0);}
+            public void keyboard(){
+                if(hub==null)tools(0);
+                if(hub!=null)hub.searchKeyboard();
+            }
         });
         return voiceSearchUI.start();
     }
