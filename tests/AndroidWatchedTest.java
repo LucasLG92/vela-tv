@@ -48,7 +48,7 @@ public final class AndroidWatchedTest extends Instrumentation {
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){Context c=getTargetContext();Bundle result=new Bundle();Map<SharedPreferences,Map<String,?>> saved=new LinkedHashMap<>();
         try{
-            check(Build.MODEL.contains("sdk")||Build.FINGERPRINT.contains("generic"),"Clean emulator required");
+            check(TestEmulator.running(this),"Clean emulator required");
             Locale.setDefault(new Locale("es","ES"));L10n.choose(c,"es");PlexClient plex=new PlexClient(c);check(!plex.connected()&&!new JellyfinClient(c).connected(),"Refusing a personal library");
             for(SharedPreferences p:new SharedPreferences[]{plex.prefs,JellyfinClient.prefs(c),c.getSharedPreferences("library",0),Updates.prefs(c),Personalization.prefs(c),Visuals.prefs(c),SidebarApps.prefs(c),AmbientWeather.prefs(c)})saved.put(p,new HashMap<>(p.getAll()));
             URL.setURLStreamHandlerFactory(protocol->protocol.equals("https")?new URLStreamHandler(){protected URLConnection openConnection(URL url){return new FakeHttps(url);}}:null);

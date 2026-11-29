@@ -27,7 +27,7 @@ public final class AndroidXtreamTest extends Instrumentation {
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences epgPrefs=c.getSharedPreferences("xmltv",0);Map<String,?> epgBefore=new HashMap<>(epgPrefs.getAll());epgPrefs.edit().putBoolean("native",true).commit();SharedPreferences tv=LiveTvData.prefs(c),secret=c.getSharedPreferences("xtream",0);Map<String,Object> previousTv=new HashMap<>(tv.getAll()),previousSecret=new HashMap<>(secret.getAll());XtreamLinkActivity link=null;LiveTvActivity activity=null;Activity pause=null;
         try{
-            check(Build.FINGERPRINT.contains("generic")||Build.MODEL.contains("sdk"),"Clean emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected(),"Personal account linked");
+            check(TestEmulator.running(this),"Clean emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected(),"Personal account linked");
             tv.edit().putBoolean("tv-timeline",false).commit();
             Map<String,?> plex=new HashMap<>(new PlexClient(c).prefs.getAll()),jellyfin=new HashMap<>(JellyfinClient.prefs(c).getAll()),appearance=new HashMap<>(Visuals.prefs(c).getAll());String[] sidebar=SidebarApps.slots(c);
             File fixture=new File(c.getExternalFilesDir(null),"xtream-fixture.json");byte[] raw=new byte[(int)fixture.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(fixture))){in.readFully(raw);}JSONObject f=new JSONObject(new String(raw,"UTF-8"));String base=f.getString("base"),user=f.getString("username"),pw=f.getString("password");check(base.startsWith("http://127.0.0.1:"),"Loopback fixture required");

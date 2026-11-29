@@ -364,12 +364,23 @@ final class CinemaHomeView extends FrameLayout {
     void restorePanels(Bundle saved){if(saved==null)return;filter=saved.getInt("filter",0);openPanel(null,saved.getBundle("screens"));panelReturnLive=saved.getBoolean("returnLive");panelReturnLiveHome=saved.getBoolean("returnLiveHome");}
     boolean permissionResult(int request,String[] names,int[] results){return panels!=null&&panels.permissionResult(request,names,results);}
     void activityResult(int request,int result,Intent data){if(panels!=null)panels.activityResult(request,result,data);}
+    private boolean sidebarPackagesChanged;
+    void packagesChanged(String pkg,boolean visible){
+        if(sidePackages==null||Arrays.asList(sidePackages).contains(pkg))sidebarPackagesChanged=true;
+        if(!visible)return;
+        refreshSidebarApps();
+        if(panels!=null&&panels.screen instanceof InputsScreen)((InputsScreen)panels.screen).packagesChanged();
+        if(panels!=null&&panels.screen instanceof AppsScreen)((AppsScreen)panels.screen).packagesChanged(pkg);
+    }
     private void refreshSidebarApps(){
         if(reorderOriginal!=null||menuPackage!=null)return;
         String[] selected=SidebarApps.slots(activity);boolean[] available=new boolean[selected.length];
         for(int i=0;i<selected.length;i++)available[i]=SidebarApps.launchable(activity,selected[i]);
-        if(Arrays.equals(selected,sidePackages)&&Arrays.equals(available,availableApps))return;
-        if(appButtons.contains(activity.getCurrentFocus()))play.requestFocus();
+        if(!sidebarPackagesChanged&&Arrays.equals(selected,sidePackages)&&Arrays.equals(available,availableApps))return;
+        int previousFocus=appButtons.indexOf(activity.getCurrentFocus());
+        String focusedPackage=sidebarPackagesChanged&&previousFocus>=0?sidePackages[previousFocus]:null;
+        sidebarPackagesChanged=false;
+        if(previousFocus>=0)play.requestFocus();
         appPanel.removeAllViews();appButtons.clear();appLabels.clear();appIcons.clear();sidePackages=selected;availableApps=available;
         int visible=0;List<View> focusOrder=new ArrayList<>();
         for(int slot=0;slot<selected.length;slot++){
@@ -392,6 +403,10 @@ final class CinemaHomeView extends FrameLayout {
         appPanel.setLayoutParams(new ScrollView.LayoutParams(-1,visible*56));appScroll.scrollTo(0,0);
         focusOrder.add(0,sideButtons.get(3));focusOrder.add(sideButtons.get(4));
         for(int i=0;i+1<focusOrder.size();i++){focusOrder.get(i).setNextFocusDownId(focusOrder.get(i+1).getId());focusOrder.get(i+1).setNextFocusUpId(focusOrder.get(i).getId());}
+        if(focusedPackage!=null){
+            int slot=Arrays.asList(selected).indexOf(focusedPackage);
+            focusNearbyApp(slot>=0?slot:previousFocus);
+        }
         if(filter==3&&activeSide()==sideButtons.get(0)){filter=0;showFilms();}
         styleSidebar();
     }

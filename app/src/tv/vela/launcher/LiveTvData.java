@@ -23,6 +23,13 @@ final class LiveTvData {
     static void select(Context c,String mode){prefs(c).edit().putString("mode",mode).putBoolean("xtream",mode.equals("xtream")).apply();}
     static String hash(String value){try{byte[] bytes=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));char[] digits="0123456789abcdef".toCharArray(),out=new char[bytes.length*2];for(int i=0;i<bytes.length;i++){out[i*2]=digits[(bytes[i]&255)>>>4];out[i*2+1]=digits[bytes[i]&15];}return new String(out);}catch(Exception e){throw new IllegalStateException(e);}}
     static boolean https(String value){return httpUrl(value)&&value.regionMatches(true,0,"https:",0,6);}
+    static String redirectAddress(URL current,String location)throws IOException {
+        if(location==null||location.trim().isEmpty())throw new IOException("Missing redirect location");
+        String address=new URL(current,location).toString();
+        // HTTP requests omit the fragment. Preserve the raw path and signed query.
+        int fragment=address.indexOf('#');
+        return fragment<0?address:address.substring(0,fragment);
+    }
     static boolean httpUrl(String value){try{if(value==null||value.length()>8192||value.indexOf('\\')>=0||value.matches("(?s).*[\\x00-\\x20\\x7f].*"))return false;URI u=new URI(value);return ("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme()))&&u.getUserInfo()==null&&u.getHost()!=null&&u.getFragment()==null&&u.getPort()!=0&&u.getPort()<=65535;}catch(Exception e){return false;}}
     static final class Channel {
         final String id,name,group,logo,xtreamId,xtreamAccount,inputId,number,epgId;
@@ -141,10 +148,7 @@ final class LiveTvData {
                 String location=connection.getHeaderField("Location");
                 if(!(status==301||status==302||status==303||status==307||status==308)
                         ||location==null||location.trim().isEmpty())throw new IOException("Source unavailable");
-                address=new URL(connection.getURL(),location).toString();
-                // HTTP requests omit the fragment. Keep the raw path and signed query intact.
-                int fragment=address.indexOf('#');
-                if(fragment>=0)address=address.substring(0,fragment);
+                address=redirectAddress(connection.getURL(),location);
             }finally{if(!accepted)connection.disconnect();}
         }
         throw new IOException("Too many redirects");

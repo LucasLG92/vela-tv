@@ -33,6 +33,11 @@ jobs:
           key: pinned-${{ hashFiles('tools/media3-deps.json', 'tests/host_deps.py') }}
       - name: Build neutral APK with an ephemeral local signing key
         run: bash build.sh
+      - name: Check XMLTV timestamps
+        run: |
+          mkdir -p out/xmltv-tests
+          javac -cp out/classes -d out/xmltv-tests tests/XmlTvTimeTest.java
+          java -cp out/classes:out/xmltv-tests tv.vela.launcher.XmlTvTimeTest
       - name: Check dependency downloads, recovery, Plex and releases
         run: |
           python3 tests/test_media3_download.py

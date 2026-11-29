@@ -5,6 +5,7 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.*;
 
 /** One selected clear HLS stream, a bounded private disk ring and a loopback-only player endpoint. */
 final class VelaHlsBuffer implements AutoCloseable {
@@ -22,11 +23,20 @@ final class VelaHlsBuffer implements AutoCloseable {
             parts.add(part);
         }
     }
+    private static final Pattern ATTRIBUTE=Pattern.compile("(?:^|,)([A-Z0-9-]+)=(?:\"([^\"]*)\"|([^,]*))");
+    private static Map<String,String> attributes(String line){
+        Map<String,String> values=new HashMap<>();
+        Matcher fields=ATTRIBUTE.matcher(line.substring(line.indexOf(':')+1));
+        while(fields.find())values.put(fields.group(1),fields.group(2)!=null?fields.group(2):fields.group(3));
+        return values;
+    }
     static Playlist parse(String text,URI base)throws IOException{
         if(text.length()>128*1024||!text.trim().startsWith("#EXTM3U"))throw new IOException("Unsupported HLS");
         Playlist out=new Playlist();out.address=base;
         double seconds=0;boolean variant=false,discontinuity=false;long seq=0;
         URI activeInit=null;
+        Map<String,String> variantAttributes=Collections.emptyMap();
+        List<Map<String,String>> externalTracks=new ArrayList<>();
         for(String raw:text.split("\n",4001)){
             String line=raw.trim();
             if(line.startsWith("#EXT-X-KEY:")&&!line.contains("METHOD=NONE"))throw new IOException("Protected HLS is played directly");
@@ -37,7 +47,13 @@ final class VelaHlsBuffer implements AutoCloseable {
                 int at=line.indexOf("URI=\"");int end=at<0?-1:line.indexOf('"',at+5);
                 if(at<0||end<0||line.contains("BYTERANGE"))throw new IOException("Unsupported HLS map");
                 activeInit=resolve(base,line.substring(at+5,end));
-            }else if(line.startsWith("#EXT-X-STREAM-INF:"))variant=true;
+            }else if(line.startsWith("#EXT-X-MEDIA:")){
+                Map<String,String> track=attributes(line);
+                if(track.containsKey("URI"))externalTracks.add(track);
+            }else if(line.startsWith("#EXT-X-STREAM-INF:")){
+                variant=true;
+                if(out.variant==null)variantAttributes=attributes(line);
+            }
             else if(line.startsWith("#EXTINF:")){
                 try{seconds=Double.parseDouble(line.substring(8).split(",",2)[0]);if(!Double.isFinite(seconds)||seconds<=0||seconds>120)throw new NumberFormatException();}catch(NumberFormatException e){throw new IOException("Invalid HLS duration");}
             }else if(line.equals("#EXT-X-DISCONTINUITY"))discontinuity=true;
@@ -51,12 +67,19 @@ final class VelaHlsBuffer implements AutoCloseable {
                 }
             }
         }
+        // The disk ring serves a single media playlist. Let the player load linked tracks from the master.
+        for(Map<String,String> track:externalTracks){
+            String group=track.get("GROUP-ID");
+            if(group!=null&&group.equals(variantAttributes.get(track.get("TYPE"))))
+                throw new IOException("HLS with external renditions is played directly");
+        }
         if(out.variant==null&&out.parts.isEmpty())throw new IOException("No HLS segments");return out;
     }
     private static URI resolve(URI base,String value)throws IOException{URI uri;try{if(base.getRawPath()==null||base.getRawPath().isEmpty())base=new URI(base.getScheme(),base.getRawAuthority(),"/",base.getRawQuery(),null);uri=base.resolve(value);}catch(java.net.URISyntaxException bad){throw new IOException("Invalid HLS URL");}catch(RuntimeException bad){throw new IOException("Invalid HLS URL");}if(!LiveTvData.httpUrl(uri.toString()))throw new IOException("Invalid HLS URL");return uri;}
     private static final Set<String> ACTIVE=new HashSet<>();
     private final Map<String,String> headers;
     private final File directory;private final ServerSocket server;private final String token=VelaConnect.random();private final Thread network,local;private final LinkedHashMap<Long,Part> parts=new LinkedHashMap<>();private volatile boolean closed,failed,end;private volatile HttpURLConnection request;private volatile Socket client;private long bytes;private double duration;private URI initUri;private long lastSequence=-1;
+    private long lastLocalSequence=-1,removedDiscontinuities;
     VelaHlsBuffer(Context c,String url)throws IOException{this(c,url,Collections.emptyMap());}
     VelaHlsBuffer(Context c,String url,Map<String,String> headers)throws IOException{this.headers=VelaStreamHeaders.transport(headers);File parent=new File(c.getCacheDir(),"live-buffer");parent.mkdirs();synchronized(ACTIVE){File[] abandoned=parent.listFiles();if(abandoned!=null)for(File dir:abandoned)if(dir.isDirectory()&&!ACTIVE.contains(dir.getName())&&dir.getName().matches("[a-f0-9-]{36}")){File[] files=dir.listFiles();if(files!=null)for(File f:files)if(f.isFile())f.delete();dir.delete();}}directory=new File(parent,UUID.randomUUID().toString());if(parent.getUsableSpace()<64L*1024*1024||!directory.mkdir())throw new IOException("Insufficient buffer storage");synchronized(ACTIVE){ACTIVE.add(directory.getName());}server=new ServerSocket();try{server.bind(new InetSocketAddress("127.0.0.1",0));server.setSoTimeout(1000);}catch(IOException failure){try{server.close();}catch(IOException ignored){}directory.delete();synchronized(ACTIVE){ACTIVE.remove(directory.getName());}throw failure;}network=new Thread(()->download(url),"vela-hls-disk-ring");local=new Thread(this::serve,"vela-hls-loopback");network.setPriority(Thread.MIN_PRIORITY);local.setPriority(Thread.MIN_PRIORITY);network.start();local.start();}
     String url(){return "http://127.0.0.1:"+server.getLocalPort()+"/"+token+"/index.m3u8";}
@@ -75,7 +98,7 @@ final class VelaHlsBuffer implements AutoCloseable {
                 if(code==200){keep=true;return connection;}
                 String location=connection.getHeaderField("Location");
                 if(!(code==301||code==302||code==303||code==307||code==308)||location==null||redirects==MAX_REDIRECTS)throw new IOException("HLS resource unavailable");
-                try{address=new URL(address.toURL(),location).toURI();}catch(URISyntaxException bad){throw new IOException("Invalid HLS redirect");}
+                try{address=new URI(LiveTvData.redirectAddress(address.toURL(),location));}catch(URISyntaxException bad){throw new IOException("Invalid HLS redirect");}
             }finally{if(!keep){connection.disconnect();if(request==connection)request=null;}}
         }
         throw new IOException("HLS redirect limit");
@@ -102,6 +125,10 @@ final class VelaHlsBuffer implements AutoCloseable {
             int errors=0;
             while(!closed){
                 try{
+                    if(list==null){
+                        list=fetchPlaylist(uri);
+                        uri=list.address;
+                    }
                     if(lastSequence>=0&&!Objects.equals(initUri,list.init))throw new ChangedInit();
                     if(list.init!=null&&!list.init.equals(initUri)){
                         File init=new File(directory,"init.bin");
@@ -110,22 +137,44 @@ final class VelaHlsBuffer implements AutoCloseable {
                     int start=lastSequence<0?Math.max(0,list.parts.size()-3):0;
                     for(int i=start;i<list.parts.size()&&!closed;i++){
                         Part p=list.parts.get(i);if(p.sequence<=lastSequence)continue;
-                        File temp=new File(directory,p.sequence+".part"),dest=new File(directory,p.sequence+".seg");
-                        try(OutputStream out=new FileOutputStream(temp)){fetch(p.url,out,MAX_SEGMENT);}
-                        if(!temp.renameTo(dest))throw new IOException("Buffer write failed");
+                        long local=lastLocalSequence<0?p.sequence:lastLocalSequence+1;
+                        boolean gap=lastSequence>=0&&p.sequence!=lastSequence+1;
+                        File temp=new File(directory,local+".part"),dest=new File(directory,local+".seg");
+                        try{
+                            try(OutputStream out=new FileOutputStream(temp)){fetch(p.url,out,MAX_SEGMENT);}
+                            if(!temp.renameTo(dest))throw new IOException("Buffer write failed");
+                        }catch(IOException failure){temp.delete();throw failure;}
                         synchronized(this){
                             if(closed){dest.delete();return;}
-                            initUri=list.init;parts.put(p.sequence,p);bytes+=dest.length();duration+=p.seconds;lastSequence=p.sequence;prune();notifyAll();
+                            initUri=list.init;
+                            parts.put(local,new Part(local,p.seconds,p.url,p.discontinuity||gap));
+                            bytes+=dest.length();duration+=p.seconds;
+                            lastSequence=p.sequence;lastLocalSequence=local;
+                            prune();notifyAll();
                         }
                     }
-                    end=list.end;if(end)return;errors=0;Thread.sleep(1500);list=fetchPlaylist(uri);uri=list.address;
+                    end=list.end;
+                    if(end)return;
+                    errors=0;
                 }catch(ChangedInit unsupported){throw unsupported;}
-                catch(InterruptedException stop){Thread.currentThread().interrupt();return;}
-                catch(IOException transientError){if(closed)return;if(++errors>3)throw transientError;Thread.sleep(1500);list=fetchPlaylist(uri);uri=list.address;}
+                catch(IOException transientError){if(closed)return;if(++errors>3)throw transientError;}
+                list=null;
+                Thread.sleep(1500);
             }
         }catch(Exception unsupported){failed=true;synchronized(this){notifyAll();}}
     }
-    private void prune(){Iterator<Map.Entry<Long,Part>> it=parts.entrySet().iterator();while(parts.size()>2&&(bytes>MAX_BYTES||directory.getUsableSpace()<32L*1024*1024||duration>MAX_SECONDS||parts.size()>MAX_SEGMENTS)){Map.Entry<Long,Part> old=it.next();File f=new File(directory,old.getKey()+".seg");long n=f.length();if(!f.delete())break;bytes-=n;duration-=old.getValue().seconds;it.remove();}}
+    private void prune(){
+        Iterator<Map.Entry<Long,Part>> it=parts.entrySet().iterator();
+        while(parts.size()>2&&(bytes>MAX_BYTES||directory.getUsableSpace()<32L*1024*1024||duration>MAX_SECONDS||parts.size()>MAX_SEGMENTS)){
+            Map.Entry<Long,Part> old=it.next();
+            File file=new File(directory,old.getKey()+".seg");
+            long size=file.length();
+            if(!file.delete())break;
+            bytes-=size;duration-=old.getValue().seconds;
+            if(old.getValue().discontinuity)removedDiscontinuities++;
+            it.remove();
+        }
+    }
     private synchronized byte[] playlist()throws InterruptedException{
         long until=System.currentTimeMillis()+12000;
         while(parts.size()<2&&!end&&!failed&&!closed&&System.currentTimeMillis()<until)wait(250);
@@ -133,6 +182,7 @@ final class VelaHlsBuffer implements AutoCloseable {
         double max=1;for(Part p:parts.values())max=Math.max(max,p.seconds);
         StringBuilder s=new StringBuilder("#EXTM3U\n#EXT-X-VERSION:"+(initUri!=null?6:3)+"\n#EXT-X-TARGETDURATION:")
             .append((int)Math.ceil(max)).append("\n#EXT-X-MEDIA-SEQUENCE:").append(parts.keySet().iterator().next()).append('\n');
+        if(removedDiscontinuities>0)s.append("#EXT-X-DISCONTINUITY-SEQUENCE:").append(removedDiscontinuities).append('\n');
         if(initUri!=null)s.append("#EXT-X-MAP:URI=\"init.bin\"\n");
         for(Part p:parts.values()){
             if(p.discontinuity)s.append("#EXT-X-DISCONTINUITY\n");

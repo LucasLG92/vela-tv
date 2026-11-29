@@ -31,6 +31,14 @@ final class VelaStartApps extends LinearLayout {
         setOrientation(HORIZONTAL);
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         addShortcut(L10n.text("All apps"), null, 212, showApps);
+        update(apps);
+    }
+
+    void update(List<LiteCatalog.App> apps) {
+        android.view.View focus = findFocus();
+        Object selected = focus == null ? null : focus.getTag();
+        if (getChildCount() > 1) removeViews(1, getChildCount() - 1);
+        Context context = getContext();
         for (LiteCatalog.App app : apps) addShortcut(app.title, app, 270, () -> {
             try {
                 context.startActivity(app.intent());
@@ -38,6 +46,10 @@ final class VelaStartApps extends LinearLayout {
                 Toast.makeText(context, L10n.text("App unavailable"), Toast.LENGTH_SHORT).show();
             }
         });
+        if (selected != null) {
+            android.view.View restored = findViewWithTag(selected);
+            (restored == null ? getChildAt(0) : restored).requestFocus();
+        }
     }
 
     private void addShortcut(String title, LiteCatalog.App app, int width, Runnable open) {
@@ -53,6 +65,7 @@ final class VelaStartApps extends LinearLayout {
         button.setFocusableInTouchMode(true);
         button.setDefaultFocusHighlightEnabled(false);
         if (app != null) {
+            button.setTag(app.key);
             try {
                 Drawable icon = getContext().getPackageManager().getActivityIcon(app.component);
                 icon.setBounds(0, 0, 38, 38);

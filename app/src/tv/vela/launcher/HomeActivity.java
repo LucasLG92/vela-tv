@@ -17,6 +17,7 @@ import java.util.Objects;
  */
 public class HomeActivity extends Activity implements VelaHub.Owner {
     private CinemaHomeView home;
+    private android.content.BroadcastReceiver packageReceiver;
     private VelaAutoTune.Session autoTune;
     private void resumeAutoTune(){if(autoTune==null)autoTune=new VelaAutoTune.Session(this,new VelaAutoTune.Host(){public String source(){return LiveTvData.source(HomeActivity.this);}public boolean allowed(){return foreground&&home!=null;}public void tune(VelaAutoTune.Plan plan){if(channelMenu!=null)channelMenu.close();afterTools(view->{try{view.resumeActivity(plan.activity(VelaWorkspace.active(HomeActivity.this)));}catch(org.json.JSONException unavailable){}});}});autoTune.resume();}
     private boolean channelHeld;private VelaPlaybackPanel channelMenu;private VelaHub hub;private String toolsProfile;private int toolsDestination;private Bundle toolsPanels;private android.view.View toolsReturnFocus;private VelaProgrammeRefresh programmes;private final android.os.Handler toolsMain=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -72,6 +73,7 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
         Ui.init(this);
         boolean setup=Personalization.needed(this);
         home = new CinemaHomeView(this);
+        packageReceiver=LiteCatalog.watchPackages(this,pkg->home.packagesChanged(pkg,foreground&&hub==null));
         setContentView(home);VelaPerformance.firstFrame(home,homeCreated);
         if(savedInstanceState!=null&&savedInstanceState.containsKey("velaScreens"))home.restorePanels(savedInstanceState.getBundle("velaScreens"));else if("settings".equals(getIntent().getStringExtra("velaEntry")))home.settings();else if(setup)home.route(new Intent(this,SetupActivity.class));else startPending=true;
         getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -125,6 +127,7 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
     @Override public void onBackPressed(){if(voiceSearchUI!=null&&voiceSearchUI.active()){voiceSearchUI.cancel();return;}super.onBackPressed();}
 
     @Override protected void onDestroy() {
+        if(packageReceiver!=null){unregisterReceiver(packageReceiver);packageReceiver=null;}
         destroying=true;if(voiceSearchUI!=null)voiceSearchUI.cancel();if(autoTune!=null)autoTune.close();if(programmes!=null)programmes.close();toolsMain.removeCallbacksAndMessages(null);if(hub!=null)hub.close();if(home!=null&&home.getViewTreeObserver().isAlive())home.getViewTreeObserver().removeOnGlobalLayoutListener(reading);
         if (home != null) home.destroy();
         super.onDestroy();

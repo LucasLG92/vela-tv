@@ -10,7 +10,7 @@ public final class AndroidControlReuseTest extends Instrumentation {
     void ui(Runnable r){runOnMainSync(r);waitForIdleSync();}
     public void onCreate(Bundle args){super.onCreate(args);expected=!"false".equals(args.getString("reuse"));start();}
     public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();try{
-        check(Build.MODEL.contains("sdk")||Build.FINGERPRINT.contains("generic"),"Owned emulator required");L10n.choose(c,"en");Ui.init(c);
+        check(TestEmulator.running(this),"Owned emulator required");L10n.choose(c,"en");Ui.init(c);
         boolean lite=c.getPackageName().endsWith(".lite");c.getSharedPreferences(lite?"lite_updates":"updates",0).edit().putBoolean("automatic",false).commit();c.getSharedPreferences("personalization",0).edit().putBoolean("initialized",true).putBoolean("complete",true).commit();
         activity=startActivitySync(new Intent().setClassName(c.getPackageName(),"tv.vela.launcher."+(lite?"LiteHomeActivity":"HomeActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));int[] clicks={0};VelaPlaybackPanel[] panel={null};
         ui(()->{panel[0]=new VelaPlaybackPanel(activity,"Demo",()->Arrays.asList(new VelaPlaybackPanel.Item("Picture format",clicks[0]%2==0?"Original":"Zoomed",()->clicks[0]++),new VelaPlaybackPanel.Item("Signal","1920 × 1080",null),new VelaPlaybackPanel.Item("Audio","Default",()->{}),new VelaPlaybackPanel.Item("Subtitles","Off",()->{})),()->{});activity.setContentView(panel[0]);});

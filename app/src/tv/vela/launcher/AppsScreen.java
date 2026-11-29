@@ -58,6 +58,7 @@ final class AppsScreen extends VelaScreen {
     }
     private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(VelaTheme.SECONDARY);v.setTypeface(Ui.medium);return v;}
     private void place(View v,int x,int y,int w,int h){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;root.addView(v,p);}
+    void packagesChanged(String pkg){if(grid!=null)grid.packagesChanged(pkg);}
     void focusGrid(){if(grid!=null)grid.requestFocus();}
     @Override boolean standaloneChrome(){return false;}
     @Override boolean navigationLeft(){return grid==null||grid.getSelectedItemPosition()%InstalledAppsGrid.COLUMNS==0;}

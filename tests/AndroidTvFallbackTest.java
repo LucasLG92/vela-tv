@@ -28,7 +28,7 @@ public final class AndroidTvFallbackTest extends Instrumentation {
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences prefs=LiveTvData.prefs(c),epg=c.getSharedPreferences("xmltv",0),secret=c.getSharedPreferences("xtream",0);Map<String,?> before=new HashMap<>(prefs.getAll()),epgBefore=new HashMap<>(epg.getAll()),secretBefore=new HashMap<>(secret.getAll());LiveTvActivity activity=null;String source="";
         try{
-            check(Build.MODEL.contains("sdk")||Build.FINGERPRINT.contains("generic"),"Owned emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected()&&!new XtreamClient(c).connected(),"Personal account linked");policy();
+            check(TestEmulator.running(this),"Owned emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected()&&!new XtreamClient(c).connected(),"Personal account linked");policy();
             JSONObject fixture=new JSONObject(new String(LiveTvData.read(new File(c.getExternalFilesDir(null),"xtream-fixture.json"),8192),"UTF-8"));String base=fixture.getString("base");check(base.startsWith("http://127.0.0.1:"),"Loopback only");String path=base+"/fallback/";
             new M3uClient(c).configure(path+"list.m3u","",true);source=LiveTvData.source(c);epg.edit().putBoolean("native",true).commit();
             LiveTvData.Channel preferred=ch("fhd","ES| Prueba FHD",path+"failed-fhd.m3u8",path+"failed-fhd.ts"),hd=ch("hd","ES| Prueba HD",path+"good.m3u8"),sd=ch("sd","ES| Prueba SD",path+"sd.m3u8"),other=ch("other","ES| Otro FHD",path+"good.m3u8");

@@ -11,7 +11,7 @@ public final class AndroidUpNextTest extends Instrumentation {
     void capture()throws Exception{waitForIdleSync();Thread.sleep(300);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()==3840&&b.getHeight()==2160,"Native 4K capture required");try(OutputStream out=new FileOutputStream(new File(getTargetContext().getExternalFilesDir(null),"player-up-next-demo.png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}finally{b.recycle();}}
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences preferences=Updates.prefs(c);Map<String,?> saved=new HashMap<>(preferences.getAll());try{
-        check(Build.FINGERPRINT.contains("generic")||Build.MODEL.contains("sdk"),"Owned emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected()&&!new XtreamClient(c).connected(),"Clean account state required");preferences.edit().putBoolean("automatic",false).commit();
+        check(TestEmulator.running(this),"Owned emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected()&&!new XtreamClient(c).connected(),"Clean account state required");preferences.edit().putBoolean("automatic",false).commit();
         Bitmap shade=Bitmap.createBitmap(2,360,Bitmap.Config.ARGB_8888);
         android.graphics.drawable.GradientDrawable background=VelaPlayerUi.shade();background.setBounds(0,0,2,360);background.draw(new Canvas(shade));
         check(Color.alpha(shade.getPixel(1,120))<5&&Color.alpha(shade.getPixel(1,240))>=100&&Color.alpha(shade.getPixel(1,359))>=248,"HUD must leave the upper picture clear and protect the text below");shade.recycle();

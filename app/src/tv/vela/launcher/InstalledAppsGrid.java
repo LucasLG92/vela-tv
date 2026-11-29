@@ -28,6 +28,18 @@ final class InstalledAppsGrid extends GridView {
     private final AppsAdapter adapter=new AppsAdapter();
     private volatile boolean released;
     private int initialPosition;
+    private final List<String> order;
+    private final TextView status,count;
+    private final Set<String> changedPackages=new HashSet<>();
+    private final Runnable refreshPackages=new Runnable(){
+        public void run(){
+            if(released)return;
+            if(worker.getQueue().remainingCapacity()==0){main.postDelayed(this,100);return;}
+            Set<String> changed=new HashSet<>(changedPackages);
+            changedPackages.clear();
+            load(changed);
+        }
+    };
 
     InstalledAppsGrid(Context context,List<String> featured,View close,TextView status,TextView count,Consumer<SidebarApps.Choice> open){
         this(context,featured,close,status,count,open,true);
@@ -51,20 +63,46 @@ final class InstalledAppsGrid extends GridView {
             public void onScrollStateChanged(AbsListView view,int state){}
             public void onScroll(AbsListView view,int first,int visible,int total){highlight();}
         });
-        List<String> order=new ArrayList<>(featured);
+        this.status=status;
+        this.count=count;
+        order=new ArrayList<>(featured);
+        load(Collections.emptySet());
+    }
+
+    void packagesChanged(String pkg){
+        changedPackages.add(pkg);
+        main.removeCallbacks(refreshPackages);
+        main.postDelayed(refreshPackages,100);
+    }
+
+    private void load(Set<String> changed){
+        Context context=getContext();
         worker.execute(()->{
             if(released)return;List<SidebarApps.Choice> found=new ArrayList<>();
+            List<String> currentOrder=changed.isEmpty()?order:Arrays.asList(SidebarApps.slots(context));
             try{
                 List<SidebarApps.Choice> all=SidebarApps.choices(context);Map<String,SidebarApps.Choice> remaining=new LinkedHashMap<>();
                 for(SidebarApps.Choice choice:all)remaining.put(choice.pkg,choice);
-                for(String pkg:order){SidebarApps.Choice choice=remaining.remove(pkg);if(choice!=null)found.add(choice);}
+                for(String pkg:currentOrder){SidebarApps.Choice choice=remaining.remove(pkg);if(choice!=null)found.add(choice);}
                 found.addAll(remaining.values());List<String> custom=VelaLayout.apps(context);if(!custom.isEmpty())found.sort(Comparator.comparingInt(choice->{int at=custom.indexOf(choice.pkg);return at<0?10000:at;}));
             }catch(RuntimeException ignored){}
             main.post(()->{
-                if(released)return;choices.addAll(found);adapter.notifyDataSetChanged();
+                if(released)return;
+                int position=getSelectedItemPosition();
+                String selected=position>=0&&position<choices.size()?choices.get(position).pkg:null;
+                boolean initial=changed.isEmpty();
+                boolean focus=initial||hasFocus();
+                for(String pkg:changed)icons.remove(pkg);
+                favorites.clear();favorites.addAll(currentOrder);
+                choices.clear();choices.addAll(found);adapter.notifyDataSetChanged();
                 count.setText(choices.size()+Ui.tr(" aplicativos"," apps"," apps"));
                 status.setText(Ui.tr("Nenhum aplicativo disponível.","No apps available.","No hay aplicaciones disponibles."));
-                if(choices.isEmpty())close.requestFocus();else{setSelection(Math.min(initialPosition,choices.size()-1));requestFocus();}
+                if(choices.isEmpty()){if(focus)close.requestFocus();}
+                else{
+                    int target=initial||position<0?initialPosition:position;
+                    if(selected!=null)for(int i=0;i<choices.size();i++)if(choices.get(i).pkg.equals(selected)){target=i;break;}
+                    setSelection(Math.min(target,choices.size()-1));if(focus)requestFocus();
+                }
             });
         });
     }

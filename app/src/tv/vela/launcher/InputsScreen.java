@@ -15,6 +15,14 @@ import java.util.*;
 final class InputsScreen extends VelaScreen {
     final boolean home;
     private List<LiteCatalog.App> apps;
+    private VelaStartApps appsStrip;
+    void packagesChanged(){
+        apps=null;
+        if(active&&home&&appsStrip!=null&&appsStrip.isAttachedToWindow()){
+            apps=VelaStartApps.read(this);
+            appsStrip.update(apps);
+        }
+    }
     private final TvInputs.Source source;private final Handler main=new Handler(Looper.getMainLooper());
     private final Runnable refresh=()->{if(this.active&&!this.picking)render();};
     private DeviceIcons icons;
@@ -26,7 +34,7 @@ final class InputsScreen extends VelaScreen {
     InputsScreen(Activity owner,Navigation navigation,TvInputs.Source source,boolean home){super(owner,navigation);this.source=source;this.home=home;}
     protected void onCreate(Bundle state){if(state!=null)selected=state.getString("selected","");}
     protected void onResume(){active=true;icons=new DeviceIcons(this);source.start(()->{main.removeCallbacks(refresh);main.postDelayed(refresh,150);});render();}
-    protected void onPause(){closePreview();active=false;apps=null;source.stop();if(icons!=null){icons.close();icons=null;}main.removeCallbacksAndMessages(null);}
+    protected void onPause(){closePreview();active=false;apps=null;appsStrip=null;source.stop();if(icons!=null){icons.close();icons=null;}main.removeCallbacksAndMessages(null);}
     @Override void onTrimMemory(int level){if(icons!=null){icons.close();icons=null;}}
     protected void onDestroy(){onPause();cards.clear();if(root!=null)root.removeAllViews();}
     protected void onSaveInstanceState(Bundle out){out.putString("selected",selected);}
@@ -54,7 +62,8 @@ final class InputsScreen extends VelaScreen {
         place(root,hdmi,0,0,1790,940);cards.addAll(hdmi.rows);
         if(home){
             if(apps==null)apps=VelaStartApps.read(this);
-            place(root,new VelaStartApps(this,apps,()->startActivity(new Intent(HomeScreenHost.APPS))),64,790,1654,70);
+            appsStrip=new VelaStartApps(this,apps,()->startActivity(new Intent(HomeScreenHost.APPS)));
+            place(root,appsStrip,64,790,1654,70);
         }else{
             place(root,action(L10n.text("TV settings"),this::systemSettings),64,806,420,58);
             place(root,text(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"),20,VelaTheme.MUTED),540,810,1180,40);
@@ -89,7 +98,7 @@ final class InputsScreen extends VelaScreen {
             if(entry.key.equals(selected)){restore=card;initial=entry;}
         }
         if(initial!=null)feature(initial);else{heroEntry=null;heroName.setText(t("Suas entradas HDMI","Your HDMI inputs","Tus entradas HDMI"));heroPort.setText(t("Disponíveis quando a TV as compartilha","Available when shared by your TV","Disponibles cuando la TV las comparte"));open.setText(t("Ajustes da televisão","TV settings","Ajustes de la televisión"));open.setOnClickListener(v->systemSettings());}
-        View appsStrip=null;
+        appsStrip=null;
         if(home){
             if(apps==null)apps=VelaStartApps.read(this);
             appsStrip=new VelaStartApps(this,apps,()->startActivity(new Intent(HomeScreenHost.APPS)));
