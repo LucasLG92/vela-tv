@@ -64,6 +64,15 @@ final class VelaHub extends FrameLayout {
     private boolean pinEntry,rememberRows;private JSONObject layoutDraft;private String grabbed="";
     private final List<View> controls=new ArrayList<>();private final int[] focusMemory=new int[10];
     private VelaVoice.Request spokenRequest;private int widgetPage;private boolean widgetOrdering;private int remoteLevel,remoteKey,remoteScan,remoteGesture;
+    private SharedPreferences switchPlans;
+    private String switchProfile="";
+    private final Runnable updateSwitches=this::refreshSwitches;
+    private final SharedPreferences.OnSharedPreferenceChangeListener switchesChanged=(prefs,key)->{
+        if(switchPlans!=null&&(prefs==switchPlans||"active".equals(key))){
+            main.removeCallbacks(updateSwitches);
+            main.post(updateSwitches);
+        }
+    };
     private final Runnable remoteTimeout=this::remoteExpired;
     private void remoteExpired(){if(!closed&&remoteLevel==5&&testing){remoteShortcuts();status.setText(L10n.text("No button received. Your television may reserve it for the system."));first();}}
     private static final String[] EN={"Search","Backups","Reading","Programmes","Profiles","Remote & diagnostics","Home design","Mobile & sync","What to watch","Guide corrections"},ES={"Buscar","Copias","Lectura","Programas","Perfiles","Mando y diagnóstico","Diseñar inicio","Móvil y sincronización","Qué ver","Corregir guía"};
@@ -91,7 +100,7 @@ final class VelaHub extends FrameLayout {
     }
     private void first(){first(false);}
     private void first(boolean remembered){if(homeEditor!=null){homeEditor.focusFirst();return;}if(searchView!=null){searchView.focusFirst();return;}if(discovery!=null){discovery.focusFirst();return;}if((!isAttachedToWindow()||hasFocus())&&!controls.isEmpty())controls.get(remembered?Math.min(focusMemory[page],controls.size()-1):0).requestFocus();}
-    private void clear(){hdmiLayout=false;if(homeEditor!=null){homeEditor.close();canvas.removeView(homeEditor);homeEditor=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}searchSettings=false;if(searchView!=null){searchView.close();canvas.removeView(searchView);searchView=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}if(discovery!=null){discovery.close();canvas.removeView(discovery);discovery=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}main.removeCallbacks(remoteTimeout);rememberRows=false;if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stylePreview=false;pinEntry=false;stopMobile();cancelWork();
+    private void clear(){stopSwitches();hdmiLayout=false;if(homeEditor!=null){homeEditor.close();canvas.removeView(homeEditor);homeEditor=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}searchSettings=false;if(searchView!=null){searchView.close();canvas.removeView(searchView);searchView=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}if(discovery!=null){discovery.close();canvas.removeView(discovery);discovery=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}main.removeCallbacks(remoteTimeout);rememberRows=false;if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stylePreview=false;pinEntry=false;stopMobile();cancelWork();
         // Removing the focused option otherwise lets Android select a widget outside this panel.
         if(options.hasFocus()&&page>=0)categories[page].requestFocus();
         options.removeAllViews();controls.clear();status.setText("");testing=false;capture="";input=null;}
@@ -160,7 +169,7 @@ final class VelaHub extends FrameLayout {
         if(request.target==VelaVoice.DISCOVERY){spokenRequest=null;discoveryGenre=request.genre;discoveryMode=request.tonight?1:0;discoveryPage=0;if(page!=8)select(8);else render();focusNavigation();return;}
         query=request.query;resultPage=0;searchRequest=request;spokenRequest=request;if(page!=0)select(0);else render();focusNavigation();
     }
-    void resumeSearch(){if(closed)return;if(discovery!=null)discovery.resume();else if(page==0&&!query.isEmpty())search(false);}
+    void resumeSearch(){if(closed)return;if(switchPlans!=null){refreshSwitches();return;}if(discovery!=null)discovery.resume();else if(page==0&&!query.isEmpty())search(false);}
     private void backups(){
         boolean hadLocalBackup=local().isFile();
         caption.setText(t("Keep your layout, favourites and preferences. Accounts, URLs, tokens and passwords are excluded.","Guarda tu aspecto, favoritos y preferencias. Se excluyen cuentas, URLs, tokens y contraseñas."));
@@ -205,7 +214,78 @@ final class VelaHub extends FrameLayout {
     private void preview(JSONObject backup){clear();pending=backup;heading.setText(t("Restore settings","Restaurar ajustes"));caption.setText(VelaWorkspace.description(backup));row(t("Restore in this profile","Restaurar en este perfil"),t("A recovery copy will be saved first","Se guardará antes una copia de recuperación"),()->{JSONObject selected=pending;mutate(signal->{VelaWorkspace.apply(activity,selected,true);return null;},v->{pending=null;changed=true;render();status.setText(t("Settings restored. Close this panel to apply them.","Ajustes restaurados. Cierra este panel para aplicarlos."));});});row(t("Cancel","Cancelar"),"",()->{pending=null;render();});first();}
     private void reading(){caption.setText(t("Readable from your sofa, with space for every control.","Cómodo desde el sofá, con espacio para cada control."));int text=VelaReading.choice(activity,"text",2),density=VelaReading.choice(activity,"density",2),margin=VelaReading.choice(activity,"margin",3);row(t("Text size","Tamaño de texto"),new String[]{"100 %","115 %","130 %"}[text],()->readingChange("text",3));row(t("Guide density","Densidad de la guía"),new String[]{t("Compact","Compacta"),t("Comfortable","Cómoda"),t("Spacious","Espaciosa")}[density]+" · "+VelaReading.rows(activity)+t(" rows"," filas"),()->readingChange("density",3));row(t("Screen margins","Márgenes de pantalla"),new String[]{"0 %","1,5 %","3 %","4,5 %"}[margin],()->readingChange("margin",4));row(t("Higher text contrast","Más contraste en los textos"),VelaReading.prefs(activity).getBoolean("contrast",false)?t("On","Activado"):t("Off","Desactivado"),()->mutate(signal->{VelaWorkspace.saveUndo(activity);VelaReading.prefs(activity).edit().putBoolean("contrast",!VelaReading.prefs(activity).getBoolean("contrast",false)).commit();return null;},v->{changed=true;render();first();}));note(t("Larger text reduces guide rows when necessary. Margins are applied to Vela's controls; your TV's picture settings remain available in System.","El texto grande reduce las filas de la guía cuando hace falta. Los márgenes se aplican a los controles de Vela; los ajustes de imagen del televisor siguen en Sistema."));}
     private void readingChange(String key,int count){mutate(signal->{VelaWorkspace.saveUndo(activity);VelaReading.cycle(activity,key,count);return null;},v->{changed=true;render();first();});}
-    private void shows(){row(L10n.text("Watch later"),VelaEdition.lite(activity)?L10n.text("Your saved broadcasts"):L10n.text("Your saved films, episodes and broadcasts"),this::watchlist);caption.setText(t("Follow a programme and find its next broadcasts in the available guide.","Sigue un programa y encuentra sus próximas emisiones en la guía disponible."));input=field(t("Programme name","Nombre del programa"));row(t("Follow this programme","Seguir este programa"),t("Up to 32 programmes per profile","Hasta 32 programas por perfil"),()->{String title=input.getText().toString().trim();if(title.isEmpty())return;if(!VelaShows.follows(activity,title))VelaShows.toggle(activity,title);changed=true;render();});row(t("Programme alerts","Avisos de programas"),VelaShows.enabled(activity)?VelaShows.permitted(activity)?t("On","Activados"):t("Permission needed","Permiso pendiente"):t("Off","Desactivados"),()->{boolean enabled=!VelaShows.enabled(activity);VelaShows.enabled(activity,enabled);changed=true;if(enabled&&Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},NOTIFICATIONS);render();});if(VelaShows.enabled(activity)&&!VelaShows.permitted(activity))row(t("Allow programme alerts in Android","Permitir avisos en Android"),"›",()->{try{activity.startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,activity.getPackageName()));}catch(ActivityNotFoundException unavailable){status.setText(t("Open notification settings on your TV.","Abre los ajustes de notificaciones de la TV."));}});row(t("Refresh upcoming broadcasts","Actualizar próximas emisiones"),"",()->refreshShows(true));for(String rule:VelaShows.rules(activity))row(rule,t("OK · Stop following","OK · Dejar de seguir"),()->{VelaShows.toggle(activity,rule);changed=true;render();});for(VelaShows.Airing p:VelaShows.cached(activity))row(p.title,when(p),()->airing(p));note(t("Alerts use the cached guide and an approximate system alarm. Sleep, notification permissions and EPG availability can affect delivery. Open the guide to refresh schedules.","Los avisos usan la guía guardada y una alarma aproximada del sistema. El reposo, los permisos de notificación y la disponibilidad del EPG pueden afectar a su entrega. Abre la guía para renovar los horarios."));if(!VelaShows.rules(activity).isEmpty())refreshShows(false);}
+    private void shows(){row(L10n.text("Watch later"),VelaEdition.lite(activity)?L10n.text("Your saved broadcasts"):L10n.text("Your saved films, episodes and broadcasts"),this::watchlist);
+        row(L10n.text("Scheduled channel switches"),"",this::openSwitches);
+        caption.setText(t("Follow a programme and find its next broadcasts in the available guide.","Sigue un programa y encuentra sus próximas emisiones en la guía disponible."));input=field(t("Programme name","Nombre del programa"));row(t("Follow this programme","Seguir este programa"),t("Up to 32 programmes per profile","Hasta 32 programas por perfil"),()->{String title=input.getText().toString().trim();if(title.isEmpty())return;if(!VelaShows.follows(activity,title))VelaShows.toggle(activity,title);changed=true;render();});row(t("Programme alerts","Avisos de programas"),VelaShows.enabled(activity)?VelaShows.permitted(activity)?t("On","Activados"):t("Permission needed","Permiso pendiente"):t("Off","Desactivados"),()->{boolean enabled=!VelaShows.enabled(activity);VelaShows.enabled(activity,enabled);changed=true;if(enabled&&Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},NOTIFICATIONS);render();});if(VelaShows.enabled(activity)&&!VelaShows.permitted(activity))row(t("Allow programme alerts in Android","Permitir avisos en Android"),"›",()->{try{activity.startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,activity.getPackageName()));}catch(ActivityNotFoundException unavailable){status.setText(t("Open notification settings on your TV.","Abre los ajustes de notificaciones de la TV."));}});row(t("Refresh upcoming broadcasts","Actualizar próximas emisiones"),"",()->refreshShows(true));for(String rule:VelaShows.rules(activity))row(rule,t("OK · Stop following","OK · Dejar de seguir"),()->{VelaShows.toggle(activity,rule);changed=true;render();});for(VelaShows.Airing p:VelaShows.cached(activity))row(p.title,when(p),()->airing(p));note(t("Alerts use the cached guide and an approximate system alarm. Sleep, notification permissions and EPG availability can affect delivery. Open the guide to refresh schedules.","Los avisos usan la guía guardada y una alarma aproximada del sistema. El reposo, los permisos de notificación y la disponibilidad del EPG pueden afectar a su entrega. Abre la guía para renovar los horarios."));if(!VelaShows.rules(activity).isEmpty())refreshShows(false);}
+    private void openSwitches(){
+        clear();
+        switchProfile=VelaWorkspace.active(activity);
+        switchPlans=VelaWorkspace.prefs(activity,VelaAutoTune.NAMESPACE);
+        switchPlans.registerOnSharedPreferenceChangeListener(switchesChanged);
+        VelaWorkspace.registry(activity).registerOnSharedPreferenceChangeListener(switchesChanged);
+        heading.setText(L10n.text("Scheduled channel switches"));
+        caption.setText(L10n.text("Keep Vela on screen for automatic switching."));
+        drawSwitches(0,null);
+    }
+    private void stopSwitches(){
+        if(switchPlans==null)return;
+        switchPlans.unregisterOnSharedPreferenceChangeListener(switchesChanged);
+        VelaWorkspace.registry(activity).unregisterOnSharedPreferenceChangeListener(switchesChanged);
+        main.removeCallbacks(updateSwitches);
+        switchPlans=null;
+    }
+    private void refreshSwitches(){refreshSwitches(false);}
+    private void refreshSwitches(boolean cancelled){
+        if(switchPlans==null)return;
+        if(!switchProfile.equals(VelaWorkspace.active(activity))){changed=true;close();return;}
+        View focus=activity.getCurrentFocus();
+        VelaAutoTune.Plan selected=focus!=null&&focus.getTag() instanceof VelaAutoTune.Plan?(VelaAutoTune.Plan)focus.getTag():null;
+        int index=controls.indexOf(focus);
+        if(selected==null&&index>=0)index=Integer.MAX_VALUE; // Back stays last as the list changes.
+        drawSwitches(index,cancelled?null:selected);
+    }
+    private static int switchFocus(List<VelaAutoTune.Plan> plans,VelaAutoTune.Plan selected){
+        int sameEnd=-1,endMatches=0,sameStart=-1;
+        for(int i=0;i<plans.size();i++){
+            VelaAutoTune.Plan plan=plans.get(i);
+            if(plan.sameChoice(selected))return i;
+            if(!plan.scope.equals(selected.scope)||!plan.key.equals(selected.key)
+                    ||!plan.title.equals(selected.title)||!plan.titleHash.equals(selected.titleHash))continue;
+            if(plan.end==selected.end){sameEnd=i;endMatches++;}
+            if(plan.start==selected.start)sameStart=i;
+        }
+        if(endMatches==1)return sameEnd;
+        if(endMatches==0&&sameStart>=0)return sameStart;
+        // If the old row disappeared or two airings fit, Back is the safe remote target.
+        return plans.size();
+    }
+    private void drawSwitches(int focusIndex,VelaAutoTune.Plan selected){
+        if(options.hasFocus())categories[page].requestFocus();
+        options.removeAllViews();
+        controls.clear();
+        String profile=switchProfile;
+        long now=System.currentTimeMillis()/1000;
+        SimpleDateFormat date=new SimpleDateFormat("EEE d · HH:mm",Ui.locale());
+        List<VelaAutoTune.Plan> plans=VelaAutoTune.plans(activity);
+        plans.removeIf(plan->plan.start<=now);
+        if(selected!=null)focusIndex=switchFocus(plans,selected);
+        for(VelaAutoTune.Plan plan:plans){
+            String detail=plan.channel+" · "+date.format(new Date(plan.start*1000))+" · "+L10n.text("Cancel switch");
+            row(plan.title,detail,()->{
+                try{
+                    boolean removed=VelaAutoTune.cancel(activity,profile,plan);
+                    main.removeCallbacks(updateSwitches);
+                    refreshSwitches(removed);
+                    if(removed)status.setText(L10n.text("Automatic switch cancelled"));
+                }catch(IOException failed){status.setText(L10n.text("Could not cancel this switch."));}
+            });
+            controls.get(controls.size()-1).setTag(plan);
+        }
+        if(controls.isEmpty())note(L10n.text("No pending channel switches."));
+        row(L10n.text("Back"),"",this::backFromSwitches);
+        if(focusIndex>=0)controls.get(Math.min(focusIndex,controls.size()-1)).requestFocus();
+    }
+    private void backFromSwitches(){render();first(true);}
     private String when(VelaShows.Airing p){return new SimpleDateFormat("EEE d · HH:mm",Ui.locale()).format(new Date(p.start*1000))+" · "+p.channel;}
     private void airing(VelaShows.Airing p){airing(p,false);}
     private void airing(VelaShows.Airing p,boolean saved){
@@ -381,7 +461,7 @@ final class VelaHub extends FrameLayout {
             public void exit(){close();}public void navigation(){if(!host.navigation()&&discovery!=null)discovery.focusFirst();}public void focused(){host.contentFocused();}public boolean header(View from){return host.header(from);}
         },discoveryMode,discoveryGenre,discoveryPage);put(canvas,discovery,0,0,1790,940);
     }
-    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(hdmiLayout){close();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){pending=null;render();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
+    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){pending=null;render();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
 
     private void hdmiLayouts(){
         clear();hdmiLayout=true;
@@ -455,5 +535,5 @@ final class VelaHub extends FrameLayout {
         public void setAlpha(int a){}public void setColorFilter(android.graphics.ColorFilter f){}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
         public int getIntrinsicWidth(){return 28;}public int getIntrinsicHeight(){return 28;}
     }
-    void close(){if(closed)return;closed=true;if(homeEditor!=null){homeEditor.close();homeEditor=null;}if(searchView!=null){searchView.close();searchView=null;}if(discovery!=null){discovery.close();discovery=null;}if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stopMobile();cancelWork();worker.shutdownNow();for(AutoCloseable resource;(resource=disposables.poll())!=null;)try{resource.close();}catch(Exception ignored){}main.removeCallbacksAndMessages(null);InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(getWindowToken(),0);if(getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)getParent()).removeView(this);host.closed(changed||revision!=VelaWorkspace.registry(activity).getLong("revision",0));}
+    void close(){if(closed)return;closed=true;stopSwitches();if(homeEditor!=null){homeEditor.close();homeEditor=null;}if(searchView!=null){searchView.close();searchView=null;}if(discovery!=null){discovery.close();discovery=null;}if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stopMobile();cancelWork();worker.shutdownNow();for(AutoCloseable resource;(resource=disposables.poll())!=null;)try{resource.close();}catch(Exception ignored){}main.removeCallbacksAndMessages(null);InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(getWindowToken(),0);if(getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)getParent()).removeView(this);host.closed(changed||revision!=VelaWorkspace.registry(activity).getLong("revision",0));}
 }

@@ -1524,5 +1524,8 @@
   "Choose an input beside its live picture.": "Choose an input beside its live picture.",
   "Cinema backdrop": "Cinema backdrop",
   "Browse ports over the selected input’s picture.": "Browse ports over the selected input’s picture.",
-  "Preview unavailable": "Preview unavailable"
+  "Preview unavailable": "Preview unavailable",
+  "Scheduled channel switches": "Scheduled channel switches",
+  "No pending channel switches.": "No pending channel switches.",
+  "Could not cancel this switch.": "Could not cancel this switch."
 }

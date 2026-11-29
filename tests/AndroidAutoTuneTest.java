@@ -66,7 +66,7 @@ public final class AndroidAutoTuneTest extends Instrumentation {
         phase="lifecycle-storage-and-scope";contracts();
         phase="standalone-guide-entry";context.getSharedPreferences(VelaWorkspace.physical(context,VelaAutoTune.NAMESPACE),0).edit().clear().commit();legacy=(LiveTvActivity)startActivitySync(new Intent(context,LiveTvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));await(()->legacy.hasWindowFocus()&&!(Boolean)field(legacy,"loading"));ui(()->call(legacy,"showUpcoming",new Class[]{LiveTvData.Channel.class,LiveTvData.Programme.class},target,programme));await(()->card(legacy.getWindow().getDecorView())!=null&&card(legacy.getWindow().getDecorView()).isShown());VelaContentDetails standalone=card(legacy.getWindow().getDecorView());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);await(()->VelaAutoTune.plans(context).size()==1);check(card(legacy.getWindow().getDecorView())==standalone&&((TextView)field(standalone,"eventState")).getText().toString().contains(L10n.text("Switch scheduled")),"Standalone guide did not reuse the integrated schedule control");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);check(((View)field(legacy,"dialog")).getVisibility()==View.GONE,"Standalone guide did not close with Back");ui(legacy::finish);
 
-        result.putString("result","PASS actual future guide card and remote schedule/cancel, real channel resolution and single-player switch, durable one-shot delivery, profile/source/visibility guards, conflict and bounds, missed-start cleanup and private backup exclusion. Owned fixtures only.");
+        result.putString("result","PASS actual future guide card and remote schedule/cancel, real channel resolution and single-player switch, durable one-shot delivery, profile/source/visibility guards, conflicts, corrected starts, distinct titles in a replacement slot, clock rollback, missed-start cleanup and private backup exclusion. Owned fixtures only.");
     }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));try{if(activity!=null&&card()!=null&&card().isShown())shot("failure");}catch(Exception|AssertionError ignored){}}finally{try{if(lockAdded&&context!=null)VelaSessions.prefs(context).edit().remove("hash").commit();if(session!=null)ui(session::close);if(legacy!=null)ui(legacy::finish);if(activity!=null)ui(activity::finish);if(source!=null)new TvCatalogCache(context).remove(source);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
     void contracts()throws Exception{
         context.getSharedPreferences(VelaWorkspace.physical(context,VelaAutoTune.NAMESPACE),0).edit().clear().commit();
@@ -83,6 +83,46 @@ public final class AndroidAutoTuneTest extends Instrumentation {
         VelaAutoTune.toggle(context,plan,now);clock.set(now*1000);ui(session::resume);ui(session::pause);clock.set((now+130)*1000);ui(session::resume);check(called[0]==1&&VelaAutoTune.plans(context).isEmpty(),"Missed background start fired on return");ui(session::pause);
         clock.set(now*1000);VelaAutoTune.toggle(context,plan,now);scope[0]="another-source";ui(session::resume);clock.set(plan.start*1000);ui(()->call(session,"deliver",new Class[]{}));check(called[0]==1,"Switch crossed source");ui(session::pause);scope[0]=source;
         clock.set(now*1000);VelaAutoTune.toggle(context,plan,now);allowed[0]=false;ui(session::resume);clock.set(plan.start*1000);ui(()->call(session,"deliver",new Class[]{}));check(called[0]==1,"Blocked owner tuned a channel");ui(session::pause);
+        phase="clock corrected while Vela stays visible";
+        allowed[0]=true;clock.set(now*1000);ui(session::resume);
+        long corrected=now-7200;
+        clock.set(corrected*1000);
+        VelaAutoTune.Plan earlier=new VelaAutoTune.Plan(source,"rewind","Channel","Clock bulletin",corrected+30,corrected+300);
+        VelaAutoTune.toggle(context,earlier,corrected);
+        ui(()->call(session,"arm",new Class[]{}));
+        check(VelaAutoTune.scheduled(context,source,earlier.key,earlier.start),"Changing the TV clock discarded a newly scheduled future switch");
+        clock.set(earlier.start*1000);ui(()->call(session,"deliver",new Class[]{}));
+        check(called[0]==2,"A future switch did not fire after a backward clock correction");
+        ui(session::pause);
+        phase="guide corrections, conflicts and replacements";
+        String prefix=String.join("",Collections.nCopies(240,"a"));
+        LiveTvData.Programme chosen=new LiveTvData.Programme(now+300,now+1200,prefix+" final");
+        LiveTvData.Programme replacement=new LiveTvData.Programme(chosen.start,chosen.end,prefix+" semifinal");
+        VelaAutoTune.Plan original=new VelaAutoTune.Plan(source,"station","Station",chosen.title,chosen.start,chosen.end);
+        VelaAutoTune.toggle(context,original,now);
+        check(VelaAutoTune.scheduled(context,source,"station",chosen)&&!VelaAutoTune.scheduled(context,source,"station",replacement),"Another title inherited the switch");
+        LiveTvData.Programme correctedShow=new LiveTvData.Programme(chosen.start-60,chosen.end,chosen.title);
+        Map<String,List<LiveTvData.Programme>> revision=Collections.singletonMap("station",Collections.singletonList(correctedShow));
+        VelaAutoTune.GuideRead read=new VelaAutoTune.GuideRead(context,source);
+        read.apply("other",revision,null);
+        check(VelaAutoTune.scheduled(context,source,"station",chosen),"Other source retimed a switch");
+        read.apply(source,Collections.singletonMap("station",Arrays.asList(correctedShow,new LiveTvData.Programme(chosen.start+60,chosen.end,chosen.title))),null);
+        check(VelaAutoTune.scheduled(context,source,"station",chosen),"Ambiguous overlap retimed a switch");
+        VelaAutoTune.Plan collision=new VelaAutoTune.Plan(source,"other","Other","Reserved",chosen.start-90,chosen.end);
+        VelaAutoTune.toggle(context,collision,now);
+        read.apply(source,revision,null);
+        check(VelaAutoTune.scheduled(context,source,"station",chosen)&&VelaAutoTune.plans(context).size()==2,"Guide correction overwrote a conflicting switch");
+        VelaAutoTune.cancel(context,profile,collision);
+        read.apply(source,revision,null);
+        check(VelaAutoTune.scheduled(context,source,"station",correctedShow)&&!VelaAutoTune.cancel(context,profile,original),"Stale cancellation removed a corrected show");
+        read.apply(source,Collections.singletonMap("station",Collections.singletonList(chosen)),null);
+        check(VelaAutoTune.scheduled(context,source,"station",correctedShow),"A stale response put the old time back");
+        VelaAutoTune.Plan currentChoice=VelaAutoTune.plans(context).get(0);
+        check(VelaAutoTune.cancel(context,profile,currentChoice),"Pending corrected show could not be cancelled");
+        VelaAutoTune.toggle(context,original,now);
+        VelaAutoTune.toggle(context,new VelaAutoTune.Plan(source,"station","Station",replacement.title,replacement.start,replacement.end),now);
+        check(VelaAutoTune.plans(context).size()==1&&VelaAutoTune.scheduled(context,source,"station",replacement)&&!VelaAutoTune.cancel(context,profile,original),"Explicit replacement kept or cancelled the wrong title");
+        VelaAutoTune.cancel(context,profile,VelaAutoTune.plans(context).get(0));
         for(int i=0;i<VelaAutoTune.MAX_PLANS;i++)VelaAutoTune.toggle(context,new VelaAutoTune.Plan(source,"bounded-"+i,"Channel "+i,"Programme "+i,now+300+i*120,now+500+i*120),now);
         boolean limit=false;try{VelaAutoTune.toggle(context,new VelaAutoTune.Plan(source,"overflow","Overflow","Overflow",now+10000,now+11000),now);}catch(IOException expected){limit=true;}check(limit&&VelaAutoTune.plans(context).size()==16,"Plan bound failed");
         check(VelaAutoTune.decode("["+new VelaAutoTune.Plan("https://private.invalid","key","Channel","Title",now+60,now+500).json()+"]").isEmpty(),"A URL entered viewing plans");
