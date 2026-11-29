@@ -66,6 +66,105 @@ public final class AndroidWorkspaceTest extends Instrumentation {
             if(originalMode==null)VelaEdition.prefs(context).edit().remove("mode").commit();
         }
     }
+    private void undoWithoutTuner()throws Exception{
+        String previous=VelaWorkspace.active(context);
+        String profile=VelaWorkspace.create(context,"Antenna undo");
+        Context offline=new ContextWrapper(context){
+            @Override public int checkSelfPermission(String permission){
+                return permission.equals("android.permission.READ_TV_LISTINGS")
+                        ?android.content.pm.PackageManager.PERMISSION_DENIED:super.checkSelfPermission(permission);
+            }
+        };
+        try{
+            VelaWorkspace.select(offline,profile);
+            JSONObject empty=VelaWorkspace.snapshot(offline);
+            String id="ant-123";
+            LiveTvData.toggle(offline,"antenna",id);
+            TvPersonalization personal=new TvPersonalization(offline,"antenna");
+            personal.hide(id,"Local station",true);
+            personal.order(Collections.singletonList(id));
+            JSONObject exported=VelaWorkspace.snapshot(offline);
+            VelaWorkspace.apply(offline,empty,true);
+            check(LiveTvData.favorites(offline,"antenna").isEmpty()&&!personal.hidden(id)&&personal.order().isEmpty(),
+                    "The empty backup did not clear antenna preferences");
+            VelaWorkspace.undo(offline);
+            check(LiveTvData.favorites(offline,"antenna").contains(id)&&personal.hidden(id)
+                    &&personal.order().equals(Collections.singletonList(id)),
+                    "Local undo lost antenna favourites, hidden rows or order with the tuner unavailable");
+            VelaWorkspace.apply(offline,empty,true);
+            VelaWorkspace.apply(offline,exported,false);
+            check(LiveTvData.favorites(offline,"antenna").isEmpty()&&!personal.hidden(id)&&personal.order().isEmpty(),
+                    "Portable import guessed unresolved tuner rows");
+        }finally{
+            VelaWorkspace.select(context,previous);
+            VelaWorkspace.delete(context,profile);
+        }
+    }
+    private void duplicateSourceStations()throws Exception{
+        String service=LiveTvData.hash("station-two");
+        JSONObject exported=new JSONObject()
+                .put("ant-1",new JSONObject().put("name","canal demo").put("radio",false))
+                .put("ant-2",new JSONObject().put("name","canal  demo").put("service",service).put("radio",false));
+        Map<String,JSONObject> destination=Collections.singletonMap("ant-9",
+                new JSONObject().put("name","canal demo").put("service",service).put("radio",false));
+        Map<String,String> matches=VelaAntennaBackup.match(exported,destination);
+        check("ant-9".equals(matches.get("ant-2"))&&!matches.containsKey("ant-1"),
+                "Two old stations resolved to the only remaining namesake after a rescan");
+        Map<String,JSONObject> source=new HashMap<>();
+        source.put("ant-1",exported.getJSONObject("ant-1"));
+        source.put("ant-2",exported.getJSONObject("ant-2"));
+        JSONObject partial=VelaAntennaBackup.descriptors(source,Collections.singleton("ant-1"));
+        check(!VelaAntennaBackup.match(partial,destination).containsKey("ant-1"),
+                "An unselected namesake was ignored when exporting a favourite");
+        exported.getJSONObject("ant-2").put("name","original name");
+        check(!VelaAntennaBackup.match(exported,destination).containsKey("ant-1"),
+                "Name matching claimed a destination already identified by DVB");
+    }
+    private void restoreWithPendingReminder()throws Exception{
+        String previous=VelaWorkspace.active(context);
+        String profile=VelaWorkspace.create(context,"Programme restore");
+        try{
+            VelaWorkspace.select(context,profile);
+            String title="Synthetic broadcast";
+            long start=System.currentTimeMillis()/1000+900;
+            VelaShows.toggle(context,title);
+            VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing(title,"Station",start,start+1800)));
+            VelaShows.prefs(context).edit().putLong("scan",17).putLong("shown",start-3600).commit();
+            JSONObject original=VelaWorkspace.snapshot(context);
+            JSONObject foreign=new JSONObject(original.toString()).put("edition",VelaEdition.lite(context)?"full":"lite");
+            foreign.getJSONObject("settings").put("vela-reading",new JSONObject().put("text",2))
+                    .remove("vela-programmes");
+            VelaWorkspace.apply(context,foreign,true);
+            check(VelaReading.choice(context,"text",2)==2,"The shared reading setting did not restore");
+            check(VelaShows.cached(context).size()==1&&VelaShows.prefs(context).getLong("scan",0)==17
+                    &&VelaShows.prefs(context).getLong("shown",0)==start-3600,
+                    "Cross-edition restore erased a local reminder schedule");
+            VelaWorkspace.undo(context);
+            check(VelaReading.choice(context,"text",2)==0&&VelaShows.cached(context).size()==1,
+                    "Undo of a reading change erased the upcoming broadcast");
+
+            VelaSync.pair(context,"synthetic-peer",foreign);
+            check(VelaReading.choice(context,"text",2)==2&&VelaShows.cached(context).size()==1,
+                    "Pairing with the other edition erased the local reminder schedule");
+            VelaSync.forget(context);
+
+            String channels="tv-personal-"+LiveTvData.hash("owned-stations");
+            JSONObject changedVisibility=new JSONObject(original.toString());
+            changedVisibility.getJSONObject("settings").put(channels,new JSONObject().put("hidden",
+                    new JSONArray().put(new JSONObject().put("k","local").put("n","Station")).toString()));
+            VelaWorkspace.apply(context,changedVisibility,true);
+            check(!VelaShows.prefs(context).contains("airings")&&!VelaShows.prefs(context).contains("scan"),
+                    "A channel visibility change retained stale airings");
+            VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing(title,"Station",start,start+1800)));
+            changedVisibility.getJSONObject("settings").remove("vela-programmes");
+            VelaWorkspace.apply(context,changedVisibility,true);
+            check(!VelaShows.prefs(context).contains("airings")&&!VelaShows.prefs(context).contains("scan")
+                    &&!VelaShows.prefs(context).contains("shown"),"Changed followed programmes retained a stale reminder schedule");
+        }finally{
+            VelaWorkspace.select(context,previous);
+            VelaWorkspace.delete(context,profile);
+        }
+    }
     private void tonightWindow(String instant,String expectedStart,String expectedEnd){
         Calendar local=Calendar.getInstance(TimeZone.getTimeZone("Europe/Madrid"));
         local.setTimeInMillis(java.time.Instant.parse(instant).toEpochMilli());
@@ -139,6 +238,9 @@ public final class AndroidWorkspaceTest extends Instrumentation {
         phase="nested-document-rejection";StringBuilder nested=new StringBuilder();for(int i=0;i<30;i++)nested.append('[');nested.append('0');for(int i=0;i<30;i++)nested.append(']');boolean deepRefused=false;try{VelaWorkspace.read(new ByteArrayInputStream(("{\"settings\":"+nested+"}").getBytes("UTF-8")));}catch(IOException expected){deepRefused=true;}check(deepRefused,"Deeply nested document reached the JSON parser");boolean trailingRefused=false;try{VelaWorkspace.read(new ByteArrayInputStream((encoded+" trailing-data").getBytes("UTF-8")));}catch(IOException expected){trailingRefused=true;}check(trailingRefused,"Trailing document content accepted");
         phase="profiles";String child=VelaWorkspace.create(context,"Familia · Demostración");VelaWorkspace.select(context,child);check(!VelaWorkspace.prefs(context,"visuals").contains("appearance_color")&&new TvPersonalization(context,"owned-source").hidden().isEmpty(),"New profile inherited another person's choices");VelaWorkspace.prefs(context,"visuals").edit().putInt("appearance_color",1).commit();new TvPersonalization(context,"owned-source").hide("own","Solo este perfil",true);VelaWorkspace.select(context,VelaWorkspace.DEFAULT);check(VelaWorkspace.prefs(context,"visuals").getInt("appearance_color",-1)==4&&!new TvPersonalization(context,"owned-source").hidden("own"),"Profile choices leaked");VelaWorkspace.select(context,child);check(new TvPersonalization(context,"owned-source").hidden("own"),"Profile choices not persisted");VelaWorkspace.delete(context,child);check(VelaWorkspace.active(context).equals(VelaWorkspace.DEFAULT)&&!VelaWorkspace.profiles(context).containsKey(child),"Deleting active profile did not recover Principal");
         phase="cross-edition";JSONObject cross=new JSONObject().put("format","vela-settings").put("version",1).put("edition",lite?"full":"lite").put("settings",new JSONObject().put("vela-reading",new JSONObject().put("text",1)).put("visuals",new JSONObject().put("appearance_color",0)));VelaWorkspace.apply(context,cross,true);check(VelaReading.choice(context,"text",2)==1&&VelaWorkspace.prefs(context,"visuals").getInt("appearance_color",-1)==4,"Cross-edition restore applied unsupported choices");
+        phase="antenna-duplicate-source-names";duplicateSourceStations();
+        phase="restore-with-pending-reminder";restoreWithPendingReminder();
+        if(!VelaEdition.lite(context)){phase="local-antenna-undo-offline";undoWithoutTuner();}
         phase="programme-index";File index=new File(context.getCacheDir(),"owned-workspace-epg.db");index.delete();try(SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(index,null)){db.execSQL("CREATE TABLE aliases(alias TEXT,channel TEXT)");db.execSQL("CREATE TABLE programmes(channel TEXT,start INTEGER,end INTEGER,title TEXT)");db.execSQL("INSERT INTO aliases VALUES ('name:demo','one'),('name:foreign','foreign')");long now=System.currentTimeMillis()/1000;for(int i=0;i<42;i++)db.execSQL("INSERT INTO programmes VALUES ('one',?,?,?)",new Object[]{now+600+i*1800,now+1200+i*1800,"El café T1 E"+i});db.execSQL("INSERT INTO programmes VALUES ('foreign',?,?,?)",new Object[]{now+900,now+1800,"El café · ajeno"});Map<String,String> names=new HashMap<>();names.put("name:demo","Canal · Demostración");List<VelaShows.Airing> first=VelaGuideSearch.read(db,names,"alias","cafe",0,new CancellationSignal()),second=VelaGuideSearch.read(db,names,"alias","cafe",1,new CancellationSignal());check(first.size()==24&&second.size()==18&&second.get(0).start>first.get(23).start,"Schedule search is not paginated or accent-insensitive");for(VelaShows.Airing p:first)check(p.channel.equals("Canal · Demostración"),"A channel outside the local tuner leaked into search");CancellationSignal canceled=new CancellationSignal();canceled.cancel();boolean stopped=false;try{VelaGuideSearch.read(db,names,"alias","café",0,canceled);}catch(OperationCanceledException expected){stopped=true;}check(stopped,"Cancelled search kept reading");}index.delete();
         phase="tonight across midnight";
         tonightWindow("2025-01-07T01:15:00Z","2025-01-07T01:15:00Z","2025-01-07T03:00:00Z");

@@ -8,6 +8,18 @@ import org.json.*;
 /** Small catalog queries and server filter descriptors. No artwork or full media catalog is retained. */
 final class CatalogFilters {
     static final int CHOICES=24,MAX_VALUES=24,MAX_TERMS=2048;
+    static final class PageHistory {
+        private final Deque<Integer> offsets=new ArrayDeque<>();
+        void clear(){offsets.clear();}
+        boolean hasPrevious(){return !offsets.isEmpty();}
+        int previous(){return offsets.getFirst();}
+        // Only commit the move after the requested page has actually been displayed.
+        void arrived(int from,int to){
+            if(to==0)clear();
+            else if(to>from)offsets.push(from);
+            else if(hasPrevious()&&to==previous())offsets.pop();
+        }
+    }
     static final class Query {
         String sort="",search="";boolean descending=true;
         final LinkedHashMap<String,List<Choice>> values=new LinkedHashMap<>();
@@ -23,7 +35,7 @@ final class CatalogFilters {
     }
     static final class Sort {final String key,title;Sort(String key,String title){this.key=key;this.title=title;}}
     static final class Options {final List<Facet> facets=new ArrayList<>();final List<Sort> sorts=new ArrayList<>();}
-    static final class Choices {final List<Choice> items;final int offset,total,received;Choices(List<Choice> i,int o,int t){this(i,o,t,i.size());}Choices(List<Choice> i,int o,int t,int n){items=i;offset=o;total=t;received=n;}boolean next(){return received>0&&offset+received<total;}int nextOffset(){return offset+received;}}
+    static final class Choices {final List<Choice> items;final int offset,total,received;Choices(List<Choice> i,int o,int t){this(i,o,t,i.size());}Choices(List<Choice> i,int o,int t,int n){items=i;offset=o;total=t;received=n;}boolean next(){return total<0?received==CHOICES:received>0&&nextOffset()<total;}int nextOffset(){return offset+received;}}
     static boolean field(String key){return key!=null&&key.matches("[a-zA-Z][a-zA-Z0-9_.]{0,63}")&&!Arrays.asList("sort","type","limit","offset","startindex","userid","parentid","includeitemtypes","uri","token").contains(key.toLowerCase(Locale.ROOT));}
     static String encode(String value)throws IOException{return URLEncoder.encode(value,"UTF-8");}
     static String text(String s){return s==null?"":s.substring(0,Math.min(240,s.length()));}
@@ -57,6 +69,12 @@ final class CatalogFilters {
     }
     private static void addTerms(Options o,String id,String title,JSONArray terms)throws IOException{if(terms==null)return;if(terms.length()>MAX_TERMS)throw new IOException("Filter metadata limit");List<Choice> values=new ArrayList<>();Set<String> seen=new HashSet<>();for(int i=0;i<terms.length();i++){String value=text(terms.optString(i));if(!value.isEmpty()&&seen.add(value))values.add(new Choice(value,value));}if(!values.isEmpty())o.facets.add(new Facet(id,title,"",true,values));}
     static Choices slice(List<Choice> all,int offset,String search)throws IOException{if(offset<0)throw new IOException("Invalid filter page");List<Choice> matching=new ArrayList<>();String term=search.toLowerCase(Locale.ROOT);for(Choice c:all)if(c.title.toLowerCase(Locale.ROOT).contains(term))matching.add(c);int start=Math.min(offset,matching.size());return new Choices(new ArrayList<>(matching.subList(start,Math.min(start+CHOICES,matching.size()))),offset,matching.size());}
-    static Choices jellyfinChoices(JSONObject response,int offset)throws IOException{JSONArray items=response.optJSONArray("Items");int n=items==null?0:items.length();if(offset<0||n>CHOICES||response.optInt("StartIndex",offset)!=offset)throw new IOException("Filter paging mismatch");List<Choice> out=new ArrayList<>();for(int i=0;i<n;i++){JSONObject v=items.optJSONObject(i);if(v==null)continue;String id=JellyfinClient.id(v.optString("Id"));if(!id.isEmpty())out.add(new Choice(id,text(v.optString("Name"))));}return new Choices(out,offset,response.has("TotalRecordCount")?Math.max(0,response.optInt("TotalRecordCount")):offset+n+(n==CHOICES?1:0),n);}
-    static Choices plexChoices(JSONObject root,int offset,String search)throws IOException{JSONObject c=root.optJSONObject("MediaContainer");JSONArray array=c==null?null:c.optJSONArray("Directory");if(array==null)return new Choices(Collections.emptyList(),offset,0);if(array.length()>MAX_TERMS)throw new IOException("Filter list limit");List<Choice> items=new ArrayList<>();Set<String> seen=new HashSet<>();for(int i=0;i<array.length();i++){JSONObject v=array.optJSONObject(i);if(v==null)continue;String value=text(v.optString("key")),title=text(v.optString("title"));if(!value.isEmpty()&&!title.isEmpty()&&seen.add(value))items.add(new Choice(value,title));}if(c.has("totalSize")&&c.optInt("totalSize")>array.length()){if(c.optInt("offset",offset)!=offset||array.length()>CHOICES)throw new IOException("Filter paging mismatch");return new Choices(items,offset,c.optInt("totalSize"),array.length());}return slice(items,offset,search);}
+    static Choices jellyfinChoices(JSONObject response,int offset)throws IOException{JSONArray items=response.optJSONArray("Items");int n=items==null?0:items.length();if(offset<0||n>CHOICES||response.optInt("StartIndex",offset)!=offset)throw new IOException("Filter paging mismatch");List<Choice> out=new ArrayList<>();for(int i=0;i<n;i++){JSONObject v=items.optJSONObject(i);if(v==null)continue;String id=JellyfinClient.id(v.optString("Id"));if(!id.isEmpty())out.add(new Choice(id,text(v.optString("Name"))));}return new Choices(out,offset,response.optInt("TotalRecordCount",-1),n);}
+    static Choices plexChoices(JSONObject root,int offset,String search)throws IOException{JSONObject c=root.optJSONObject("MediaContainer");JSONArray array=c==null?null:c.optJSONArray("Directory");if(array==null)return new Choices(Collections.emptyList(),offset,0);if(array.length()>MAX_TERMS)throw new IOException("Filter list limit");List<Choice> items=new ArrayList<>();Set<String> seen=new HashSet<>();for(int i=0;i<array.length();i++){JSONObject v=array.optJSONObject(i);if(v==null)continue;String value=text(v.optString("key")),title=text(v.optString("title"));if(!value.isEmpty()&&!title.isEmpty()&&seen.add(value))items.add(new Choice(value,title));}
+        int count=array.length(),total=c.optInt("totalSize",-1);
+        if(total>count||(total<0&&c.has("offset")&&count<=CHOICES)||c.optInt("offset",0)>0){
+            if(offset<0||c.optInt("offset",offset)!=offset||count>CHOICES)throw new IOException("Filter paging mismatch");
+            return new Choices(items,offset,total,count);
+        }
+        return slice(items,offset,search);}
 }

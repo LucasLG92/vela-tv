@@ -343,7 +343,7 @@ class PlexClient {
         List<Film> films = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         Set<String> seriesSeen = new HashSet<>();
-        int others=0;boolean hasRecent=false;
+        boolean hasRecent=false;
         JSONObject container = root.optJSONObject("MediaContainer");
         JSONArray hubs = container == null ? null : container.optJSONArray("Hub");
         if (hubs == null) return films;
@@ -351,32 +351,36 @@ class PlexClient {
         List<JSONObject> resume=new ArrayList<>();
         collectContinueHubs(hubs,resume);
         for(JSONObject item:resume)films.add(parseFilm(item,true));
-        for (int i = 0; i < hubs.length() && others < 36; i++) {
-            JSONObject hub = hubs.getJSONObject(i);
-            if(continueHub(hub))continue;
-            String identifier=hub.optString("hubIdentifier").toLowerCase(Locale.ROOT);
-            boolean recent=recentHub(identifier);if(hasRecent&&!recent)continue;
-            JSONArray metadata = hub.optJSONArray("Metadata");
-            for (int j = 0; metadata != null && j < Math.min(metadata.length(),24) && others < 36; j++) {
-                JSONObject item = metadata.getJSONObject(j);
-                String type = item.optString("type");
-                if(recent&&type.equals("season")){
-                    item=new JSONObject(item.toString()).put("type","show").put("ratingKey",item.optString("parentRatingKey")).put("title",item.optString("parentTitle")).put("thumb",item.optString("parentThumb",item.optString("thumb")));
-                    item.remove("Guid"); // IDs on this metadata belong to the season.
-                }
-                String key = item.optString("ratingKey");
-                type=item.optString("type");
-                if ((!type.equals("movie") && !type.equals("episode") && !type.equals("show")) || key.isEmpty()) continue;
-                if(!seen.add(key))continue;
-                String seriesKey=seriesKey(item);
-                if(!seriesKey.isEmpty() && !seriesSeen.add(seriesKey))continue;
-                Film film=parseFilm(item,false);
-                film.recentlyAdded=recent;films.add(film);others++;
+        List<JSONObject> candidates=new ArrayList<>();
+        for(int i=0;i<hubs.length();i++){
+            JSONObject hub=hubs.optJSONObject(i);
+            if(hub==null||continueHub(hub))continue;
+            if(hasRecent&&!recentHub(hub.optString("hubIdentifier").toLowerCase(Locale.ROOT)))continue;
+            JSONArray metadata=hub.optJSONArray("Metadata");
+            for(int j=0;metadata!=null&&j<Math.min(metadata.length(),PAGE_SIZE);j++){
+                JSONObject item=metadata.optJSONObject(j);
+                if(item!=null)candidates.add(item);
             }
         }
-        // Stable sorting merges recent movie/series hubs using Plex's actual added date.
-        films.sort((a,b)->a.continuing!=b.continuing?(a.continuing?-1:1):!a.continuing&&a.recentlyAdded&&b.recentlyAdded?Long.compare(b.addedAtMs,a.addedAtMs):0);
-        return new ArrayList<>(films.subList(0,Math.min(films.size(),resume.size()+12)));
+        // Rank across sections before choosing one entry per series and filling the home row.
+        if(hasRecent)candidates.sort((a,b)->Long.compare(b.optLong("addedAt"),a.optLong("addedAt")));
+        for(JSONObject item:candidates){
+            String type=item.optString("type");
+            if(hasRecent&&type.equals("season")){
+                item=new JSONObject(item.toString()).put("type","show").put("ratingKey",item.optString("parentRatingKey")).put("title",item.optString("parentTitle")).put("thumb",item.optString("parentThumb",item.optString("thumb")));
+                item.remove("Guid"); // IDs on this metadata belong to the season.
+                type="show";
+            }
+            String key=item.optString("ratingKey");
+            if(!(type.equals("movie")||type.equals("episode")||type.equals("show"))||key.isEmpty()||!seen.add(key))continue;
+            String series=seriesKey(item);
+            if(!series.isEmpty()&&!seriesSeen.add(series))continue;
+            Film film=parseFilm(item,false);
+            film.recentlyAdded=hasRecent;
+            films.add(film);
+            if(films.size()==resume.size()+12)break;
+        }
+        return films;
     }
     private static boolean recentHub(String id){return id.equals("vela.recent")||id.endsWith(".recent")||id.contains("recentlyadded");}
     Film item(String key)throws Exception{if(!key.matches("[0-9]{1,20}"))throw new IOException("Invalid item");JSONObject root=catalogJson("/library/metadata/"+key+"?includeGuids=1",2*1024*1024);JSONObject container=root.optJSONObject("MediaContainer");JSONArray items=container==null?null:container.optJSONArray("Metadata");return items==null||items.length()!=1?null:parseFilm(items.getJSONObject(0),false);}

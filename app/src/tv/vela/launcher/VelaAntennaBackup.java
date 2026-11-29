@@ -20,7 +20,20 @@ final class VelaAntennaBackup {
     }
     static void describe(Context c,JSONObject root)throws JSONException{
         if(VelaEdition.lite(c))return;JSONObject data=root.getJSONObject("settings"),personal=data.optJSONObject(SOURCE);JSONArray fav=data.optJSONObject("live-tv")==null?null:data.getJSONObject("live-tv").optJSONArray(FAVOURITES);Set<String> wanted=new HashSet<>();if(fav!=null)for(int i=0;i<fav.length();i++)wanted.add(fav.optString(i));if(personal!=null)for(String key:new String[]{"hidden","order"}){JSONArray rows=new JSONArray(personal.optString(key,"[]"));for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)wanted.add(row.optString("k"));}}
-        JSONObject descriptors=new JSONObject();if(!wanted.isEmpty())for(Map.Entry<String,JSONObject> station:stations(c).entrySet())if(wanted.contains(station.getKey()))descriptors.put(station.getKey(),station.getValue());root.put("antenna",descriptors);
+        root.put("antenna",wanted.isEmpty()?new JSONObject():descriptors(stations(c),wanted));
+    }
+    static JSONObject descriptors(Map<String,JSONObject> lineup,Set<String> wanted)throws JSONException{
+        Map<String,Integer> counts=new HashMap<>();
+        for(JSONObject station:lineup.values())counts.merge(nameKey(station),1,Integer::sum);
+        JSONObject exported=new JSONObject();
+        for(String id:wanted){
+            JSONObject station=lineup.get(id);
+            if(station==null)continue;
+            JSONObject description=new JSONObject(station.toString());
+            if(counts.get(nameKey(station))>1)description.remove("name");
+            exported.put(id,description);
+        }
+        return exported;
     }
     private static final java.util.regex.Pattern NAME_SPACES=java.util.regex.Pattern.compile("[\\s\\p{Z}]+");
 
@@ -39,15 +52,26 @@ final class VelaAntennaBackup {
             if(!service.isEmpty())services.computeIfAbsent(service,k->new ArrayList<>()).add(entry.getKey());
             if(!name.isEmpty())names.computeIfAbsent(name,k->new ArrayList<>()).add(entry.getKey());
         }
+        Map<String,String> fallback=new HashMap<>();
+        Map<String,Integer> exportedNames=new HashMap<>();
         for(Iterator<String> it=exported.keys();it.hasNext();){
             String id=it.next();
             if(!FULL_KEY.matcher(id).matches())continue;
             JSONObject description=exported.optJSONObject(id);
             if(description==null)continue;
+            String name=nameKey(description);
+            exportedNames.merge(name,1,Integer::sum);
             String service=description.optString("service");
             List<String> candidates=service.matches("[a-f0-9]{64}")?services.get(service):null;
-            if(candidates==null||candidates.size()!=1)candidates=names.get(nameKey(description));
             if(candidates!=null&&candidates.size()==1)result.put(id,candidates.get(0));
+            else if(!name.isEmpty())fallback.put(id,name);
+        }
+        Set<String> identified=new HashSet<>(result.values());
+        for(Map.Entry<String,String> entry:fallback.entrySet()){
+            String name=entry.getValue();
+            List<String> candidates=names.get(name);
+            if(exportedNames.get(name)==1&&candidates!=null&&candidates.size()==1&&!identified.contains(candidates.get(0)))
+                result.put(entry.getKey(),candidates.get(0));
         }
         return result;
     }
@@ -87,9 +111,12 @@ final class VelaAntennaBackup {
         personal.put(field,restored.toString());
     }
 
-    static JSONObject prepare(Context c,JSONObject backup,JSONObject previous)throws JSONException{
+    static JSONObject prepare(Context c,JSONObject backup,JSONObject previous,boolean localUndo)throws JSONException{
         JSONObject data=new JSONObject(backup.getJSONObject("settings").toString());if(VelaEdition.lite(c))return data;
-        Map<String,String> mapping=match(backup.optJSONObject("antenna"),stations(c));JSONObject live=data.optJSONObject("live-tv");if(live!=null&&live.has(FAVOURITES)){JSONArray converted=new JSONArray(),old=live.getJSONArray(FAVOURITES);for(int i=0;i<old.length();i++){String next=mapping.get(old.getString(i));if(next!=null)converted.put(next);}if(converted.length()>0||old.length()==0)live.put(FAVOURITES,converted);else{JSONObject before=previous.optJSONObject("live-tv");if(before!=null&&before.has(FAVOURITES))live.put(FAVOURITES,before.getJSONArray(FAVOURITES));else live.remove(FAVOURITES);}}
+        Map<String,JSONObject> available=stations(c);
+        // With no local lineup to resolve, Undo can put back this profile's own saved row IDs.
+        if(localUndo&&available.isEmpty())return data;
+        Map<String,String> mapping=match(backup.optJSONObject("antenna"),available);JSONObject live=data.optJSONObject("live-tv");if(live!=null&&live.has(FAVOURITES)){JSONArray converted=new JSONArray(),old=live.getJSONArray(FAVOURITES);for(int i=0;i<old.length();i++){String next=mapping.get(old.getString(i));if(next!=null)converted.put(next);}if(converted.length()>0||old.length()==0)live.put(FAVOURITES,converted);else{JSONObject before=previous.optJSONObject("live-tv");if(before!=null&&before.has(FAVOURITES))live.put(FAVOURITES,before.getJSONArray(FAVOURITES));else live.remove(FAVOURITES);}}
         JSONObject personal=data.optJSONObject(SOURCE);
         if(personal!=null)for(String field:new String[]{"hidden","order"})
             if(personal.has(field))restoreRows(personal,field,mapping,previous.optJSONObject(SOURCE));

@@ -74,6 +74,10 @@ public final class JellyfinFeedTest {
     }
     static void seasonPosters()throws Exception{
         JSONObject season=movie().put("Type","Season").put("SeriesId",series).put("SeriesName","Fixture series");
+        JSONObject older=new JSONObject(season.toString()).put("DateCreated","2024-01-01T00:00:00Z");
+        JSONObject newer=new JSONObject(season.toString()).put("DateCreated","2025-01-01T00:00:00Z");
+        List<PlexClient.Film> latestSeasons=JellyfinClient.parse(new JSONArray().put(older).put(newer),false,true,1);
+        check(latestSeasons.size()==1&&latestSeasons.get(0).addedAtMs==JellyfinClient.time("2025-01-01T00:00:00Z"),"Recent season grouped before choosing the newest addition");
         String seasonPoster=JellyfinClient.imagePath(item,"Primary","poster");
         String seriesPoster=JellyfinClient.imagePath(series,"Primary","seriesposter");
         PlexClient.Film latest=JellyfinClient.parseFilm(season,false,true);
