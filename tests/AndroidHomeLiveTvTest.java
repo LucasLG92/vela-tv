@@ -32,6 +32,126 @@ public final class AndroidHomeLiveTvTest extends Instrumentation {
         runOnMainSync(()->progress[0]=playback.dvr!=null?playback.dvr.progress():playback.player.getCurrentPosition());
         return progress[0];
     }
+    private void loadedGroup(HomeLiveTvView tv,String group)throws Exception{
+        await(()->group.equals(get(tv,"group"))&&!(Boolean)get(tv,"loading")&&!(Boolean)get(tv,"categoryPending"),
+                "Category did not finish loading: "+group);
+    }
+    private void pagedCategories(Context c,M3uClient client,CinemaHomeView home,List<View> side)throws Exception{
+        String source=M3uClient.identity(c),key="favorites-"+LiveTvData.hash(source);
+        LinkedHashSet<String> favorites=new LinkedHashSet<>();
+        for(int page=0;page<2;page++)
+            for(LiveTvData.Channel ch:client.page(null,"",null,page).channels)favorites.add(ch.id);
+        check(favorites.size()==24,"Expected two complete pages of test favorites");
+        LiveTvData.prefs(c).edit().putStringSet(key,favorites).putString("tv-group-"+LiveTvData.hash(source),"@favorites")
+                .putInt("tv-page-"+LiveTvData.hash(source),0).commit();
+        new TvPersonalization(c,source).clearRecent();
+        LiveTvData.guideView(c,false);
+        click(side.get(6));
+        HomeLiveTvView tv=(HomeLiveTvView)get(home,"liveTv");
+        loadedGroup(tv,"@favorites");
+        List<View> cards=(List<View>)get(tv,"cards");
+        ui(()->{
+            cards.get(11).requestFocus();
+            activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT));
+            Object firstLoad=unchecked(tv,"catalogJob");
+            long now=SystemClock.uptimeMillis();
+            activity.dispatchKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT,1));
+            check(unchecked(tv,"catalogJob")==firstLoad,"Holding Right restarted the pending page");
+            activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_DPAD_RIGHT));
+        });
+        await(()->(Integer)get(tv,"page")==1&&!(Boolean)get(tv,"loading"),"Right did not reach page two");
+        ui(()->cards.get(3).requestFocus());
+        String original=((LiveTvData.Channel)get(tv,"selected")).id;
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        loadedGroup(tv,TvChannelLibrary.RECENT);
+        check(activity.getCurrentFocus()==get(tv,"emptyChannels"),"Empty Recent did not keep focus");
+        press(KeyEvent.KEYCODE_DPAD_UP);
+        loadedGroup(tv,"@favorites");
+        check((Integer)get(tv,"page")==1&&original.equals(((LiveTvData.Channel)get(tv,"selected")).id)
+                &&activity.getCurrentFocus()==cards.get(3),"Returning from Recent lost the page, channel or focus");
+
+        ui(()->{
+            for(int arrow:new int[]{KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_DPAD_UP}){
+                activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,arrow));
+                activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,arrow));
+            }
+        });
+        loadedGroup(tv,"@favorites");
+        check((Integer)get(tv,"page")==1&&activity.getCurrentFocus()==cards.get(3),"A quick reversal lost the displayed page");
+
+        LiveTvData.Channel recent=client.page(null,"",null,0).channels.get(0);
+        TvChannelLibrary.remember(c,source,recent);
+        new TvPersonalization(c,source).played(TvChannelLibrary.key(recent),recent.name);
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        loadedGroup(tv,TvChannelLibrary.RECENT);
+        check(cards.size()==1,"Expected a one-channel Recent category");
+        favorites.remove(recent.id);
+        LiveTvData.prefs(c).edit().putStringSet(key,new LinkedHashSet<>(favorites)).commit();
+        press(KeyEvent.KEYCODE_DPAD_UP);
+        loadedGroup(tv,"@favorites");
+        check(original.equals(((LiveTvData.Channel)get(tv,"selected")).id)&&activity.getCurrentFocus()==cards.get(2),
+                "A moved favorite was replaced by its old neighbour");
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        loadedGroup(tv,TvChannelLibrary.RECENT);
+        Set<String> small=new LinkedHashSet<>(new ArrayList<>(favorites).subList(0,2));
+        LiveTvData.prefs(c).edit().putStringSet(key,small).commit();
+        press(KeyEvent.KEYCODE_DPAD_UP);
+        loadedGroup(tv,"@favorites");
+        check((Integer)get(tv,"page")==0&&cards.size()==2&&activity.getCurrentFocus()==cards.get(1),
+                "Shortened favorites did not clamp the saved page and column");
+
+        new TvPersonalization(c,source).clearRecent();
+        VelaLayout.save(c,VelaLayout.read(c).put("start",VelaLayout.TELEVISION));
+        ui(()->check(home.openStart(),"Television Home did not open"));
+        HomeLiveTvView start=(HomeLiveTvView)get(home,"liveTv");
+        loadedGroup(start,"@favorites");
+        List<View> homeCards=(List<View>)get(start,"cards");
+        ui(()->homeCards.get(1).requestFocus());
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        loadedGroup(start,TvChannelLibrary.RECENT);
+        check(activity.getCurrentFocus()==get(start,"emptyChannels"),"Television Home rejected an explicit empty category");
+        LiveTvData.prefs(c).edit().remove(key).commit();
+        press(KeyEvent.KEYCODE_DPAD_UP);
+        loadedGroup(start,"@favorites");
+        check(((List<?>)get(start,"channels")).isEmpty(),"Explicit empty Favorites was unexpectedly replaced");
+        click(side.get(6));
+        ui(()->check(home.openStart(),"Television Home did not reopen"));
+        HomeLiveTvView freshStart=(HomeLiveTvView)get(home,"liveTv");
+        loadedGroup(freshStart,"@all");
+        check(!((List<?>)get(freshStart,"channels")).isEmpty(),"Fresh Television Home did not fall back to All");
+        sourcePositions(c,client,freshStart,key,favorites);
+    }
+    private void sourcePositions(Context c,M3uClient client,HomeLiveTvView tv,String key,Set<String> favorites)throws Exception{
+        LiveTvData.prefs(c).edit().putStringSet(key,new LinkedHashSet<>(favorites)).commit();
+        List<View> cards=(List<View>)get(tv,"cards");
+        ui(()->cards.get(0).requestFocus());
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        loadedGroup(tv,"@favorites");
+        ui(()->cards.get(11).requestFocus());
+        press(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(()->(Integer)get(tv,"page")==1&&!(Boolean)get(tv,"loading"),"First source did not reach page two");
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        loadedGroup(tv,TvChannelLibrary.RECENT);
+        List<LiveTvData.Channel> sample=new ArrayList<>();
+        for(int page=0;page<2;page++)sample.addAll(client.page(null,"",null,page).channels);
+        ui(tv::pause);
+        client.configure("https://example.invalid/paged-categories.m3u","",false);
+        String source=M3uClient.identity(c);
+        TvCatalogCache cache=new TvCatalogCache(c);
+        try{
+            try(TvCatalogCache.Writer writer=cache.writer(source)){
+                for(LiveTvData.Channel channel:sample)writer.add(channel,false);
+                writer.commit("{\"headersVersion\":1}");
+            }
+            ui(tv::resume);
+            loadedGroup(tv,"@all");
+            LiveTvData.prefs(c).edit().putStringSet("favorites-"+LiveTvData.hash(source),new LinkedHashSet<>(favorites)).commit();
+            ui(()->cards.get(0).requestFocus());
+            press(KeyEvent.KEYCODE_DPAD_DOWN);
+            loadedGroup(tv,"@favorites");
+            check((Integer)get(tv,"page")==0&&activity.getCurrentFocus()==cards.get(0),"New source inherited the old Favorites position");
+        }finally{ui(tv::pause);cache.remove(source);}
+    }
     private void enterProgrammeRows(HomeLiveTvView tv,TvTimelineView timeline)throws Exception{
         ListView categories=(ListView)get(tv,"categoryList");
         await(()->categories.hasFocus()&&((Map<?,?>)get(timeline,"programmes")).size()>=4,
@@ -49,12 +169,14 @@ public final class AndroidHomeLiveTvTest extends Instrumentation {
     public void onCreate(Bundle b){super.onCreate(b);captures=!"false".equals(b.getString("captures"));browseOnly="true".equals(b.getString("browse-only"));start();}
     public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();Map<SharedPreferences,Map<String,?>> saved=new LinkedHashMap<>();try{
         check(TestEmulator.running(this),"Clean emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected()&&!new XtreamClient(c).connected(),"Preview must not use personal accounts");Locale.setDefault(new Locale("es","ES"));L10n.choose(c,"es");Ui.init(c);
-        for(SharedPreferences p:new SharedPreferences[]{LiveTvData.prefs(c),Personalization.prefs(c),Visuals.prefs(c),AmbientWeather.prefs(c),Updates.prefs(c),c.getSharedPreferences("xmltv",0)})saved.put(p,new HashMap<>(p.getAll()));
+        for(SharedPreferences p:new SharedPreferences[]{VelaLayout.prefs(c),LiveTvData.prefs(c),Personalization.prefs(c),Visuals.prefs(c),AmbientWeather.prefs(c),Updates.prefs(c),c.getSharedPreferences("xmltv",0)})saved.put(p,new HashMap<>(p.getAll()));
         Personalization.complete(c);Updates.prefs(c).edit().putBoolean("automatic",false).putBoolean("download",false).commit();AmbientWeather.select(c,new AmbientWeather.Place("Reikiavik · Demo","",64.15,-21.94,"Atlantic/Reykjavik"));
         M3uClient client=new M3uClient(c);client.configure(LiveTvData.DEFAULT_M3U,"",false);client.refresh(false);XmlTvGuide xml=new XmlTvGuide(c);xml.configure(XmlTvGuide.DEFAULT_URL);
         Set<String> wanted=new HashSet<>(Arrays.asList("la1","la2","24h","clangeo","eltorotv","trece","teledeporte","telemadrid","realmadridtv","canalsurandalucia")),found=new HashSet<>(),favorites=new LinkedHashSet<>();for(int page=0;page<100&&found.size()<wanted.size();page++){TvCatalogCache.Page p=client.page(null,"",null,page);for(LiveTvData.Channel ch:p.channels){String name=TvChannelNames.match(ch.name);if(wanted.contains(name)&&found.add(name))favorites.add(ch.id);}if((page+1)*12>=p.total)break;}check(favorites.size()>=6,"Public channels unavailable");String source=M3uClient.identity(c);
         SharedPreferences channelPreferences=VelaWorkspace.channelPrefs(c,source);
         saved.put(channelPreferences,new HashMap<>(channelPreferences.getAll()));
+        SharedPreferences history=VelaWorkspace.prefs(c,"tv-history-"+LiveTvData.hash(source));
+        saved.put(history,new HashMap<>(history.getAll()));
         new TvPersonalization(c,source).clearRecent();
         LiveTvData.prefs(c).edit().putStringSet("favorites-"+LiveTvData.hash(source),favorites).putString("tv-group-"+LiveTvData.hash(source),"@favorites").putInt("tv-page-"+LiveTvData.hash(source),0).commit();xml.guide(client.page(null,"",favorites,0).channels);
         LiveTvData.prefs(c).edit().remove("tv-view").putBoolean("tv-timeline",false).commit();check(LiveTvData.guideView(c),"Existing installs did not default to Guide");
@@ -181,6 +303,7 @@ public final class AndroidHomeLiveTvTest extends Instrumentation {
         check(get(again,"player")==null&&!side.get(6).hasFocus()&&get(playback,"artwork")==null,"Back retained decoder/artwork or consumed twice");click(side.get(0));
         await(()->get(home,"liveTv")==null,"TV remained attached after playback");
         }
+        phase="paged-categories";pagedCategories(c,client,home,side);
         result.putInt("channel_cards",capturedCards);result.putString("result","PASS local integrated TV preview: HomeActivity and shared sidebar/clock retained, actual public M3U channels and XMLTV, available original logos with an initials fallback, no autoplay, twelve-record page bound, integrated six-channel guide, bounded logo references, back to shared navigation and executor/logo release on return Home. Native public broadcast decoded in the Home host and Back released playback once. Category column only in Guide, full-width Channels, real Up/Down list switching with preserved channel column, Left/Right navigation and 180 recycled categories bounded above help verified. Settings-only Guide/Channels choice survives resume/reopen; all existing installs default to Guide, expanded programme rows, remote return to live, selected channel logo or initials fallback, live progress and future programme state verified. Live TV directly below Home verified with remote; actual playback logo/programme/progress, timed introductory quality and live badges, auto-hide, Right channel drawer, indexed page navigation without replacing decoder, Back dismiss, OK controls and real channel selection reusing the player verified. TV overflow removed, guide height expanded with Settings choice retained, no playback action buttons, EPG remaining times and minute refresh preserve channel focus verified. Native 4K captures when enabled; no personal accounts or locations.");
         if(browseOnly)result.putString("result","PASS real public catalogue and XMLTV browse-only UI: shared sidebar/header, current and future programme details, progress, original logos or legible identity fallbacks, category focus/clipping, settings-only view selection, source picker, bounded channel and logo views, remote navigation and resource release; no decoder or physical television used.");
     }catch(Throwable error){result.putString("error",phase+": "+android.util.Log.getStackTraceString(error));}finally{if(activity!=null)ui(activity::finish);for(Map.Entry<SharedPreferences,Map<String,?>> entry:saved.entrySet())restore(entry.getKey(),entry.getValue());}finish(result.containsKey("error")?1:-1,result);}

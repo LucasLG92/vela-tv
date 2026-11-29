@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.19-preview
+
+- Returning to a channel category with the remote restores the last page and channel you visited. If a list has become shorter, focus lands on an available channel.
+- Television Home now lets you browse Recent and other categories after opening Favorites. Holding Right at a page boundary lets the next page finish loading.
+- [Release notes](guide/releases/2.7.19-preview.md).
+
 ## 2.7.18-preview
 
 - The Full channel browser keeps remote focus inside an empty category. Pressing Up or Down moves through the categories, and returning across an empty list restores the previous channel position.
