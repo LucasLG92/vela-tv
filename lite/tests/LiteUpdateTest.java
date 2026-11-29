@@ -38,6 +38,81 @@ public final class LiteUpdateTest extends Instrumentation {
     static String hash(File file)throws Exception{MessageDigest h=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] b=new byte[4096];for(int n;(n=in.read(b))!=-1;)h.update(b,0,n);}StringBuilder s=new StringBuilder();for(byte b:h.digest())s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
     static JSONObject release(File file,String tag,String name,String digest)throws Exception{return new JSONObject().put("tag_name",tag).put("draft",false).put("prerelease",true).put("assets",new JSONArray().put(new JSONObject().put("name",name).put("state","uploaded").put("browser_download_url",LiteReleaseFeed.REPO+"/releases/download/"+tag+"/"+name).put("digest","sha256:"+digest).put("size",file.length())));}
     Object field(Object object,String name)throws Exception{for(Class<?> k=object.getClass();k!=null;k=k.getSuperclass())try{java.lang.reflect.Field f=k.getDeclaredField(name);f.setAccessible(true);return f.get(object);}catch(NoSuchFieldException ignored){}throw new NoSuchFieldException(name);}
+    View control(String label){
+        ArrayList<View> views=new ArrayList<>();
+        activity.getWindow().getDecorView().findViewsWithText(views,label,View.FIND_VIEWS_WITH_TEXT);
+        for(View view:views)if(view instanceof android.widget.TextView&&label.contentEquals(((android.widget.TextView)view).getText())&&view.isShown()&&view.isFocusable())return view;
+        throw new AssertionError("Missing remote control: "+label);
+    }
+    void key(int code){sendKeyDownUpSync(code);waitForIdleSync();}
+    void manualRecovery(Context c,File fixture,JSONObject good,LiteReleaseFeed.Release r)throws Exception{
+        phase="manual-recovery-in-settings";
+        SharedPreferences prefs=LiteUpdateManager.prefs(c);
+        JSONObject stale=release(fixture,"lite-v98.0.0-fixture","Vela-Lite-98.0.0-fixture.apk",r.sha256);
+        prefs.edit().putBoolean("automatic",false).putBoolean("download",false).putString("release",stale.toString()).remove("downloaded").commit();
+        List<String> requests=new ArrayList<>();
+        manager.transport=url->{
+            requests.add(url);
+            if(url.equals(LiteReleaseFeed.API))return new ByteArrayInputStream(new JSONArray().put(good).toString().getBytes("UTF-8"));
+            if(url.equals(r.url))return new FileInputStream(fixture);
+            throw new IOException("Old asset removed");
+        };
+        View[] nav=(View[])field(activity,"navigation");
+        ui(()->nav[3].performClick());
+        View[] categories=(View[])field(field(activity,"settingsView"),"categories");
+        ui(categories[2]::requestFocus);
+        String download=LiteTvUi.t("Download update","Descargar actualización");
+        View action=control(download);
+        ui(action::requestFocus);key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!manager.busy());
+        check(requests.size()==1&&requests.get(0).contains("98.0.0")&&!manager.ready(),"Old asset failure did not leave a retryable release");
+        View refresh=control(LiteTvUi.t("Check for updates","Buscar actualización"));
+        if(action.hasFocus())key(KeyEvent.KEYCODE_DPAD_UP);
+        check(refresh.hasFocus(),"Remote focus cannot reach the manual check after a failed download");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!manager.busy());
+        check(manager.available().tag.equals(r.tag)&&!manager.ready()&&requests.equals(Arrays.asList(requests.get(0),LiteReleaseFeed.API)),"Manual catalog refresh ignored the new release or auto-downloaded");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);check(action.hasFocus(),"Download action unreachable after manual check");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!manager.busy());
+        check(manager.ready()&&!manager.requested()&&requests.size()==3&&requests.get(2).equals(r.url),"Explicit retry failed to prepare the replacement");
+        java.util.concurrent.CountDownLatch opened=new java.util.concurrent.CountDownLatch(1),resume=new java.util.concurrent.CountDownLatch(1);
+        manager.transport=url->{opened.countDown();if(!resume.await(8,java.util.concurrent.TimeUnit.SECONDS))throw new IOException("Fixture timeout");return new ByteArrayInputStream("[]".getBytes("UTF-8"));};
+        ui(refresh::requestFocus);key(KeyEvent.KEYCODE_DPAD_CENTER);
+        try{
+            check(opened.await(3,java.util.concurrent.TimeUnit.SECONDS)&&refresh.hasFocus(),"Check did not keep Cancel focused");
+            key(KeyEvent.KEYCODE_DPAD_CENTER);
+        }finally{resume.countDown();}
+        await(()->!manager.busy());
+        check(manager.ready()&&refresh.hasFocus()&&!manager.automatic()&&!manager.autoDownload(),"Cancelled refresh lost focus, cached APK or manual preferences");
+        prefs.edit().putBoolean("automatic",true).putBoolean("download",true).commit();
+    }
+    void recoveryAfterRestartAndClockChange(Context c,File fixture,JSONObject good,LiteReleaseFeed.Release r)throws Exception{
+        phase="orphan-part-on-restart";
+        SharedPreferences prefs=LiteUpdateManager.prefs(c);
+        File partial=new File(LiteUpdateManager.apk(c).getParentFile(),"download.part");
+        Files.write(partial.toPath(),new byte[]{1,2,3});
+        java.lang.reflect.Constructor<LiteUpdateManager> constructor=LiteUpdateManager.class.getDeclaredConstructor(Context.class);
+        constructor.setAccessible(true);
+        LiteUpdateManager restarted=constructor.newInstance(c);
+        check(!partial.exists()&&restarted.ready(),"Cold startup left an incomplete transfer or removed the verified future APK");
+        phase="retry-after-clock-correction";
+        long now=System.currentTimeMillis();
+        prefs.edit().putLong("checked",now).putLong("attempt",now).putLong("downloadAttempt",now+86400000L).remove("downloaded").commit();
+        List<String> requests=new ArrayList<>();
+        manager.transport=url->{requests.add(url);return new FileInputStream(fixture);};
+        ui(manager::automaticCheck);await(()->!manager.busy());
+        check(manager.ready()&&requests.equals(Collections.singletonList(r.url)),"A future download timestamp blocked retry after clock correction");
+        phase="corrected-hash-on-auxiliary-feed";
+        JSONObject stale=release(fixture,r.tag,"Vela-Lite-"+r.version+".apk",new String(new char[64]).replace((char)0,'0'));
+        prefs.edit().putString("release",stale.toString()).remove("downloaded").commit();
+        requests.clear();
+        manager.transport=url->{
+            requests.add(url);
+            if(url.equals(LiteReleaseFeed.API))throw new IOException("Rate limited");
+            if(url.equals(LiteReleaseFeed.FALLBACK))return new ByteArrayInputStream(new JSONArray().put(good).toString().getBytes("UTF-8"));
+            return new FileInputStream(fixture);
+        };
+        ui(manager::check);await(()->!manager.busy());
+        check(manager.ready()&&manager.available().sha256.equals(r.sha256)&&requests.equals(Arrays.asList(LiteReleaseFeed.API,LiteReleaseFeed.FALLBACK,r.url)),"Auxiliary catalog failed to repair an unusable cached digest");
+    }
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){Bundle result=new Bundle();ActivityMonitor permission=null,installer=null;Context c=getTargetContext();try{
         try(ParcelFileDescriptor fd=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");
@@ -54,6 +129,8 @@ public final class LiteUpdateTest extends Instrumentation {
         });
         activity=(Home)startActivitySync(new Intent(c,LiteHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));manager=LiteUpdateManager.get(c);originalTransport=manager.transport;File fixture=new File(c.getExternalFilesDir(null),"update-test/update.apk");check(fixture.isFile(),"Signed update fixture missing");String sha=hash(fixture);JSONObject good=release(fixture,"lite-v99.0.0-fixture","Vela-Lite-99.0.0-fixture.apk",sha);JSONArray feed=new JSONArray().put(release(fixture,"v99.0.0-preview","Vela-99.0.0-preview.apk",sha)).put(good);LiteReleaseFeed.Release r=LiteReleaseFeed.newest(feed,LiteUpdateManager.version(c),true);check(r!=null&&r.version.equals("99.0.0-fixture"),"Full Vela leaked into Lite feed");check(LiteReleaseFeed.newest(new JSONArray().put(good),"999.0.0",true)==null,"Downgrade offered");check(!LiteUpdateManager.allowed("http://github.com/LucasLG92/vela-tv/releases/download/lite-v1/a.apk")&&!LiteUpdateManager.allowed("https://github.com/other/repo/releases/download/lite-v1/a.apk"),"Unsafe update origin allowed");
         phase="automatic-download-and-integrity";check(manager.automatic()&&manager.autoDownload(),"Automatic updates not enabled by default");final int[] calls={0};manager.transport=url->{calls[0]++;return url.equals(LiteReleaseFeed.API)?new ByteArrayInputStream(feed.toString().getBytes("UTF-8")):new FileInputStream(fixture);};ui(manager::check);await(()->!manager.busy()&&manager.ready());check(calls[0]==2,"Unexpected requests or automatic download missing");LiteUpdateManager.verify(c,LiteUpdateManager.apk(c),r);int checked=calls[0];ui(manager::automaticCheck);Thread.sleep(150);check(calls[0]==checked,"Automatic check polled without interval");
+        manualRecovery(c,fixture,good,r);
+        recoveryAfterRestartAndClockChange(c,fixture,good,r);
         phase="api-limit-fallback";check(LiteUpdateManager.allowed(LiteReleaseFeed.FALLBACK)&&!LiteUpdateManager.allowed(LiteReleaseFeed.FALLBACK+"?other=1")&&!LiteUpdateManager.allowed("https://raw.githubusercontent.com/other/repo/main/lite/updates.json"),"Auxiliary feed origin not exact");final java.util.List<String> requests=new ArrayList<>();manager.transport=url->{requests.add(url);if(url.equals(LiteReleaseFeed.API))throw new IOException("HTTP 403 rate limit");if(url.equals(LiteReleaseFeed.FALLBACK))return new ByteArrayInputStream(new JSONArray().put(good).toString().getBytes("UTF-8"));return new FileInputStream(fixture);};LiteUpdateManager.apk(c).delete();LiteUpdateManager.prefs(c).edit().remove("downloaded").commit();ui(manager::check);await(()->!manager.busy()&&manager.ready());check(requests.equals(Arrays.asList(LiteReleaseFeed.API,LiteReleaseFeed.FALLBACK,r.url)),"Wrong fallback requests: "+requests);LiteUpdateManager.verify(c,LiteUpdateManager.apk(c),r);
         phase="older-fallback";
         JSONObject previousRelease=release(fixture,"lite-v98.0.0-fixture","Vela-Lite-98.0.0-fixture.apk",sha);

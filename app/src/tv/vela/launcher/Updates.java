@@ -55,7 +55,7 @@ final class Updates {
     static boolean ready(Context c,ReleaseFeed.Release release){return release!=null&&release.tag.equals(prefs(c).getString("downloaded",""))&&apk(c).isFile()&&apk(c).length()==release.size;}
     // Settings can destroy the caller. Persist only an explicit, short-lived install request,
     // bound to the exact downloaded release; automatic downloads never create one.
-    private static String identity(ReleaseFeed.Release release){return release.tag+"\n"+release.sha256;}
+    static String identity(ReleaseFeed.Release release){return release.tag+"\n"+release.sha256;}
     static boolean requestInstallation(Context c){
         ReleaseFeed.Release release=available(c);return state==IDLE&&ready(c,release)&&prefs(c).edit().putString("installRequest",identity(release)).putLong("installRequestedAt",System.currentTimeMillis()).commit();
     }
@@ -110,7 +110,11 @@ final class Updates {
             if(ReleaseFeed.newest(catalog,"0.0.0",true)==null)throw new IOException("Invalid auxiliary release feed");
             ReleaseFeed.Release backup=ReleaseFeed.newest(catalog,installed,includePreviews);
             // A catalog published before the last successful API check may be behind.
-            if(previous!=null&&(backup==null||ReleaseFeed.compare(previous.version,backup.version)>=0))return previous;
+            if(previous!=null){
+                if(backup==null)return previous;
+                int order=ReleaseFeed.compare(previous.version,backup.version);
+                if(order>0||order==0&&ready(c,previous))return previous;
+            }
             return backup;
         }
     }

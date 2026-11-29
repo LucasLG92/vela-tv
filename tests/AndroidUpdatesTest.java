@@ -81,6 +81,52 @@ public class AndroidUpdatesTest extends Instrumentation {
                     "Failed installer launch retained read access");
         } finally {UpdateInstaller.release(context,authority);}
     }
+    private void checkBackgroundReplacement(Context c,UpdatesActivity screen,File apk,ReleaseFeed.Release current,ActivityMonitor installer)throws Exception{
+        ReleaseFeed.Release previous=new ReleaseFeed.Release(current.version,current.version,
+                ReleaseFeed.REPO+"/releases/download/"+current.version+"/Vela-"+current.version+".apk",current.sha256,current.size,true);
+        SharedPreferences prefs=Updates.prefs(c);
+        prefs.edit().putString("release",previous.json().toString()).remove("downloaded").commit();
+        java.util.concurrent.CountDownLatch respond=new java.util.concurrent.CountDownLatch(1);
+        Updates.transport=url->{
+            if(!respond.await(8,java.util.concurrent.TimeUnit.SECONDS))throw new IOException("Download timed out");
+            return new FileInputStream(apk);
+        };
+        TextView button=control(screen,"action");
+        ui(button::performClick);
+        try{
+            check(Updates.state()==Updates.DOWNLOADING,"Explicit download did not start");
+            ui(screen.screen::pause);
+        }finally{respond.countDown();}
+        idle();
+        check(Updates.ready(c,previous),"Leaving Settings interrupted the selected download");
+        Updates.transport=url->url.equals(ReleaseFeed.API)?new ByteArrayInputStream(new JSONArray().put(current.json()).toString().getBytes("UTF-8")):new FileInputStream(apk);
+        Updates.check(c);idle();Updates.download(c);idle();
+        check(Updates.ready(c,current),"Second release not downloaded");
+        int hits=installer.getHits();
+        ui(screen.screen::resume);idle();
+        check(installer.getHits()==hits&&!Updates.installationRequested(c),"Restoring Settings requested installation of a different release");
+    }
+    private void checkRemoteRetry(UpdatesActivity screen,ReleaseFeed.Release release)throws Exception{
+        TextView checkButton=control(screen,"check"),action=control(screen,"action");
+        for(boolean succeeds:new boolean[]{false,true}){
+            java.util.concurrent.CountDownLatch respond=new java.util.concurrent.CountDownLatch(1);
+            byte[] metadata=new JSONArray().put(release.json()).toString().getBytes("UTF-8");
+            Updates.transport=url->{
+                if(!respond.await(6,java.util.concurrent.TimeUnit.SECONDS))throw new IOException("Fixture timed out");
+                if(!succeeds)throw new IOException("Offline");
+                return new ByteArrayInputStream(metadata);
+            };
+            ui(()->checkButton.requestFocus());
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            try{
+                waitForIdleSync();
+                check(Updates.state()==Updates.CHECKING&&screen.getCurrentFocus() instanceof TextView&&
+                        L10n.text("Cancel").contentEquals(((TextView)screen.getCurrentFocus()).getText()),"Checking lost the Cancel action");
+            }finally{respond.countDown();}
+            idle();
+            check((succeeds?action:checkButton).hasFocus(),succeeds?"Completed check did not focus the offered update":"Offline check did not return focus to Check now");
+        }
+    }
     private void hits(ActivityMonitor monitor,int count)throws Exception{long end=SystemClock.uptimeMillis()+8000;while(monitor.getHits()<count&&SystemClock.uptimeMillis()<end)Thread.sleep(20);idle();check(monitor.getHits()==count,"Expected installer launches "+count+", got "+monitor.getHits());}
     private void checkAuxiliaryFeed(Context c,File future,ReleaseFeed.Release release)throws Exception{
         final String catalog="https://raw.githubusercontent.com/LucasLG92/vela-tv/main/updates.json";
@@ -99,6 +145,16 @@ public class AndroidUpdatesTest extends Instrumentation {
             Updates.check(c);idle();
             check(backups.get()==1&&Updates.ready(c,Updates.available(c))&&Updates.error().isEmpty(),"A rate-limited GitHub API hid the official update");
             check(Updates.allowed(catalog)&&!Updates.allowed(catalog+"?ref=other")&&!Updates.allowed(catalog.replace("/main/","/other/")),"Incorrect auxiliary catalog origin");
+            ReleaseFeed.Release obsolete=new ReleaseFeed.Release(release.tag,release.version,release.url,
+                    new String(new char[64]).replace('\0','0'),release.size,true);
+            prefs.edit().putString("release",obsolete.json().toString()).remove("downloaded").commit();
+            Updates.check(c);idle();
+            check(Updates.error().isEmpty()&&Updates.ready(c,release)&&Updates.available(c).sha256.equals(release.sha256),
+                    "A corrected catalog with the same tag could not repair an unprepared download");
+            body[0]=new JSONArray().put(obsolete.json()).toString().getBytes("UTF-8");
+            Updates.check(c);idle();
+            check(Updates.ready(c,release)&&Updates.available(c).sha256.equals(release.sha256),
+                    "A stale catalog replaced a verified download with the same tag");
             ReleaseFeed.Release installed=release(future,Updates.version(c));
             body[0]=new JSONArray().put(installed.json()).toString().getBytes("UTF-8");
             Updates.check(c);idle();
@@ -197,6 +253,7 @@ public class AndroidUpdatesTest extends Instrumentation {
             activity=(UpdatesActivity)startActivitySync(new Intent(c,UpdatesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));UpdatesActivity a=activity;waitForIdleSync();Thread.sleep(500);
             Field f=UpdatesScreen.class.getDeclaredField("automatic");f.setAccessible(true);TextView automatic=(TextView)f.get(a.screen);ui(()->automatic.requestFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();check(Updates.automaticEnabled(c),"Remote toggle failed");ui(()->automatic.performClick());check(!Updates.automaticEnabled(c),"Remote toggle did not persist");
             Field df=UpdatesScreen.class.getDeclaredField("download");df.setAccessible(true);TextView download=(TextView)df.get(a.screen);ui(()->download.requestFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();check(Updates.automaticDownload(c),"Remote could not enable automatic downloads");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();check(!Updates.automaticDownload(c),"Remote could not disable automatic downloads");
+            checkRemoteRetry(a,release);
             // System screens are intercepted so this suite never installs the synthetic APK.
             // Recreating the real activity verifies that no saved Bundle is needed to resume.
             Updates.transport=url->new FileInputStream(valid);Updates.download(c);idle();check(Updates.ready(c,release)&&!Updates.installationRequested(c),"A download created an install request");
@@ -207,6 +264,7 @@ public class AndroidUpdatesTest extends Instrumentation {
             Updates.requestInstallation(c);p.edit().remove("downloaded").commit();check(!Updates.installationRequested(c),"Missing download accepted");p.edit().putString("downloaded",release.tag).commit();
             IntentFilter installFilter=new IntentFilter(Intent.ACTION_VIEW);installFilter.addDataType("application/vnd.android.package-archive");installFilter.addDataScheme("content");installer=addMonitor(installFilter,new ActivityResult(Activity.RESULT_CANCELED,null),true);
             check(c.getPackageManager().canRequestPackageInstalls(),"Runner must grant fixture install permission before instrumentation starts");
+            checkBackgroundReplacement(c,a,valid,release,installer);
             Home owner=(Home)activity;
             java.util.concurrent.atomic.AtomicBoolean cancelInWorker=new java.util.concurrent.atomic.AtomicBoolean(true);
             ui(()->{

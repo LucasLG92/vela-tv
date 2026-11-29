@@ -26,7 +26,12 @@ final class LiteUpdateManager {
     private volatile boolean busy,cancelled;private volatile HttpURLConnection connection;private volatile String status="";private volatile int progress;
     Transport transport=this::open;
     static synchronized LiteUpdateManager get(Context c){if(singleton==null)singleton=new LiteUpdateManager(c);return singleton;}
-    private LiteUpdateManager(Context c){context=c.getApplicationContext();cleanup();}
+    private LiteUpdateManager(Context c){
+        context=c.getApplicationContext();
+        // The singleton owns all Lite downloads. No transfer can be active at startup.
+        partial(context).delete();
+        cleanup();
+    }
     static String authority(Context c){return c.getPackageName()+(VelaEdition.unified(c)?".lite-updates":".updates");}
     private String fallback(){return VelaEdition.unified(context)?"https://raw.githubusercontent.com/LucasLG92/vela-tv/main/updates.json":LiteReleaseFeed.FALLBACK;}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("lite_updates",0);}
@@ -59,7 +64,18 @@ final class LiteUpdateManager {
         });
     }
     private void finish(){busy=false;changed();}
-    void automaticCheck(){cleanup();if(!automatic())return;long now=System.currentTimeMillis(),checked=prefs(context).getLong("checked",0),attempt=prefs(context).getLong("attempt",0);if((now<checked||now-checked>=86400_000L)&&(now<attempt||now-attempt>=3600_000L))check();else if(autoDownload()&&available()!=null&&!ready()&&now-prefs(context).getLong("downloadAttempt",0)>=3600_000L)download();}
+    void automaticCheck(){
+        cleanup();
+        if(!automatic())return;
+        SharedPreferences p=prefs(context);
+        long now=System.currentTimeMillis(),checked=p.getLong("checked",0),attempt=p.getLong("attempt",0);
+        if((now<checked||now-checked>=86400_000L)&&(now<attempt||now-attempt>=3600_000L)){
+            check();
+        }else{
+            long last=p.getLong("downloadAttempt",0);
+            if(autoDownload()&&available()!=null&&!ready()&&(now<last||now-last>=3600_000L))download();
+        }
+    }
     void check(){
         begin(LiteTvUi.t("Checking GitHub…","Buscando en GitHub…"),()->{
             prefs(context).edit().putLong("attempt",System.currentTimeMillis()).apply();
@@ -74,7 +90,8 @@ final class LiteUpdateManager {
                 LiteReleaseFeed.Release backup=LiteReleaseFeed.newest(readFeed(fallback()),"0.0.0",true,unified);
                 if(backup==null)throw new IOException("Invalid auxiliary release feed");
                 // The auxiliary feed in the repository can lag behind the GitHub API.
-                if(previous!=null&&LiteReleaseFeed.compare(previous.version,backup.version)>=0)release=previous;
+                int comparison=previous==null?-1:LiteReleaseFeed.compare(previous.version,backup.version);
+                if(comparison>0||(comparison==0&&ready()))release=previous;
                 else release=LiteReleaseFeed.validVersion(installed)&&LiteReleaseFeed.compare(backup.version,installed)>0?backup:null;
             }
             synchronized(this){
@@ -111,7 +128,7 @@ final class LiteUpdateManager {
         if(legacy==null||!info.packageName.equals(legacy.packageName)||code(info)!=code(legacy))throw new IOException("Signer metadata unavailable");
         return legacy.signatures;
     }
-    void cleanup(){try{long installed=code(context.getPackageManager().getPackageInfo(context.getPackageName(),0));if(prefs(context).getLong("cleaned",-1)==installed)return;File file=apk(context);PackageInfo archive=context.getPackageManager().getPackageArchiveInfo(file.getPath(),0);if(archive==null||code(archive)<=installed){file.delete();partial(context).delete();prefs(context).edit().remove("downloaded").remove("installRequest").remove("installAt").apply();}if(available()==null)prefs(context).edit().remove("release").apply();prefs(context).edit().putLong("cleaned",installed).apply();}catch(Exception ignored){}}
+    void cleanup(){try{long installed=code(context.getPackageManager().getPackageInfo(context.getPackageName(),0));if(prefs(context).getLong("cleaned",-1)==installed)return;File file=apk(context);PackageInfo archive=context.getPackageManager().getPackageArchiveInfo(file.getPath(),0);if(archive==null||code(archive)<=installed){file.delete();prefs(context).edit().remove("downloaded").remove("installRequest").remove("installAt").apply();}if(available()==null)prefs(context).edit().remove("release").apply();prefs(context).edit().putLong("cleaned",installed).apply();}catch(Exception ignored){}}
     boolean requested(){if(prefs(context).getString("installRequest","").isEmpty())return false;LiteReleaseFeed.Release r=available();String identity=r==null?"":r.tag+"\n"+r.sha256;long age=System.currentTimeMillis()-prefs(context).getLong("installAt",0);boolean valid=!identity.isEmpty()&&identity.equals(prefs(context).getString("installRequest",""))&&age>=0&&age<3600_000L&&ready();if(!valid)prefs(context).edit().remove("installRequest").remove("installAt").apply();return valid;}
     void requestInstall(Activity activity){LiteReleaseFeed.Release r=available();if(r==null||!ready()||busy)return;prefs(context).edit().putString("installRequest",r.tag+"\n"+r.sha256).putLong("installAt",System.currentTimeMillis()).commit();if(!activity.getPackageManager().canRequestPackageInstalls()){Intent permission=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));if(permission.resolveActivity(activity.getPackageManager())==null)permission=new Intent(Settings.ACTION_SECURITY_SETTINGS);try{activity.startActivity(permission);}catch(ActivityNotFoundException|SecurityException unavailable){status=LiteTvUi.t("Open TV settings and allow Vela Lite to install updates.","Abre los ajustes de la TV y permite instalar actualizaciones a Vela Lite.");changed();}}else install(activity);}
     void resumeInstall(LiteHomeActivity activity){if(activity.canShowInstaller()&&requested()&&activity.getPackageManager().canRequestPackageInstalls())install(activity);}
