@@ -149,6 +149,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         if(!lite){Class<?> setup=Class.forName("tv.vela.launcher.Personalization");for(String name:new String[]{"prepare","complete"}){Method method=setup.getDeclaredMethod(name,Context.class);method.setAccessible(true);method.invoke(null,context);}}
         L10n.choose(context,"en");Ui.init(context);context.getSharedPreferences("updates",0).edit().putBoolean("automatic",false).commit();
         activity=startActivitySync(new Intent().setClassName(context.getPackageName(),"tv.vela.launcher."+(lite?"LiteHomeActivity":"HomeActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        setInTouchMode(false);
         phase="header contrast and aspect ratios";
         if(lite)liteHeaderPlacement();
         ui(()->{int height=lite?454:478;checkBackdrop(960,540,height);checkBackdrop(800,600,height);checkBackdrop(180,300,height);checkBackdrop(1800,400,height);});
@@ -180,9 +181,11 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         LiveTvData.Programme magazine=new LiveTvData.Programme(from,from+9000,"Magazine","");
         LiveTvData.Programme bulletin=new LiveTvData.Programme(from+2700,from+5400,"Bulletin","");
         Map<String,List<LiveTvData.Programme>> overlaps=Collections.singletonMap(channel.id,Arrays.asList(magazine,bulletin));
-        ui(()->{timeline.data(Collections.singletonList(channel),overlaps,from,channel,false);timeline.cursor(from+100);check(timeline.requestFocus()&&timeline.hasWindowFocus(),"Test guide did not receive window and remote focus");});
+        ui(()->{timeline.data(Collections.singletonList(channel),overlaps,from,channel,false);timeline.cursor(from+100);check(timeline.requestFocus()&&timeline.hasWindowFocus(),"Test guide focus: attached="+timeline.isAttachedToWindow()+", focusable="+timeline.isFocusable()+", window="+timeline.hasWindowFocus()+", touch="+timeline.isInTouchMode());});
+        check(timeline.following(magazine).programme==bulletin&&timeline.following(magazine).start==bulletin.start,"Upcoming did not show the intervening bulletin");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
         check(timeline.programme()==bulletin&&described==bulletin,"Right skipped the bulletin inside the magazine");
+        check(timeline.following(bulletin).programme==magazine&&timeline.following(bulletin).start==bulletin.end,"Upcoming lost the time the magazine resumes");
         check(LiteTvUi.current(overlaps,channel,bulletin.start)==bulletin,"Antenna playback showed the interrupted magazine");
         RecordingCanvas interrupted=draw();
         interrupted.title("Bulletin");
@@ -191,9 +194,35 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(timeline.programme()==magazine&&timeline.cursorTime()==bulletin.end,"Magazine did not resume at the end of the bulletin");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
         check(timeline.programme()==bulletin,"Left skipped the bulletin from the resumed magazine");
+        phase="short programmes between gaps";
+        LiveTvData.Programme shortNews=new LiveTvData.Programme(from+300,from+600,"Five-minute bulletin","");
+        ui(()->{timeline.data(Collections.singletonList(channel),Collections.singletonMap(channel.id,Collections.singletonList(shortNews)),from,channel,false);timeline.cursor(from+120);});
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(timeline.programme()==shortNews&&timeline.cursorTime()==shortNews.start,"Right skipped a five-minute bulletin across a gap");
+        ui(()->timeline.cursor(from+900));
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.programme()==shortNews&&timeline.cursorTime()==shortNews.end-1,"Left skipped a five-minute bulletin across a gap");
+        ui(()->timeline.cursor(from+3600));
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(timeline.cursorTime()==from+5400,"An empty half hour could not be browsed");
+        phase="local half hours and guide clock changes";
+        TimeZone previousZone=TimeZone.getDefault();
+        try{
+            long fold=java.time.Instant.parse("2026-10-25T01:21:00Z").getEpochSecond();
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"));
+            check(TvTimelineView.present(fold)==fold-21*60&&TvTimelineView.present(fold-3600)==fold-3600-21*60,"Autumn clock change lost the selected occurrence");
+            long begin=fold-21*60;
+            LiveTvData.Programme localNews=new LiveTvData.Programme(begin,begin+1800,"Local news","");
+            ui(()->{timeline.data(Collections.singletonList(channel),Collections.singletonMap(channel.id,Collections.singletonList(localNews)),begin,channel,false);timeline.followNow(fold);});
+            check(timeline.getContentDescription().toString().contains("02:00–02:30"),"Guide did not use Madrid time");
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"));
+            ui(()->timeline.minute(fold));
+            check(TvTimelineView.present(fold)==fold-6*60,"Quarter-hour time zone used UTC grid lines");
+            check(timeline.getContentDescription().toString().contains("06:45–07:15"),"Guide retained cached times from the previous zone");
+        }finally{TimeZone.setDefault(previousZone);}
         phase="honest empty guide";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from,channel,false));check(timeline.programme()==null&&described==null,"Completed empty guide retained stale listings");
         phase="new time window";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from+5400,channel,true));check(timeline.programme()==null,"New window borrowed old guide data");
         phase="rebound channel isolation";LiveTvData.Channel rebound=demo(lite);ui(()->{timeline.data(Collections.singletonList(channel),schedule,from,channel,false);timeline.data(Collections.singletonList(rebound),Collections.emptyMap(),from,rebound,true);});check(timeline.programme()==null,"Rebound channel records borrowed the previous guide");
-        result.putString("result","PASS current/next focus geometry, unchanged programme footprint, idle minute/redraw stability, retained selection during same-window refresh, honest completed gaps and new-window isolation. Shared native guide, synthetic metadata, no stream or tuner opened.");
+        result.putString("result","PASS current/next focus geometry, unchanged programme footprint, idle minute/redraw stability, retained selection during same-window refresh, short programmes browsed from both sides of a gap, interrupted and resumed programme details, half-hour grid across time-zone changes, honest completed gaps and new-window isolation. Shared native guide, synthetic metadata, no stream or tuner opened.");
     }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);if(priorMode!=null&&!priorMode.isEmpty())VelaEdition.select(context,priorMode);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
 }

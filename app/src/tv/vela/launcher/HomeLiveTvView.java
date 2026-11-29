@@ -220,10 +220,10 @@ final class HomeLiveTvView extends FrameLayout {
         guideDetail.setText(p==null?t("Sem programação","No programme information","Sin programación"):p.title);
         guideStation.setText(name+(p==null?"":"  ·  "+clock(p.start)+"–"+clock(p.end)));
         guideTiming.setText(p==null?"":p.current(now)?t("Em direto  ·  ","Live now  ·  ","En emisión  ·  ")+LiveTvActivity.remainingText(p.remainingMinutes(now)):p.start>now?TvTimelineView.startsIn(p.start-now)+(selected!=null&&VelaAutoTune.scheduled(activity,source,selected.id,p.start)?" · "+L10n.text("Automatic switch"):""):t("Terminado","Ended","Finalizado"));
-        LiveTvData.Programme next=timeline==null?null:timeline.following(p);
+        ProgrammeSchedule.Slot next=timeline==null?null:timeline.following(p);
         boolean future=p!=null&&p.start>now;
         guideNextWhen.setText(future?"OK  ·  "+L10n.text("Programme details"):next==null?"":L10n.text("Coming up")+"  ·  "+clock(next.start));
-        guideNext.setText(future?L10n.text("Switch when it starts"):next==null?"":next.title);
+        guideNext.setText(future?L10n.text("Switch when it starts"):next==null?"":next.programme.title);
         detailProgress.setVisibility(p!=null&&p.current(now)?VISIBLE:INVISIBLE);detailProgress.setProgress(p==null?0:p.end<=now?1000:p.progress(now));
         String key=selected==null?"":selected.id+":"+selected.logo;
         if(!key.equals(detailLogoId)){detailLogoId=key;detailLogo.setImageDrawable(null);if(selected!=null&&logos!=null)logos.load(selected,detailLogo);}

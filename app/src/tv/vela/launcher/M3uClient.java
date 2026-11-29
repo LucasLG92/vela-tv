@@ -143,21 +143,38 @@ final class M3uClient {
             try(InputStream decoded=a==31&&b==139?new GZIPInputStream(in):in){
                 XmlPullParser parser=Xml.newPullParser();
                 parser.setInput(new LimitedInput(decoded,32*1024*1024),null);
-                return xmlGuide(parser,wanted,System.currentTimeMillis()/1000);
+                return xmlGuide(parser,wanted,System.currentTimeMillis()/1000,file.getParentFile());
             }
         }
     }
     static Map<String,LiveTvData.Guide> xmlGuide(Reader input,Set<String> wanted,long now)throws Exception{
         XmlPullParser parser=Xml.newPullParser();
         parser.setInput(input);
-        return xmlGuide(parser,new PlaylistGuide(wanted),now);
+        return xmlGuide(parser,new PlaylistGuide(wanted),now,(File)null);
     }
-    private static Map<String,LiveTvData.Guide> xmlGuide(XmlPullParser parser,PlaylistGuide wanted,long now)throws Exception{
+    private static Map<String,LiveTvData.Guide> xmlGuide(XmlPullParser parser,PlaylistGuide wanted,long now,File folder)throws Exception{
+        try(XmlTvIntervals intervals=new XmlTvIntervals(folder,32*1024*1024,null)){
+            return xmlGuide(parser,wanted,now,intervals);
+        }
+    }
+    private static Map<String,LiveTvData.Guide> xmlGuide(XmlPullParser parser,PlaylistGuide wanted,long now,XmlTvIntervals intervals)throws Exception{
         Map<String,LiveTvData.Guide> result=new HashMap<>();
         Map<String,Map<Long,LiveTvData.Guide>> stations=new HashMap<>();
+        class Selection implements XmlTvIntervals.Sink {
+            boolean hasProgramme;
+            public void add(String id,long start,long end,String title,String description,String image,
+                            String category,String eventId){
+                if(end>now)hasProgramme=true;
+                if(wanted.wants(id)&&wanted.canStillAir(id,end,now)){
+                    Map<Long,LiveTvData.Guide> clocks=stations.computeIfAbsent(id,wanted::clocks);
+                    PlaylistGuide.consider(clocks,new LiveTvData.Programme(start,end,title,description,image),now);
+                }
+            }
+        }
+        Selection selection=new Selection();
         String id="",title="",description="",image="";
         long start=0,end=0;
-        boolean keep=false,inTitle=false,inDescription=false,hasProgramme=false,complete=false;
+        boolean keep=false,inTitle=false,inDescription=false,complete=false;
         int events=0;
         for(int event=parser.nextToken();event!=XmlPullParser.END_DOCUMENT;event=parser.nextToken()){
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
@@ -168,11 +185,16 @@ final class M3uClient {
                 if(depth==1&&!tag.equals("tv"))throw new IOException("Unsupported XMLTV root");
                 if(depth==2&&tag.equals("programme")){
                     id=parser.getAttributeValue(null,"channel");
-                    keep=id!=null&&!id.isEmpty()&&(!hasProgramme||wanted.wants(id));
+                    keep=id!=null&&!id.isEmpty()&&(!selection.hasProgramme||wanted.wants(id));
                     if(keep){
                         start=timestamp(parser.getAttributeValue(null,"start"));
-                        end=timestamp(parser.getAttributeValue(null,"stop"));
-                        keep=start>0&&end>start&&wanted.canStillAir(id,end,now);
+                        String stop=parser.getAttributeValue(null,"stop");
+                        end=timestamp(stop);
+                        keep=start>0&&(stop==null||end>start);
+                        if(keep){
+                            intervals.record(id,start);
+                            keep=stop==null||wanted.canStillAir(id,end,now);
+                        }
                     }
                     title=description=image="";
                 }else if(depth==3&&keep){
@@ -192,19 +214,17 @@ final class M3uClient {
                 else if(depth==3&&tag.equals("desc")&&inDescription){description=description.trim();inDescription=false;}
                 else if(depth==2&&tag.equals("programme")){
                     if(keep&&!title.isEmpty()){
-                        if(end>now)hasProgramme=true;
-                        if(wanted.wants(id)){
-                            Map<Long,LiveTvData.Guide> clocks=stations.computeIfAbsent(id,wanted::clocks);
-                            PlaylistGuide.consider(clocks,new LiveTvData.Programme(start,end,title,description,image),now);
-                        }
+                        if(end==0)intervals.defer(id,start,title,description,image,"","");
+                        else selection.add(id,start,end,title,description,image,"","");
                     }
                     keep=inTitle=inDescription=false;
                 }else if(depth==1&&tag.equals("tv"))complete=true;
             }
         }
+        intervals.resolve(selection);
         for(Map.Entry<String,Map<Long,LiveTvData.Guide>> entry:stations.entrySet())
-            hasProgramme|=wanted.collect(entry.getKey(),entry.getValue(),result,now);
-        if(!complete||!hasProgramme)throw new IOException("Invalid XMLTV schedule");
+            selection.hasProgramme|=wanted.collect(entry.getKey(),entry.getValue(),result,now);
+        if(!complete||!selection.hasProgramme)throw new IOException("Invalid XMLTV schedule");
         return result;
     }
     static long timestamp(String value){return XmlTvTime.parse(value);}
