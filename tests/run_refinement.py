@@ -5,7 +5,7 @@ import argparse,os,subprocess,shutil,re
 
 p=argparse.ArgumentParser()
 p.add_argument('--serial',required=True);p.add_argument('--adb-port',default='5038')
-p.add_argument('--lite',action='store_true');p.add_argument('--test',choices=['shared','library','uiux','navigation','tv-fixes','identity','recent-channel','voice','home-composition','widgets','remote','hls-redirect','auto-tune','discovery','catalog','home-personalization','home-editor','unified','migration','migration-seed','search-ux','efficiency','stream-playback','guide-focus','guide-titles','xmltv-schedule','app-replacement','navigation-cost'],default='shared')
+p.add_argument('--lite',action='store_true');p.add_argument('--test',choices=['shared','library','uiux','navigation','tv-fixes','identity','recent-channel','voice','home-composition','widgets','remote','hls-redirect','auto-tune','scheduled-switches','discovery','catalog','home-personalization','home-editor','unified','migration','migration-seed','search-ux','efficiency','stream-playback','guide-focus','guide-titles','xmltv-schedule','app-replacement','navigation-cost'],default='shared')
 p.add_argument('--art',type=Path,required=True);p.add_argument('--fixture',default='');p.add_argument('--language',default='es')
 a=p.parse_args();assert not(a.lite and a.test in ('library','home-composition','catalog','home-personalization','efficiency','stream-playback','xmltv-schedule','app-replacement'))
 repo=Path(__file__).resolve().parents[1];root=repo/'lite' if a.lite else repo
@@ -16,7 +16,7 @@ exe='.exe' if os.name=='nt' else '';bat='.bat' if os.name=='nt' else ''
 adb=[sdk/('platform-tools/adb'+exe),'-P',a.adb_port,'-s',a.serial]
 def run(args):return subprocess.run(list(map(str,args)),check=True)
 assert subprocess.check_output(list(map(str,adb+['shell','getprop','ro.kernel.qemu']))).strip()==b'1','Owned emulator required'
-cls={'shared':'AndroidRefinementTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','navigation-cost':'AndroidNavigationCostTest'}[a.test]
+cls={'shared':'AndroidRefinementTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','scheduled-switches':'AndroidScheduledSwitchesTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','navigation-cost':'AndroidNavigationCostTest'}[a.test]
 if a.lite and a.test=='discovery':cls='LiteDiscoveryUiTest'
 if a.lite and a.test=='auto-tune':cls='LiteAutoTuneTest'
 if a.lite and a.test=='tv-fixes':cls='LiteTvRegressionTest'
@@ -37,6 +37,12 @@ if a.test in ('discovery','search-ux','navigation-cost'):
 
 pkg='tv.vela.launcher'+('.lite' if a.lite else '');testpkg=pkg+'.refinement.tests'
 provider='<provider android:name="tv.vela.launcher.'+cls+'$Provider" android:authorities="android.media.tv" android:exported="true"/>' if a.lite and a.test in ('tv-fixes','recent-channel','auto-tune','discovery') else ''
+if a.lite and a.test=='auto-tune':
+    # Android TV images already own this authority. The tuning fixture injects its channel data.
+    registry=subprocess.check_output(list(map(str,adb+['shell','dumpsys','package','providers'])),text=True)
+    owner=re.search(r'^\s*\[android\.media\.tv\]:\s*\n\s*Provider\{[^}]*? ([^ /}]+)/',registry,re.M)
+    if owner and owner.group(1) not in (testpkg,'tv.vela.launcher.lite.tests'):
+        provider=''
 recognizer=''
 if a.test=='voice':
  recognizer=('<activity android:name="tv.vela.launcher.AndroidVoiceTest$Recognizer" android:exported="true" android:label="Voice test app">'

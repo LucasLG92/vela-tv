@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.22-preview
+
+- Programmes lists the active profile’s pending channel switches. Use the remote to cancel a choice even if its guide listing disappears.
+- A guide refresh can correct the start of a scheduled show when its channel, complete title and end time still identify a single interval. A replacement in the same slot is available as a new choice.
+- Correcting the TV clock while Vela is open preserves future switches and schedules them against the new time.
+- [Release notes](guide/releases/2.7.22-preview.md).
+
 ## 2.7.21-preview
 
 - Full and Lite recover an XMLTV programme's missing end time from the next start on the same channel, including when listings arrive out of order.

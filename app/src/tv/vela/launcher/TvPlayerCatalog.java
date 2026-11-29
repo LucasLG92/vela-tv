@@ -17,6 +17,12 @@ final class TvPlayerCatalog {
         M3uClient client=new M3uClient(context);client.refresh(false);
         return client.page(group.startsWith("@m3u:")?group.substring(5):null,query,favorites,page);
     }
+    static void updateSwitches(VelaAutoTune.GuideRead read,String source,Map<String,LiveTvData.Guide> guide){
+        if(!read.pending())return;
+        Map<String,List<LiveTvData.Programme>> rows=new HashMap<>();
+        for(Map.Entry<String,LiveTvData.Guide> e:guide.entrySet())rows.put(e.getKey(),Arrays.asList(e.getValue().now,e.getValue().next));
+        read.apply(source,rows,null);
+    }
     interface SourceGuide {
         Map<String,LiveTvData.Guide> read(List<LiveTvData.Channel> channels)throws Exception;
     }

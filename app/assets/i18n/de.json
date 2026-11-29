@@ -1524,5 +1524,8 @@
   "Choose an input beside its live picture.": "Wähle einen Eingang und sieh das Bild daneben.",
   "Cinema backdrop": "Kinohintergrund",
   "Browse ports over the selected input’s picture.": "Blättere durch die Eingänge mit dem gewählten Bild im Hintergrund.",
-  "Preview unavailable": "Vorschau nicht verfügbar"
+  "Preview unavailable": "Vorschau nicht verfügbar",
+  "Scheduled channel switches": "Geplante Senderwechsel",
+  "No pending channel switches.": "Keine Senderwechsel geplant.",
+  "Could not cancel this switch.": "Dieser Senderwechsel konnte nicht abgebrochen werden."
 }

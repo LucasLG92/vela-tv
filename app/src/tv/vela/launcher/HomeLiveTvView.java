@@ -194,9 +194,9 @@ final class HomeLiveTvView extends FrameLayout {
         if(active&&timeline.followsNow()&&guideStart!=TvTimelineView.present(now)){guideStart=TvTimelineView.present(now);loadTimeline(false);timeline.followNow(now);}
         updateDetail();}
     private void loadGuide(){
-        if(!active||closed||channels.isEmpty()||guideLoading)return;guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);String current=mode;guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=TvPlayerCatalog.guide(activity,snapshot,
+        if(!active||closed||channels.isEmpty()||guideLoading)return;guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);String current=mode;VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=TvPlayerCatalog.guide(activity,snapshot,
                 missing->current.equals("xtream")?xtream.guide(missing):current.equals("antenna")?antenna.guide(missing):m3u.guide(missing));
-            main.post(()->{if(!active||closed||token!=guideEpoch||generation!=epoch)return;guideLoading=false;guide=result;guideAt=SystemClock.elapsedRealtime();updateProgrammes();if(guideMode&&player==null)loadTimeline(false);});});
+            main.post(()->{if(!active||closed||token!=guideEpoch||generation!=epoch)return;TvPlayerCatalog.updateSwitches(switches,LiveTvData.source(activity),result);guideLoading=false;guide=result;guideAt=SystemClock.elapsedRealtime();updateProgrammes();if(guideMode&&player==null)loadTimeline(false);});});
     }
     private void applyView(){
         boolean moveFocus=host.ownsFocus()&&(categoryList.hasFocus()||guidePane.hasFocus()||hero.hasFocus()||channelPane.hasFocus());
@@ -219,7 +219,7 @@ final class HomeLiveTvView extends FrameLayout {
         String name=selected==null?"":TvChannelNames.display(selected.name);
         guideDetail.setText(p==null?t("Sem programação","No programme information","Sin programación"):p.title);
         guideStation.setText(name+(p==null?"":"  ·  "+clock(p.start)+"–"+clock(p.end)));
-        guideTiming.setText(p==null?"":p.current(now)?t("Em direto  ·  ","Live now  ·  ","En emisión  ·  ")+LiveTvActivity.remainingText(p.remainingMinutes(now)):p.start>now?TvTimelineView.startsIn(p.start-now)+(selected!=null&&VelaAutoTune.scheduled(activity,source,selected.id,p.start)?" · "+L10n.text("Automatic switch"):""):t("Terminado","Ended","Finalizado"));
+        guideTiming.setText(p==null?"":p.current(now)?t("Em direto  ·  ","Live now  ·  ","En emisión  ·  ")+LiveTvActivity.remainingText(p.remainingMinutes(now)):p.start>now?TvTimelineView.startsIn(p.start-now)+(selected!=null&&VelaAutoTune.scheduled(activity,source,selected.id,p)?" · "+L10n.text("Automatic switch"):""):t("Terminado","Ended","Finalizado"));
         ProgrammeSchedule.Slot next=timeline==null?null:timeline.following(p);
         boolean future=p!=null&&p.start>now;
         guideNextWhen.setText(future?"OK  ·  "+L10n.text("Programme details"):next==null?"":L10n.text("Coming up")+"  ·  "+clock(next.start));
@@ -258,10 +258,10 @@ final class HomeLiveTvView extends FrameLayout {
         }
         for(int i=0;i<guideChannels.size();i++)logos.load(guideChannels.get(i),timelineLogos.get(i));
         Set<String> starred=new HashSet<>();for(LiveTvData.Channel c:guideChannels)if(TvChannelNames.favorite(c,favorites))starred.add(c.id);timeline.favorites(starred);timeline.data(guideChannels,Collections.emptyMap(),guideStart,selected,true);updateDetail();if(focus&&!guideChannels.isEmpty()&&host.ownsFocus()&&!headerFocused())timeline.requestFocus();int generation=epoch;long from=guideStart;List<LiveTvData.Channel> snapshot=new ArrayList<>(guideChannels);Map<String,LiveTvData.Guide> fallback=new HashMap<>(guide);
-        final boolean tuner="antenna".equals(mode);
+        final boolean tuner="antenna".equals(mode);VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);
         timelineJob=io.submit(()->{
             Map<String,List<LiveTvData.Programme>> result=TvPlayerCatalog.window(activity,snapshot,from,fallback,tuner?antenna:null);
-            main.post(()->{if(!active||closed||!guideMode||generation!=epoch||timelineToken!=timelineEpoch||from!=guideStart)return;timeline.data(snapshot,result,from,selected,false);});
+            main.post(()->{if(!active||closed||!guideMode||generation!=epoch||timelineToken!=timelineEpoch||from!=guideStart)return;switches.apply(LiveTvData.source(activity),result,null);timeline.data(snapshot,result,from,selected,false);});
         });
     }
     private void toggleFavorite(){toggleFavorite(selected);}
@@ -286,7 +286,8 @@ final class HomeLiveTvView extends FrameLayout {
     private void loadPlayerChannels(int requested){loadPlayerChannels(requested,player!=null&&player.pickerFavorites);}
     private void loadPlayerChannels(int requested,boolean onlyFavorites){
         if(!active||closed||player==null)return;if(pickerJob!=null)pickerJob.cancel(true);int token=++pickerEpoch,zap=pendingZap;pendingZap=0;LiveTvPlayer target=player;String wantedSource=source,wantedMode=mode,wantedGroup=player.pickerRecent?TvChannelLibrary.RECENT:onlyFavorites?FAVORITES:playerGroup,label=displayGroup(groupName(groups,player.pickerRecent?TvChannelLibrary.RECENT:onlyFavorites?FAVORITES:playerGroup));
-        pickerJob=io.submit(()->{try{TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,wantedGroup,label,"",requested);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){target.channels(result.channels,Collections.emptyMap(),label,result.page,result.total);if(zap!=0&&!result.channels.isEmpty())choosePlayerChannel(result.channels.get(zap>0?0:result.channels.size()-1));}});Map<String,LiveTvData.Guide> programmes=TvPlayerCatalog.guide(activity,wantedMode,result.channels);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity)))target.channelGuide(programmes);});}catch(Exception unavailable){main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target)target.channelError();});}});
+        VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);
+        pickerJob=io.submit(()->{try{TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,wantedGroup,label,"",requested);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){target.channels(result.channels,Collections.emptyMap(),label,result.page,result.total);if(zap!=0&&!result.channels.isEmpty())choosePlayerChannel(result.channels.get(zap>0?0:result.channels.size()-1));}});Map<String,LiveTvData.Guide> programmes=TvPlayerCatalog.guide(activity,wantedMode,result.channels);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){TvPlayerCatalog.updateSwitches(switches,wantedSource,programmes);target.channelGuide(programmes);}});}catch(Exception unavailable){main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target)target.channelError();});}});
     }
     private void browse(){pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);if(player!=null){player.pause();videoHost.removeView(player);player=null;}render(true);save();loadGuide();}
     private void openSheet(String name){sheet.setBackgroundColor(0xFF101219);if(programmeArt!=null){programmeArt.close();programmeArt=null;}host.modal(true);sheet.removeAllViews();sheet.setVisibility(VISIBLE);TextView heading=text(name,40,WHITE);put(sheet,heading,82,54,1500,78);}
