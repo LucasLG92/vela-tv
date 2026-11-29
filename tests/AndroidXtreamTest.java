@@ -34,8 +34,11 @@ public final class AndroidXtreamTest extends Instrumentation {
     public void onCreate(Bundle b){super.onCreate(b);start();}
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences epgPrefs=c.getSharedPreferences("xmltv",0);Map<String,?> epgBefore=new HashMap<>(epgPrefs.getAll());epgPrefs.edit().putBoolean("native",true).commit();SharedPreferences tv=LiveTvData.prefs(c),secret=c.getSharedPreferences("xtream",0);Map<String,Object> previousTv=new HashMap<>(tv.getAll()),previousSecret=new HashMap<>(secret.getAll());XtreamLinkActivity link=null;LiveTvActivity activity=null;Activity pause=null;
+        String originalProfile=VelaWorkspace.active(c),fixtureProfile=null;
         try{
             check(TestEmulator.running(this),"Clean emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected(),"Personal account linked");
+            fixtureProfile=VelaWorkspace.create(c,"Xtream "+android.os.SystemClock.uptimeMillis());
+            VelaWorkspace.select(c,fixtureProfile);
             LiveTvData.guideView(c,false);
             Map<String,?> plex=new HashMap<>(new PlexClient(c).prefs.getAll()),jellyfin=new HashMap<>(JellyfinClient.prefs(c).getAll()),appearance=new HashMap<>(Visuals.prefs(c).getAll());String[] sidebar=SidebarApps.slots(c);
             File fixture=new File(c.getExternalFilesDir(null),"xtream-fixture.json");byte[] raw=new byte[(int)fixture.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(fixture))){in.readFully(raw);}JSONObject f=new JSONObject(new String(raw,"UTF-8"));String base=f.getString("base"),user=f.getString("username"),pw=f.getString("password");check(base.startsWith("http://127.0.0.1:"),"Loopback fixture required");
@@ -81,7 +84,10 @@ public final class AndroidXtreamTest extends Instrumentation {
             check(plex.equals(new PlexClient(c).prefs.getAll())&&jellyfin.equals(JellyfinClient.prefs(c).getAll())&&appearance.equals(Visuals.prefs(c).getAll())&&Arrays.equals(sidebar,SidebarApps.slots(c)),"IPTV changed other accounts or personalization");
             result.putString("result","PASS owned loopback Xtream: native protected login, device-key encryption, invalid auth/URL/redirect rejection, no plaintext credentials or channel playback URLs in catalog, 12-row pages across 10001 channels, categories/favorites/empty/last pages, bounded now/next and remaining time, logos, actual HLS decoding, cross-page zapping, Back/pause/decoder release and unlink. Other accounts and appearance preserved. No personal IPTV data accessed.");
         }catch(Throwable e){result.putString("error",android.util.Log.getStackTraceString(e));}
-        finally{restore(epgPrefs,epgBefore);if(pause!=null){Activity x=pause;ui(x::finish);}if(activity!=null){LiveTvActivity x=activity;ui(x::finish);}if(link!=null){XtreamLinkActivity x=link;ui(x::finish);}restore(tv,previousTv);restore(secret,previousSecret);}
+        finally{restore(epgPrefs,epgBefore);if(pause!=null){Activity x=pause;ui(x::finish);}if(activity!=null){LiveTvActivity x=activity;ui(x::finish);}if(link!=null){XtreamLinkActivity x=link;ui(x::finish);}restore(tv,previousTv);restore(secret,previousSecret);
+            if(fixtureProfile!=null)try{VelaWorkspace.select(c,originalProfile);VelaWorkspace.delete(c,fixtureProfile);}
+            catch(java.io.IOException failure){if(!result.containsKey("error"))result.putString("error",android.util.Log.getStackTraceString(failure));}
+        }
         finish(result.containsKey("error")?1:-1,result);
     }
     private Object unchecked(Object o,String name){try{return field(o,name);}catch(Exception e){throw new RuntimeException(e);}}

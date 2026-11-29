@@ -38,30 +38,72 @@ final class TvCatalogCache {
     }
     final class Writer implements AutoCloseable {
         private final SQLiteDatabase db;private final String source;private int ordinal;
-        Writer(String value,int incoming){source=value;db=open();try{reserve(db,source,incoming);db.beginTransaction();db.delete("channels","source=?",new String[]{source});}catch(RuntimeException failure){if(db.inTransaction())db.endTransaction();db.close();throw failure;}}
+        private final long pageSize;
+        private long writeBudget;
+        private boolean otherCatalogs=true;
+
+        Writer(String source){
+            this.source=source;
+            db=open();
+            try{
+                db.beginTransaction();
+                db.delete("channels","source=?",new String[]{source});
+                pageSize=scalar(db,"PRAGMA page_size");
+            }catch(RuntimeException failure){
+                try{if(db.inTransaction())db.endTransaction();}finally{db.close();}
+                throw failure;
+            }
+        }
+
+        // Recheck live pages as rows grow. A write can split the data tree and its indexes
+        // even for a short payload. SQLite enforces the hard limit through max_page_count.
+        private void makeRoom(int payloadBytes){
+            if(!otherCatalogs)return;
+            long allowance=payloadBytes+32*pageSize;
+            if(writeBudget<allowance){
+                while(true){
+                    long usedPages=scalar(db,"PRAGMA page_count")-scalar(db,"PRAGMA freelist_count");
+                    writeBudget=MAX_DISK_BYTES-usedPages*pageSize;
+                    if(writeBudget>=allowance)break;
+                    String oldest;
+                    try(Cursor c=db.rawQuery("SELECT source FROM catalogs WHERE source<>? ORDER BY touched,source LIMIT 1",new String[]{source})){
+                        if(!c.moveToFirst()){otherCatalogs=false;return;}
+                        oldest=c.getString(0);
+                    }
+                    db.delete("channels","source=?",new String[]{oldest});
+                    db.delete("catalogs","source=?",new String[]{oldest});
+                }
+            }
+            writeBudget-=allowance;
+        }
+        private void putEncrypted(ContentValues values,String column,String text)throws Exception{
+            byte[] encrypted=secrets.encrypt(text);
+            makeRoom(encrypted.length);
+            values.put(column,encrypted);
+        }
+
         int size(){return ordinal;}
         void add(LiveTvData.Channel channel,boolean merge)throws Exception{
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(ordinal>=MAX_CHANNELS)throw new IOException("Channel limit");
             if(merge)try(Cursor existing=db.rawQuery("SELECT payload,name FROM channels WHERE source=? AND id=?",new String[]{source,channel.id})){if(existing.moveToFirst()){
                 if(TvChannelNames.match(existing.getString(1)).equals(TvChannelNames.match(channel.name))&&!TvChannelNames.quality(existing.getString(1)).equals(TvChannelNames.quality(channel.name))){LiveTvData.Channel variant=new LiveTvData.Channel(channel.id+"~"+LiveTvData.hash(channel.name).substring(0,12),channel.name,channel.group,channel.logo,channel.streams,channel.xtreamId,channel.xtreamAccount,channel.inputId,channel.number,channel.epgId);variant.archiveDays=channel.archiveDays;variant.replayTemplate=channel.replayTemplate;variant.replayMode=channel.replayMode;variant.requestHeaders.putAll(channel.requestHeaders);add(variant,true);return;}
-                JSONObject data=new JSONObject(secrets.decrypt(existing.getBlob(0)));JSONArray signals=data.getJSONArray("streams");Set<String> found=new LinkedHashSet<>();for(int i=0;i<signals.length();i++)found.add(signals.getString(i));for(String signal:channel.streams)if(found.size()<4)found.add(signal);data.put("streams",new JSONArray(found));LiveTvData.Channel merged=new LiveTvData.Channel(channel.id,channel.name,channel.group,channel.logo,new ArrayList<>(found));VelaStreamHeaders.read(merged,data.optJSONObject("headers"));for(String url:channel.streams)if(found.contains(url)&&!VelaStreamHeaders.forSignal(channel,url).isEmpty())merged.requestHeaders.put(LiveTvData.hash(url),VelaStreamHeaders.forSignal(channel,url));data.put("headers",VelaStreamHeaders.write(merged));ContentValues v=new ContentValues();v.put("payload",secrets.encrypt(data.toString()));db.update("channels",v,"source=? AND id=?",new String[]{source,channel.id});return;}}
-            ContentValues v=new ContentValues();v.put("source",source);v.put("id",channel.id);v.put("category",channel.group);v.put("name",channel.name);v.put("search",normalize(channel.name));v.put("guide_name",TvChannelNames.match(channel.name));v.put("guide_country",TvChannelNames.country(channel));v.put("family",TvChannelNames.family(channel));v.put("quality",TvChannelNames.rank(channel.name));v.put("ordinal",ordinal++);v.put("payload",secrets.encrypt(json(channel)));db.insertWithOnConflict("channels",null,v,SQLiteDatabase.CONFLICT_IGNORE);
+                JSONObject data=new JSONObject(secrets.decrypt(existing.getBlob(0)));JSONArray signals=data.getJSONArray("streams");Set<String> found=new LinkedHashSet<>();for(int i=0;i<signals.length();i++)found.add(signals.getString(i));for(String signal:channel.streams)if(found.size()<4)found.add(signal);data.put("streams",new JSONArray(found));LiveTvData.Channel merged=new LiveTvData.Channel(channel.id,channel.name,channel.group,channel.logo,new ArrayList<>(found));VelaStreamHeaders.read(merged,data.optJSONObject("headers"));for(String url:channel.streams)if(found.contains(url)&&!VelaStreamHeaders.forSignal(channel,url).isEmpty())merged.requestHeaders.put(LiveTvData.hash(url),VelaStreamHeaders.forSignal(channel,url));data.put("headers",VelaStreamHeaders.write(merged));ContentValues v=new ContentValues();putEncrypted(v,"payload",data.toString());db.update("channels",v,"source=? AND id=?",new String[]{source,channel.id});return;}}
+            ContentValues v=new ContentValues();v.put("source",source);v.put("id",channel.id);v.put("category",channel.group);v.put("name",channel.name);v.put("search",normalize(channel.name));v.put("guide_name",TvChannelNames.match(channel.name));v.put("guide_country",TvChannelNames.country(channel));v.put("family",TvChannelNames.family(channel));v.put("quality",TvChannelNames.rank(channel.name));v.put("ordinal",ordinal++);putEncrypted(v,"payload",json(channel));db.insertWithOnConflict("channels",null,v,SQLiteDatabase.CONFLICT_IGNORE);
         }
         void commit(String metadata)throws Exception{
             try(Cursor c=db.rawQuery("SELECT COUNT(DISTINCT category) FROM channels WHERE source=?",new String[]{source})){c.moveToFirst();if(c.getInt(0)>MAX_GROUPS)throw new IOException("Category limit");}
-            long now=System.currentTimeMillis();ContentValues v=new ContentValues();v.put("source",source);v.put("updated",now);v.put("touched",now);v.put("meta",secrets.encrypt(metadata));db.insertWithOnConflict("catalogs",null,v,SQLiteDatabase.CONFLICT_REPLACE);
-            try(Cursor old=db.rawQuery("SELECT source FROM catalogs ORDER BY touched DESC LIMIT -1 OFFSET 4",null)){while(old.moveToNext()){String key=old.getString(0);if(!key.equals(source)){db.delete("channels","source=?",new String[]{key});db.delete("catalogs","source=?",new String[]{key});}}}
+            long now=System.currentTimeMillis();ContentValues v=new ContentValues();v.put("source",source);v.put("updated",now);v.put("touched",now);putEncrypted(v,"meta",metadata);db.insertWithOnConflict("catalogs",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+            try(Cursor old=db.rawQuery("SELECT source FROM catalogs WHERE source<>? ORDER BY touched DESC,source DESC LIMIT -1 OFFSET 3",new String[]{source})){while(old.moveToNext()){
+                String key=old.getString(0);
+                db.delete("channels","source=?",new String[]{key});
+                db.delete("catalogs","source=?",new String[]{key});
+            }}
             db.setTransactionSuccessful();
         }
         public void close(){try{db.endTransaction();}finally{db.close();}}
     }
-    Writer writer(String source){return new Writer(source,1024*1024);}
-    Writer writer(String source,long responseBytes){int estimated=responseBytes<0?12*1024*1024:(int)Math.max(1024*1024,Math.min(12*1024*1024,responseBytes*5));return new Writer(source,estimated);}
+    Writer writer(String source){return new Writer(source);}
     private static long scalar(SQLiteDatabase db,String query){try(Cursor c=db.rawQuery(query,null)){c.moveToFirst();return c.getLong(0);}}
-    private static void reserve(SQLiteDatabase db,String source,int incoming){
-        if((scalar(db,"PRAGMA page_count")-scalar(db,"PRAGMA freelist_count"))*scalar(db,"PRAGMA page_size")+incoming<MAX_DISK_BYTES)return;
-        try(Cursor c=db.rawQuery("SELECT source FROM catalogs WHERE source<>? ORDER BY touched ASC",new String[]{source})){while(c.moveToNext()){String old=c.getString(0);db.delete("channels","source=?",new String[]{old});db.delete("catalogs","source=?",new String[]{old});if((scalar(db,"PRAGMA page_count")-scalar(db,"PRAGMA freelist_count"))*scalar(db,"PRAGMA page_size")+incoming<MAX_DISK_BYTES)break;}}
-    }
     List<Group> groups(String source)throws IOException{List<Group> groups=new ArrayList<>();try(SQLiteDatabase db=open();Cursor c=db.rawQuery("SELECT category,COUNT(*) FROM channels WHERE source=? GROUP BY category ORDER BY MIN(ordinal)",new String[]{source})){while(c.moveToNext()){if(groups.size()>=MAX_GROUPS)throw new IOException("Category limit");groups.add(new Group(c.getString(0),c.getString(0),c.getInt(1)));}}return groups;}
     Page page(String source,String group,String query,Set<String> favorites,int requested)throws Exception{
         return page(source,group,query,favorites,requested,null);
