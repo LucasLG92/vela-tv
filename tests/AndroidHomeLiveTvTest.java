@@ -20,6 +20,18 @@ public final class AndroidHomeLiveTvTest extends Instrumentation {
     private void click(View v){ui(v::requestFocus);sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();}
     private boolean identified(Object value){try{ImageView image=(ImageView)value;return image.isShown()&&image.getWidth()>0&&(image.getDrawable()!=null||!((String)get(image,"label")).isEmpty());}catch(Exception bad){return false;}}
     private void capture(Context c,String name)throws Exception{if(!captures)return;Thread.sleep(450);waitForIdleSync();Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()==3840&&b.getHeight()==2160,"Native 4K screenshot missing");try(OutputStream out=new FileOutputStream(new File(c.getExternalFilesDir(null),name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}finally{b.recycle();}}
+    private void press(int key){
+        sendKeyDownUpSync(key);
+        waitForIdleSync();
+    }
+    private Object decoder(LiveTvPlayer playback){
+        return playback.dvr!=null?playback.dvr:playback.player;
+    }
+    private long videoProgress(LiveTvPlayer playback){
+        long[] progress={0};
+        runOnMainSync(()->progress[0]=playback.dvr!=null?playback.dvr.progress():playback.player.getCurrentPosition());
+        return progress[0];
+    }
     private void enterProgrammeRows(HomeLiveTvView tv,TvTimelineView timeline)throws Exception{
         ListView categories=(ListView)get(tv,"categoryList");
         await(()->categories.hasFocus()&&((Map<?,?>)get(timeline,"programmes")).size()>=4,
@@ -84,14 +96,90 @@ public final class AndroidHomeLiveTvTest extends Instrumentation {
         sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();check(side.get(6).hasFocus(),"Back did not return to shared TV navigation");capture(c,"03-tv-barra-lateral");click(side.get(0));await(()->get(home,"liveTv")==null,"TV view not released on leaving");check(((ExecutorService)get(tv,"io")).isShutdown()&&get(tv,"logos")==null&&get(tv,"player")==null,"TV resources retained after returning Home");check(activity.hasWindowFocus()&&get(home,"sidebar")==navigation,"Home navigation replaced activity");
         if(!browseOnly){phase="playback";click(side.get(6));await(()->get(home,"liveTv")!=null,"TV did not reopen");HomeLiveTvView again=(HomeLiveTvView)get(home,"liveTv");await(()->!((List<?>)get(again,"channels")).isEmpty()&&!(Boolean)get(again,"loading"),"Reopened channels missing");check((Boolean)get(again,"guideMode"),"Explicit Guide preference not restored");await(()->((ListView)get(again,"categoryList")).hasFocus(),"Reopened guide did not focus its categories");
         ListView allCategories=(ListView)get(again,"categoryList");ui(()->{allCategories.requestFocus();allCategories.setSelection(0);});sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);await(()->get(again,"group").equals("@all")&&!(Boolean)get(again,"loading")&&!(Boolean)get(again,"guideLoading"),"All-channel list did not load");click((View)get(again,"timeline"));await(()->get(again,"player")!=null&&((LiveTvPlayer)get(again,"player")).rendered,"Integrated public broadcast did not decode");
-        LiveTvPlayer playback=(LiveTvPlayer)get(again,"player");check(playback.getParent()==home&&playback.player.getVideoWidth()>0,"Video is not in the Home host");await(()->identified(get(playback,"channelLogo")),"Playback channel logo unavailable");check(get(again,"logos")==null,"Hidden browse logos retained while playing");await(()->((TextView)get(playback,"programme")).getText().length()>0&&((View)get(playback,"programmeProgress")).getVisibility()==View.VISIBLE,"Playback programme metadata missing");check(!((ViewGroup)get(playback,"panel")).hasFocusable()&&!shownText(playback,"Canales")&&!shownText(playback,"Otra señal"),"Removed playback actions still appear");capture(c,"06-reproductor");
-        phase="player-controls";await(()->((View)get(playback,"intro")).getVisibility()==View.GONE&&((View)get(playback,"panel")).getVisibility()==View.GONE,"Live/quality or playback panel stayed permanently visible");android.media.MediaPlayer decoder=playback.player;String playingId=playback.selected.id;sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();check(((View)get(playback,"quickDrawer")).getVisibility()==View.VISIBLE&&playback.player==decoder,"Right did not open channels over the same decoder");ListView picker=(ListView)get(playback,"quickList");check(picker.getChildCount()<=8&&playback.pickerChannels.size()<=12,"Channel picker inflated the whole catalog");
-        int rowsWithTiming=0;for(int rowIndex=0;rowIndex<picker.getChildCount();rowIndex++){View row=picker.getChildAt(rowIndex);TextView remaining=(TextView)get(row,"remaining");LiveTvData.Channel ch=playback.pickerChannels.get(picker.getFirstVisiblePosition()+rowIndex);LiveTvData.Guide g=playback.pickerGuide.get(ch.id);LiveTvData.Programme programme=g==null?null:g.current(System.currentTimeMillis()/1000);if(programme!=null){check(remaining.getVisibility()==View.VISIBLE&&remaining.getText().toString().equals(LiveTvActivity.remainingText(programme.remainingMinutes(System.currentTimeMillis()/1000))),"Channel remaining time does not match EPG");rowsWithTiming++;}else check(remaining.getVisibility()==View.INVISIBLE&&remaining.getText().length()==0,"Missing guide invented a remaining time");}check(rowsWithTiming>=3,"Channel picker is missing programme remaining times");
-        int position=decoder.getCurrentPosition();sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();Thread.sleep(400);check(playback.selected.id.equals(playingId)&&playback.player==decoder&&decoder.getCurrentPosition()>position,"Browsing a channel interrupted or switched video");int focusBeforeTick=picker.getSelectedItemPosition();ui(()->{try{java.lang.reflect.Method tickMethod=HomeLiveTvView.class.getDeclaredMethod("updateProgrammes");tickMethod.setAccessible(true);tickMethod.invoke(again);}catch(Exception e){throw new RuntimeException(e);}});check(picker.getSelectedItemPosition()==focusBeforeTick&&playback.player==decoder,"Minute refresh moved channel focus or replaced decoder");capture(c,"07-canales-reproductor");
-        click((View)get(playback,"quickNext"));await(()->playback.pickerPage==1&&!(Boolean)get(playback,"pickerLoading"),"Picker did not page through the indexed source");check(playback.pickerChannels.size()<=12&&playback.player==decoder&&playback.selected.id.equals(playingId),"Paging changed video or retained too many channels");click((View)get(playback,"quickPrevious"));await(()->playback.pickerPage==0&&!(Boolean)get(playback,"pickerLoading"),"Picker did not return to its previous page");
-        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();check(get(again,"player")==playback&&playback.player==decoder&&((View)get(playback,"quickDrawer")).getVisibility()==View.GONE&&picker.getChildCount()==0,"Back exited playback instead of closing/releasing channel rows");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();check(((View)get(playback,"panel")).getVisibility()==View.VISIBLE&&((View)get(playback,"intro")).getVisibility()==View.GONE,"OK did not restore controls or repeated the introductory badges");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();check(get(playback,"controls")!=null&&playback.player==decoder,"Left did not open persistent playback controls");capture(c,"10-controles-reproductor");sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);waitForIdleSync();check(get(playback,"controls")==null,"Menu did not toggle playback controls closed");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();check(get(playback,"controls")!=null,"Controls did not reopen");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();check(get(playback,"controls")==null&&playback.player==decoder,"Back key release was swallowed by the playback host");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();check(get(again,"player")==playback&&playback.player==decoder&&((View)get(playback,"panel")).getVisibility()==View.GONE,"Back from information exited playback");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();check(picker.hasFocus(),"Right did not open picker while programme information was visible");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();int chosenIndex=picker.getSelectedItemPosition();String chosenId=playback.pickerChannels.get(chosenIndex).id;check(!chosenId.equals(playingId),"Picker did not move off the playing channel");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);await(()->playback.selected.id.equals(chosenId)&&playback.rendered,"OK did not change to the chosen public channel");check(get(again,"player")==playback&&playback.player!=decoder&&((View)get(playback,"quickDrawer")).getVisibility()==View.GONE,"Channel selection did not reuse the player or close the picker");
-        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();check(get(again,"player")==playback&&playback.player!=null&&((View)get(playback,"panel")).getVisibility()==View.GONE,"First Back did not dismiss programme information");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();check(get(again,"player")==null&&!side.get(6).hasFocus()&&get(playback,"artwork")==null,"Back retained decoder/artwork or consumed twice");click(side.get(0));await(()->get(home,"liveTv")==null,"TV remained attached after playback");
+        LiveTvPlayer playback=(LiveTvPlayer)get(again,"player");ui(()->{
+            check((playback.dvr!=null)!=(playback.player!=null),"Expected one active playback engine");
+            int width=playback.dvr!=null?playback.dvr.width():playback.player.getVideoWidth();
+            check(playback.getParent()==home&&width>0,"Video is not in the Home host");
+        });
+        await(()->identified(get(playback,"channelLogo")),"Playback channel logo unavailable");
+        check(get(again,"logos")==null,"Hidden browse logos retained while playing");
+        VelaPlayerUi.Information info=(VelaPlayerUi.Information)get(playback,"panel");
+        await(()->info.title.length()>0&&info.rail.getVisibility()==View.VISIBLE,"Playback programme metadata missing");
+        check(!info.hasFocusable()&&!shownText(playback,"Canales")&&!shownText(playback,"Otra señal"),"Removed playback actions still appear");
+        capture(c,"06-reproductor");
+        phase="player-controls";
+        await(()->((View)get(playback,"intro")).getVisibility()==View.GONE&&info.getVisibility()==View.GONE,"Live/quality or playback panel stayed permanently visible");
+        Object playingDecoder=decoder(playback);
+        String playingId=playback.selected.id;
+        press(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(((View)get(playback,"quickDrawer")).getVisibility()==View.VISIBLE&&decoder(playback)==playingDecoder,"Right did not open channels over the same decoder");
+        ListView picker=(ListView)get(playback,"quickList");
+        await(()->picker.getChildCount()>0&&!(Boolean)get(playback,"pickerLoading")&&!playback.pickerGuide.isEmpty(),"Channel picker did not load the visible schedule");
+        check(picker.getChildCount()<=8&&playback.pickerChannels.size()<=12,"Channel picker inflated the whole catalog");
+        int rowsWithTiming=0;
+        for(int rowIndex=0;rowIndex<picker.getChildCount();rowIndex++){
+            View row=picker.getChildAt(rowIndex);
+            TextView remaining=(TextView)get(row,"remaining");
+            LiveTvData.Channel ch=playback.pickerChannels.get(picker.getFirstVisiblePosition()+rowIndex);
+            LiveTvData.Guide rowGuide=playback.pickerGuide.get(ch.id);
+            long currentTime=System.currentTimeMillis()/1000;
+            LiveTvData.Programme programme=rowGuide==null?null:rowGuide.current(currentTime);
+            if(programme==null){
+                check(remaining.getVisibility()==View.INVISIBLE&&remaining.length()==0,"Missing guide invented a remaining time");
+            }else{
+                check(remaining.getVisibility()==View.VISIBLE&&remaining.getText().toString().equals(LiveTvActivity.remainingText(programme.remainingMinutes(currentTime))),"Channel remaining time does not match EPG");
+                rowsWithTiming++;
+            }
+        }
+        check(rowsWithTiming>=3,"Channel picker is missing programme remaining times");
+        long beforeBrowse=videoProgress(playback);
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(()->{
+            check(playback.selected.id.equals(playingId),"Browsing switched away from the playing channel");
+            check(decoder(playback)==playingDecoder,"Browsing replaced the decoder");
+            return videoProgress(playback)>beforeBrowse;
+        },"Video stopped advancing while browsing channels");
+        int focusBeforeTick=picker.getSelectedItemPosition();ui(()->{try{java.lang.reflect.Method tickMethod=HomeLiveTvView.class.getDeclaredMethod("updateProgrammes");tickMethod.setAccessible(true);tickMethod.invoke(again);}catch(Exception e){throw new RuntimeException(e);}});
+        check(picker.getSelectedItemPosition()==focusBeforeTick&&decoder(playback)==playingDecoder,"Minute refresh moved channel focus or replaced decoder");
+        capture(c,"07-canales-reproductor");
+        click((View)get(playback,"quickNext"));
+        await(()->playback.pickerPage==1&&!(Boolean)get(playback,"pickerLoading"),"Picker did not page through the indexed source");
+        check(playback.pickerChannels.size()<=12&&decoder(playback)==playingDecoder&&playback.selected.id.equals(playingId),"Paging changed video or retained too many channels");
+        click((View)get(playback,"quickPrevious"));
+        await(()->playback.pickerPage==0&&!(Boolean)get(playback,"pickerLoading"),"Picker did not return to its previous page");
+        press(KeyEvent.KEYCODE_BACK);
+        check(get(again,"player")==playback&&decoder(playback)==playingDecoder&&((View)get(playback,"quickDrawer")).getVisibility()==View.GONE&&picker.getChildCount()==0,"Back exited playback instead of closing/releasing channel rows");
+        press(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(info.getVisibility()==View.VISIBLE&&((View)get(playback,"intro")).getVisibility()==View.GONE,"OK did not restore controls or repeated the introductory badges");
+        press(KeyEvent.KEYCODE_DPAD_LEFT);
+        check(get(playback,"controls")!=null&&decoder(playback)==playingDecoder,"Left did not open persistent playback controls");
+        capture(c,"10-controles-reproductor");
+        press(KeyEvent.KEYCODE_MENU);
+        check(get(playback,"controls")==null,"Menu did not toggle playback controls closed");
+        press(KeyEvent.KEYCODE_DPAD_LEFT);
+        check(info.getVisibility()==View.VISIBLE&&get(playback,"controls")==null,"First Left did not open programme information");
+        press(KeyEvent.KEYCODE_DPAD_LEFT);
+        check(get(playback,"controls")!=null,"Second Left did not reopen controls");
+        press(KeyEvent.KEYCODE_BACK);
+        check(get(playback,"controls")==null&&decoder(playback)==playingDecoder,"Back key release was swallowed by the playback host");
+        press(KeyEvent.KEYCODE_DPAD_LEFT);
+        check(info.getVisibility()==View.VISIBLE,"Programme information did not reopen after closing controls");
+        press(KeyEvent.KEYCODE_BACK);
+        check(get(again,"player")==playback&&decoder(playback)==playingDecoder&&info.getVisibility()==View.GONE,"Back from information exited playback");
+        press(KeyEvent.KEYCODE_DPAD_CENTER);
+        press(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(picker.hasFocus(),"Right did not open picker while programme information was visible");
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        int chosenIndex=picker.getSelectedItemPosition();
+        String chosenId=playback.pickerChannels.get(chosenIndex).id;
+        check(!chosenId.equals(playingId),"Picker did not move off the playing channel");sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->playback.selected.id.equals(chosenId)&&playback.rendered,"OK did not change to the chosen public channel");
+        check(get(again,"player")==playback&&decoder(playback)!=playingDecoder&&((View)get(playback,"quickDrawer")).getVisibility()==View.GONE,"Channel selection did not reuse the player or close the picker");
+        press(KeyEvent.KEYCODE_BACK);
+        check(get(again,"player")==playback&&decoder(playback)!=null&&info.getVisibility()==View.GONE,"First Back did not dismiss programme information");
+        press(KeyEvent.KEYCODE_BACK);
+        check(get(again,"player")==null&&!side.get(6).hasFocus()&&get(playback,"artwork")==null,"Back retained decoder/artwork or consumed twice");click(side.get(0));
+        await(()->get(home,"liveTv")==null,"TV remained attached after playback");
         }
         result.putInt("channel_cards",capturedCards);result.putString("result","PASS local integrated TV preview: HomeActivity and shared sidebar/clock retained, actual public M3U channels and XMLTV, available original logos with an initials fallback, no autoplay, twelve-record page bound, integrated six-channel guide, bounded logo references, back to shared navigation and executor/logo release on return Home. Native public broadcast decoded in the Home host and Back released playback once. Category column only in Guide, full-width Channels, real Up/Down list switching with preserved channel column, Left/Right navigation and 180 recycled categories bounded above help verified. Settings-only Guide/Channels choice survives resume/reopen; all existing installs default to Guide, expanded programme rows, remote return to live, selected channel logo or initials fallback, live progress and future programme state verified. Live TV directly below Home verified with remote; actual playback logo/programme/progress, timed introductory quality and live badges, auto-hide, Right channel drawer, indexed page navigation without replacing decoder, Back dismiss, OK controls and real channel selection reusing the player verified. TV overflow removed, guide height expanded with Settings choice retained, no playback action buttons, EPG remaining times and minute refresh preserve channel focus verified. Native 4K captures when enabled; no personal accounts or locations.");
         if(browseOnly)result.putString("result","PASS real public catalogue and XMLTV browse-only UI: shared sidebar/header, current and future programme details, progress, original logos or legible identity fallbacks, category focus/clipping, settings-only view selection, source picker, bounded channel and logo views, remote navigation and resource release; no decoder or physical television used.");
