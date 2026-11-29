@@ -12,6 +12,7 @@ import java.net.*;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
 import org.json.*;
 
 /** One bounded job after a visible launch. No alarm, service, polling loop or idle executor. */
@@ -40,7 +41,24 @@ final class LiteUpdateManager {
     String status(){if(busy)return status+(progress>0?" · "+progress+"%":"");if(!status.isEmpty())return status;LiteReleaseFeed.Release r=available();return r==null?LiteTvUi.t("Updates are checked on GitHub.","Las actualizaciones se consultan en GitHub."):(ready()?LiteTvUi.t("Ready to install","Lista para instalar"):LiteTvUi.t("Available","Disponible"))+" · "+r.version;}
     void observe(Listener l){forget(l);listeners.add(new WeakReference<>(l));}void forget(Listener l){listeners.removeIf(ref->ref.get()==null||ref.get()==l);}
     private void changed(){main.post(()->{for(WeakReference<Listener> ref:listeners){Listener l=ref.get();if(l!=null)l.changed();else listeners.remove(ref);}});}
-    private synchronized void begin(String message,Job job){if(busy)return;busy=true;cancelled=false;progress=0;status=message;changed();ExecutorService executor=Executors.newSingleThreadExecutor();executor.execute(()->{try{job.run();}catch(Exception failed){if(!cancelled)status=LiteTvUi.t("Could not complete the update. Try again.","No se ha podido completar la actualización. Vuelve a intentarlo.");}finally{HttpURLConnection c=connection;if(c!=null)c.disconnect();connection=null;busy=false;executor.shutdown();changed();}});}
+    private void begin(String message,Job job){begin(message,job,null);}
+    private synchronized void begin(String message,Job job,Runnable handoff){
+        if(busy)return;
+        busy=true;cancelled=false;progress=0;status=message;changed();
+        ExecutorService executor=Executors.newSingleThreadExecutor();
+        executor.execute(()->{
+            boolean succeeded=false;
+            try{job.run();succeeded=true;}
+            catch(Exception failed){if(!cancelled)status=LiteTvUi.t("Could not complete the update. Try again.","No se ha podido completar la actualización. Vuelve a intentarlo.");}
+            finally{
+                HttpURLConnection c=connection;if(c!=null)c.disconnect();connection=null;executor.shutdown();
+                // Keep verification active until the main thread consumes or defers the request.
+                if(succeeded&&handoff!=null)main.post(()->{try{if(!cancelled)handoff.run();}finally{finish();}});
+                else finish();
+            }
+        });
+    }
+    private void finish(){busy=false;changed();}
     void automaticCheck(){cleanup();if(!automatic())return;long now=System.currentTimeMillis(),checked=prefs(context).getLong("checked",0),attempt=prefs(context).getLong("attempt",0);if((now<checked||now-checked>=86400_000L)&&(now<attempt||now-attempt>=3600_000L))check();else if(autoDownload()&&available()!=null&&!ready()&&now-prefs(context).getLong("downloadAttempt",0)>=3600_000L)download();}
     void check(){
         begin(LiteTvUi.t("Checking GitHub…","Buscando en GitHub…"),()->{
@@ -59,25 +77,32 @@ final class LiteUpdateManager {
                 if(previous!=null&&LiteReleaseFeed.compare(previous.version,backup.version)>=0)release=previous;
                 else release=LiteReleaseFeed.validVersion(installed)&&LiteReleaseFeed.compare(backup.version,installed)>0?backup:null;
             }
-            SharedPreferences.Editor edit=prefs(context).edit().putLong("checked",System.currentTimeMillis());
-            if(release==null){
-                edit.remove("release").remove("downloaded");
-                status=unified?LiteTvUi.t("No new releases in this channel.","No hay nuevas versiones en este canal.")
-                        :LiteTvUi.t("No newer Lite release has been published.","No hay una versión Lite más reciente publicada.");
-            }else{
-                if(previous==null||!previous.tag.equals(release.tag)||!previous.sha256.equals(release.sha256))edit.remove("downloaded");
-                edit.putString("release",release.json().toString());
-                status=LiteTvUi.t("Available","Disponible")+" · "+release.version;
+            synchronized(this){
+                checkCancelled();
+                SharedPreferences.Editor edit=prefs(context).edit().putLong("checked",System.currentTimeMillis());
+                if(release==null){
+                    edit.remove("release").remove("downloaded");
+                    status=unified?LiteTvUi.t("No new releases in this channel.","No hay nuevas versiones en este canal.")
+                            :LiteTvUi.t("No newer Lite release has been published.","No hay una versión Lite más reciente publicada.");
+                }else{
+                    if(previous==null||!previous.tag.equals(release.tag)||!previous.sha256.equals(release.sha256))edit.remove("downloaded");
+                    edit.putString("release",release.json().toString());
+                    status=LiteTvUi.t("Available","Disponible")+" · "+release.version;
+                }
+                if(!edit.commit())throw new IOException("Cannot save release");
+                if(release==null)apk(context).delete();
             }
-            if(!edit.commit())throw new IOException("Cannot save release");
-            if(release==null)apk(context).delete();
-            else if(autoDownload()&&!ready())downloadInside(release);
+            if(release!=null&&autoDownload()&&!ready())downloadInside(release);
         });
     }
     private JSONArray readFeed(String address)throws Exception{try(InputStream in=transport.open(address);ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,address.equals(fallback())?64*1024:1024*1024,-1);return new JSONArray(new String(out.toByteArray(),"UTF-8"));}}
     void download(){LiteReleaseFeed.Release r=available();if(r!=null)begin(LiteTvUi.t("Downloading…","Descargando…"),()->downloadInside(r));}
-    private void downloadInside(LiteReleaseFeed.Release r)throws Exception{status=LiteTvUi.t("Downloading…","Descargando…");changed();File part=partial(context);prefs(context).edit().putLong("downloadAttempt",System.currentTimeMillis()).remove("downloaded").apply();try{try(InputStream in=transport.open(r.url);FileOutputStream out=new FileOutputStream(part)){copy(in,out,LiteReleaseFeed.MAX_APK,r.size);out.getFD().sync();}verify(context,part,r);checkCancelled();if(apk(context).exists()&&!apk(context).delete())throw new IOException();if(!part.renameTo(apk(context)))throw new IOException();prefs(context).edit().putString("downloaded",r.tag).commit();status=LiteTvUi.t("Update ready to install.","Actualización lista para instalar.");progress=0;}finally{part.delete();}}
-    static void verify(Context context,File file,LiteReleaseFeed.Release release)throws Exception{if(file.length()!=release.size)throw new IOException("Size mismatch");MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] b=new byte[8192];for(int n;(n=in.read(b))!=-1;){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();digest.update(b,0,n);}}StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));if(!release.sha256.equals(hash.toString()))throw new IOException("Hash mismatch");PackageManager pm=context.getPackageManager();int flag=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;PackageInfo installed=pm.getPackageInfo(context.getPackageName(),flag),archive=pm.getPackageArchiveInfo(file.getPath(),flag);if(archive==null||!context.getPackageName().equals(archive.packageName)||!release.version.equals(archive.versionName)||code(archive)<=code(installed)||archive.applicationInfo==null||archive.applicationInfo.minSdkVersion>Build.VERSION.SDK_INT)throw new IOException("Wrong application or version");Signature[] before=signatures(pm,installed,null),after=signatures(pm,archive,file.getPath());if(before==null||after==null||before.length==0||!new HashSet<>(Arrays.asList(before)).equals(new HashSet<>(Arrays.asList(after))))throw new IOException("Wrong signer");}
+    private void downloadInside(LiteReleaseFeed.Release r)throws Exception{checkCancelled();status=LiteTvUi.t("Downloading…","Descargando…");changed();File part=partial(context);prefs(context).edit().putLong("downloadAttempt",System.currentTimeMillis()).remove("downloaded").apply();try{try(InputStream in=transport.open(r.url);FileOutputStream out=new FileOutputStream(part)){copy(in,out,LiteReleaseFeed.MAX_APK,r.size);out.getFD().sync();}verify(context,part,r,()->cancelled);checkCancelled();if(apk(context).exists()&&!apk(context).delete())throw new IOException();if(!part.renameTo(apk(context)))throw new IOException();prefs(context).edit().putString("downloaded",r.tag).commit();status=LiteTvUi.t("Update ready to install.","Actualización lista para instalar.");progress=0;}finally{part.delete();}}
+    static void verify(Context context,File file,LiteReleaseFeed.Release release)throws Exception{
+        verify(context,file,release,()->false);
+    }
+    private static void verify(Context context,File file,LiteReleaseFeed.Release release,BooleanSupplier cancelled)throws Exception{
+        if(file.length()!=release.size)throw new IOException("Size mismatch");MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] b=new byte[8192];for(int n;(n=in.read(b))!=-1;){if(cancelled.getAsBoolean()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();digest.update(b,0,n);}}StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));if(!release.sha256.equals(hash.toString()))throw new IOException("Hash mismatch");PackageManager pm=context.getPackageManager();int flag=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;PackageInfo installed=pm.getPackageInfo(context.getPackageName(),flag),archive=pm.getPackageArchiveInfo(file.getPath(),flag);if(archive==null||!context.getPackageName().equals(archive.packageName)||!release.version.equals(archive.versionName)||code(archive)<=code(installed)||archive.applicationInfo==null||archive.applicationInfo.minSdkVersion>Build.VERSION.SDK_INT)throw new IOException("Wrong application or version");Signature[] before=signatures(pm,installed,null),after=signatures(pm,archive,file.getPath());if(before==null||after==null||before.length==0||!new HashSet<>(Arrays.asList(before)).equals(new HashSet<>(Arrays.asList(after))))throw new IOException("Wrong signer");}
     /** Some Android 9/10 TV firmwares omit SigningInfo for archives. The legacy PM path still verifies the APK; never infer a signer from metadata. */
     private static Signature[] signatures(PackageManager pm,PackageInfo info,String archive)throws Exception{
         if(Build.VERSION.SDK_INT>=28&&info.signingInfo!=null){Signature[] current=info.signingInfo.getApkContentsSigners();if(current!=null&&current.length>0)return current;}
@@ -89,44 +114,46 @@ final class LiteUpdateManager {
     void cleanup(){try{long installed=code(context.getPackageManager().getPackageInfo(context.getPackageName(),0));if(prefs(context).getLong("cleaned",-1)==installed)return;File file=apk(context);PackageInfo archive=context.getPackageManager().getPackageArchiveInfo(file.getPath(),0);if(archive==null||code(archive)<=installed){file.delete();partial(context).delete();prefs(context).edit().remove("downloaded").remove("installRequest").remove("installAt").apply();}if(available()==null)prefs(context).edit().remove("release").apply();prefs(context).edit().putLong("cleaned",installed).apply();}catch(Exception ignored){}}
     boolean requested(){if(prefs(context).getString("installRequest","").isEmpty())return false;LiteReleaseFeed.Release r=available();String identity=r==null?"":r.tag+"\n"+r.sha256;long age=System.currentTimeMillis()-prefs(context).getLong("installAt",0);boolean valid=!identity.isEmpty()&&identity.equals(prefs(context).getString("installRequest",""))&&age>=0&&age<3600_000L&&ready();if(!valid)prefs(context).edit().remove("installRequest").remove("installAt").apply();return valid;}
     void requestInstall(Activity activity){LiteReleaseFeed.Release r=available();if(r==null||!ready()||busy)return;prefs(context).edit().putString("installRequest",r.tag+"\n"+r.sha256).putLong("installAt",System.currentTimeMillis()).commit();if(!activity.getPackageManager().canRequestPackageInstalls()){Intent permission=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));if(permission.resolveActivity(activity.getPackageManager())==null)permission=new Intent(Settings.ACTION_SECURITY_SETTINGS);try{activity.startActivity(permission);}catch(ActivityNotFoundException|SecurityException unavailable){status=LiteTvUi.t("Open TV settings and allow Vela Lite to install updates.","Abre los ajustes de la TV y permite instalar actualizaciones a Vela Lite.");changed();}}else install(activity);}
-    void resumeInstall(LiteHomeActivity activity){if(requested()&&activity.getPackageManager().canRequestPackageInstalls())install(activity);}
+    void resumeInstall(LiteHomeActivity activity){if(activity.canShowInstaller()&&requested()&&activity.getPackageManager().canRequestPackageInstalls())install(activity);}
     private void install(Activity activity){
         if(busy||!requested())return;
         LiteReleaseFeed.Release release=available();
         WeakReference<Activity> owner=new WeakReference<>(activity);
         begin(LiteTvUi.t("Verifying update…","Verificando actualización…"),()->{
             try{
-                verify(context,apk(context),release);
-                checkCancelled();
+                verify(context,apk(context),release,()->cancelled);
             }catch(Exception invalid){
-                prefs(context).edit().remove("installRequest").remove("installAt").remove("downloaded").apply();
-                apk(context).delete();
+                synchronized(this){
+                    SharedPreferences.Editor edit=prefs(context).edit().remove("installRequest").remove("installAt");
+                    if(!cancelled&&!(invalid instanceof InterruptedIOException)){
+                        edit.remove("downloaded");
+                        apk(context).delete();
+                    }
+                    edit.apply();
+                }
                 throw invalid;
             }
-            main.post(()->{
-                Activity target=owner.get();
-                if(cancelled||target==null||target.isFinishing()||target.isDestroyed()
-                        ||target instanceof LiteHomeActivity&&!((LiteHomeActivity)target).canShowInstaller()||!requested())return;
-                // Consume once before the handoff. An unavailable installer requires another user click.
-                if(!prefs(context).edit().remove("installRequest").remove("installAt").commit()){
-                    status=LiteTvUi.t("Could not prepare installation. Please try again.","No se ha podido preparar la instalación. Vuelve a intentarlo.");
-                    changed();
-                    return;
-                }
-                try{
-                    target.startActivityForResult(installIntent(target),902);
-                    status=LiteTvUi.t("Confirm the installation on your TV.","Confirma la instalación en la TV.");
-                }catch(ActivityNotFoundException|SecurityException missing){
-                    status=LiteTvUi.t("Could not open the installer.","No se ha podido abrir el instalador.");
-                }
-                changed();
-            });
+        },()->{
+            Activity target=owner.get();
+            if(target==null||target.isFinishing()||target.isDestroyed()
+                    ||target instanceof LiteHomeActivity&&!((LiteHomeActivity)target).canShowInstaller()||cancelled||!requested())return;
+            // Consume once before the handoff. An unavailable installer requires another user click.
+            if(!prefs(context).edit().remove("installRequest").remove("installAt").commit()){
+                status=LiteTvUi.t("Could not prepare installation. Please try again.","No se ha podido preparar la instalación. Vuelve a intentarlo.");
+                return;
+            }
+            try{
+                target.startActivityForResult(installIntent(target),902);
+                status=LiteTvUi.t("Confirm the installation on your TV.","Confirma la instalación en la TV.");
+            }catch(ActivityNotFoundException|SecurityException missing){
+                status=LiteTvUi.t("Could not open the installer.","No se ha podido abrir el instalador.");
+            }
         });
     }
     static Intent installIntent(Context c){Uri uri=Uri.parse("content://"+authority(c)+"/update.apk");Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT,true);intent.setClipData(ClipData.newRawUri("Vela Lite update",uri));return intent;}
-    void cancel(){cancelled=true;HttpURLConnection c=connection;if(c!=null)c.disconnect();status=LiteTvUi.t("Update cancelled.","Actualización cancelada.");}
+    synchronized void cancel(){cancelled=true;prefs(context).edit().remove("installRequest").remove("installAt").commit();HttpURLConnection c=connection;if(c!=null)c.disconnect();status=LiteTvUi.t("Update cancelled.","Actualización cancelada.");}
     private void checkCancelled()throws InterruptedIOException{if(cancelled||Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
-    private void copy(InputStream in,OutputStream out,long limit,long expected)throws Exception{byte[] buffer=new byte[8192];long total=0,start=SystemClock.elapsedRealtime(),notified=0;for(int n;(n=in.read(buffer))!=-1;){checkCancelled();if((total+=n)>limit||expected>0&&total>expected||SystemClock.elapsedRealtime()-start>120000)throw new IOException("Transfer limit");out.write(buffer,0,n);if(expected>0&&SystemClock.elapsedRealtime()-notified>250){progress=(int)(total*100/expected);notified=SystemClock.elapsedRealtime();changed();}}if(expected>0&&total!=expected)throw new IOException("Incomplete download");}
+    private void copy(InputStream in,OutputStream out,long limit,long expected)throws Exception{byte[] buffer=new byte[8192];long total=0,start=SystemClock.elapsedRealtime(),notified=0;for(int n;(n=in.read(buffer))!=-1;){checkCancelled();if((total+=n)>limit||expected>0&&total>expected||SystemClock.elapsedRealtime()-start>120000)throw new IOException("Transfer limit");out.write(buffer,0,n);if(expected>0&&SystemClock.elapsedRealtime()-notified>250){progress=(int)(total*100/expected);notified=SystemClock.elapsedRealtime();changed();}}checkCancelled();if(expected>0&&total!=expected)throw new IOException("Incomplete download");}
     static boolean allowed(String value){try{URL url=new URL(value);if(!url.getProtocol().equals("https")||url.getUserInfo()!=null||url.getPort()!=-1&&url.getPort()!=443)return false;String host=url.getHost();if(host.equals("api.github.com"))return value.equals(LiteReleaseFeed.API);if(host.equals("raw.githubusercontent.com"))return value.equals(LiteReleaseFeed.FALLBACK)||value.equals("https://raw.githubusercontent.com/LucasLG92/vela-tv/main/updates.json");if(host.equals("github.com"))return url.getPath().startsWith("/LucasLG92/vela-tv/releases/download/lite-v")||url.getPath().startsWith("/LucasLG92/vela-tv/releases/download/v");return host.equals("release-assets.githubusercontent.com")||host.equals("objects.githubusercontent.com")||host.equals("github-releases.githubusercontent.com");}catch(Exception invalid){return false;}}
-    private InputStream open(String address)throws Exception{for(int redirects=0;redirects<6;redirects++){checkCancelled();if(!allowed(address))throw new IOException("Untrusted update source");HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();connection=c;c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","Vela-Lite-Updater");try{int status=c.getResponseCode();if(status>=300&&status<400){String location=c.getHeaderField("Location");c.disconnect();if(location==null)throw new IOException();address=new URL(new URL(address),location).toString();continue;}if(status!=200)throw new IOException("Release unavailable");return new FilterInputStream(c.getInputStream()){public void close()throws IOException{try{super.close();}finally{c.disconnect();}}};}catch(Exception failed){c.disconnect();throw failed;}}throw new IOException("Redirect limit");}
+    private InputStream open(String address)throws Exception{for(int redirects=0;redirects<6;redirects++){checkCancelled();if(!allowed(address))throw new IOException("Untrusted update source");HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();connection=c;c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","Vela-Lite-Updater");try{checkCancelled();int status=c.getResponseCode();if(status>=300&&status<400){String location=c.getHeaderField("Location");c.disconnect();if(location==null)throw new IOException();address=new URL(new URL(address),location).toString();continue;}if(status!=200)throw new IOException("Release unavailable");return new FilterInputStream(c.getInputStream()){public void close()throws IOException{try{super.close();}finally{c.disconnect();}}};}catch(Exception failed){c.disconnect();throw failed;}}throw new IOException("Redirect limit");}
 }

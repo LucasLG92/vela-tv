@@ -57,7 +57,7 @@ final class Updates {
     // bound to the exact downloaded release; automatic downloads never create one.
     private static String identity(ReleaseFeed.Release release){return release.tag+"\n"+release.sha256;}
     static boolean requestInstallation(Context c){
-        ReleaseFeed.Release release=available(c);return ready(c,release)&&prefs(c).edit().putString("installRequest",identity(release)).putLong("installRequestedAt",System.currentTimeMillis()).commit();
+        ReleaseFeed.Release release=available(c);return state==IDLE&&ready(c,release)&&prefs(c).edit().putString("installRequest",identity(release)).putLong("installRequestedAt",System.currentTimeMillis()).commit();
     }
     static boolean installationRequested(Context c){
         SharedPreferences p=prefs(c);String requested=p.getString("installRequest","");if(requested.isEmpty())return false;
@@ -71,10 +71,23 @@ final class Updates {
         if(!installationRequested(activity)||!activity.getPackageManager().canRequestPackageInstalls())return false;
         activity.startActivity(new Intent(activity,UpdatesActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));return true;
     }
-    private static synchronized boolean begin(int next,Job job){
-        if(state!=IDLE)return false;state=next;progress=0;error="";cancelled=false;changed();
-        worker.execute(()->{try{job.run();}catch(Exception failure){if(!cancelled)error=Ui.tr("Não foi possível verificar a atualização. Tente novamente.","Could not verify the update. Please try again.","No se ha podido verificar la actualización. Vuelve a intentarlo.");}finally{HttpURLConnection current=connection;if(current!=null)current.disconnect();connection=null;state=IDLE;changed();}});return true;
+    private static void begin(int next,Job job){begin(next,job,null);}
+    private static synchronized void begin(int next,Job job,Runnable handoff){
+        if(state!=IDLE)return;
+        state=next;progress=0;error="";cancelled=false;changed();
+        worker.execute(()->{
+            boolean succeeded=false;
+            try{job.run();succeeded=true;}
+            catch(Exception failure){if(!cancelled)error=Ui.tr("Não foi possível verificar a atualização. Tente novamente.","Could not verify the update. Please try again.","No se ha podido verificar la actualización. Vuelve a intentarlo.");}
+            finally{
+                HttpURLConnection current=connection;if(current!=null)current.disconnect();connection=null;
+                // Keep verification active until the main thread consumes or defers the request.
+                if(succeeded&&handoff!=null)main.post(()->{try{if(!cancelled)handoff.run();}finally{finish();}});
+                else finish();
+            }
+        });
     }
+    private static void finish(){state=IDLE;changed();}
     static void automatic(Context context){
         Context c=context.getApplicationContext();cleanupInstalled(c);if(!automaticEnabled(c))return;SharedPreferences p=prefs(c);long now=System.currentTimeMillis();
         long checked=p.getLong("checked",0),attempt=p.getLong("attempt",0);
@@ -106,21 +119,24 @@ final class Updates {
             prefs(c).edit().putLong("attempt",System.currentTimeMillis()).apply();
             ReleaseFeed.Release previous=available(c);
             ReleaseFeed.Release release=findRelease(c,previous);
-            checkCancelled();
-            SharedPreferences.Editor edit=prefs(c).edit().putLong("checked",System.currentTimeMillis());
-            if(release==null){
-                edit.remove("release").remove("downloaded");
-            }else{
-                if(previous==null||!previous.tag.equals(release.tag)||!previous.sha256.equals(release.sha256))edit.remove("downloaded");
-                edit.putString("release",release.json().toString());
+            synchronized(Updates.class){
+                checkCancelled();
+                SharedPreferences.Editor edit=prefs(c).edit().putLong("checked",System.currentTimeMillis());
+                if(release==null){
+                    edit.remove("release").remove("downloaded");
+                }else{
+                    if(previous==null||!previous.tag.equals(release.tag)||!previous.sha256.equals(release.sha256))edit.remove("downloaded");
+                    edit.putString("release",release.json().toString());
+                }
+                if(!edit.commit())throw new IOException("Cannot save release");
+                if(release==null)apk(c).delete();
             }
-            if(!edit.commit())throw new IOException("Cannot save release");
-            if(release==null)apk(c).delete();
-            else if(automaticDownload(c)&&!ready(c,release))downloadInside(c,release);
+            if(release!=null&&automaticDownload(c)&&!ready(c,release))downloadInside(c,release);
         });
     }
     static void download(Context context){Context c=context.getApplicationContext();ReleaseFeed.Release release=available(c);if(release!=null)begin(DOWNLOADING,()->downloadInside(c,release));}
     private static void downloadInside(Context c,ReleaseFeed.Release release)throws Exception{
+        checkCancelled();
         try(UpdateFiles.Lease lease=UpdateFiles.acquire(c,true)){
         state=DOWNLOADING;progress=0;changed();prefs(c).edit().putLong("downloadAttempt",System.currentTimeMillis()).remove("downloaded").apply();
         File target=apk(c),part=UpdateFiles.partial(c);
@@ -147,24 +163,26 @@ final class Updates {
             try{
                 verify(c,apk(c),release);
             }catch(Exception invalid){
-                clearInstallationRequest(c);
-                if(!(invalid instanceof InterruptedIOException))prefs(c).edit().remove("downloaded").apply();
+                synchronized(Updates.class){
+                    clearInstallationRequest(c);
+                    if(!cancelled&&!(invalid instanceof InterruptedIOException))prefs(c).edit().remove("downloaded").apply();
+                }
                 throw invalid;
             }
-            main.post(()->{
-                Activity target=owner.get();if(target==null||target.isFinishing()||target.isDestroyed()||(target instanceof UpdatesActivity&&!((UpdatesActivity)target).canShowInstaller())||(target instanceof HomeActivity&&!((HomeActivity)target).canShowInstaller()))return;
-                if(!installationRequested(c))return;
-                if(!clearInstallationRequest(c)){error=Ui.tr("Não foi possível preparar a instalação. Tente novamente.","Could not prepare installation. Please try again.","No se ha podido preparar la instalación. Vuelve a intentarlo.");changed();return;}
-                try{target.startActivityForResult(installIntent(target),902);}catch(ActivityNotFoundException|SecurityException missing){error=Ui.tr("Não foi possível abrir o instalador. Verifique a permissão de instalação e tente novamente.","Could not open the installer. Check install permission and try again.","No se ha podido abrir el instalador. Comprueba el permiso de instalación e inténtalo de nuevo.");changed();}
-            });
+        },()->{
+            Activity target=owner.get();if(target==null||target.isFinishing()||target.isDestroyed()||(target instanceof UpdatesActivity&&!((UpdatesActivity)target).canShowInstaller())||(target instanceof HomeActivity&&!((HomeActivity)target).canShowInstaller()))return;
+            if(cancelled||!installationRequested(c))return;
+            if(!clearInstallationRequest(c)){error=Ui.tr("Não foi possível preparar a instalação. Tente novamente.","Could not prepare installation. Please try again.","No se ha podido preparar la instalación. Vuelve a intentarlo.");return;}
+            try{target.startActivityForResult(installIntent(target),902);}catch(ActivityNotFoundException|SecurityException missing){error=Ui.tr("Não foi possível abrir o instalador. Verifique a permissão de instalação e tente novamente.","Could not open the installer. Check install permission and try again.","No se ha podido abrir el instalador. Comprueba el permiso de instalación e inténtalo de nuevo.");}
         });
     }
-    static void cancel(){cancelled=true;HttpURLConnection current=connection;if(current!=null)current.disconnect();}
+    static synchronized void cancel(Context c){cancelled=true;clearInstallationRequest(c);HttpURLConnection current=connection;if(current!=null)current.disconnect();}
     private static void checkCancelled()throws InterruptedIOException{if(cancelled||Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
     private static void copy(InputStream in,OutputStream out,long limit,long expected)throws Exception{
         byte[] block=new byte[8192];long total=0,start=SystemClock.elapsedRealtime(),notified=0;int count;
         while((count=in.read(block))!=-1){checkCancelled();if(SystemClock.elapsedRealtime()-start>120_000||total+count>limit||(expected>0&&total+count>expected))throw new IOException("Transfer limit");out.write(block,0,count);total+=count;
             if(expected>0&&SystemClock.elapsedRealtime()-notified>=200){progress=(int)(total*100/expected);notified=SystemClock.elapsedRealtime();changed();}}
+        checkCancelled();
         if(expected>0&&total!=expected)throw new IOException("Incomplete download");
     }
     static boolean allowed(String address){
@@ -179,7 +197,7 @@ final class Updates {
         for(int redirect=0;redirect<6;redirect++){
             checkCancelled();if(!allowed(address))throw new IOException("Untrusted update origin");HttpURLConnection current=(HttpURLConnection)new URL(address).openConnection();connection=current;
             current.setConnectTimeout(8000);current.setReadTimeout(10000);current.setInstanceFollowRedirects(false);current.setRequestProperty("User-Agent","Vela-Updater");current.setRequestProperty("Accept",address.equals(ReleaseFeed.API)?"application/vnd.github+json":"application/octet-stream");
-            try{int status=current.getResponseCode();if(status>=300&&status<400){String location=current.getHeaderField("Location");current.disconnect();if(location==null)throw new IOException();address=new URL(new URL(address),location).toString();continue;}
+            try{checkCancelled();int status=current.getResponseCode();if(status>=300&&status<400){String location=current.getHeaderField("Location");current.disconnect();if(location==null)throw new IOException();address=new URL(new URL(address),location).toString();continue;}
             if(status!=200){current.disconnect();throw new IOException("Update request unavailable");}
             return new FilterInputStream(current.getInputStream()){@Override public void close()throws IOException{try{super.close();}finally{current.disconnect();}}};}catch(Exception failure){current.disconnect();throw failure;}
         }
