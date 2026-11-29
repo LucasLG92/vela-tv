@@ -121,7 +121,16 @@ final class VelaWidgets {
             }
             refresh();
         }
-        private void startWeather(){if(weather!=null||!active||!state.has("weather"))return;message="";weather=new AmbientWeather(getContext(),(value,status)->{if(!active||!state.has("weather"))return;snapshot=value;message=status;updateClock();});weather.start();}
+        private void startWeather(){
+            if(weather!=null||!active||!state.has("weather"))return;
+            message="";
+            weather=new AmbientWeather(getContext(),(value,status)->{
+                if(!active||!state.has("weather"))return;
+                snapshot=value;message=status;updateClock();
+            });
+            weather.start();
+            if(snapshot==null&&message.isEmpty())updateClock();
+        }
         private void stopWeather(){if(weather!=null){weather.close();weather=null;}snapshot=null;symbol="";if(icon!=null)icon.setImageDrawable(null);}
         void updateClock(){
             if(state==null)return;
@@ -147,7 +156,14 @@ final class VelaWidgets {
                 if(!name.isEmpty()&&!name.equals(symbol)){icon(icon,name);symbol=name;}
                 icon.setVisibility(name.isEmpty()?GONE:VISIBLE);
             }
-            else{temperature.setText("—");AmbientWeather.Place place=AmbientWeather.manual(getContext());city.setText(place==null?L10n.text("Choose your city"):(message.startsWith(L10n.text("Loading weather for "))?Ui.tr("Consultando…","Loading…","Consultando…"):L10n.text("Weather unavailable"))+" · "+place.name);icon(icon,"cloud");symbol="";icon.setVisibility(VISIBLE);}
+            else{
+                temperature.setText("—");
+                AmbientWeather.Place place=weather==null?null:weather.place();
+                String loading=Ui.tr("Consultando…","Loading…","Consultando…");
+                if(place==null)city.setText(weather!=null&&message.isEmpty()?loading:L10n.text("Choose your city"));
+                else city.setText((message.startsWith(L10n.text("Loading weather for "))?loading:L10n.text("Weather unavailable"))+" · "+place.name);
+                icon(icon,"cloud");symbol="";icon.setVisibility(VISIBLE);
+            }
         }
         void stop(){
             active=false;

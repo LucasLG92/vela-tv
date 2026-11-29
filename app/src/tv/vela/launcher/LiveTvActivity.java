@@ -59,7 +59,7 @@ public class LiveTvActivity extends Activity {
     LiveTvPlayer playback;
     private EditText privateUrl,privateEpg;
     private static String t(String pt,String en,String es){return Ui.tr(pt,en,es);}
-    private final Runnable tick=new Runnable(){public void run(){if(!active)return;updateProgrammes();if(catalog!=null&&SystemClock.elapsedRealtime()-guideAt>5*60_000&&!guideLoading)loadGuide();main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);}};
+    private final Runnable tick=new Runnable(){public void run(){if(!active)return;main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);updateProgrammes();if(catalog!=null&&SystemClock.elapsedRealtime()-guideAt>5*60_000&&!guideLoading)loadGuide();}};
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);Ui.init(this);xtream=new XtreamClient(this);m3u=new M3uClient(this);antenna=new AntennaClient(this);
         root=new FrameLayout(this){@Override protected void onSizeChanged(int w,int h,int ow,int oh){if(stage==null)return;float s=Math.min(w/1920f,h/1080f);stage.setPivotX(0);stage.setPivotY(0);stage.setScaleX(s);stage.setScaleY(s);stage.setTranslationX((w-1920*s)/2);stage.setTranslationY((h-1080*s)/2);}};

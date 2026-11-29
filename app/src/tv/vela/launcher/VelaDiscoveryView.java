@@ -23,7 +23,7 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
     private final List<List<VelaShows.Airing>> groups=new ArrayList<>();
     private VelaProgrammeArt art;private VelaContentDetails sheet;private List<VelaShows.Airing> selected;
     private int mode,genre,batch,slice,ordinal,focused;private boolean loading,more,lastSlice,focusResults,closed,paused;
-    private final Runnable minute=new Runnable(){public void run(){if(closed||paused)return;boolean ended=false;long now=System.currentTimeMillis()/1000;for(Card card:cards){card.time();ended|=card.programme.end<=now;}if(ended&&mode==0&&!loading&&sheet==null)request(false);postDelayed(this,60000-System.currentTimeMillis()%60000);}};
+    private final Runnable minute=new Runnable(){public void run(){if(closed||paused)return;postDelayed(this,60000-System.currentTimeMillis()%60000);boolean ended=false;long now=System.currentTimeMillis()/1000;for(Card card:cards){card.time();ended|=card.programme.end<=now;}if(ended&&mode==0&&!loading&&sheet==null)request(false);}};
     VelaDiscoveryView(Context c,Host host,int mode,int genre,int batch){
         super(c);this.host=host;this.mode=mode;this.genre=genre;this.batch=batch;setClipChildren(false);
         TextView title=text(L10n.text("What to watch"),36,VelaTheme.WHITE);title.setTypeface(Ui.displaySemibold);put(this,title,80,18,1190,64);

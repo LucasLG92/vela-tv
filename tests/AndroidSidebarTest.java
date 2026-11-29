@@ -51,7 +51,18 @@ public class AndroidSidebarTest extends Instrumentation {
             homeActivity=(HomeActivity)startActivitySync(new Intent(c,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             final CinemaHomeView home=(CinemaHomeView)field(homeActivity,"home");
             settings=(SettingsActivity)startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));final SettingsActivity a=settings;
-            ui(()->{try{rows(a).get(5).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();
+            String menu=Ui.tr("Menu","Menu","Menú");
+            boolean[] menuFocused={false};
+            ui(()->{
+                ArrayList<View> matches=new ArrayList<>();
+                a.getWindow().getDecorView().findViewsWithText(matches,menu,View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                for(View match:matches)if(menu.contentEquals(match.getContentDescription())&&match.isShown()){
+                    menuFocused[0]=match.requestFocus();
+                    if(menuFocused[0])break;
+                }
+            });
+            check(menuFocused[0],"Cannot focus Settings category: "+menu);
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();
             check(page(a)==11&&rows(a).size()==6,"Main settings did not show access slots and Add action");
             capture(c,"sidebar-settings.png");
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();check(page(a)==12,"Slot did not open app picker");
@@ -84,7 +95,10 @@ public class AndroidSidebarTest extends Instrumentation {
             ui(()->fixed.get(3).requestFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();check(appButtons.get(0).hasFocus(),"Library did not enter first shortcut");
             for(int i=1;i<appButtons.size();i++){sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();check(appButtons.get(i).hasFocus(),"Remote skipped shortcut "+i);}
             Thread.sleep(350);check(((ScrollView)field(home,"appScroll")).getScrollY()>0,"Extra shortcuts did not scroll");
-            Rect visible=new Rect();check(appButtons.get(appButtons.size()-1).getGlobalVisibleRect(visible)&&visible.height()>=50,"Last shortcut is clipped or invisible");
+            FrameLayout lastButton=appButtons.get(appButtons.size()-1);
+            Rect visible=new Rect();RectF bounds=new RectF(0,0,lastButton.getWidth(),lastButton.getHeight());
+            Matrix transform=new Matrix();lastButton.transformMatrixToGlobal(transform);transform.mapRect(bounds);
+            check(lastButton.getGlobalVisibleRect(visible)&&visible.height()+1>=bounds.height(),"Last shortcut is clipped or invisible");
             capture(c,"sidebar-many-home.png");
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();check(fixed.get(4).hasFocus(),"Last shortcut did not reach All Apps");
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);waitForIdleSync();check(appButtons.get(appButtons.size()-1).hasFocus(),"All Apps did not return to last shortcut");
@@ -94,7 +108,14 @@ public class AndroidSidebarTest extends Instrumentation {
             monitor=addMonitor(launch.getComponent().getClassName(),null,true);final ActivityMonitor blocked=monitor;
             ui(()->{try{((List<FrameLayout>)field(home,"appButtons")).get(0).performClick();}catch(Exception e){throw new RuntimeException(e);}});
             check(blocked.getHits()==1,"Sidebar opened a hard-coded app instead of chosen app");removeMonitor(monitor);monitor=null;
-            ui(()->{SidebarApps.assign(c,0,SidebarApps.YOUTUBE);home.resume();try{((List<FrameLayout>)field(home,"appButtons")).get(0).performClick();check((Integer)field(home,"filter")==3,"Moved YouTube lost its content route");}catch(Exception e){throw new RuntimeException(e);}});
+            SidebarApps.assign(c,0,SidebarApps.YOUTUBE);
+            ui(()->{home.resume();appButtons.get(0).requestFocus();});
+            Intent youtube=HomeApps.launchIntent(c.getPackageManager(),SidebarApps.YOUTUBE);
+            monitor=addMonitor(youtube.getComponent().getClassName(),null,true);
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();
+            check(monitor.getHits()==1,"OK did not open the moved YouTube app");removeMonitor(monitor);monitor=null;
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+            check((Integer)field(home,"filter")==3,"Right did not open the moved YouTube content shelf");
             ui(()->{for(int i=0;i<SidebarApps.slots(c).length;i++)SidebarApps.assign(c,i,"");home.resume();try{
                 for(FrameLayout button:(List<FrameLayout>)field(home,"appButtons"))check(button.getVisibility()==View.GONE,"Hidden access remains focusable");check(((List<FrameLayout>)field(home,"sideButtons")).get(7).getVisibility()==View.VISIBLE,"Hiding apps hid settings");check((Integer)field(home,"filter")==0,"Removed YouTube left an orphaned selection");
             }catch(Exception e){throw new RuntimeException(e);}});

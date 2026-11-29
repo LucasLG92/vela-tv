@@ -40,7 +40,7 @@ final class HomeLiveTvView extends FrameLayout {
     private LiveTvLogos logos;private Future<?> catalogJob,guideJob,timelineJob;private int epoch,guideEpoch,page,total,guideOffset;
     private String source="",mode="",group="",playerGroup="";private LiveTvData.Channel selected;private LiveTvPlayer player;
     private VelaProgrammeArt programmeArt;private boolean active,closed,loading,guideLoading,guideMode;private int timelineEpoch,consumeUp=-1;private long guideStart=TvTimelineView.present(System.currentTimeMillis()/1000),guideAt;
-    private final Runnable tick=new Runnable(){public void run(){if(!active)return;updateProgrammes();if(SystemClock.elapsedRealtime()-guideAt>300000&&!loading)loadGuide();main.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
+    private final Runnable tick=new Runnable(){public void run(){if(!active)return;main.postDelayed(this,60000-System.currentTimeMillis()%60000);updateProgrammes();if(SystemClock.elapsedRealtime()-guideAt>300000&&!loading)loadGuide();}};
     private static String t(String pt,String en,String es){return Ui.tr(pt,en,es);}
     HomeLiveTvView(Activity activity,FrameLayout videoHost,Host host){this(activity,videoHost,host,false,false);}
     HomeLiveTvView(Activity activity,FrameLayout videoHost,Host host,boolean startPage,boolean forceGuide){

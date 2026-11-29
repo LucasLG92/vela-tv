@@ -18,6 +18,30 @@ public final class AndroidTvLogoTest extends Instrumentation {
     private void await(Condition condition)throws Exception{long until=System.currentTimeMillis()+8000;while(System.currentTimeMillis()<until){waitForIdleSync();if(condition.ready())return;Thread.sleep(40);}throw new AssertionError("Artwork job did not finish");}
     private Object field(Object object,String name)throws Exception{if(object instanceof ScreenActivity)object=((ScreenActivity)object).screen;for(Class<?> type=object.getClass();type!=null;type=type.getSuperclass())try{Field f=type.getDeclaredField(name);f.setAccessible(true);return f.get(object);}catch(NoSuchFieldException next){}throw new NoSuchFieldException(name);}
     private int pixels(Bitmap bitmap){int found=0;for(int y=0;y<bitmap.getHeight();y++)for(int x=0;x<bitmap.getWidth();x++)if(Color.alpha(bitmap.getPixel(x,y))>0)found++;return found;}
+    private void cacheRecovery(Context c,LiveTvLogos loader)throws Exception{
+        Bitmap sample=Bitmap.createBitmap(36,24,Bitmap.Config.ARGB_8888);
+        sample.eraseColor(Color.GREEN);
+        ByteArrayOutputStream encoded=new ByteArrayOutputStream();
+        sample.compress(Bitmap.CompressFormat.PNG,100,encoded);sample.recycle();
+        byte[] good=encoded.toByteArray(),bad={1,2,3,4};
+        String prefix="https://vela-fixture.invalid/"+UUID.randomUUID();
+        RefinementHttp.install(url->url.getPath().endsWith("/repair")?good:bad);
+        for(String mode:new String[]{"repair","offline"}){
+            boolean repair=mode.equals("repair");
+            String url=prefix+"/"+mode;
+            File file=LiveTvData.cached(c,"logo-"+LiveTvData.hash(url)+".img");
+            try{
+                try(FileOutputStream out=new FileOutputStream(file)){out.write(repair?bad:good);}
+                if(!repair)check(file.setLastModified(System.currentTimeMillis()-9L*86400_000),"Cannot age fixture logo");
+                ImageView target=new ImageView(c);
+                LiveTvData.Channel channel=new LiveTvData.Channel(mode,mode,"Tests",url,Collections.emptyList(),"1","fixture");
+                runOnMainSync(()->loader.load(channel,target));
+                await(()->target.getDrawable()!=null);
+                check(((BitmapDrawable)target.getDrawable()).getBitmap().getPixel(0,0)==Color.GREEN,"Incorrect recovered logo");
+                check(java.util.Arrays.equals(good,java.nio.file.Files.readAllBytes(file.toPath())),repair?"Bad cache was not repaired":"Bad refresh replaced a working logo");
+            }finally{file.delete();}
+        }
+    }
     public void onCreate(Bundle arguments){super.onCreate(arguments);start();}
     public void onStart(){Bundle result=new Bundle();LiveTvLogos[] loader={null};File[] files=new File[2];try{
         Context c=getTargetContext();XtreamClient.Account account=new XtreamClient.Account("https://provider.invalid","fixture-user","fixture-password","fixture",true,true);
@@ -49,7 +73,8 @@ public final class AndroidTvLogoTest extends Instrumentation {
         check(((android.util.LruCache<?,?>)field(loader[0],"cache")).size()<=768,"Artwork cache budget changed");
         runOnMainSync(()->{cancelled[0]=new LiveTvLogos.LogoView(c,"Cancelled");loader[0].load(new LiveTvData.Channel("cancelled","Cancelled","Tests",cancelUrl,Collections.emptyList(),"2","fixture"),cancelled[0]);loader[0].page();});
         await(()->((ThreadPoolExecutor)field(loader[0],"io")).getActiveCount()==0);waitForIdleSync();check(cancelled[0].getDrawable()==null,"Old page received stale artwork");
-        result.putString("result","PASS public HTTP/HTTPS logos, unchanged account transport, cross-origin credential and downgrade rejection, transparent artwork replaces initials, 128px decoded images, 768KiB memory cache, stale-page cancellation. Synthetic images only; no personal account accessed.");
+        cacheRecovery(c,loader[0]);
+        result.putString("result","PASS cached logo repair and offline fallback, public HTTP/HTTPS logos, unchanged account transport, cross-origin credential and downgrade rejection, transparent artwork replaces initials, 128px decoded images, 768KiB memory cache, stale-page cancellation. Synthetic images only; no personal account accessed.");
     }catch(Throwable failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
     finally{if(loader[0]!=null)runOnMainSync(()->loader[0].close());for(File file:files)if(file!=null)file.delete();}
     finish(result.containsKey("error")?1:-1,result);}

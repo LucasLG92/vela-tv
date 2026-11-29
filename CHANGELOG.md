@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.10-preview
+
+- Home, the screensaver and guide updates schedule the next minute before drawing so the clock and programmes advance when rendering spans a minute boundary.
+- Opening the screensaver preview hides and stops Home widgets until the preview closes.
+- An expired offline forecast keeps the manual city's time zone. Home and the screensaver identify a known automatic TV location while the forecast is unavailable.
+- A damaged channel logo in the disk cache is fetched again. A failed or invalid refresh preserves the last usable logo.
+- [Release notes](guide/releases/2.7.10-preview.md).
+
 ## 2.7.9-preview
 
 - Full and Lite read guide times with abbreviated precision and offsets such as `-03:30`. Full keeps the next programme visible when several entries share the current time slot.

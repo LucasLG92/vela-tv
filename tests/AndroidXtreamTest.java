@@ -2,7 +2,6 @@ package tv.vela.launcher;
 
 import android.app.*;
 import android.content.*;
-import android.media.MediaPlayer;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -23,12 +22,21 @@ public final class AndroidXtreamTest extends Instrumentation {
     private void restore(SharedPreferences p,Map<String,?> values){SharedPreferences.Editor e=p.edit().clear();for(Map.Entry<String,?> item:values.entrySet()){Object v=item.getValue();if(v instanceof String)e.putString(item.getKey(),(String)v);else if(v instanceof Boolean)e.putBoolean(item.getKey(),(Boolean)v);else if(v instanceof Integer)e.putInt(item.getKey(),(Integer)v);else if(v instanceof Long)e.putLong(item.getKey(),(Long)v);else if(v instanceof Set)e.putStringSet(item.getKey(),new HashSet<>((Set<String>)v));}e.commit();}
     private void key(int k){sendKeyDownUpSync(k);waitForIdleSync();}
     private JSONObject metrics(String base)throws Exception{try(XtreamClient.Response response=new XtreamClient.Response(base+"/metrics",64*1024);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){LiveTvData.copy(response.in,out,64*1024);return new JSONObject(out.toString("UTF-8"));}}
+    private void backToGuide(LiveTvActivity activity)throws Exception{
+        LiveTvPlayer player=activity.playback;
+        if(((View)field(player,"panel")).isShown()&&!((View)field(player,"message")).isShown()){
+            key(KeyEvent.KEYCODE_BACK);
+            check(activity.playback==player&&!((View)field(player,"panel")).isShown(),"Back did not dismiss channel information");
+        }
+        key(KeyEvent.KEYCODE_BACK);
+        await(()->activity.playback==null,"Back did not release playback");
+    }
     public void onCreate(Bundle b){super.onCreate(b);start();}
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences epgPrefs=c.getSharedPreferences("xmltv",0);Map<String,?> epgBefore=new HashMap<>(epgPrefs.getAll());epgPrefs.edit().putBoolean("native",true).commit();SharedPreferences tv=LiveTvData.prefs(c),secret=c.getSharedPreferences("xtream",0);Map<String,Object> previousTv=new HashMap<>(tv.getAll()),previousSecret=new HashMap<>(secret.getAll());XtreamLinkActivity link=null;LiveTvActivity activity=null;Activity pause=null;
         try{
             check(TestEmulator.running(this),"Clean emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected(),"Personal account linked");
-            tv.edit().putBoolean("tv-timeline",false).commit();
+            LiveTvData.guideView(c,false);
             Map<String,?> plex=new HashMap<>(new PlexClient(c).prefs.getAll()),jellyfin=new HashMap<>(JellyfinClient.prefs(c).getAll()),appearance=new HashMap<>(Visuals.prefs(c).getAll());String[] sidebar=SidebarApps.slots(c);
             File fixture=new File(c.getExternalFilesDir(null),"xtream-fixture.json");byte[] raw=new byte[(int)fixture.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(fixture))){in.readFully(raw);}JSONObject f=new JSONObject(new String(raw,"UTF-8"));String base=f.getString("base"),user=f.getString("username"),pw=f.getString("password");check(base.startsWith("http://127.0.0.1:"),"Loopback fixture required");
             XtreamClient stale=new XtreamClient(c);if(stale.connected()){XtreamClient.Account own=stale.account();check(own.base.equals(base)&&own.user.equals(user)&&own.password.equals(pw),"Personal IPTV account linked");stale.disconnect();previousSecret.clear();previousTv.put("xtream",false);}
@@ -60,11 +68,14 @@ public final class AndroidXtreamTest extends Instrumentation {
             ui(()->groups.performItemClick(null,4,4));await(()->!((Boolean)field(tvActivity,"loading"))&&tvActivity.catalog.channels.isEmpty(),"Empty category failed");check(tvActivity.playback==null,"Empty category started decoder");
             ui(()->groups.performItemClick(null,2,2));await(()->!((Boolean)field(tvActivity,"loading"))&&tvActivity.catalog.channels.size()==12,"Could not reload fixture category");
             XtreamClient.Page search=client.page("*","All",0,"10031",false);check(search.total==1&&search.channels.size()==1,"Global Xtream name search failed");int allRequests=metrics(base).optInt("streams-");client.page("*","All",0,"10030",false);check(metrics(base).optInt("streams-")==allRequests,"Global search downloaded the catalog again");
-            LiveTvData.Channel last=tvActivity.catalog.channels.get(11);ui(()->tvActivity.play(last));await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Synthetic HLS did not decode");LiveTvPlayer old=tvActivity.playback;MediaPlayer oldDecoder=old.player;check(oldDecoder.getVideoWidth()==320&&oldDecoder.isPlaying(),"No decoded fixture video");
-            key(KeyEvent.KEYCODE_CHANNEL_UP);await(()->tvActivity.playback!=null&&tvActivity.playback.rendered&&tvActivity.selected.xtreamId.equals("113"),"Zapping across page failed");check(tvActivity.playback.player!=oldDecoder,"Old decoder retained when zapping");
-            key(KeyEvent.KEYCODE_BACK);check(tvActivity.playback==null&&old.player==null&&(Integer)field(tvActivity,"page")==1,"Back retained decoder or lost remote page");
+            LiveTvData.Channel last=tvActivity.catalog.channels.get(11);ui(()->tvActivity.play(last));await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Synthetic HLS did not decode");LiveTvPlayer old=tvActivity.playback;Object oldDecoder=old.dvr!=null?old.dvr:old.player;
+            boolean[] decoded={false};
+            ui(()->decoded[0]=old.dvr!=null?old.dvr.width()==320&&old.dvr.playing():old.player!=null&&old.player.getVideoWidth()==320&&old.player.isPlaying());
+            check(oldDecoder!=null&&decoded[0],"No decoded fixture video");
+            key(KeyEvent.KEYCODE_CHANNEL_UP);await(()->tvActivity.playback!=null&&tvActivity.playback.rendered&&tvActivity.selected.xtreamId.equals("113"),"Zapping across page failed");check(tvActivity.playback.player!=oldDecoder&&tvActivity.playback.dvr!=oldDecoder,"Old decoder retained when zapping");
+            backToGuide(tvActivity);check(tvActivity.playback==null&&old.player==null&&old.dvr==null&&(Integer)field(tvActivity,"page")==1,"Back retained decoder or lost remote page");
             LiveTvData.Channel selected=tvActivity.selected;ui(()->tvActivity.play(selected));await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Playback retry failed");LiveTvPlayer video=tvActivity.playback;
-            pause=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));await(()->video.player==null&&!video.active,"Pause retained decoder/audio");Activity over=pause;ui(over::finish);pause=null;await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Playback resume failed");key(KeyEvent.KEYCODE_BACK);
+            pause=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));await(()->video.player==null&&video.dvr==null&&!video.active,"Pause retained decoder/audio");Activity over=pause;ui(over::finish);pause=null;await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Playback resume failed");backToGuide(tvActivity);
             ui(tvActivity::finish);activity=null;
             link=(XtreamLinkActivity)startActivitySync(new Intent(c,XtreamLinkActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));XtreamLinkActivity remove=link;List<View> buttons=(List<View>)field(remove,"controls");ui(()->buttons.get(2).performClick());List<View> confirm=(List<View>)field(remove,"controls");ui(()->confirm.get(0).performClick());check(!client.connected()&&!secret.contains("account")&&!secret.contains("favorites")&&!LiveTvData.source(c).startsWith("xtream:"),"Disconnect retained account or favorites");
             check(plex.equals(new PlexClient(c).prefs.getAll())&&jellyfin.equals(JellyfinClient.prefs(c).getAll())&&appearance.equals(Visuals.prefs(c).getAll())&&Arrays.equals(sidebar,SidebarApps.slots(c)),"IPTV changed other accounts or personalization");
