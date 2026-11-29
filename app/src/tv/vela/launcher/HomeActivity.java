@@ -41,7 +41,10 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
         if(!foreground)return false;
         if(voiceSearchUI==null)voiceSearchUI=new VelaVoiceSearch(this,new VelaVoiceSearch.Host(){
             public void phrase(String text){if(!foreground)return;if(hub==null)tools(0);if(hub!=null)hub.voiceQuery(VelaVoice.parse(text));}
-            public void keyboard(){tools(0);}
+            public void keyboard(){
+                if(hub==null)tools(0);
+                if(hub!=null)hub.searchKeyboard();
+            }
         });
         return voiceSearchUI.start();
     }

@@ -117,6 +117,14 @@ final class VelaHub extends FrameLayout {
     }
     private void saveSearchPreference(boolean first){if(VelaSessions.blocked(activity)){page=4;unlockPage();return;}VelaVoice.firstResult(activity,first);changed=true;searchPreferences();}
     private void openSearchHit(Hit hit){if(hit.value instanceof VelaShows.Airing){airing((VelaShows.Airing)hit.value);return;}close();host.activate(hit);}
+    void searchKeyboard(){
+        if(closed)return;
+        if(page!=0)select(0);
+        else if(searchView==null)render();
+        if(searchView==null||!searchView.input.requestFocus())return;
+        InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if(keyboard!=null)keyboard.showSoftInput(searchView.input,InputMethodManager.SHOW_IMPLICIT);
+    }
     private void hideSearchKeyboard(){
         if(input==null)return;
         InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -150,7 +158,30 @@ final class VelaHub extends FrameLayout {
         query=request.query;resultPage=0;searchRequest=request;spokenRequest=request;if(page!=0)select(0);else render();focusNavigation();
     }
     void resumeSearch(){if(closed)return;if(discovery!=null)discovery.resume();else if(page==0&&!query.isEmpty())search(false);}
-    private void backups(){caption.setText(t("Keep your layout, favourites and preferences. Accounts, URLs, tokens and passwords are excluded.","Guarda tu aspecto, favoritos y preferencias. Se excluyen cuentas, URLs, tokens y contraseñas."));row(t("Save a backup on this TV","Guardar una copia en esta TV"),t("Active profile only","Solo el perfil activo"),()->work(signal->{saveLocal(signal);return t("Backup saved.","Copia guardada.");},v->status.setText((String)v)));row(t("Export to a file or USB","Exportar a un archivo o USB"),"JSON · Vela",()->document(EXPORT));row(t("Import from a file","Importar desde un archivo"),t("Review before restoring","Revisar antes de restaurar"),()->document(IMPORT));if(local().isFile())row(t("Restore this TV's backup","Restaurar la copia de esta TV"),"",()->work(signal->{try(InputStream in=new FileInputStream(local())){return VelaWorkspace.read(in);}},v->preview((JSONObject)v)));if(VelaWorkspace.canUndo(activity))row(t("Undo last restore or reading change","Deshacer la última restauración o cambio de lectura"),"",()->mutate(signal->{VelaWorkspace.undo(activity);return null;},v->{changed=true;render();status.setText(t("Previous settings recovered.","Ajustes anteriores recuperados."));}));note(t("Between Full and Lite, only common reading, remote and input settings are restored. Input identities must match the destination TV.","Entre completa y Lite se restauran solo los ajustes comunes de lectura, mando y entradas. Las entradas deben coincidir con las de la TV de destino. La antena se recupera por identidad DVB o nombre único; no se adivinan coincidencias."));}
+    private void backups(){
+        boolean hadLocalBackup=local().isFile();
+        caption.setText(t("Keep your layout, favourites and preferences. Accounts, URLs, tokens and passwords are excluded.","Guarda tu aspecto, favoritos y preferencias. Se excluyen cuentas, URLs, tokens y contraseñas."));
+        row(t("Save a backup on this TV","Guardar una copia en esta TV"),t("Active profile only","Solo el perfil activo"),()->work(signal->{saveLocal(signal);return null;},v->{
+            if(!hadLocalBackup)refreshBackupOptions();
+            status.setText(t("Backup saved.","Copia guardada."));
+        }));
+        row(t("Export to a file or USB","Exportar a un archivo o USB"),"JSON · Vela",()->document(EXPORT));
+        row(t("Import from a file","Importar desde un archivo"),t("Review before restoring","Revisar antes de restaurar"),()->document(IMPORT));
+        if(hadLocalBackup)row(t("Restore this TV's backup","Restaurar la copia de esta TV"),"",()->work(signal->{try(InputStream in=new FileInputStream(local())){return VelaWorkspace.read(in);}},v->preview((JSONObject)v)));
+        if(VelaWorkspace.canUndo(activity))row(t("Undo last restore or reading change","Deshacer la última restauración o cambio de lectura"),"",()->mutate(signal->{VelaWorkspace.undo(activity);return null;},v->{changed=true;render();status.setText(t("Previous settings recovered.","Ajustes anteriores recuperados."));}));
+        note(t("Between Full and Lite, only common reading, remote and input settings are restored. Input identities must match the destination TV.","Entre completa y Lite se restauran solo los ajustes comunes de lectura, mando y entradas. Las entradas deben coincidir con las de la TV de destino. La antena se recupera por identidad DVB o nombre único; no se adivinan coincidencias."));
+    }
+    private void refreshBackupOptions(){
+        View current=activity.getCurrentFocus();
+        String selected=controls.contains(current)?((TextView)current).getText().toString():null;
+        render();
+        if(selected!=null)for(View control:controls){
+            if(selected.contentEquals(((TextView)control).getText())){
+                control.requestFocus();
+                break;
+            }
+        }
+    }
     private File local(){return new File(activity.getFilesDir(),"vela-settings-"+VelaWorkspace.active(activity)+".json");}
     private JSONObject backup(CancellationSignal signal)throws Exception{synchronized(VelaWorkspace.class){signal.throwIfCanceled();host.prepareBackup();signal.throwIfCanceled();return VelaWorkspace.snapshot(activity);}}
     private void saveLocal(CancellationSignal signal)throws Exception{
@@ -158,7 +189,16 @@ final class VelaHub extends FrameLayout {
         try{JSONObject copy=backup(signal);try(FileOutputStream out=new FileOutputStream(temp)){VelaWorkspace.write(copy,out);out.getFD().sync();}synchronized(VelaWorkspace.class){signal.throwIfCanceled();if(!profile.equals(VelaWorkspace.active(activity)))throw new InterruptedIOException();if(!temp.renameTo(destination))throw new IOException("Could not save backup");}}finally{temp.delete();}
     }
     private void document(int request){VelaWorkspace.registry(activity).edit().putString("document-profile-"+request,VelaWorkspace.active(activity)).commit();Intent intent=new Intent(request==EXPORT?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");if(request==EXPORT)intent.putExtra(Intent.EXTRA_TITLE,"Vela-ajustes.json");try{activity.startActivityForResult(intent,request);}catch(ActivityNotFoundException unavailable){status.setText(t("This TV has no document picker. You can still keep a local backup; a compatible file manager is required for USB import/export.","Esta TV no tiene selector de documentos. Puedes guardar una copia local; para importar o exportar por USB necesitas un gestor de archivos compatible."));}}
-    boolean result(int request,int result,Intent data){if(request!=EXPORT&&request!=IMPORT)return false;String expected=VelaWorkspace.registry(activity).getString("document-profile-"+request,VelaWorkspace.active(activity));VelaWorkspace.registry(activity).edit().remove("document-profile-"+request).commit();if(result!=Activity.RESULT_OK||data==null||data.getData()==null)return true;if(!expected.equals(VelaWorkspace.active(activity))){status.setText(t("The profile changed. Choose the file again in this profile.","El perfil ha cambiado. Elige de nuevo el archivo desde este perfil."));return true;}android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){status.setText(t("Choose a document from the file picker.","Elige un documento desde el selector de archivos."));return true;}work(signal->{if(request==EXPORT){JSONObject copy=backup(signal);try(OutputStream out=activity.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();VelaWorkspace.write(copy,out);}return null;}try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();return VelaWorkspace.read(in);}},v->{if(request==IMPORT)preview((JSONObject)v);else status.setText(t("Backup exported without account credentials.","Copia exportada sin credenciales de cuentas."));});return true;}
+    boolean result(int request,int result,Intent data){if(request!=EXPORT&&request!=IMPORT)return false;String expected=VelaWorkspace.registry(activity).getString("document-profile-"+request,VelaWorkspace.active(activity));VelaWorkspace.registry(activity).edit().remove("document-profile-"+request).commit();if(result!=Activity.RESULT_OK||data==null||data.getData()==null)return true;if(!expected.equals(VelaWorkspace.active(activity))){status.setText(t("The profile changed. Choose the file again in this profile.","El perfil ha cambiado. Elige de nuevo el archivo desde este perfil."));return true;}android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){status.setText(t("Choose a document from the file picker.","Elige un documento desde el selector de archivos."));return true;}work(signal->{if(request==EXPORT){
+            // Opening an existing document in truncate mode immediately discards its contents.
+            byte[] bytes=VelaWorkspace.serialized(backup(signal));
+            signal.throwIfCanceled();
+            try(OutputStream out=activity.getContentResolver().openOutputStream(uri,"wt")){
+                if(out==null)throw new IOException();
+                out.write(bytes);
+            }
+            return null;
+        }try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();return VelaWorkspace.read(in);}},v->{if(request==IMPORT)preview((JSONObject)v);else status.setText(t("Backup exported without account credentials.","Copia exportada sin credenciales de cuentas."));});return true;}
     private void preview(JSONObject backup){clear();pending=backup;heading.setText(t("Restore settings","Restaurar ajustes"));caption.setText(VelaWorkspace.description(backup));row(t("Restore in this profile","Restaurar en este perfil"),t("A recovery copy will be saved first","Se guardará antes una copia de recuperación"),()->{JSONObject selected=pending;mutate(signal->{VelaWorkspace.apply(activity,selected,true);return null;},v->{pending=null;changed=true;render();status.setText(t("Settings restored. Close this panel to apply them.","Ajustes restaurados. Cierra este panel para aplicarlos."));});});row(t("Cancel","Cancelar"),"",()->{pending=null;render();});first();}
     private void reading(){caption.setText(t("Readable from your sofa, with space for every control.","Cómodo desde el sofá, con espacio para cada control."));int text=VelaReading.choice(activity,"text",2),density=VelaReading.choice(activity,"density",2),margin=VelaReading.choice(activity,"margin",3);row(t("Text size","Tamaño de texto"),new String[]{"100 %","115 %","130 %"}[text],()->readingChange("text",3));row(t("Guide density","Densidad de la guía"),new String[]{t("Compact","Compacta"),t("Comfortable","Cómoda"),t("Spacious","Espaciosa")}[density]+" · "+VelaReading.rows(activity)+t(" rows"," filas"),()->readingChange("density",3));row(t("Screen margins","Márgenes de pantalla"),new String[]{"0 %","1,5 %","3 %","4,5 %"}[margin],()->readingChange("margin",4));row(t("Higher text contrast","Más contraste en los textos"),VelaReading.prefs(activity).getBoolean("contrast",false)?t("On","Activado"):t("Off","Desactivado"),()->mutate(signal->{VelaWorkspace.saveUndo(activity);VelaReading.prefs(activity).edit().putBoolean("contrast",!VelaReading.prefs(activity).getBoolean("contrast",false)).commit();return null;},v->{changed=true;render();first();}));note(t("Larger text reduces guide rows when necessary. Margins are applied to Vela's controls; your TV's picture settings remain available in System.","El texto grande reduce las filas de la guía cuando hace falta. Los márgenes se aplican a los controles de Vela; los ajustes de imagen del televisor siguen en Sistema."));}
     private void readingChange(String key,int count){mutate(signal->{VelaWorkspace.saveUndo(activity);VelaReading.cycle(activity,key,count);return null;},v->{changed=true;render();first();});}

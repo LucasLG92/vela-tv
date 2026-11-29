@@ -76,6 +76,35 @@ public final class AndroidWorkspaceDataTest extends Instrumentation {
         check(LiveTvData.favorites(c,source).equals(Collections.singleton("main-only")),
                 "Editing a mobile favourite overwrote the main profile's favourites");
     }
+    private void largeChannelBackup(Context c)throws Exception{
+        String original=VelaWorkspace.active(c);
+        String profile=VelaWorkspace.create(c,"Group backup");
+        try{
+            VelaWorkspace.select(c,profile);
+            String source="owned-playlist";
+            String base="Regional documentary channels for public television and educational institutions, with original local programming ";
+            JSONArray rows=new JSONArray();
+            for(int i=0;i<TvPersonalization.MAX_GROUPS-1;i++){
+                String label=base+i;
+                rows.put(new JSONObject().put("k",label).put("n",label));
+            }
+            SharedPreferences stored=VelaWorkspace.channelPrefs(c,source);
+            stored.edit().putString("groups",rows.toString()).commit();
+            TvPersonalization personal=new TvPersonalization(c,source);
+            check(personal.hideGroup("Last group","Last group",true),"Last supported group could not be hidden");
+            String originalGroups=stored.getString("groups","");
+            check(originalGroups.length()>96*1024&&personal.groups().size()==TvPersonalization.MAX_GROUPS,
+                    "Fixture did not reach the supported channel group capacity");
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            VelaWorkspace.write(VelaWorkspace.snapshot(c),bytes);
+            JSONObject backup=VelaWorkspace.read(new ByteArrayInputStream(bytes.toByteArray()));
+            stored.edit().clear().commit();
+            VelaWorkspace.apply(c,backup,true);
+            check(originalGroups.equals(stored.getString("groups","")),"Large channel groups changed after restore");
+            VelaWorkspace.undo(c);
+            check(personal.groups().isEmpty(),"Undo did not restore the previous group selection");
+        }finally{VelaWorkspace.select(c,original);VelaWorkspace.delete(c,profile);}
+    }
     private void backupRoundTrip(Context c)throws Exception{
         String original=VelaWorkspace.active(c);
         String profile=VelaWorkspace.create(c,"Backup fixture");
@@ -123,6 +152,7 @@ public final class AndroidWorkspaceDataTest extends Instrumentation {
         try(ParcelFileDescriptor fd=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){check(in.read()=='1',"Owned emulator required");}
         phase="app-order-after-uninstall";appOrderWithMissingPackage(c);
         phase="portable-backup-round-trip";backupRoundTrip(c);
+        phase="large-channel-group-backup";largeChannelBackup(c);
         phase="catalog-v7-migration";File folder=new File(c.getCacheDir(),"tv-catalogs");folder.mkdirs();File database=new File(folder,"channels.db");database.delete();String source="m3u:"+LiveTvData.hash("owned-workspace-playlist");LiveTvData.prefs(c).edit().putString("mode","m3u").putString("m3u-id",source.substring(4)).commit();LiveTvData.Channel hd=new LiveTvData.Channel("demo-hd","La 1 HD","Generalistas","",Collections.singletonList("https://example.invalid/demo.m3u8"));
         try(SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(database,null)){db.execSQL("CREATE TABLE channels(source TEXT NOT NULL,id TEXT NOT NULL,category TEXT NOT NULL,name TEXT NOT NULL,search TEXT NOT NULL,ordinal INTEGER NOT NULL,payload BLOB NOT NULL,family TEXT NOT NULL DEFAULT '',quality INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(source,id))");ContentValues v=new ContentValues();v.put("source",source);v.put("id",hd.id);v.put("category",hd.group);v.put("name",hd.name);v.put("search",TvCatalogCache.normalize(hd.name));v.put("ordinal",0);v.put("payload",new TvPrivateData(c).encrypt(TvCatalogCache.json(hd)));v.put("family",TvChannelNames.family(hd));v.put("quality",TvChannelNames.rank(hd.name));db.insertOrThrow("channels",null,v);db.setVersion(7);}
         TvCatalogCache cache=new TvCatalogCache(c);check(cache.page(source,null,"La 1",null,0).channels.size()==1,"v7 catalogue lost its encrypted channel");try(SQLiteDatabase db=SQLiteDatabase.openDatabase(database.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor row=db.rawQuery("SELECT guide_name FROM channels",null)){check(db.getVersion()==9&&row.moveToFirst()&&row.getString(0).equals("la1"),"Guide name index did not migrate");}
@@ -133,7 +163,7 @@ public final class AndroidWorkspaceDataTest extends Instrumentation {
         phase="legacy-source-migration";String legacy=client.source();VelaWorkspace.prefs(c,"tv-personal-"+LiveTvData.hash(legacy)).edit().putString("hidden","[{\"k\":\"old-hidden\",\"n\":\"Canal demo\"}]").commit();check(new TvPersonalization(c,legacy).hidden("old-hidden"),"Existing organisation lost in portable source migration");String firstPortable=VelaWorkspace.channelSource(c,legacy);JSONObject backup=VelaWorkspace.snapshot(c);check(!backup.toString().contains("OWNED-DEMO-SECRET")&&!backup.toString().contains("example.invalid")&&!backup.toString().contains("owned-demo-user"),"Xtream credentials or host leaked into the backup");
         phase="device-local-login-ids";XtreamClient.Account otherDevice=new XtreamClient.Account(account.base,account.user,account.password,UUID.randomUUID().toString(),true,true);client.save(otherDevice);LiveTvData.Channel replacement=new LiveTvData.Channel("xc-42",one.name,one.group,"",Collections.emptyList(),"42",otherDevice.id);try(TvCatalogCache.Writer writer=cache.writer("xc:"+otherDevice.id+":*")){writer.add(replacement,false);writer.commit("{}");}check(client.favoriteIds().contains("xc-42")&&VelaWorkspace.channelSource(c,client.source()).equals(firstPortable)&&new TvPersonalization(c,client.source()).hidden("old-hidden"),"Reauthorizing the same provider lost portable favourites or organisation");
         phase="different-account-isolation";client.save(new XtreamClient.Account(account.base,"another-demo-user",account.password,UUID.randomUUID().toString(),true,true));check(client.favoriteIds().isEmpty()&&!new TvPersonalization(c,client.source()).hidden("old-hidden"),"A different provider account inherited choices");
-        result.putString("result","PASS mobile favourite isolation and restore, app moves across unavailable packages, portable backup, hidden shortcuts, section limits, restore and undo, Full real SQLite v7→v9 migration, encrypted channel reconstruction, active-source-only programme search, hidden-channel filtering, favourite metadata after cache eviction, profile isolation, portable source migration, same-provider reauthorization and separate provider accounts. No network or physical tuner request.");
+        result.putString("result","PASS mobile favourite isolation and restore, app moves across unavailable packages, portable backup, hidden shortcuts, all 512 hidden groups, section limits, restore and undo, Full real SQLite v7→v9 migration, encrypted channel reconstruction, active-source-only programme search, hidden-channel filtering, favourite metadata after cache eviction, profile isolation, portable source migration, same-provider reauthorization and separate provider accounts. No network or physical tuner request.");
     }catch(Throwable failure){result.putString("phase",phase);result.putString("error",android.util.Log.getStackTraceString(failure));}finally{remove(c.getCacheDir());remove(c.getFilesDir());File[] prefs=new File(base.getApplicationInfo().dataDir,"shared_prefs").listFiles();if(prefs!=null)for(File f:prefs)if(f.getName().startsWith("owned-workspace-data-")&&f.getName().endsWith(".xml")){String name=f.getName().substring(0,f.getName().length()-4);base.getSharedPreferences(name,0).edit().clear().commit();base.deleteSharedPreferences(name);}}finish(result.containsKey("error")?1:-1,result);}
     private void remove(File f){File[] files=f.listFiles();if(files!=null)for(File child:files)remove(child);f.delete();}
 }

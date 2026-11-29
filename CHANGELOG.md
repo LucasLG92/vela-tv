@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.14-preview
+
+- Your first local settings backup can be restored from the same screen. Large IPTV group selections now survive a backup and restore. An export that exceeds the backup size limit keeps the previous document intact.
+- Switching from an unsuccessful voice search to the keyboard keeps the draft, cursor and current search results in both editions.
+- [Release notes](guide/releases/2.7.14-preview.md).
+
 ## 2.7.13-preview
 
 - On some Android TVs, returning from install permissions could leave an update stuck before Android showed the confirmation. Full and Lite keep the system installer’s read access through that transition and withdraw it when it returns.

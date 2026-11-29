@@ -6,6 +6,7 @@ import java.util.*;
 
 /** Small source-scoped identifiers only. No catalog, artwork, account or playback URLs. */
 final class TvPersonalization {
+    static final int MAX_DOCUMENT_CHARS=192*1024;
     static final int MAX_HIDDEN=256,MAX_GROUPS=512,MAX_ORDER=128,MAX_RECENT=12;
     static final class Item {
         final String key,label;final boolean hidden;
@@ -15,7 +16,7 @@ final class TvPersonalization {
     private final SharedPreferences prefs;
     TvPersonalization(Context c,String source){prefs=VelaWorkspace.channelPrefs(c,source);}
     private List<Item> read(String name,int limit){
-        List<Item> out=new ArrayList<>();String raw=prefs.getString(name,"");if(raw.length()>192*1024)return out;
+        List<Item> out=new ArrayList<>();String raw=prefs.getString(name,"");if(raw.length()>MAX_DOCUMENT_CHARS)return out;
         try{JSONArray a=new JSONArray(raw);Set<String> seen=new HashSet<>();for(int i=0;i<Math.min(a.length(),limit);i++){JSONObject j=a.optJSONObject(i);if(j==null)continue;String k=j.optString("k"),n=j.optString("n");if(!k.isEmpty()&&k.length()<=256&&seen.add(k))out.add(new Item(k,clean(n)));}}catch(JSONException invalid){}return out;
     }
     private static String clean(String value){return value.replaceAll("[\\p{Cntrl}]"," ").substring(0,Math.min(160,value.length()));}
