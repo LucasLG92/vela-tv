@@ -39,7 +39,7 @@ final class VelaPlaybackTray extends FrameLayout {
     private VelaPlaybackPanel advanced;
     private final Runnable redraw=()->{
         if(closed)return;
-        if(advanced==null)render();else advanced.refreshOptions();
+        if(advanced==null)render(focusedChoice());else advanced.refreshOptions();
     };
 
     VelaPlaybackTray(Context c,String channel,CharSequence programme,Drawable logo,VelaPlaybackPanel.Model model,Runnable exit){
@@ -49,7 +49,11 @@ final class VelaPlaybackTray extends FrameLayout {
         canvas=new FrameLayout(c);addView(canvas,new LayoutParams(-1,-1));setBackground(VelaPlayerUi.shade());
         buildStrip();
     }
+    private String focusedChoice(){
+        return page!=null&&choiceIndex<options.size()?options.get(choiceIndex).choiceId:"";
+    }
     private void buildStrip(){
+        String focused=focusedChoice();
         Context c=getContext();canvas.removeAllViews();
         int titleX=100;
         if(art!=null){
@@ -61,7 +65,7 @@ final class VelaPlaybackTray extends FrameLayout {
         breadcrumb=label(20,VelaTheme.SECONDARY);breadcrumb.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(canvas,breadcrumb,1185,817,635,52);
         View rule=new View(c);rule.setBackgroundColor(0x48FFFFFF);put(canvas,rule,100,894,1720,1);
         row=new LinearLayout(c);put(canvas,row,100,921,1720,103);
-        render();
+        render(focused);
     }
     @Override protected void onMeasure(int w,int h){
         int width=MeasureSpec.getSize(w),height=MeasureSpec.getSize(h);
@@ -82,7 +86,8 @@ final class VelaPlaybackTray extends FrameLayout {
         t.setTypeface(Ui.medium);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);
         VelaReading.textSize(t,size*pixels);return t;
     }
-    private void render(){
+    private void render(){render("");}
+    private void render(String focused){
         int target=page==null?groupIndex:choiceIndex;List<Item> all=model.items();options.clear();row.removeAllViews();
         breadcrumb.setText(page==null?L10n.text("Back · Return to programme"):L10n.text(page.label)+"   /   "+L10n.text("Back"));
         if(page==null){
@@ -96,6 +101,9 @@ final class VelaPlaybackTray extends FrameLayout {
         }else{
             for(Item item:all)if(item.group==page)options.add(item);
             if(options.isEmpty()){page=null;render();return;}
+            if(!focused.isEmpty()){
+                for(int i=0;i<options.size();i++)if(focused.equals(options.get(i).choiceId)){target=i;break;}
+            }
             choiceIndex=Math.min(target,options.size()-1);target=choiceIndex;
             int start=(choiceIndex/VISIBLE_CHOICES)*VISIBLE_CHOICES;
             for(int i=start;i<Math.min(start+VISIBLE_CHOICES,options.size());i++){
@@ -117,7 +125,7 @@ final class VelaPlaybackTray extends FrameLayout {
             if(f){if(page==null)groupIndex=index;else choiceIndex=index;}
             style(tile,name,value,tick,available,f);
         });
-        tile.setOnClickListener(v->{if(!available){Toast.makeText(c,L10n.text("This option is unavailable for the current signal."),Toast.LENGTH_SHORT).show();return;}activate(index);});
+        tile.setOnClickListener(v->{if(closed||tile.getParent()!=row)return;if(!available){Toast.makeText(c,L10n.text("This option is unavailable for the current signal."),Toast.LENGTH_SHORT).show();return;}activate(index);});
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(px(416),px(103));p.rightMargin=px(14);row.addView(tile,p);
         style(tile,name,value,tick,available,false);if(focus)tile.requestFocus();
     }

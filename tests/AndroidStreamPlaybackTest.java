@@ -49,15 +49,8 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         ui(player::resume);decoded();
         check(field(player,"buffer")!=null&&player.dvr!=null,"Returning from the background lost local pause on the same working HLS signal");
         stop();
+        subtitleChoices();
         phase="explicit system fallback from local pause";
-        phase="subtitles delivered as an external HLS rendition";
-        tune(channel("subtitled","/subtitled/master.m3u8"));decoded();
-        List<VelaPlaybackPanel.Item> tracks=new ArrayList<>();
-        ui(()->{if(player.dvr!=null)player.dvr.items(tracks);});
-        boolean captions=false;
-        for(VelaPlaybackPanel.Item item:tracks)if(item.group==VelaPlaybackPanel.Group.SUBTITLES&&item.title.equals("Vela captions"))captions=true;
-        check(captions,"The provider's subtitle track disappeared when local pause was enabled");
-        stop();
         VelaPlaybackPanel.prefs(context).edit().putInt("engine",VelaPlaybackPolicy.SYSTEM).commit();
         tune(channel("local-pause-fallback","/short.m3u8"));decoded();
         check(field(player,"buffer")!=null&&player.dvr!=null,"Local pause did not start with its required Media3 engine");
@@ -67,6 +60,73 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         stop();VelaPlaybackPanel.prefs(context).edit().putBoolean("timeshift",false).commit();
         phase="explicit system compatibility";VelaPlaybackPanel.prefs(context).edit().putInt("engine",VelaPlaybackPolicy.SYSTEM).commit();tune(channel("system","/plain.ts"));decoded();check(player.player!=null&&player.dvr==null,"Explicit compatibility mode opened Media3");stop();
         VelaPlaybackPanel.prefs(context).edit().putInt("engine",VelaPlaybackPolicy.AUTO).commit();
+    }
+    VelaPlaybackPanel.Item subtitle(String title){
+        List<VelaPlaybackPanel.Item> items=new ArrayList<>();
+        ui(()->{if(player.dvr!=null)player.dvr.items(items);});
+        for(VelaPlaybackPanel.Item item:items)
+            if(item.group==VelaPlaybackPanel.Group.SUBTITLES&&item.title.equals(title))return item;
+        return null;
+    }
+    void awaitSubtitle(String title)throws Exception{
+        await(()->{VelaPlaybackPanel.Item item=subtitle(title);return item!=null&&item.selected;});
+    }
+    void subtitleChoices()throws Exception{
+        phase="selecting a second Spanish HLS rendition with local pause enabled";
+        LiveTvData.Channel original=channel("subtitled","/subtitled/master.m3u8");
+        LiveTvData.Channel reversed=channel("subtitled","/subtitled/reversed.m3u8");
+        tune(original);decoded();
+        VelaPlaybackPanel.Item sdh=subtitle("Vela SDH");
+        check(sdh!=null&&subtitle("Vela captions")!=null,"The provider's Spanish subtitle choices disappeared");
+        ui(sdh.action);awaitSubtitle("Vela SDH");
+        await(()->metrics().getJSONObject("hits").optInt("/subtitled/sdh.vtt")>0);
+        phase="restoring the same rendition from a reordered HLS master";
+        tune(reversed);decoded();awaitSubtitle("Vela SDH");
+        phase="restoring the second rendition instead of the first Spanish track";
+        tune(original);decoded();awaitSubtitle("Vela SDH");
+        String off=L10n.text("Off");
+        ui(subtitle(off).action);awaitSubtitle(off);
+        tune(reversed);decoded();awaitSubtitle(off);stop();
+    }
+    VelaPlaybackPanel.Item audio(String title){
+        List<VelaPlaybackPanel.Item> items=new ArrayList<>();
+        ui(()->{if(player.dvr!=null)player.dvr.items(items);});
+        for(VelaPlaybackPanel.Item item:items)
+            if(item.group==VelaPlaybackPanel.Group.AUDIO&&item.title.equals(title))return item;
+        return null;
+    }
+    String systemAudio(){
+        String[] language={""};
+        ui(()->{
+            android.media.MediaPlayer p=player.player;
+            if(p==null)return;
+            int index=p.getSelectedTrack(android.media.MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO);
+            if(index>=0)language[0]=p.getTrackInfo()[index].getLanguage();
+        });
+        return language[0];
+    }
+    void audioChoices()throws Exception{
+        phase="restoring a Media3 audio choice in the system player";
+        LiveTvData.Channel channel=channel("two-audio","/audio.mp4");
+        SharedPreferences prefs=VelaPlaybackPanel.prefs(context);
+        String key=VelaPlaybackPanel.key(channel.name,"audio");
+        prefs.edit().putInt("engine",VelaPlaybackPolicy.MEDIA3).putString(key,"lang:en").commit();
+        tune(channel);decoded();
+        String english=Locale.forLanguageTag("en").getDisplayName(Ui.locale());
+        await(()->{VelaPlaybackPanel.Item item=audio(english);return item!=null&&item.selected;});
+        String spanish=Locale.forLanguageTag("es").getDisplayName(Ui.locale());
+        VelaPlaybackPanel.Item second=audio(spanish);
+        check(second!=null&&!second.selected,"Expected the saved English track and an alternate Spanish track");
+        ui(second.action);
+        await(()->{VelaPlaybackPanel.Item item=audio(spanish);return item!=null&&item.selected;});
+        prefs.edit().putInt("engine",VelaPlaybackPolicy.SYSTEM).commit();
+        tune(channel);decoded();
+        await(()->Arrays.asList("es","spa").contains(systemAudio()));
+        phase="restoring legacy three-letter Spanish in Media3";
+        prefs.edit().putInt("engine",VelaPlaybackPolicy.MEDIA3).putString(key,"lang:spa").commit();
+        tune(channel);decoded();
+        await(()->{VelaPlaybackPanel.Item item=audio(spanish);return item!=null&&item.selected;});
+        stop();prefs.edit().remove(key).putInt("engine",VelaPlaybackPolicy.AUTO).commit();
     }
     void xtream()throws Exception{
         phase="Xtream format recovery";XtreamClient client=new XtreamClient(context);XtreamClient.Account account=client.login(base,"demo","fixture",true);client.save(account);
@@ -90,7 +150,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         base=args.getString("fixture","");URI uri=new URI(base);check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getRawPath().isEmpty(),"Owned loopback fixture required");
         check(!new XtreamClient(context).connected()&&!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts are not allowed");previous=VelaWorkspace.active(context);mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,"full");profile=VelaWorkspace.create(context,"Playback fixture");VelaWorkspace.select(context,profile);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();new XmlTvGuide(context).configure("");Ui.init(context);VelaFrameRate.mode(context,0);VelaPlaybackPanel.prefs(context).edit().putInt("buffer",0).commit();policy();
         activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
-        m3u();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, disk-ring headers, explicit system TS, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
+        m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, disk-ring headers, explicit system TS, reordered same-language subtitles, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
     }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}finally{try{if(player!=null)ui(player::pause);if(profile!=null)new XtreamClient(context).disconnect();if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(mode!=null){if(mode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,mode);}}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
     }

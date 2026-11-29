@@ -2,8 +2,9 @@
 from argparse import ArgumentParser
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from functools import lru_cache
 from pathlib import Path
-import base64, json, threading, time, urllib.parse
+import base64, json, subprocess, tempfile, threading, time, urllib.parse
 
 parser=ArgumentParser()
 parser.add_argument('--media-dir',type=Path,required=True)
@@ -13,6 +14,17 @@ segments=sorted(args.media_dir.glob('segment*.ts'))
 assert len(segments)>=8, 'Generate at least eight owned synthetic 2-second MPEG-TS segments'
 started=time.monotonic();lock=threading.Lock();hits=Counter();denied=Counter()
 png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQmPAAAAI0AYG/Mx05AAAAAElFTkSuQmCC')
+
+@lru_cache(maxsize=1)
+def audio_fixture():
+    with tempfile.TemporaryDirectory() as tmp:
+        movie=Path(tmp)/'audio.mp4'
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y',
+            '-stream_loop','15','-i',str(segments[0]),'-map','0:v:0','-map','0:a:0','-map','0:a:0',
+            '-c','copy','-bsf:a','aac_adtstoasc','-metadata:s:a:0','language=eng',
+            '-metadata:s:a:1','language=spa','-disposition:a:0','default','-disposition:a:1','0',
+            '-movflags','+faststart',str(movie)],check=True)
+        return movie.read_bytes()
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -42,14 +54,32 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('/401.m3u8') or path.endswith('/401.ts') or path=='/denied.m3u8':self.body(b'',code=403);return
         if path.endswith('/101.m3u8') or path in ('/missing.m3u8','/broken.ts'):self.body(b'',code=404);return
         if path=='/transient.m3u8' and number==1:self.body(b'',code=503);return
-        if path=='/subtitled/master.m3u8':
-            manifest=('#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="cc",NAME="Vela captions",LANGUAGE="es",DEFAULT=NO,AUTOSELECT=YES,URI="subtitles.m3u8"\n'
-                      '#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2",SUBTITLES="cc"\nlive.m3u8\n')
+        if path in ('/subtitled/master.m3u8','/subtitled/reversed.m3u8'):
+            renditions=[('Vela captions','subtitles'),('Vela SDH','sdh')]
+            if path.endswith('/reversed.m3u8'):renditions.reverse()
+            manifest='#EXTM3U\n'
+            for name,slug in renditions:
+                manifest+=f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="cc",NAME="{name}",LANGUAGE="es",DEFAULT=NO,AUTOSELECT=NO,URI="{slug}.m3u8"\n'
+            manifest+='#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2",SUBTITLES="cc"\nlive.m3u8\n'
             self.body(manifest.encode(),'application/vnd.apple.mpegurl');return
-        if path=='/subtitled/cue.vtt':
-            self.body(b'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nVela captions\n','text/vtt');return
+        if path in ('/subtitled/subtitles.vtt','/subtitled/sdh.vtt'):
+            cue='Accessible captions' if path.endswith('sdh.vtt') else 'Vela captions'
+            self.body(f'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n{cue}\n'.encode(),'text/vtt');return
         if path.endswith('/master.m3u8'):
             self.body(b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360\nlive.m3u8\n','application/vnd.apple.mpegurl');return
+        if path=='/audio.mp4':
+            movie=audio_fixture();size=len(movie);specified=self.headers.get('Range','')
+            if specified.startswith('bytes='):
+                start,_,end=specified[6:].partition('-')
+                first=int(start or 0);last=min(int(end or size-1),size-1)
+                if first>last:self.body(b'',code=416);return
+                self.send_response(206);self.send_header('Content-Type','video/mp4')
+                self.send_header('Content-Range',f'bytes {first}-{last}/{size}')
+                self.send_header('Content-Length',str(last-first+1));self.end_headers()
+                try:self.wfile.write(movie[first:last+1])
+                except (BrokenPipeError,ConnectionResetError):pass
+            else:self.body(movie,'video/mp4')
+            return
         if path=='/radio.aac':
             self.body((args.media_dir/'radio.aac').read_bytes(),'audio/aac');return
         if path=='/m3u-archive.ts':
@@ -67,8 +97,9 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('.m3u8'):
             end=8+int((time.monotonic()-started)/2);begin=end-6
             text='#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:'+str(begin)+'\n'
-            if path=='/subtitled/subtitles.m3u8':
-                text+=('#EXTINF:2,\ncue.vtt\n')*(end-begin)
+            if path in ('/subtitled/subtitles.m3u8','/subtitled/sdh.m3u8'):
+                cue=Path(path).stem+'.vtt'
+                text+=(f'#EXTINF:2,\n{cue}\n')*(end-begin)
                 self.body(text.encode(),'application/vnd.apple.mpegurl');return
             prefix=path.rsplit('/',1)[0]
             for i in range(begin,end):
