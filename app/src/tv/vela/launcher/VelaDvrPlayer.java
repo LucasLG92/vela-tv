@@ -77,21 +77,45 @@ final class VelaDvrPlayer {
     private void restore(){
         SharedPreferences prefs=VelaPlaybackPanel.prefs(context);
         String audio=prefs.getString(VelaPlaybackPanel.key(channel,"audio"),""),sub=prefs.getString(VelaPlaybackPanel.key(channel,"sub"),"");
-        TrackSelectionParameters before=engine.getTrackSelectionParameters();TrackSelectionParameters.Builder next=before.buildUpon();boolean audioFound=false,textFound=false;
-        for(Tracks.Group group:engine.getCurrentTracks().getGroups()){
-            int type=group.getType();if(type!=C.TRACK_TYPE_AUDIO&&type!=C.TRACK_TYPE_TEXT||type==C.TRACK_TYPE_AUDIO&&audioFound||type==C.TRACK_TYPE_TEXT&&textFound)continue;
-            String wanted=type==C.TRACK_TYPE_AUDIO?audio:sub;if(wanted.isEmpty()||wanted.equals("off"))continue;
-            for(int i=0;i<group.length;i++)if(group.isTrackSupported(i)&&wanted.equals("lang:"+group.getTrackFormat(i).language)){
-                next.setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(),i)).setTrackTypeDisabled(type,false);
-                if(type==C.TRACK_TYPE_AUDIO)audioFound=true;else textFound=true;break;
-            }
-        }
+        if(audio.isEmpty()&&sub.isEmpty())return;
+        TrackSelectionParameters before=engine.getTrackSelectionParameters();
+        TrackSelectionParameters.Builder next=before.buildUpon();
+        List<VelaIptvTrack> tracks=VelaIptvTrack.from(engine.getCurrentTracks());
+        restoreTrack(next,VelaIptvTrack.best(tracks,VelaPlaybackPanel.Group.AUDIO,audio));
         if(sub.equals("off"))next.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true);
-        TrackSelectionParameters updated=next.build();if(!before.equals(updated))engine.setTrackSelectionParameters(updated);
+        else restoreTrack(next,VelaIptvTrack.best(tracks,VelaPlaybackPanel.Group.SUBTITLES,sub));
+        TrackSelectionParameters updated=next.build();
+        if(!before.equals(updated))engine.setTrackSelectionParameters(updated);
+    }
+    private void restoreTrack(TrackSelectionParameters.Builder next,VelaIptvTrack track){
+        if(track!=null&&!track.selected)select(next,track);
+    }
+    private void select(TrackSelectionParameters.Builder next,VelaIptvTrack track){
+        next.setOverrideForType(new TrackSelectionOverride(track.mediaGroup.getMediaTrackGroup(),track.index))
+                .setTrackTypeDisabled(track.mediaGroup.getType(),false);
     }
     void items(List<VelaPlaybackPanel.Item> items){
-        boolean subtitles=false;Set<String> formats=new LinkedHashSet<>();for(Tracks.Group group:engine.getCurrentTracks().getGroups()){int type=group.getType();for(int i=0;i<group.length;i++){final int index=i;Format f=group.getTrackFormat(i);if(f.sampleMimeType!=null)formats.add(f.sampleMimeType);if((type!=C.TRACK_TYPE_AUDIO&&type!=C.TRACK_TYPE_TEXT)||!group.isTrackSupported(i))continue;subtitles|=type==C.TRACK_TYPE_TEXT;String language=f.language==null?"und":f.language;String label=language.equals("und")?L10n.text("Default"):new java.util.Locale(language).getDisplayLanguage(Ui.locale());items.add(new VelaPlaybackPanel.Item(type==C.TRACK_TYPE_AUDIO?VelaPlaybackPanel.Group.AUDIO:VelaPlaybackPanel.Group.SUBTITLES,f.label==null?label:f.label,group.isTrackSelected(i),()->{engine.setTrackSelectionParameters(engine.getTrackSelectionParameters().buildUpon().setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(),index)).setTrackTypeDisabled(type,false).build());VelaPlaybackPanel.prefs(context).edit().putString(VelaPlaybackPanel.key(channel,type==C.TRACK_TYPE_AUDIO?"audio":"sub"),"lang:"+language).apply();}));}}
-        if(subtitles)items.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.SUBTITLES,L10n.text("Off"),!engine.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_TEXT),()->{engine.setTrackSelectionParameters(engine.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());VelaPlaybackPanel.prefs(context).edit().putString(VelaPlaybackPanel.key(channel,"sub"),"off").apply();}));
+        Tracks current=engine.getCurrentTracks();
+        List<VelaIptvTrack> tracks=VelaIptvTrack.from(current);
+        boolean subtitles=false;
+        for(VelaIptvTrack track:tracks){
+            subtitles|=track.type==VelaPlaybackPanel.Group.SUBTITLES;
+            items.add(new VelaPlaybackPanel.Item(track.type,track.displayTitle(tracks),track.selected,track.choiceId(tracks),()->{
+                VelaPlaybackPanel.prefs(context).edit().putString(VelaPlaybackPanel.key(channel,track.field()),track.value).apply();
+                TrackSelectionParameters.Builder next=engine.getTrackSelectionParameters().buildUpon();
+                select(next,track);
+                engine.setTrackSelectionParameters(next.build());
+            }));
+        }
+        if(subtitles)items.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.SUBTITLES,L10n.text("Off"),
+                !current.isTypeSelected(C.TRACK_TYPE_TEXT),"off",()->{
+            VelaPlaybackPanel.prefs(context).edit().putString(VelaPlaybackPanel.key(channel,"sub"),"off").apply();
+            engine.setTrackSelectionParameters(engine.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());
+        }));
+        Set<String> formats=new LinkedHashSet<>();
+        for(Tracks.Group group:current.getGroups())for(int i=0;i<group.length;i++){
+            String mime=group.getTrackFormat(i).sampleMimeType;if(mime!=null)formats.add(mime);
+        }
         items.add(new VelaPlaybackPanel.Item(L10n.text("Video signal"),width()+" × "+height()+" · "+android.text.TextUtils.join(" · ",formats),null));
     }
 }

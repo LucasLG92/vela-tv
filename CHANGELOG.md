@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.25-preview
+
+- Full remembers which IPTV audio or subtitle track you chose when a channel offers multiple distinguishable tracks in one language. Switching playback engines recognizes equivalent language codes.
+- Antenna services with the same name now keep separate audio and subtitle choices. A tuner can change a track ID and Vela can recover it when its language and description identify it uniquely.
+- When the broadcaster reorders tracks while the playback controls are open, the remote keeps its focus on the same identifiable track.
+- [Release notes](guide/releases/2.7.25-preview.md).
+
 ## 2.7.24-preview
 
 - Lite can check for a newer release even when a previous download is available or has failed.

@@ -178,7 +178,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
             public void onDisconnected(String input){if(active&&tuner==next)failed();}
             public void onContentBlocked(String input,TvContentRating rating){if(tuner==next){message.setText(Ui.tr("Conteúdo bloqueado pelos controles da TV.","Content blocked by the TV parental controls.","Contenido bloqueado por los controles de la TV."));message.setVisibility(VISIBLE);main.removeCallbacks(timeout);showControls();}}
             public void onTrackSelected(String input,int type,String id){if(tuner==next&&controls!=null)controls.tracksChanged();}
-            public void onTracksChanged(String input,List<TvTrackInfo> tracks){if(tuner==next){VelaPlaybackPanel.restoreTv(activity,next,selected.name);if(controls!=null)controls.tracksChanged();}if(tuner==next&&tracks!=null)for(TvTrackInfo track:tracks)if(track.getType()==TvTrackInfo.TYPE_VIDEO&&track.getVideoHeight()>0)quality(track.getVideoHeight());}
+            public void onTracksChanged(String input,List<TvTrackInfo> tracks){if(tuner==next){VelaPlaybackPanel.restoreTv(activity,next,selected);if(controls!=null)controls.tracksChanged();}if(tuner==next&&tracks!=null)for(TvTrackInfo track:tracks)if(track.getType()==TvTrackInfo.TYPE_VIDEO&&track.getVideoHeight()>0)quality(track.getVideoHeight());}
         });
         next.setTimeShiftPositionCallback(new TvView.TimeShiftPositionCallback(){public void onTimeShiftStartPositionChanged(String input,long value){timeShiftStart=value;}public void onTimeShiftCurrentPositionChanged(String input,long value){timeShiftCurrent=value;}});
         try{next.tune(selected.inputId,android.media.tv.TvContract.buildChannelUri(Long.parseLong(selected.epgId)));next.setStreamVolume(1f);main.postDelayed(timeout,25_000);}catch(RuntimeException unavailable){failed();}
@@ -371,14 +371,22 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         if(captions==null){captions=new TextView(activity);captions.setTextColor(android.graphics.Color.WHITE);captions.setTextSize(24);captions.setGravity(Gravity.CENTER);captions.setBackgroundColor(0x99000000);LayoutParams cp=new LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);cp.bottomMargin=60;cp.leftMargin=120;cp.rightMargin=120;addView(captions,cp);}captions.setText(value);captions.setVisibility(VISIBLE);
     }
     private void restoreTracks(MediaPlayer p){
-        SharedPreferences saved=VelaPlaybackPanel.prefs(activity);String prefix=VelaGuideFix.key(selected.name)+"-",audio=saved.getString(prefix+"audio",""),sub=saved.getString(prefix+"sub","");
+        SharedPreferences saved=VelaPlaybackPanel.prefs(activity);
+        String audio=saved.getString(VelaPlaybackPanel.key(selected.name,"audio"),"");
+        String sub=saved.getString(VelaPlaybackPanel.key(selected.name,"sub"),"");
         if(audio.isEmpty()&&sub.isEmpty())return;
-        try{MediaPlayer.TrackInfo[] tracks=p.getTrackInfo();for(int i=0;i<tracks.length;i++){
-            int type=tracks[i].getTrackType();if(type!=MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO&&type!=MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT)continue;
-            String wanted=type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO?audio:sub;
-            if(type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT&&wanted.equals("off")){if(p.getSelectedTrack(type)==i)p.deselectTrack(i);}
-            else if((("lang:"+tracks[i].getLanguage()).equals(wanted)||(tracks[i].getLanguage()!=null&&("lang:"+Locale.forLanguageTag(tracks[i].getLanguage()).getDisplayLanguage(Ui.locale())).equals(wanted)))&&p.getSelectedTrack(type)!=i)p.selectTrack(i);
-        }}catch(RuntimeException unavailable){}
+        try{
+            List<VelaIptvTrack> tracks=VelaIptvTrack.from(p,p.getTrackInfo());
+            VelaIptvTrack sound=VelaIptvTrack.best(tracks,VelaPlaybackPanel.Group.AUDIO,audio);
+            if(sound!=null&&!sound.selected)p.selectTrack(sound.index);
+            if(sub.equals("off")){
+                int index=p.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT);
+                if(index>=0)p.deselectTrack(index);
+            }else{
+                VelaIptvTrack text=VelaIptvTrack.best(tracks,VelaPlaybackPanel.Group.SUBTITLES,sub);
+                if(text!=null&&!text.selected)p.selectTrack(text.index);
+            }
+        }catch(RuntimeException unavailable){}
     }
 
     private void channelOptions(LiveTvData.Channel ch){LiveTvData.Guide g=pickerGuide.get(ch.id);LiveTvData.Programme p=g==null?null:g.current(System.currentTimeMillis()/1000);if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).channelOptions(ch.name,()->actions.favorite(ch),p==null?null:new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,channelSource,TvChannelLibrary.key(ch)));else actions.favorite(ch);}
@@ -389,7 +397,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     private List<VelaPlaybackPanel.Item> playbackItems(){
         List<VelaPlaybackPanel.Item> items=new ArrayList<>();
         if(tuner!=null){
-            VelaPlaybackPanel.tvItems(activity,tuner,selected.name,items);
+            VelaPlaybackPanel.tvItems(activity,tuner,selected,items);
             if(timeShiftStatus==TvInputManager.TIME_SHIFT_STATUS_AVAILABLE){
                 items.add(new VelaPlaybackPanel.Item(paused?L10n.text("Resume"):L10n.text("Pause live TV"),L10n.text("Tuner buffer"),()->{if(paused)tuner.timeShiftResume();else tuner.timeShiftPause();paused=!paused;}));
                 items.add(new VelaPlaybackPanel.Item(L10n.text("Rewind 30 seconds"),L10n.text("Within the available window"),()->tuner.timeShiftSeekTo(Math.max(timeShiftStart,timeShiftCurrent-30000))));
@@ -403,13 +411,26 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         items.add(new VelaPlaybackPanel.Item(L10n.text("Audio delay"),L10n.text("The system player does not allow Vela to change this. Use your TV's sound settings."),null));sleep.items(items);if(tuner==null)networkItems(items);return items;
     }
     private void frameworkItems(List<VelaPlaybackPanel.Item> items){
-        MediaPlayer p=player;SharedPreferences saved=VelaPlaybackPanel.prefs(activity);String prefix=VelaGuideFix.key(selected.name)+"-";
-        try{MediaPlayer.TrackInfo[] tracks=p.getTrackInfo();boolean subtitles=false;for(int i=0;i<tracks.length;i++){
-            final int index=i;MediaPlayer.TrackInfo track=tracks[i];int type=track.getTrackType();subtitles|=type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT;
-            if(type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO||type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT){String code=track.getLanguage();String language=code==null||code.isEmpty()||code.equals("und")?L10n.text("Default"):Locale.forLanguageTag(code).getDisplayLanguage(Ui.locale());items.add(new VelaPlaybackPanel.Item(type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO?VelaPlaybackPanel.Group.AUDIO:VelaPlaybackPanel.Group.SUBTITLES,language,p.getSelectedTrack(type)==index,()->{p.selectTrack(index);saved.edit().putString(prefix+(type==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO?"audio":"sub"),"lang:"+(code==null?"und":code)).apply();}));}
-        }
-        if(subtitles)items.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.SUBTITLES,L10n.text("Off"),p.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT)<0,()->{int index=p.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT);if(index>=0)p.deselectTrack(index);caption("");saved.edit().putString(prefix+"sub","off").apply();}));
-        items.add(new VelaPlaybackPanel.Item(L10n.text("Video signal"),p.getVideoWidth()+" × "+p.getVideoHeight()+" · "+safeFormats(tracks),null));
+        MediaPlayer p=player;SharedPreferences saved=VelaPlaybackPanel.prefs(activity);
+        try{
+            MediaPlayer.TrackInfo[] info=p.getTrackInfo();
+            List<VelaIptvTrack> tracks=VelaIptvTrack.from(p,info);
+            boolean subtitles=false;
+            for(VelaIptvTrack track:tracks){
+                subtitles|=track.type==VelaPlaybackPanel.Group.SUBTITLES;
+                items.add(new VelaPlaybackPanel.Item(track.type,track.displayTitle(tracks),track.selected,track.choiceId(tracks),()->{
+                    p.selectTrack(track.index);
+                    saved.edit().putString(VelaPlaybackPanel.key(selected.name,track.field()),track.value).apply();
+                }));
+            }
+            if(subtitles)items.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.SUBTITLES,L10n.text("Off"),
+                    p.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT)<0,"off",()->{
+                int index=p.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT);
+                if(index>=0)p.deselectTrack(index);
+                caption("");
+                saved.edit().putString(VelaPlaybackPanel.key(selected.name,"sub"),"off").apply();
+            }));
+            items.add(new VelaPlaybackPanel.Item(L10n.text("Video signal"),p.getVideoWidth()+" × "+p.getVideoHeight()+" · "+safeFormats(info),null));
         }catch(RuntimeException unavailable){items.add(new VelaPlaybackPanel.Item(L10n.text("Preparing playback"),L10n.text("Tracks appear when connected."),null));}
     }
     private void networkItems(List<VelaPlaybackPanel.Item> items){

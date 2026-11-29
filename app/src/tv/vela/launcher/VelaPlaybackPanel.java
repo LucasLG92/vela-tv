@@ -18,15 +18,16 @@ final class VelaPlaybackPanel extends FrameLayout {
         final String label;Group(String label){this.label=label;}
     }
     static final class Item {
-        final String title,detail;final Runnable action;final Group group;final boolean selected;
+        final String title,detail,choiceId;final Runnable action;final Group group;final boolean selected;
         final long refreshAt;final Supplier<Item> updated;
-        Item(String title,String detail,Runnable action){this(Group.MORE,title,detail,false,action,0,null);}
+        Item(String title,String detail,Runnable action){this(Group.MORE,title,detail,false,title,action,0,null);}
         Item(String title,String detail,Runnable action,long refreshAt,Supplier<Item> updated){
-            this(Group.MORE,title,detail,false,action,refreshAt,updated);
+            this(Group.MORE,title,detail,false,title,action,refreshAt,updated);
         }
-        Item(Group group,String title,boolean selected,Runnable action){this(group,title,"",selected,action,0,null);}
-        private Item(Group group,String title,String detail,boolean selected,Runnable action,long refreshAt,Supplier<Item> updated){
-            this.refreshAt=refreshAt;this.updated=updated;
+        Item(Group group,String title,boolean selected,Runnable action){this(group,title,selected,title,action);}
+        Item(Group group,String title,boolean selected,String choiceId,Runnable action){this(group,title,"",selected,choiceId,action,0,null);}
+        private Item(Group group,String title,String detail,boolean selected,String choiceId,Runnable action,long refreshAt,Supplier<Item> updated){
+            this.choiceId=choiceId;this.refreshAt=refreshAt;this.updated=updated;
             this.group=group;this.title=title;this.detail=detail;this.selected=selected;this.action=action;
         }
     }
@@ -123,6 +124,82 @@ final class VelaPlaybackPanel extends FrameLayout {
     void close(){if(closed)return;closed=true;removeCallbacks(updateDetails);buttons.clear();list.removeAllViews();if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);exit.run();}
     static SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"vela-playback");}
     static String key(String name,String field){return VelaGuideFix.key(name)+"-"+field;}
-    static void tvItems(Context c,TvView tv,String channel,List<Item> out){if(tv==null)return;for(int type:new int[]{TvTrackInfo.TYPE_AUDIO,TvTrackInfo.TYPE_SUBTITLE}){List<TvTrackInfo> tracks=tv.getTracks(type);String label=type==TvTrackInfo.TYPE_AUDIO?L10n.text("Audio"):L10n.text("Subtitles");if(type==TvTrackInfo.TYPE_SUBTITLE&&tracks!=null&&!tracks.isEmpty())out.add(new Item(Group.SUBTITLES,L10n.text("Off"),tv.getSelectedTrack(type)==null,()->{tv.setCaptionEnabled(false);tv.selectTrack(type,null);prefs(c).edit().putString(key(channel,"sub"),"off").apply();}));if(tracks!=null)for(TvTrackInfo track:tracks){String lang=track.getLanguage()==null?"":track.getLanguage();String title=track.getDescription()==null?(lang.isEmpty()?"":Locale.forLanguageTag(lang).getDisplayLanguage(Ui.locale())):track.getDescription().toString();if(title.isEmpty())title=label+" "+(tracks.indexOf(track)+1);out.add(new Item(type==TvTrackInfo.TYPE_AUDIO?Group.AUDIO:Group.SUBTITLES,title,track.getId().equals(tv.getSelectedTrack(type)),()->{if(type==TvTrackInfo.TYPE_SUBTITLE)tv.setCaptionEnabled(true);tv.selectTrack(type,track.getId());prefs(c).edit().putString(key(channel,type==TvTrackInfo.TYPE_AUDIO?"audio":"sub"),track.getId()).apply();}));}}}
-    static void restoreTv(Context c,TvView tv,String channel){SharedPreferences saved=prefs(c);String prefix=VelaGuideFix.key(channel)+"-";for(int type:new int[]{TvTrackInfo.TYPE_AUDIO,TvTrackInfo.TYPE_SUBTITLE}){String value=saved.getString(prefix+(type==TvTrackInfo.TYPE_AUDIO?"audio":"sub"),"");if(value.isEmpty())continue;String selected=tv.getSelectedTrack(type);if(type==TvTrackInfo.TYPE_SUBTITLE&&value.equals("off")){tv.setCaptionEnabled(false);if(selected!=null)tv.selectTrack(type,null);continue;}if(value.equals(selected)){if(type==TvTrackInfo.TYPE_SUBTITLE)tv.setCaptionEnabled(true);continue;}List<TvTrackInfo> tracks=tv.getTracks(type);if(tracks!=null)for(TvTrackInfo track:tracks)if(track.getId().equals(value)){if(type==TvTrackInfo.TYPE_SUBTITLE)tv.setCaptionEnabled(true);tv.selectTrack(type,value);break;}}}
+    private static String tunerKey(LiveTvData.Channel channel,int type){
+        return "tuner-"+LiveTvData.hash(channel.inputId+"\n"+channel.id)+(type==TvTrackInfo.TYPE_AUDIO?"-audio":"-sub");
+    }
+    private static String language(TvTrackInfo track){
+        return track.getLanguage()==null?"":track.getLanguage().toLowerCase(Locale.ROOT);
+    }
+    private static String description(TvTrackInfo track){
+        return track.getDescription()==null?"":track.getDescription().toString();
+    }
+    private static String encodeTrack(TvTrackInfo track){
+        return new org.json.JSONArray().put(track.getId()).put(language(track)).put(description(track)).toString();
+    }
+    private static TvTrackInfo findTunerTrack(List<TvTrackInfo> tracks,String value,boolean legacy){
+        if(legacy){
+            for(TvTrackInfo track:tracks)if(track.getId().equals(value))return track;
+            return null;
+        }
+        try{
+            org.json.JSONArray saved=new org.json.JSONArray(value);
+            String id=saved.getString(0),language=saved.getString(1),label=saved.getString(2);
+            TvTrackInfo match=null;int matches=0;
+            for(TvTrackInfo track:tracks){
+                if(!language.isEmpty()&&!language.equals(language(track)))continue;
+                if(!label.isEmpty()&&!label.equals(description(track)))continue;
+                if(id.equals(track.getId()))return track;
+                if(!language.isEmpty()||!label.isEmpty()){match=track;matches++;}
+            }
+            return matches==1?match:null;
+        }catch(org.json.JSONException invalid){return null;}
+    }
+    static void tvItems(Context c,TvView tv,LiveTvData.Channel channel,List<Item> out){
+        if(tv==null)return;
+        for(int type:new int[]{TvTrackInfo.TYPE_AUDIO,TvTrackInfo.TYPE_SUBTITLE}){
+            List<TvTrackInfo> tracks=tv.getTracks(type);
+            if(tracks==null||tracks.isEmpty())continue;
+            boolean subtitles=type==TvTrackInfo.TYPE_SUBTITLE;
+            Group group=subtitles?Group.SUBTITLES:Group.AUDIO;
+            String key=tunerKey(channel,type),selected=tv.getSelectedTrack(type);
+            if(subtitles)out.add(new Item(group,L10n.text("Off"),selected==null,"disabled",()->{
+                tv.setCaptionEnabled(false);tv.selectTrack(type,null);
+                prefs(c).edit().putString(key,"off").apply();
+            }));
+            for(int i=0;i<tracks.size();i++){
+                TvTrackInfo track=tracks.get(i);String title=description(track);
+                if(title.isEmpty())title=Locale.forLanguageTag(language(track)).getDisplayLanguage(Ui.locale());
+                if(title.isEmpty())title=L10n.text(group.label)+" "+(i+1);
+                out.add(new Item(group,title,track.getId().equals(selected),"track:"+track.getId(),()->{
+                    if(subtitles)tv.setCaptionEnabled(true);
+                    tv.selectTrack(type,track.getId());
+                    prefs(c).edit().putString(key,encodeTrack(track)).apply();
+                }));
+            }
+        }
+    }
+    static void restoreTv(Context c,TvView tv,LiveTvData.Channel channel){
+        SharedPreferences saved=prefs(c);
+        for(int type:new int[]{TvTrackInfo.TYPE_AUDIO,TvTrackInfo.TYPE_SUBTITLE}){
+            boolean subtitles=type==TvTrackInfo.TYPE_SUBTITLE;
+            String key=tunerKey(channel,type),value=saved.getString(key,null);
+            boolean legacy=value==null;
+            if(legacy)value=saved.getString(key(channel.name,subtitles?"sub":"audio"),null);
+            if(value==null)continue;
+            String selected=tv.getSelectedTrack(type);
+            if(subtitles&&value.equals("off")){
+                tv.setCaptionEnabled(false);
+                if(selected!=null)tv.selectTrack(type,null);
+                if(legacy)saved.edit().putString(key,"off").apply();
+                continue;
+            }
+            List<TvTrackInfo> tracks=tv.getTracks(type);
+            if(tracks==null)continue;
+            TvTrackInfo track=findTunerTrack(tracks,value,legacy);
+            if(track==null)continue;
+            if(subtitles)tv.setCaptionEnabled(true);
+            if(!track.getId().equals(selected))tv.selectTrack(type,track.getId());
+            if(legacy)saved.edit().putString(key,encodeTrack(track)).apply();
+        }
+    }
 }

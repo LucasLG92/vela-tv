@@ -3,6 +3,8 @@ package tv.vela.launcher;
 import android.app.*;
 import android.content.*;
 import android.graphics.Bitmap;
+import android.media.tv.TvTrackInfo;
+import android.media.tv.TvView;
 import android.os.*;
 import android.view.*;
 import android.widget.FrameLayout;
@@ -57,6 +59,77 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
         waitForIdleSync();Thread.sleep(520);
         Bitmap b=getUiAutomation().takeScreenshot();check(b!=null,"Display capture failed");
         try(FileOutputStream out=new FileOutputStream(new File(getTargetContext().getExternalFilesDir(null),"broadcast-"+name+".jpg"))){b.compress(Bitmap.CompressFormat.JPEG,93,out);}finally{b.recycle();}
+    }
+    private static final class TestTuner extends TvView {
+        List<TvTrackInfo> subtitles=Collections.emptyList();String selected;boolean captions;
+        TestTuner(Context context){super(context);}
+        @Override public List<TvTrackInfo> getTracks(int type){return type==TvTrackInfo.TYPE_SUBTITLE?subtitles:Collections.emptyList();}
+        @Override public String getSelectedTrack(int type){return type==TvTrackInfo.TYPE_SUBTITLE?selected:null;}
+        @Override public void selectTrack(int type,String id){check(type==TvTrackInfo.TYPE_SUBTITLE,"Unexpected audio choice");selected=id;}
+        @Override public void setCaptionEnabled(boolean enabled){captions=enabled;}
+    }
+    private static TvTrackInfo subtitles(String id,String language,String name){
+        return new TvTrackInfo.Builder(TvTrackInfo.TYPE_SUBTITLE,id).setLanguage(language).setDescription(name).build();
+    }
+    private void tunerPreferences(){
+        String input="test."+UUID.randomUUID();
+        LiveTvData.Channel one=new LiveTvData.Channel(1,input,"1",input,false,false,false);
+        LiveTvData.Channel two=new LiveTvData.Channel(2,input,"2",input,false,false,false);
+        TestTuner tuner=new TestTuner(activity);
+        tuner.subtitles=Arrays.asList(subtitles("default","en","English"),subtitles("off","es","Spanish"));
+        List<VelaPlaybackPanel.Item> items=new ArrayList<>();
+        VelaPlaybackPanel.tvItems(activity,tuner,one,items);
+        items.get(2).action.run();
+        tuner.selected="default";tuner.captions=false;
+        VelaPlaybackPanel.restoreTv(activity,tuner,one);
+        check("off".equals(tuner.selected)&&tuner.captions,"A track named off was mistaken for disabled subtitles");
+        tuner.selected="default";
+        VelaPlaybackPanel.restoreTv(activity,tuner,two);
+        check("default".equals(tuner.selected),"Two services with the same display name shared a subtitle choice");
+        tuner.subtitles=Arrays.asList(subtitles("off","en","English"),subtitles("new","es","Spanish"));
+        VelaPlaybackPanel.restoreTv(activity,tuner,one);
+        check("new".equals(tuner.selected),"A recycled tuner ID selected another language");
+        tuner.subtitles=Arrays.asList(subtitles("a","es","Spanish"),subtitles("b","es","Spanish"));
+        tuner.selected="b";
+        VelaPlaybackPanel.restoreTv(activity,tuner,one);
+        check("b".equals(tuner.selected),"Ambiguous tuner tracks overrode the current selection");
+        String old=VelaPlaybackPanel.key(two.name,"sub");
+        VelaPlaybackPanel.prefs(activity).edit().putString(old,"a").apply();
+        VelaPlaybackPanel.restoreTv(activity,tuner,two);
+        check("a".equals(tuner.selected),"Existing tuner preference was lost");
+        VelaPlaybackPanel.prefs(activity).edit().remove(old).apply();
+        items.get(0).action.run();
+        tuner.selected="b";tuner.captions=true;
+        VelaPlaybackPanel.restoreTv(activity,tuner,one);
+        check(tuner.selected==null&&!tuner.captions,"Explicit Off was lost");
+        tuner.selected="b";
+        VelaPlaybackPanel.restoreTv(activity,tuner,two);
+        check("a".equals(tuner.selected),"Migrated choice still depended on the legacy record");
+    }
+    private void trayTrackOrder(){
+        List<VelaPlaybackPanel.Item> choices=new ArrayList<>();
+        String[] chosen={""};
+        for(String id:new String[]{"main","commentary","description"}){
+            choices.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.AUDIO,"Español",false,id,()->chosen[0]=id));
+        }
+        VelaPlaybackTray[] tray=new VelaPlaybackTray[1];
+        runOnMainSync(()->{
+            tray[0]=new VelaPlaybackTray(activity,"Test","Test",null,()->choices,()->{});
+            ((FrameLayout)activity.findViewById(android.R.id.content)).addView(tray[0]);
+        });
+        waitForIdleSync();
+        runOnMainSync(()->tray[0].findFocus().performClick());
+        waitForIdleSync();
+        runOnMainSync(()->{
+            tray[0].remote(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT));
+            Collections.swap(choices,1,2);
+            tray[0].tracksChanged();
+        });
+        waitForIdleSync();
+        runOnMainSync(()->{
+            try{tray[0].findFocus().performClick();}finally{tray[0].close();}
+        });
+        check("commentary".equals(chosen[0]),"The focused track changed after the provider reordered the list: "+chosen[0]);
     }
     public void onCreate(Bundle args){super.onCreate(args);tour="true".equals(args.getString("tour"));start();}
     public void onStart(){
@@ -116,7 +189,9 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             check(!view("quickDrawer").isShown()&&player.rendered,"Back should return to the same playing channel");
             if(recorder!=null){try(InputStream stdout=new ParcelFileDescriptor.AutoCloseInputStream(recorder)){byte[] buffer=new byte[256];while(stdout.read(buffer)!=-1){}}}
             heldPlayPause();
-            result.putString("result","PASS single toggle per Play/Pause press, native opening, clean video, OK info, left controls, right channel list, return to a decoded local film.");
+            runOnMainSync(this::tunerPreferences);
+            trayTrackOrder();
+            result.putString("result","PASS tuner IDs, same-name channels, track reordering, single toggle per Play/Pause press, native opening, clean video, OK info, left controls, right channel list, return to a decoded local film.");
         }catch(Throwable error){result.putString("error",android.util.Log.getStackTraceString(error));}
         finally{if(activity!=null)runOnMainSync(()->{if(player!=null)player.pause();activity.finish();});if(previousLanguage!=null)L10n.choose(getTargetContext(),previousLanguage);if("lite".equals(previousMode))VelaEdition.select(getTargetContext(),"lite");finish(result.containsKey("error")?1:-1,result);}
     }
