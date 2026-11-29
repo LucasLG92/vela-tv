@@ -2,7 +2,12 @@
 from pathlib import Path
 from android_sdk import compile_jar
 import argparse,os,subprocess
-p=argparse.ArgumentParser();p.add_argument('--serial',required=True);p.add_argument('--adb-port',default='5038');p.add_argument('--lite',action='store_true');p.add_argument('--data',action='store_true');p.add_argument('--next',action='store_true');p.add_argument('--polish',action='store_true');p.add_argument('--media',action='store_true');p.add_argument('--reminders',action='store_true',help='Check programme notifications when changing profiles');a=p.parse_args();assert not (a.lite and (a.data or a.media)),'Data tests are Full only';testclass='AndroidReminderProfileTest' if a.reminders else 'AndroidPolishTest' if a.polish else 'AndroidNextMediaTest' if a.media else 'AndroidNextTest' if a.next else 'AndroidWorkspaceDataTest' if a.data else 'AndroidWorkspaceTest'
+p=argparse.ArgumentParser();p.add_argument('--serial',required=True);p.add_argument('--adb-port',default='5038');p.add_argument('--lite',action='store_true');p.add_argument('--data',action='store_true');p.add_argument('--next',action='store_true');p.add_argument('--polish',action='store_true');p.add_argument('--media',action='store_true');p.add_argument('--reminders',action='store_true',help='Check programme notifications when changing profiles')
+p.add_argument('--no-captures',action='store_true',help='Run the --next functional checks on an emulator without 4K screenshots')
+a=p.parse_args()
+if a.no_captures and (not a.next or a.reminders or a.polish or a.media or a.data):
+    p.error('--no-captures applies to --next')
+assert not (a.lite and (a.data or a.media)),'Data tests are Full only';testclass='AndroidReminderProfileTest' if a.reminders else 'AndroidPolishTest' if a.polish else 'AndroidNextMediaTest' if a.media else 'AndroidNextTest' if a.next else 'AndroidWorkspaceDataTest' if a.data else 'AndroidWorkspaceTest'
 repo=Path(__file__).resolve().parents[1];root=repo/'lite' if a.lite else repo;sdk=Path(os.environ['ANDROID_HOME']);jdk=Path(os.environ['JAVA_HOME']);bt=max((sdk/'build-tools').iterdir(),key=lambda p:tuple(map(int,p.name.split('.'))));win=os.name=='nt';exe='.exe' if win else '';bat='.bat' if win else '';adb=[sdk/('platform-tools/adb'+exe),'-P',a.adb_port,'-s',a.serial]
 android=compile_jar(sdk, a.lite)
 def run(args,**kwargs):return subprocess.run(list(map(str,args)),check=True,**kwargs)
@@ -20,6 +25,6 @@ if a.reminders and int(subprocess.check_output(list(map(str,adb+['shell','getpro
     grant=notification+': granted=true' not in permissions
     if grant:run(adb+['shell','pm','grant',package,notification])
 try:
-    text=subprocess.check_output(list(map(str,adb+['shell','am','instrument','-w',testpkg+'/tv.vela.launcher.'+testclass])),timeout=180).decode('utf-8','replace');(out/('result-data.txt' if a.data else 'result.txt')).write_text(text,encoding='utf-8');print(text.encode('ascii','backslashreplace').decode());assert 'INSTRUMENTATION_CODE: -1' in text,'Workspace tests failed'
+    text=subprocess.check_output(list(map(str,adb+['shell','am','instrument','-w']+(['-e','captures','false'] if a.no_captures else [])+[testpkg+'/tv.vela.launcher.'+testclass])),timeout=180).decode('utf-8','replace');(out/('result-data.txt' if a.data else 'result.txt')).write_text(text,encoding='utf-8');print(text.encode('ascii','backslashreplace').decode());assert 'INSTRUMENTATION_CODE: -1' in text,'Workspace tests failed'
 finally:
     if grant:run(adb+['shell','pm','revoke',package,notification])

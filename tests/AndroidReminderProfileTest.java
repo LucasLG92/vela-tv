@@ -42,6 +42,67 @@ public final class AndroidReminderProfileTest extends Instrumentation {
         new VelaReminderReceiver().onReceive(context,new Intent(context.getPackageName()+".PROGRAMME"));
     }
 
+    private void deliver(){
+        new VelaReminderReceiver().onReceive(context,new Intent(context.getPackageName()+".PROGRAMME"));
+    }
+
+    private StatusBarNotification notice(String station){
+        for(StatusBarNotification item:manager.getActiveNotifications()){
+            Notification n=item.getNotification();
+            if(REMINDERS.equals(n.getChannelId())&&String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TEXT)).startsWith(station+" · "))return item;
+        }
+        throw new AssertionError("No notification for "+station);
+    }
+
+    private void incrementalGuide()throws Exception{
+        String title="Rolling guide";
+        long start=System.currentTimeMillis()/1000+100;
+        VelaShows.Airing first=new VelaShows.Airing(title,"Station A",start,start+600).onChannel("test","a");
+        VelaShows.Airing second=new VelaShows.Airing(title,"Station B",start,start+600).onChannel("test","b");
+        VelaShows.Airing earlier=new VelaShows.Airing(title,"Station C",start-30,start+400).onChannel("test","c");
+        VelaShows.toggle(context,title);
+        VelaShows.enabled(context,true);
+        VelaShows.replace(context,java.util.Collections.singletonList(first));deliver();expect(REMINDERS,1);
+        long originalPost=notice("Station A").getPostTime();
+        VelaShows.Airing longer=new VelaShows.Airing(title,"Station A",start,start+900).onChannel("test","a");
+        VelaShows.replace(context,java.util.Arrays.asList(longer,second));deliver();expect(REMINDERS,2);
+        if(notice("Station A").getPostTime()!=originalPost)throw new AssertionError("Correcting the end notified Station A twice");
+        manager.cancel(notice("Station B").getId());expect(REMINDERS,1);
+        VelaShows.replace(context,java.util.Arrays.asList(longer,second,earlier));deliver();expect(REMINDERS,2);
+        notice("Station C");notice("Station A");
+        deliver();expect(REMINDERS,2);
+        List<VelaShows.Airing> refreshed=new ArrayList<>(java.util.Arrays.asList(longer,second,earlier));
+        for(String station:new String[]{"D","E","F"})refreshed.add(new VelaShows.Airing(title,"Station "+station,start,start+650));
+        VelaShows.replace(context,refreshed);deliver();expect(REMINDERS,1);
+        Notification summary=null;
+        for(StatusBarNotification n:manager.getActiveNotifications())
+            if(REMINDERS.equals(n.getNotification().getChannelId()))summary=n.getNotification();
+        if(summary==null||summary.number!=5)throw new AssertionError("Incremental alerts should group five visible broadcasts");
+        CharSequence[] lines=summary.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        String labels=java.util.Arrays.toString(lines);
+        if(!labels.contains("Station A")||!labels.contains("Station F")||labels.contains("Station B"))
+            throw new AssertionError("Group omitted a visible notice or restored a dismissed notice: "+labels);
+        VelaShows.enabled(context,false);expect(REMINDERS,0);
+        VelaShows.toggle(context,title);
+        VelaShows.invalidate(context);
+    }
+
+    private void upgradedDeliveryHistory()throws Exception{
+        String title="Legacy guide";
+        long start=System.currentTimeMillis()/1000+110;
+        VelaShows.Airing previous=new VelaShows.Airing(title,"Before upgrade",start,start+600);
+        VelaShows.Airing fresh=new VelaShows.Airing(title,"After upgrade",start-10,start+600);
+        VelaShows.toggle(context,title);
+        VelaShows.replace(context,java.util.Collections.singletonList(previous));
+        VelaShows.prefs(context).edit().remove("posted-airings").putLong("shown",start).commit();
+        VelaShows.replace(context,java.util.Arrays.asList(previous.onChannel("test","known-channel"),fresh));
+        VelaShows.enabled(context,true);deliver();expect(REMINDERS,1);
+        notice("After upgrade");
+        VelaShows.enabled(context,false);expect(REMINDERS,0);
+        VelaShows.toggle(context,title);
+        VelaShows.invalidate(context);
+    }
+
     private void longProgrammeTitles(){
         StringBuilder title=new StringBuilder();
         while(title.length()<170)title.append("Documentary ");
@@ -71,6 +132,8 @@ public final class AndroidReminderProfileTest extends Instrumentation {
             second=VelaWorkspace.create(context,"Alerts B "+SystemClock.uptimeMillis());
             VelaWorkspace.select(context,first);
             longProgrammeTitles();
+            incrementalGuide();
+            upgradedDeliveryHistory();
             manager.createNotificationChannel(new NotificationChannel(OTHER,"Other",NotificationManager.IMPORTANCE_LOW));
             manager.notify(1777,new Notification.Builder(context,OTHER).setContentTitle("Other").setSmallIcon(android.R.drawable.ic_dialog_info).build());
             expect(OTHER,1);
@@ -82,7 +145,7 @@ public final class AndroidReminderProfileTest extends Instrumentation {
             VelaWorkspace.select(context,first);expect(REMINDERS,0);
             if(!VelaShows.follows(context,"First fixture")||VelaShows.follows(context,"Second fixture"))
                 throw new AssertionError("Changing profiles changed followed programmes");
-            result.putString("result","PASS profile switch and opt-out clear individual and grouped alerts, retain unrelated notifications and preserve programme rules. Long titles match the correct episodes and retain complete Unicode characters.");
+            result.putString("result","PASS profile switch and opt-out clear individual and grouped alerts, retain unrelated notifications and preserve programme rules. Incremental guide updates notify each airing once, respect dismissals and preserve delivery history across an upgrade. Long titles match the correct episodes and retain complete Unicode characters.");
         }catch(Throwable failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finally{
             try{

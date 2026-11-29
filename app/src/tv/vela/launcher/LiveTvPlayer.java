@@ -38,7 +38,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     LiveTvData.Channel selected;
     boolean active,rendered,prepared;
     private VelaHlsBuffer buffer;private String directOnlySignal="";private String replayUrl="";private LiveTvData.Programme replayProgramme;
-    private long programmeEnd;private final VelaSleepTimer sleep;
+    private final VelaSleepTimer sleep;
     private boolean media3Attempt;private String frameworkSignal="";private boolean paused;private VelaPlaybackTray controls;private int controlsKey=-1;private TextView captions;private int timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;private long timeShiftStart,timeShiftCurrent;
     private TvSignalFallback signals;
     private TvSignalFallback.Signal signal;
@@ -104,11 +104,9 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     void selectReplay(LiveTvData.Channel ch,LiveTvData.Programme recording,String url){replayUrl=url;replayProgramme=recording;liveBadge.reset(recording!=null);frameworkSignal="";if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;timeShiftStart=timeShiftCurrent=0;closeChannels(false);selected=ch;historyNotified=false;panel.artAvailable(false);panel.rail.color(0);metadata(null,null);channelLogo.label(ch.antenna()&&!ch.number.isEmpty()?ch.number:LiveTvActivity.displayName(ch.name));channelLogo.setImageDrawable(null);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.page();artwork.load(ch,channelLogo);intro.setVisibility(VISIBLE);resetNetworkSession();signals=new TvSignalFallback(ch);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(ch,replayUrl);paused=false;panel.channelName((ch.antenna()&&!ch.number.isEmpty()?ch.number+" · ":"")+LiveTvActivity.displayName(ch.name));showControls();if(active)startSignal();}
     void metadata(LiveTvData.Programme current,LiveTvData.Programme next){
         long now=System.currentTimeMillis()/1000;
-        long end=current!=null&&current.current(now)?current.end:0;
-        if(programmeEnd!=end){
-            programmeEnd=end;
-            if(controls!=null&&replayProgramme==null)controls.moreOptionsChanged();
-        }
+        boolean live=selected!=null&&replayProgramme==null;
+        LiveTvData.Programme on=live&&current!=null&&current.current(now)?current:null;
+        if(sleep.updateProgramme(live?selected.id:"",on)&&controls!=null)controls.moreOptionsChanged();
         panel.bind(current,next,replayProgramme,now);
         if(quickDrawer.getVisibility()==VISIBLE)quickAdapter.notifyDataSetChanged();
     }
@@ -375,7 +373,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         }
         SharedPreferences saved=VelaPlaybackPanel.prefs(activity);String aspectKey=VelaPlaybackPanel.key(selected.name,"aspect");int aspect=saved.getInt(aspectKey,0);
         VelaPlaybackPanel.pictureItems(items,tuner!=null,aspect,next->{saved.edit().putInt(aspectKey,next).apply();resize();if(tuner!=null){tuner.setScaleX(next==1?1.08f:1);tuner.setScaleY(next==1?1.08f:1);}});
-        items.add(new VelaPlaybackPanel.Item(L10n.text("Audio delay"),L10n.text("The system player does not allow Vela to change this. Use your TV's sound settings."),null));sleep.items(items,replayProgramme==null?programmeEnd:0);if(tuner==null)networkItems(items);return items;
+        items.add(new VelaPlaybackPanel.Item(L10n.text("Audio delay"),L10n.text("The system player does not allow Vela to change this. Use your TV's sound settings."),null));sleep.items(items);if(tuner==null)networkItems(items);return items;
     }
     private void frameworkItems(List<VelaPlaybackPanel.Item> items){
         MediaPlayer p=player;SharedPreferences saved=VelaPlaybackPanel.prefs(activity);String prefix=VelaGuideFix.key(selected.name)+"-";
