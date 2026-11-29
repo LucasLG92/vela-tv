@@ -37,8 +37,8 @@ if a.test in ('discovery','search-ux','navigation-cost'):
 
 pkg='tv.vela.launcher'+('.lite' if a.lite else '');testpkg=pkg+'.refinement.tests'
 provider='<provider android:name="tv.vela.launcher.'+cls+'$Provider" android:authorities="android.media.tv" android:exported="true"/>' if a.lite and a.test in ('tv-fixes','recent-channel','auto-tune','discovery') else ''
-if a.lite and a.test=='auto-tune':
-    # Android TV images already own this authority. The tuning fixture injects its channel data.
+if a.lite and a.test in ('auto-tune','recent-channel'):
+    # These fixtures inject channel data and can use Android TV's existing provider.
     registry=subprocess.check_output(list(map(str,adb+['shell','dumpsys','package','providers'])),text=True)
     owner=re.search(r'^\s*\[android\.media\.tv\]:\s*\n\s*Provider\{[^}]*? ([^ /}]+)/',registry,re.M)
     if owner and owner.group(1) not in (testpkg,'tv.vela.launcher.lite.tests'):

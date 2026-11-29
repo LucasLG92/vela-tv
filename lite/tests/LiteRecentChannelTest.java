@@ -64,6 +64,21 @@ public final class LiteRecentChannelTest extends Instrumentation {
         List<LiveTvData.Channel> all=new Data(context).values;String key=LiteChannelPersonal.key(all.get(0),all);new TvPersonalization(context,"antenna").hide(LiteChannelPersonal.key(all.get(1),all),all.get(1).name,true);VelaRecentActivity.channel(context,key,all.get(0).name,"antenna");
         activity=(Home)startActivitySync(new Intent(context,LiteHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));phase="recent-shortcut-with-hidden-namesake";ui(()->call(activity,"show",new Class[]{int.class,boolean.class},2,false));await(()->action(activity.getWindow().getDecorView())!=null);View shortcut=action(activity.getWindow().getDecorView());ui(shortcut::requestFocus);await(activity::hasWindowFocus);sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->field(activity,"player")!=null);Object player=field(activity,"player");check(((LiveTvData.Channel)field(player,"channel")).id.equals("ant-91"),"Shortcut did not resolve the original tuner identity");check(((List<?>)field(player,"channels")).size()==1,"Hidden namesake was exposed in playback");check((Integer)field(activity,"section")==1,"Reopened channel retained the Apps section");
+        phase="empty-recent-picker";
+        LiteAntennaPlayer tunerPlayer=(LiteAntennaPlayer)player;
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+        ViewGroup picker=(ViewGroup)field(player,"picker");
+        View recent=picker.findViewWithTag("@recent");
+        check(recent!=null,"Could not open the channel picker");
+        ui(recent::performClick);
+        await(()->picker.findViewWithTag("@recent").hasFocus());
+        boolean emptyMessage=false;
+        for(int i=0;i<picker.getChildCount();i++){
+            View child=picker.getChildAt(i);
+            if(child instanceof android.widget.TextView&&L10n.text("No channels in this selection.").contentEquals(((android.widget.TextView)child).getText()))emptyMessage=true;
+        }
+        check(emptyMessage&&((List<?>)field(tunerPlayer,"pickerValues")).isEmpty(),"Empty Recent showed the Favorites message");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         phase="hidden-and-locked-guards";new TvPersonalization(context,"antenna").hide(key,all.get(0).name,true);check(LiteChannelPersonal.resolveActivity(context,key,all)==null,"Hidden channel reopened");new TvPersonalization(context,"antenna").hide(key,all.get(0).name,false);LiveTvData.Channel locked=new LiveTvData.Channel(93,"owned-fixture","93","Locked demo",false,true,true);check(LiteChannelPersonal.resolveActivity(context,LiteChannelPersonal.key(locked,Collections.singletonList(locked)),Collections.singletonList(locked))==null,"Locked tuner channel reopened");
         phase="source-bound-watchlist";savedChannel(player,all);
         result.putString("result","PASS real Lite Apps Recent activity OK resolves the same tuner channel with a hidden identical name; correct TV destination, hidden/locked checks and visible-only picker. Read-only fixture, no physical tuner or network.");

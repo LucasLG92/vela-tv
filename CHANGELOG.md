@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.23-preview
+
+- In Full, returning from a channel shortcut restores the guide category and page. Previous channel and Recent use the actual viewing history.
+- Switching player tabs clears the previous list. If the new list fails to load, press OK on the tab to retry while the current channel keeps playing.
+- In the standalone Live TV screen, CH− from the first channel reaches the last page. Confirming the running channel in another list keeps playback going and updates the guide selection.
+- Lite shows the empty state for the selected channel list and keeps that tab focused.
+- [Release notes](guide/releases/2.7.23-preview.md).
+
 ## 2.7.22-preview
 
 - Programmes lists the active profile’s pending channel switches. Use the remote to cancel a choice even if its guide listing disappears.

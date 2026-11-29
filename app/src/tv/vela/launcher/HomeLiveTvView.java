@@ -35,6 +35,7 @@ final class HomeLiveTvView extends FrameLayout {
     private final Map<String,CategoryPosition> categoryPositions=new HashMap<>();
     private String displayedGroup="";
     private CategoryPosition pendingPosition;
+    private boolean externalPlayback;
     private boolean firstHomeCategory;
     private int preferredSlot=-1,categoryColumn;private boolean categoryPending;private final Runnable switchCategory=()->load(0,true);
     private final TextView title,station,when,nextShow,watch,favorite,section,category,origin,previous,next,pages,status,guideDetail,guideStation,guideTiming,guideNext,guideNextWhen;
@@ -112,9 +113,12 @@ final class HomeLiveTvView extends FrameLayout {
     private void styleCategories(){for(int i=0;i<categoryList.getChildCount();i++){View view=categoryList.getChildAt(i);int index=categoryList.getFirstVisiblePosition()+i;if(!(view instanceof TextView)||index>=groups.size())continue;boolean focus=categoryList.hasFocus()&&categoryList.getSelectedItemPosition()==index;((TextView)view).setTextColor(focus?VelaTheme.INK:WHITE);view.setBackground(focus?round(Appearance.accent(activity),18):groups.get(index).id.equals(group)?round(VelaTheme.SELECTED,18):null);}}
     private void save(){if(displayedGroup.isEmpty()||startPage)return;SharedPreferences.Editor e=LiveTvData.prefs(activity).edit().putString("tv-group-"+LiveTvData.hash(source),displayedGroup).putInt("tv-page-"+LiveTvData.hash(source),page);if(selected!=null)e.putString("last-"+LiveTvData.hash(source),selected.id).putString("last-family-"+LiveTvData.hash(source),TvChannelNames.family(selected));e.apply();}
     void resume(){if(closed)return;boolean wantedView=!startPage&&(forceGuide||LiveTvData.guideView(activity));if(guideMode!=wantedView){guideMode=wantedView;applyView();}active=true;String identity=LiveTvData.source(activity);if(!source.equals(identity)){if(player!=null){player.pause();videoHost.removeView(player);player=null;}source=identity;
+            pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);pendingZap=0;externalPlayback=false;
+            channels=Collections.emptyList();guide=Collections.emptyMap();favorites=Collections.emptySet();
+            groups.clear();allGroups.clear();guideOffset=0;selected=null;total=0;
             displayedGroup="";categoryPositions.clear();pendingPosition=null;categoryColumn=0;preferredSlot=-1;
             firstHomeCategory=startPage;main.removeCallbacks(switchCategory);categoryPending=false;
-            total=0;mode=LiveTvData.mode(activity);group=startPage?FAVORITES:LiveTvData.prefs(activity).getString("tv-group-"+LiveTvData.hash(source),"");page=startPage?0:LiveTvData.prefs(activity).getInt("tv-page-"+LiveTvData.hash(source),0);selected=null;}origin.setText((mode.equals("xtream")?"Xtream":mode.equals("antenna")?t("Antena","Antenna","Antena"):"M3U")+"  ⌄");if(player!=null)player.resume();else {
+            mode=LiveTvData.mode(activity);group=startPage?FAVORITES:LiveTvData.prefs(activity).getString("tv-group-"+LiveTvData.hash(source),ALL);page=startPage?0:LiveTvData.prefs(activity).getInt("tv-page-"+LiveTvData.hash(source),0);render(false);}origin.setText((mode.equals("xtream")?"Xtream":mode.equals("antenna")?t("Antena","Antenna","Antena"):"M3U")+"  ⌄");if(player!=null){player.resume();if(loading)load(page,false);}else {
             boolean enteringGuide=guideMode&&channels.isEmpty();
             if(enteringGuide){
                 if(groups.isEmpty()){groups.addAll(baseGroups());syncCategories();}
@@ -132,12 +136,14 @@ final class HomeLiveTvView extends FrameLayout {
         options.add(new TvCatalogCache.Group(TvChannelLibrary.RECENT,t("Recentes","Recent","Recientes"),0));
         return options;
     }
-    private void load(int requested,boolean focus){
+    private void load(int requested,boolean focus){load(requested,focus,null);}
+    private void load(int requested,boolean focus,String returnChannel){
         if(!active||closed||requested<0)return;
         final CategoryPosition restore=pendingPosition;
         final int requestedPage=restore==null?requested:restore.page;
         final int requestedSlot=restore==null?preferredSlot:restore.column;
         final boolean homeFallback=firstHomeCategory;
+        final int initialPicker=pickerEpoch;
         categoryPending=false;preferredSlot=-1;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);loading=true;guideLoading=false;int token=++epoch;guideEpoch++;timelineEpoch++;String wantedMode=mode,wantedSource=source,wantedGroup=group,selectedId=restore!=null?restore.channel:selected==null?LiveTvData.prefs(activity).getString("last-"+LiveTvData.hash(source),""):selected.id;
         status.setText(t("Carregando canais…","Loading channels…","Cargando canales…"));catalogJob=io.submit(()->{try{
             List<TvCatalogCache.Group> options=baseGroups();
@@ -158,7 +164,20 @@ final class HomeLiveTvView extends FrameLayout {
                     if(requestedSlot<0||restore!=null)
                         for(LiveTvData.Channel ch:channels)if(ch.id.equals(selectedId)){selected=ch;break;}
                 }
-                syncCategories();render(focus);save();loadGuide();});
+                String playingId=player!=null&&externalPlayback&&player.selected!=null?player.selected.id:returnChannel;
+                if(playingId!=null)for(LiveTvData.Channel ch:channels)if(ch.id.equals(playingId)){selected=ch;break;}
+                guideOffset=Math.max(0,channels.indexOf(selected))/VelaReading.rows(activity)*VelaReading.rows(activity);
+                syncCategories();
+                if(player==null){
+                    render(focus);
+                    if(returnChannel!=null&&host.ownsFocus()){
+                        if(guideMode&&channels.isEmpty())focusCategories();else focusChannels();
+                    }
+                }else if(initialPicker==pickerEpoch){
+                    playerGroup=FAVORITES.equals(group)||TvChannelLibrary.RECENT.equals(group)?ALL:group;
+                    setPlayerPage();
+                }
+                save();loadGuide();});
         }catch(Exception error){main.post(()->{if(!active||closed||token!=epoch)return;loading=false;status.setText(t("Não foi possível carregar. Confira a fonte em Ajustes → TV em direto.","Could not load channels. Check your source in Settings → Live TV.","No se han podido cargar los canales. Revisa la fuente en Ajustes → TV en directo."));watch.setEnabled(false);if(cards.isEmpty()&&!guideMode&&host.ownsFocus()&&!headerFocused())origin.requestFocus();});}});
     }
     private boolean headerFocused(){return origin.hasFocus()||organizeAction.hasFocus()||discoverAction.hasFocus()||startPage&&(homeGuide.hasFocus()||homePrevious.hasFocus());}
@@ -194,7 +213,13 @@ final class HomeLiveTvView extends FrameLayout {
         if(active&&timeline.followsNow()&&guideStart!=TvTimelineView.present(now)){guideStart=TvTimelineView.present(now);loadTimeline(false);timeline.followNow(now);}
         updateDetail();}
     private void loadGuide(){
-        if(!active||closed||channels.isEmpty()||guideLoading)return;guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);String current=mode;VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=TvPlayerCatalog.guide(activity,snapshot,
+        if(!active||closed||guideLoading)return;
+        List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);
+        if(externalPlayback&&player!=null&&player.selected!=null&&snapshot.stream().noneMatch(ch->ch.id.equals(player.selected.id))){
+            snapshot.clear();snapshot.add(player.selected);
+        }
+        if(snapshot.isEmpty())return;
+        guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;String current=mode;VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=TvPlayerCatalog.guide(activity,snapshot,
                 missing->current.equals("xtream")?xtream.guide(missing):current.equals("antenna")?antenna.guide(missing):m3u.guide(missing));
             main.post(()->{if(!active||closed||token!=guideEpoch||generation!=epoch)return;TvPlayerCatalog.updateSwitches(switches,LiveTvData.source(activity),result);guideLoading=false;guide=result;guideAt=SystemClock.elapsedRealtime();updateProgrammes();if(guideMode&&player==null)loadTimeline(false);});});
     }
@@ -268,12 +293,39 @@ final class HomeLiveTvView extends FrameLayout {
     private void toggleFavorite(LiveTvData.Channel item){if(item==null)return;if(!TvChannelNames.favorite(item,favorites)&&favorites.size()>=128){status.setText(t("Máximo 128 favoritos.","Maximum 128 favorites.","Máximo 128 favoritos."));return;}try{if(mode.equals("xtream")){xtream.toggleFavorite(item);favorites=xtream.favoriteIds();}else favorites=LiveTvData.toggleFavorite(activity,source,item);favoriteFeedback(item);updateHero();updatePlayerMetadata();if(player==null&&group.equals(FAVORITES)&&!TvChannelNames.favorite(item,favorites)){int requested=Math.min(page,Math.max(0,(total-2)/12));preferredSlot=requested<page?11:Math.max(0,channels.indexOf(item));load(requested,true);}}catch(Exception unavailable){status.setText(t("Não foi possível guardar o favorito.","Could not save favorite.","No se ha podido guardar el favorito."));}}
     private void favoriteFeedback(LiveTvData.Channel item){for(int i=0;i<cards.size()&&i<channels.size();i++){TextView name=cards.get(i).findViewWithTag("channel-name");if(name!=null)name.setText((TvChannelNames.favorite(channels.get(i),favorites)?"★ ":"")+TvChannelNames.display(channels.get(i).name));}Set<String> visible=new HashSet<>();for(LiveTvData.Channel c:channels)if(TvChannelNames.favorite(c,favorites))visible.add(c.id);timeline.favorites(visible);if(player!=null)player.favorites(favorites);Toast.makeText(activity,TvChannelNames.favorite(item,favorites)?t("Adicionado aos favoritos","Added to favorites","Añadido a favoritos"):t("Removido dos favoritos","Removed from favorites","Quitado de favoritos"),Toast.LENGTH_SHORT).show();}
     private LiveTvData.Programme replayRequest;
-    private void play(LiveTvData.Channel ch){if(ch==null||loading||!source.equals(LiveTvData.source(activity))||!ch.playable())return;selected=ch;save();closeSheet();if(player==null){
+    private void setPlayerPage(){
+        player.pickerSource(FAVORITES.equals(group),TvChannelLibrary.RECENT.equals(group));
+        player.channels(channels,guide,displayGroup(groupName(groups,group)),page,total);
+    }
+    private void play(LiveTvData.Channel ch){play(ch,false);}
+    private void play(LiveTvData.Channel ch,boolean external){
+        if(ch==null||(!external&&loading)||!source.equals(LiveTvData.source(activity))||!ch.playable())return;
+        externalPlayback=external;
+        if(!external){selected=ch;save();}
+        closeSheet();if(player==null){
             // A pending guide result belongs to the browser selection, even if playback has already started.
             timelineEpoch++;
             if(timelineJob!=null)timelineJob.cancel(true);
-            guideBackdrop.release();playerGroup=group.equals(FAVORITES)||group.equals(TvChannelLibrary.RECENT)?ALL:group;if(logos!=null){logos.close();logos=null;}heroLogo.setImageDrawable(null);detailLogo.setImageDrawable(null);detailLogoId="";for(ImageView image:logosOnScreen)image.setImageDrawable(null);player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){browse();}public void zap(int direction){HomeLiveTvView.this.zap(direction);}public void channels(int page){loadPlayerChannels(page);}public void choose(LiveTvData.Channel channel){choosePlayerChannel(channel);}public void favorite(LiveTvData.Channel channel){toggleFavorite(channel);}public void channels(int page,boolean favorites){loadPlayerChannels(page,favorites);}public void previous(){previousChannel();}public void started(LiveTvData.Channel channel){String scope=source;new TvPersonalization(activity,scope).played(TvChannelLibrary.key(channel),TvChannelNames.display(channel.name));io.submit(()->{try{TvChannelLibrary.remember(activity,scope,channel);}catch(Exception ignored){}});}});videoHost.addView(player,new FrameLayout.LayoutParams(-1,-1));}pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);player.channels(channels,guide,displayGroup(groupName(groups,group)),page,total);if(replayRequest!=null){LiveTvData.Programme recording=replayRequest;replayRequest=null;try{player.selectReplay(ch,recording,VelaReplay.url(activity,ch,recording,System.currentTimeMillis()/1000));}catch(Exception unavailable){browse();Toast.makeText(activity,L10n.text("This source cannot play that programme."),Toast.LENGTH_SHORT).show();return;}}else player.select(ch);updatePlayerMetadata();player.resume();}
-    private void zap(int direction){if(selected==null||channels.isEmpty())return;int index=channels.indexOf(selected)+direction;if(index>=0&&index<channels.size()){play(channels.get(index));return;}if(total>channels.size()){int requested=page+direction,last=Math.max(0,(total-1)/12);if(requested<0)requested=last;if(requested>last)requested=0;pendingZap=direction;player.pickerFavorites=group.equals(FAVORITES);loadPlayerChannels(requested,player.pickerFavorites);}else play(channels.get(direction>0?0:channels.size()-1));}
+            guideBackdrop.release();playerGroup=group.equals(FAVORITES)||group.equals(TvChannelLibrary.RECENT)?ALL:group;if(logos!=null){logos.close();logos=null;}heroLogo.setImageDrawable(null);detailLogo.setImageDrawable(null);detailLogoId="";for(ImageView image:logosOnScreen)image.setImageDrawable(null);player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){browse();}public void zap(int direction){HomeLiveTvView.this.zap(direction);}public void channels(int page){loadPlayerChannels(page);}public void choose(LiveTvData.Channel channel){choosePlayerChannel(channel,false);}public void reselect(LiveTvData.Channel channel){choosePlayerChannel(channel,true);}public void favorite(LiveTvData.Channel channel){toggleFavorite(channel);}public void channels(int page,boolean favorites){loadPlayerChannels(page,favorites);}public void previous(){previousChannel();}public void started(LiveTvData.Channel channel){String scope=source;new TvPersonalization(activity,scope).played(TvChannelLibrary.key(channel),TvChannelNames.display(channel.name));io.submit(()->{try{TvChannelLibrary.remember(activity,scope,channel);}catch(Exception ignored){}});}});videoHost.addView(player,new FrameLayout.LayoutParams(-1,-1));}pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);setPlayerPage();if(replayRequest!=null){LiveTvData.Programme recording=replayRequest;replayRequest=null;try{player.selectReplay(ch,recording,VelaReplay.url(activity,ch,recording,System.currentTimeMillis()/1000));}catch(Exception unavailable){browse();Toast.makeText(activity,L10n.text("This source cannot play that programme."),Toast.LENGTH_SHORT).show();return;}}else player.select(ch);updatePlayerMetadata();player.resume();}
+    private void zap(int direction){
+        if(player==null||loading||channels.isEmpty())return;
+        int current=channels.indexOf(selected);
+        if(externalPlayback){
+            current=-1;
+            for(int i=0;i<channels.size();i++)if(channels.get(i).id.equals(player.selected.id)){current=i;break;}
+            if(current<0){play(channels.get(direction>0?0:channels.size()-1));return;}
+        }
+        int index=current+direction;
+        if(index>=0&&index<channels.size()){play(channels.get(index));return;}
+        if(total>channels.size()){
+            int last=(total-1)/LiveTvData.PAGE_SIZE;
+            int requested=page+direction;
+            if(requested<0)requested=last;else if(requested>last)requested=0;
+            pendingZap=direction;
+            player.pickerSource(FAVORITES.equals(group),TvChannelLibrary.RECENT.equals(group));
+            loadPlayerChannels(requested,player.pickerFavorites);
+        }else play(channels.get(direction>0?0:channels.size()-1));
+    }
     private void updatePlayerMetadata(){
         if(player==null||player.selected==null)return;
         player.favorites(favorites);
@@ -282,14 +334,41 @@ final class HomeLiveTvView extends FrameLayout {
         player.metadata(g==null?null:g.current(now),g==null?null:g.next);
         if(g!=null&&g.next!=null&&g.next.start<=now&&!guideLoading&&SystemClock.elapsedRealtime()-guideAt>=15000)loadGuide();
     }
-    private void choosePlayerChannel(LiveTvData.Channel channel){if(player==null)return;group=player.pickerRecent?TvChannelLibrary.RECENT:player.pickerFavorites?FAVORITES:playerGroup;epoch++;guideEpoch++;timelineEpoch++;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);loading=false;guideLoading=false;channels=new ArrayList<>(player.pickerChannels);guide=new HashMap<>(player.pickerGuide);page=player.pickerPage;total=player.pickerTotal;guideOffset=Math.max(0,channels.indexOf(channel))/VelaReading.rows(activity)*VelaReading.rows(activity);play(channel);loadGuide();}
+    private void choosePlayerChannel(LiveTvData.Channel channel,boolean alreadyPlaying){
+        if(player==null||!source.equals(LiveTvData.source(activity)))return;
+        rememberCategoryPosition();
+        group=player.pickerRecent?TvChannelLibrary.RECENT:player.pickerFavorites?FAVORITES:playerGroup;
+        epoch++;guideEpoch++;timelineEpoch++;
+        if(catalogJob!=null)catalogJob.cancel(true);
+        if(guideJob!=null)guideJob.cancel(true);
+        if(timelineJob!=null)timelineJob.cancel(true);
+        loading=false;guideLoading=false;
+        channels=new ArrayList<>(player.pickerChannels);
+        guide=new HashMap<>(player.pickerGuide);
+        page=player.pickerPage;total=player.pickerTotal;displayedGroup=group;pendingPosition=null;firstHomeCategory=false;
+        guideOffset=Math.max(0,channels.indexOf(channel))/VelaReading.rows(activity)*VelaReading.rows(activity);
+        syncCategories();
+        if(alreadyPlaying){
+            pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);
+            externalPlayback=false;selected=channel;
+            save();updatePlayerMetadata();
+        }else play(channel);
+        loadGuide();
+    }
     private void loadPlayerChannels(int requested){loadPlayerChannels(requested,player!=null&&player.pickerFavorites);}
     private void loadPlayerChannels(int requested,boolean onlyFavorites){
         if(!active||closed||player==null)return;if(pickerJob!=null)pickerJob.cancel(true);int token=++pickerEpoch,zap=pendingZap;pendingZap=0;LiveTvPlayer target=player;String wantedSource=source,wantedMode=mode,wantedGroup=player.pickerRecent?TvChannelLibrary.RECENT:onlyFavorites?FAVORITES:playerGroup,label=displayGroup(groupName(groups,player.pickerRecent?TvChannelLibrary.RECENT:onlyFavorites?FAVORITES:playerGroup));
         VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);
-        pickerJob=io.submit(()->{try{TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,wantedGroup,label,"",requested);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){target.channels(result.channels,Collections.emptyMap(),label,result.page,result.total);if(zap!=0&&!result.channels.isEmpty())choosePlayerChannel(result.channels.get(zap>0?0:result.channels.size()-1));}});Map<String,LiveTvData.Guide> programmes=TvPlayerCatalog.guide(activity,wantedMode,result.channels);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){TvPlayerCatalog.updateSwitches(switches,wantedSource,programmes);target.channelGuide(programmes);}});}catch(Exception unavailable){main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target)target.channelError();});}});
+        pickerJob=io.submit(()->{try{TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,wantedGroup,label,"",requested);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){target.channels(result.channels,Collections.emptyMap(),label,result.page,result.total);if(zap!=0&&!result.channels.isEmpty())choosePlayerChannel(result.channels.get(zap>0?0:result.channels.size()-1),false);}});Map<String,LiveTvData.Guide> programmes=TvPlayerCatalog.guide(activity,wantedMode,result.channels);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){TvPlayerCatalog.updateSwitches(switches,wantedSource,programmes);target.channelGuide(programmes);}});}catch(Exception unavailable){main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target)target.channelError();});}});
     }
-    private void browse(){pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);if(player!=null){player.pause();videoHost.removeView(player);player=null;}render(true);save();loadGuide();}
+    private void browse(){
+        pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);
+        String returnChannel=player!=null&&player.selected!=null?player.selected.id:"";
+        if(player!=null){player.pause();videoHost.removeView(player);player=null;}
+        externalPlayback=false;
+        if(!source.equals(LiveTvData.source(activity))){resume();return;}
+        load(page,true,returnChannel);
+    }
     private void openSheet(String name){sheet.setBackgroundColor(0xFF101219);if(programmeArt!=null){programmeArt.close();programmeArt=null;}host.modal(true);sheet.removeAllViews();sheet.setVisibility(VISIBLE);TextView heading=text(name,40,WHITE);put(sheet,heading,82,54,1500,78);}
     private void closeSheet(){if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(organizer!=null){organizer.close();organizer=null;organizerChrome(false);}if(sheet.getVisibility()==VISIBLE){sheet.setVisibility(GONE);sheet.removeAllViews();host.modal(false);updateDetail();}}
     private void action(String name,int y,Runnable run){TextView b=button(name,24);put(sheet,b,82,y,980,70);b.setOnClickListener(v->{closeSheet();run.run();});if(y==174)b.requestFocus();}
@@ -297,13 +376,16 @@ final class HomeLiveTvView extends FrameLayout {
     private int categoryIndex(){for(int i=0;i<groups.size();i++)if(groups.get(i).id.equals(group))return i;return 0;}
     private void syncCategories(){categoryAdapter.notifyDataSetChanged();int index=categoryIndex();categoryList.setItemChecked(index,true);if(index<categoryList.getFirstVisiblePosition()||index>categoryList.getLastVisiblePosition())categoryList.setSelection(index);}
     private void focusCategories(){if(!guideMode){host.focusNavigation();return;}categoryList.requestFocus();categoryList.setSelection(categoryIndex());}
-    private void chooseCategory(int index,boolean preserveColumn){
-        if(index<0||index>=groups.size())return;if(groups.get(index).id.equals(group)){if(!loading)focusChannels();return;}
+    private void rememberCategoryPosition(){
         int column=channels.indexOf(selected);
         if(column>=0&&!displayedGroup.isEmpty()){
             categoryPositions.put(displayedGroup,new CategoryPosition(page,column,selected.id));
             categoryColumn=column;
         }
+    }
+    private void chooseCategory(int index,boolean preserveColumn){
+        if(index<0||index>=groups.size())return;if(groups.get(index).id.equals(group)){if(!loading)focusChannels();return;}
+        rememberCategoryPosition();
         group=groups.get(index).id;
         pendingPosition=preserveColumn?categoryPositions.get(group):null;
         if(pendingPosition==null)pendingPosition=new CategoryPosition(0,preserveColumn?categoryColumn:0,"");
@@ -324,12 +406,43 @@ final class HomeLiveTvView extends FrameLayout {
             public String selectedLabel(){return current==null?"":TvChannelNames.display(current.name);}public void order(List<String> keys){personal.order(keys);}public void clearRecent(){TvChannelLibrary.clearRecent(activity,scope);}public void close(){closeSheet();load(page,true);}
         });put(sheet,organizer,0,0,1790,940);
     }
-    private void playRecent(LiveTvData.Channel ch){if(!active||closed)return;closeSheet();group=TvChannelLibrary.RECENT;playerGroup=ALL;channels=Collections.singletonList(ch);page=0;total=1;loading=false;guide=Collections.emptyMap();play(ch);if(player!=null){player.pickerRecent=true;loadPlayerChannels(0,false);}}
-    void openSearch(LiveTvData.Channel channel){epoch++;if(catalogJob!=null)catalogJob.cancel(true);playRecent(channel);}
+    private void playRecent(LiveTvData.Channel ch){openExternal(ch,true);}
+    void openSearch(LiveTvData.Channel ch){openExternal(ch,false);}
+    private void openExternal(LiveTvData.Channel ch,boolean recent){
+        if(!active||closed||ch==null||!ch.playable()||!source.equals(LiveTvData.source(activity)))return;
+        main.removeCallbacks(switchCategory);
+        if(recent){
+            rememberCategoryPosition();
+            group=TvChannelLibrary.RECENT;
+            pendingPosition=new CategoryPosition(0,0,ch.id);
+            page=0;
+        }
+        if(!group.equals(displayedGroup)){
+            channels=Collections.emptyList();total=0;guideOffset=0;selected=null;guide=Collections.emptyMap();displayedGroup="";
+        }
+        playerGroup=FAVORITES.equals(group)||TvChannelLibrary.RECENT.equals(group)?ALL:group;
+        play(ch,true);
+        load(page,false);
+    }
     private void previousChannel(){recentChannel(true);}
     private void recentChannel(boolean skipCurrent){
-        if(source.isEmpty()||skipCurrent&&selected==null)return;
-        String scope=source,current=skipCurrent?TvChannelLibrary.key(selected):"";io.submit(()->{for(LiveTvData.Channel c:TvChannelLibrary.recent(activity,scope))if(!TvChannelLibrary.key(c).equals(current)){main.post(()->{if(active&&!closed&&scope.equals(source))playRecent(c);});return;}main.post(()->Toast.makeText(activity,t("Sem canal anterior","No previous channel","No hay canal anterior"),Toast.LENGTH_SHORT).show());});}
+        LiveTvData.Channel currentChannel=player!=null?player.selected:selected;
+        if(source.isEmpty()||skipCurrent&&currentChannel==null)return;
+        String scope=source,current=skipCurrent?TvChannelLibrary.key(currentChannel):"";
+        int browsing=epoch,watching=pickerEpoch;
+        io.submit(()->{
+            LiveTvData.Channel previous=null;
+            for(LiveTvData.Channel ch:TvChannelLibrary.recent(activity,scope)){
+                if(!TvChannelLibrary.key(ch).equals(current)){previous=ch;break;}
+            }
+            LiveTvData.Channel result=previous;
+            main.post(()->{
+                if(!active||closed||browsing!=epoch||watching!=pickerEpoch||!scope.equals(LiveTvData.source(activity)))return;
+                if(result!=null)playRecent(result);
+                else Toast.makeText(activity,t("Sem canal anterior","No previous channel","No hay canal anterior"),Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
     private void sourcePicker(){openSheet(t("Sua televisão","Your television","Tu televisión"));int y=174;for(String choice:new String[]{"m3u","xtream","antenna"}){action(choice.equals("m3u")?"M3U":choice.equals("xtream")?"Xtream":t("Antena","Antenna","Antena"),y,()->{if(choice.equals("xtream")&&!xtream.connected()){activity.startActivity(new Intent(activity,XtreamLinkActivity.class));return;}save();LiveTvData.select(activity,choice);source="";resume();});y+=94;}}
     private void channelOptions(LiveTvData.Channel ch){LiveTvData.Programme p=detailProgramme;LiveTvData.Guide g=guide.get(ch.id);if(p==null&&g!=null)p=g.current(System.currentTimeMillis()/1000);VelaShows.Airing airing=p==null?null:new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch));if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).channelOptions(ch.name,()->{selected=ch;toggleFavorite();},airing);else{selected=ch;toggleFavorite();}}
     private void upcoming(LiveTvData.Channel ch,LiveTvData.Programme p){openSheet("");VelaContentDetails card=new VelaContentDetails(activity,p.title,TvChannelNames.display(ch.name)+" · "+clock(p.start)+"–"+clock(p.end)+" · "+(p.end<=System.currentTimeMillis()/1000?L10n.text("Ended"):L10n.text("Upcoming")),p.description,-1);String artwork=VelaProgrammeArt.url(p.image.isEmpty()?ch.logo:p.image);card.broadcast(!artwork.isEmpty());sheet.removeAllViews();sheet.setBackground(VelaContentDetails.programmeScrim());put(sheet,card,200,120,1390,660);if(!artwork.isEmpty()){programmeArt=new VelaProgrammeArt(activity,sheet);programmeArt.bind(card.image,artwork);}VelaAutoTune.action(card,activity,source,ch.id,TvChannelNames.display(ch.name),p);TextView watch=card.action(L10n.text("Watch channel live"),"",()->play(ch));card.action(VelaShows.follows(activity,p.title)?L10n.text("✓ Stop following"):L10n.text("+ Follow programme"),"",()->{VelaShows.toggle(activity,p.title);VelaShows.remember(activity,Arrays.asList(new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch))));upcoming(ch,p);});VelaShows.Airing airing=new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch));card.action(VelaWatchlist.contains(activity,VelaWatchlist.airingId(airing))?L10n.text("Remove from Watch later"):L10n.text("Save for later"),"",()->{try{VelaWatchlist.toggle(activity,VelaWatchlist.airing(airing));upcoming(ch,p);}catch(Exception error){Toast.makeText(activity,L10n.text("Could not save this item."),0).show();}});if(VelaReplay.supports(ch,p,System.currentTimeMillis()/1000))card.action(L10n.text("Watch past programme"),"",()->{replayRequest=p;play(ch);});card.action(L10n.text("Back to guide"),"",()->{closeSheet();timeline.requestFocus();});if(p.start>System.currentTimeMillis()/1000)card.actions.getChildAt(0).requestFocus();else watch.requestFocus();}
