@@ -76,6 +76,40 @@ public final class AndroidWorkspaceDataTest extends Instrumentation {
         check(LiveTvData.favorites(c,source).equals(Collections.singleton("main-only")),
                 "Editing a mobile favourite overwrote the main profile's favourites");
     }
+    private void undoWithoutTuner(Context context)throws Exception{
+        String previous=VelaWorkspace.active(context);
+        String profile=VelaWorkspace.create(context,"Antenna undo");
+        Context offline=new ContextWrapper(context){
+            @Override public int checkSelfPermission(String permission){
+                return permission.equals("android.permission.READ_TV_LISTINGS")
+                        ?android.content.pm.PackageManager.PERMISSION_DENIED:super.checkSelfPermission(permission);
+            }
+        };
+        try{
+            VelaWorkspace.select(offline,profile);
+            JSONObject empty=VelaWorkspace.snapshot(offline);
+            String id="ant-123";
+            LiveTvData.toggle(offline,"antenna",id);
+            TvPersonalization personal=new TvPersonalization(offline,"antenna");
+            personal.hide(id,"Local station",true);
+            personal.order(Collections.singletonList(id));
+            JSONObject exported=VelaWorkspace.snapshot(offline);
+            VelaWorkspace.apply(offline,empty,true);
+            check(LiveTvData.favorites(offline,"antenna").isEmpty()&&!personal.hidden(id)&&personal.order().isEmpty(),
+                    "The empty backup did not clear antenna preferences");
+            VelaWorkspace.undo(offline);
+            check(LiveTvData.favorites(offline,"antenna").contains(id)&&personal.hidden(id)
+                    &&personal.order().equals(Collections.singletonList(id)),
+                    "Local undo lost antenna favourites, hidden rows or order with the tuner unavailable");
+            VelaWorkspace.apply(offline,empty,true);
+            VelaWorkspace.apply(offline,exported,false);
+            check(LiveTvData.favorites(offline,"antenna").isEmpty()&&!personal.hidden(id)&&personal.order().isEmpty(),
+                    "Portable import guessed unresolved tuner rows");
+        }finally{
+            VelaWorkspace.select(context,previous);
+            VelaWorkspace.delete(context,profile);
+        }
+    }
     private void largeChannelBackup(Context c)throws Exception{
         String original=VelaWorkspace.active(c);
         String profile=VelaWorkspace.create(c,"Group backup");
@@ -153,6 +187,7 @@ public final class AndroidWorkspaceDataTest extends Instrumentation {
         phase="app-order-after-uninstall";appOrderWithMissingPackage(c);
         phase="portable-backup-round-trip";backupRoundTrip(c);
         phase="large-channel-group-backup";largeChannelBackup(c);
+        phase="local-antenna-undo-offline";undoWithoutTuner(c);
         phase="catalog-v7-migration";File folder=new File(c.getCacheDir(),"tv-catalogs");folder.mkdirs();File database=new File(folder,"channels.db");database.delete();String source="m3u:"+LiveTvData.hash("owned-workspace-playlist");LiveTvData.prefs(c).edit().putString("mode","m3u").putString("m3u-id",source.substring(4)).commit();LiveTvData.Channel hd=new LiveTvData.Channel("demo-hd","La 1 HD","Generalistas","",Collections.singletonList("https://example.invalid/demo.m3u8"));
         try(SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(database,null)){db.execSQL("CREATE TABLE channels(source TEXT NOT NULL,id TEXT NOT NULL,category TEXT NOT NULL,name TEXT NOT NULL,search TEXT NOT NULL,ordinal INTEGER NOT NULL,payload BLOB NOT NULL,family TEXT NOT NULL DEFAULT '',quality INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(source,id))");ContentValues v=new ContentValues();v.put("source",source);v.put("id",hd.id);v.put("category",hd.group);v.put("name",hd.name);v.put("search",TvCatalogCache.normalize(hd.name));v.put("ordinal",0);v.put("payload",new TvPrivateData(c).encrypt(TvCatalogCache.json(hd)));v.put("family",TvChannelNames.family(hd));v.put("quality",TvChannelNames.rank(hd.name));db.insertOrThrow("channels",null,v);db.setVersion(7);}
         TvCatalogCache cache=new TvCatalogCache(c);check(cache.page(source,null,"La 1",null,0).channels.size()==1,"v7 catalogue lost its encrypted channel");try(SQLiteDatabase db=SQLiteDatabase.openDatabase(database.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor row=db.rawQuery("SELECT guide_name FROM channels",null)){check(db.getVersion()==9&&row.moveToFirst()&&row.getString(0).equals("la1"),"Guide name index did not migrate");}
