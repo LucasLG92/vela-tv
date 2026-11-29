@@ -98,5 +98,5 @@ final class UpdatesScreen extends VelaScreen {
     }
     @Override protected void onPause(){active=false;Updates.forget(listener);if(isFinishing())Updates.clearInstallationRequest(this);super.onPause();}
     @Override protected void onSaveInstanceState(Bundle state){state.putBoolean("permission",waitingPermission);state.putBoolean("installAfterDownload",installAfterDownload);super.onSaveInstanceState(state);}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==902&&result==RESULT_CANCELED)message=t("Instalação cancelada. Você pode tentar novamente.","Installation cancelled. You can try again.","Instalación cancelada. Puedes intentarlo de nuevo.");}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==UpdateInstaller.REQUEST&&result==RESULT_CANCELED)message=t("Instalação cancelada. Você pode tentar novamente.","Installation cancelled. You can try again.","Instalación cancelada. Puedes intentarlo de nuevo.");}
 }
