@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.20-preview
+
+- A guide refresh can add a followed broadcast even when a previously notified programme starts at the same time or later. Full and Lite keep visible reminders together and respect dismissed ones.
+- The programme-end sleep timer follows guide corrections to the same broadcast while it is playing. Changing channels preserves the last chosen deadline.
+- [Release notes](guide/releases/2.7.20-preview.md).
+
 ## 2.7.19-preview
 
 - Returning to a channel category with the remote restores the last page and channel you visited. If a list has become shorter, focus lands on an available channel.
