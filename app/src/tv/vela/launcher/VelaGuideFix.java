@@ -21,6 +21,47 @@ final class VelaGuideFix {
     static long offset(Context c,String name){JSONObject j=all(c).optJSONObject(key(c,name));return j==null?0:j.optInt("offset",0)*60L;}
     static void set(Context c,String name,String alias,int minutes)throws Exception{JSONObject j=all(c);j.put(key(c,name),new JSONObject().put("alias",alias).put("offset",minutes).put("name",name(c,name)));validate(j);if(!VelaWorkspace.prefs(c,"vela-epg-fixes").edit().putString("entries",j.toString()).commit())throw new IOException("Write failed");}
     static Map<String,Long> offsets(Context c){Map<String,Long> out=new HashMap<>();JSONObject all=all(c);for(Iterator<String> keys=all.keys();keys.hasNext();){JSONObject v=all.optJSONObject(keys.next());if(v!=null&&v.has("name"))out.put(v.optString("name"),v.optInt("offset")*60L);}return out;}
+    /** Raw XMLTV slots needed to serve the displayed window after this profile's time corrections. */
+    static final class ImportWindow {
+        private final Map<String, long[]> byStation = new TreeMap<>();
+        private final long[] automatic = new long[2];
+        final String key;
+
+        ImportWindow(Context context) {
+            JSONObject fixes = all(context);
+            for (Iterator<String> keys = fixes.keys(); keys.hasNext();) {
+                JSONObject fix = fixes.optJSONObject(keys.next());
+                long seconds = fix.optInt("offset") * 60L;
+                if (seconds == 0) continue;
+                String station = fix.optString("alias");
+                // Automatic matching can resolve through a playlist's EPG ID, even when
+                // the displayed tuner name never occurs in the XML document.
+                long[] range = station.isEmpty() ? automatic
+                        : byStation.computeIfAbsent(station, id -> new long[2]);
+                range[0] = Math.min(range[0], seconds);
+                range[1] = Math.max(range[1], seconds);
+            }
+            if (byStation.isEmpty() && automatic[0] == 0 && automatic[1] == 0) {
+                key = "";
+            } else {
+                StringBuilder identity = new StringBuilder(Arrays.toString(automatic));
+                for (Map.Entry<String, long[]> entry : byStation.entrySet()) {
+                    String id = entry.getKey();
+                    identity.append(id.length()).append(':').append(id).append(Arrays.toString(entry.getValue()));
+                }
+                key = LiveTvData.hash(identity.toString());
+            }
+        }
+
+        boolean overlaps(String station, long start, long end, long from, long to) {
+            if (end > from && start < to) return true;
+            long[] fixed = byStation.get(station);
+            long earlier = fixed == null ? automatic[0] : Math.min(automatic[0], fixed[0]);
+            long later = fixed == null ? automatic[1] : Math.max(automatic[1], fixed[1]);
+            return end + later > from && start + earlier < to;
+        }
+    }
+
     static void sql(Context c,SQLiteDatabase db){db.execSQL("CREATE TEMP TABLE IF NOT EXISTS vela_guide_fixes(name TEXT PRIMARY KEY,alias TEXT,offset INTEGER)");db.execSQL("DELETE FROM vela_guide_fixes");JSONObject all=all(c);try(android.database.sqlite.SQLiteStatement insert=db.compileStatement("INSERT OR REPLACE INTO vela_guide_fixes VALUES (?,?,?)")){for(Iterator<String> keys=all.keys();keys.hasNext();){JSONObject v=all.optJSONObject(keys.next());if(v==null||!v.has("name")||v.optString("name").isEmpty())continue;insert.bindString(1,v.optString("name"));String alias=v.optString("alias");insert.bindString(2,alias.isEmpty()?"":"id:"+VelaWorkspace.normal(alias));insert.bindLong(3,v.optInt("offset")*60L);insert.executeInsert();}}}
     static void reset(Context c,String name)throws Exception{JSONObject j=all(c);j.remove(key(c,name));VelaWorkspace.prefs(c,"vela-epg-fixes").edit().putString("entries",j.toString()).commit();}
     static File file(Context c){return new File(c.getCacheDir(),VelaEdition.lite(c)?"antenna-epg/programmes.db":"tv-guide/xmltv.db");}

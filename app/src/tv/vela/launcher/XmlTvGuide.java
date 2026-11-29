@@ -34,7 +34,7 @@ final class XmlTvGuide {
         File folder=new File(context.getCacheDir(),"tv-guide");folder.mkdirs();SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(new File(folder,"xmltv.db"),null);
         try{
             db.setMaximumSize(MAX_DB);
-            VelaDatabase.ensureSchema(db,6,XmlTvGuide::migrate);
+            VelaDatabase.ensureSchema(db,7,XmlTvGuide::migrate);
             return db;
         }catch(RuntimeException error){db.close();throw error;}
     }
@@ -44,6 +44,11 @@ final class XmlTvGuide {
         db.execSQL("CREATE TABLE IF NOT EXISTS programmes (channel TEXT, start INTEGER, end INTEGER, title TEXT)");
         db.execSQL("CREATE TABLE IF NOT EXISTS logos (channel TEXT PRIMARY KEY, image TEXT)");if(db.getVersion()<3){boolean category=false;try(Cursor columns=db.rawQuery("PRAGMA table_info(programmes)",null)){while(columns.moveToNext())if("category".equals(columns.getString(1)))category=true;}if(!category){db.execSQL("ALTER TABLE programmes ADD COLUMN category TEXT NOT NULL DEFAULT ''");
         db.execSQL("UPDATE meta SET updated=0");}db.setVersion(3);}if(db.getVersion()<4){db.execSQL("UPDATE meta SET updated=0");db.setVersion(4);}
+        boolean hasCoverage;
+        try(Cursor columns=db.rawQuery("SELECT * FROM meta LIMIT 0",null)){
+            hasCoverage=columns.getColumnIndex("coverage")>=0;
+        }
+        if(!hasCoverage)db.execSQL("ALTER TABLE meta ADD COLUMN coverage TEXT NOT NULL DEFAULT ''");
         db.delete("programmes","start<=0",null);
         VelaDiscovery.ensureEvents(db);
         VelaDiscovery.ensureArtwork(db);
@@ -54,12 +59,12 @@ final class XmlTvGuide {
         // Only these public schedules are known to share channel IDs and programme times.
         return PLAIN_GUIDE.equals(configured)||(PLAIN_GUIDE+".gz").equals(configured)?DEFAULT_URL:configured;
     }
-    private void downloadGuide(String address,String source,long now)throws Exception{
+    private void downloadGuide(String address,String source,long now,VelaGuideFix.ImportWindow window)throws Exception{
         File folder=new File(context.getCacheDir(),"tv-guide");
         File file=File.createTempFile("xmltv-",".part",folder);
         try{
             LiveTvData.download(address,file,MAX_BYTES);
-            try(InputStream input=new FileInputStream(file)){importGuide(input,source,now/1000);}
+            try(InputStream input=new FileInputStream(file)){importGuide(input,source,now/1000,window);}
         }finally{file.delete();}
     }
     Map<String,LiveTvData.Guide> guide(List<LiveTvData.Channel> visible)throws Exception{
@@ -67,14 +72,15 @@ final class XmlTvGuide {
         if(address.isEmpty()||visible.isEmpty())return Collections.emptyMap();
         String preferred=artworkFeed(address),source=LiveTvData.hash(address);
         boolean upgrade=!address.equals(preferred);
-        String attemptSource=(upgrade?"fanart-v1|":"titles-v2|")+source;
+        VelaGuideFix.ImportWindow window=new VelaGuideFix.ImportWindow(context);
+        String attemptSource=(upgrade?"fanart-v1|":"titles-v2|")+source+window.key;
         synchronized(XmlTvGuide.class){
             long now=System.currentTimeMillis(),updated=0;
-            String cached="";
-            try(SQLiteDatabase db=open();Cursor row=db.rawQuery("SELECT source,updated FROM meta WHERE id=1",null)){
-                if(row.moveToFirst()){cached=row.getString(0);updated=row.getLong(1);}
+            String cached="",coverage="";
+            try(SQLiteDatabase db=open();Cursor row=db.rawQuery("SELECT source,updated,coverage FROM meta WHERE id=1",null)){
+                if(row.moveToFirst()){cached=row.getString(0);updated=row.getLong(1);coverage=row.getString(2);}
             }
-            boolean recent=cached.equals(source)&&now>=updated&&now-updated<4*3600_000L;
+            boolean recent=cached.equals(source)&&coverage.equals(window.key)&&now>=updated&&now-updated<4*3600_000L;
             boolean needsArtwork=upgrade&&!source.equals(settings.getString("artwork-source",""));
             long lastAttempt=settings.getLong("attempt",0);
             boolean retry=!attemptSource.equals(settings.getString("attempt-source",""))||now-lastAttempt>15*60_000||now<lastAttempt;
@@ -84,11 +90,11 @@ final class XmlTvGuide {
                 if(leftover!=null)for(File old:leftover)if(old.isFile())old.delete();
                 try{
                     try{
-                        downloadGuide(preferred,source,now);
+                        downloadGuide(preferred,source,now,window);
                         if(upgrade)settings.edit().putString("artwork-source",source).apply();
                     }catch(Exception unavailable){
                         if(!upgrade||recent||Thread.currentThread().isInterrupted())throw unavailable;
-                        downloadGuide(address,source,now);
+                        downloadGuide(address,source,now,window);
                         settings.edit().remove("artwork-source").apply();
                     }
                     cached=source;
@@ -117,6 +123,9 @@ final class XmlTvGuide {
         }
     }
     void importGuide(InputStream raw,String source,long now)throws Exception{
+        importGuide(raw,source,now,new VelaGuideFix.ImportWindow(context));
+    }
+    private void importGuide(InputStream raw,String source,long now,VelaGuideFix.ImportWindow window)throws Exception{
         try(PushbackInputStream peek=new PushbackInputStream(raw,2)){int a=peek.read(),b=peek.read();if(b>=0)peek.unread(b);if(a>=0)peek.unread(a);InputStream decoded=a==31&&b==139?new GZIPInputStream(peek):peek;
             XmlPullParser parser=Xml.newPullParser();
             try(InputStream schedule=new M3uClient.LimitedInput(decoded,128*1024*1024);SQLiteDatabase db=open();SQLiteStatement alias=db.compileStatement("INSERT OR IGNORE INTO aliases(alias,channel) VALUES (?,?)");SQLiteStatement programme=db.compileStatement("INSERT INTO programmes(channel,start,end,title,category,event_id,description,image) VALUES (?,?,?,?,?,?,?,?)")){
@@ -130,17 +139,17 @@ final class XmlTvGuide {
                             if(tag.equals("channel")&&parser.getDepth()==2){if(++channels>4096)throw new IOException("Channel limit");channel=parser.getAttributeValue(null,"id");if(channel==null||channel.trim().isEmpty()||channel.length()>256)throw new IOException("Channel ID limit");kind="channel";names=0;indexStation(stations,alias,channel);}
                             else if(tag.equals("icon")&&kind.equals("channel")){String image=parser.getAttributeValue(null,"src");if(image!=null&&image.length()<=4096&&LiveTvData.https(image)){ContentValues logo=new ContentValues();logo.put("channel",channel);logo.put("image",secrets.encode(image));db.insertWithOnConflict("logos",null,logo,SQLiteDatabase.CONFLICT_REPLACE);}}
                             else if(tag.equals("display-name")&&kind.equals("channel")){name.setLength(0);inName=true;}
-                            else if(tag.equals("programme")&&parser.getDepth()==2){if(++programmes>150000)throw new IOException("Programme limit");channel=parser.getAttributeValue(null,"channel");start=M3uClient.timestamp(parser.getAttributeValue(null,"start"));end=M3uClient.timestamp(parser.getAttributeValue(null,"stop"));keep=start>0&&channel!=null&&channel.length()<=256&&!channel.trim().isEmpty()&&end>now-24*3600&&start<now+48*3600&&end>start;title="";description=programmeImage="";inDescription=false;categories.clear();eventId=eventValue=eventSystem="";inEvent=false;kind="programme";}
+                            else if(tag.equals("programme")&&parser.getDepth()==2){if(++programmes>150000)throw new IOException("Programme limit");channel=parser.getAttributeValue(null,"channel");start=M3uClient.timestamp(parser.getAttributeValue(null,"start"));end=M3uClient.timestamp(parser.getAttributeValue(null,"stop"));keep=start>0&&channel!=null&&channel.length()<=256&&!channel.trim().isEmpty()&&end>start&&window.overlaps(channel,start,end,now-24*3600,now+48*3600);title="";description=programmeImage="";inDescription=false;categories.clear();eventId=eventValue=eventSystem="";inEvent=false;kind="programme";}
                             else if(tag.equals("icon")&&kind.equals("programme")&&keep&&parser.getDepth()==3&&programmeImage.isEmpty())programmeImage=VelaProgrammeArt.url(parser.getAttributeValue(null,"src"));else if(tag.equals("desc")&&keep&&parser.getDepth()==3)inDescription=description.isEmpty();else if(tag.equals("episode-num")&&keep){eventSystem=parser.getAttributeValue(null,"system");eventValue="";inEvent=true;}else if(tag.equals("title")&&keep)inTitle=title.isEmpty();else if(tag.equals("category")&&keep&&parser.getDepth()==3){categories.beginLabel();inCategory=true;}
                         }else if(event==XmlPullParser.TEXT||event==XmlPullParser.CDSECT||event==XmlPullParser.ENTITY_REF){String text=parser.getText();if(text!=null){if(inDescription&&description.length()<1200)description+=text.substring(0,Math.min(text.length(),1200-description.length()));if(inName&&name.length()<160)name.append(text,0,Math.min(text.length(),160-name.length()));if(inEvent&&eventValue.length()<64)eventValue+=text.substring(0,Math.min(text.length(),64-eventValue.length()));if(inCategory)categories.append(text);if(inTitle&&title.length()<512)title+=text.substring(0,Math.min(text.length(),512-title.length()));}}
                         else if(event==XmlPullParser.END_TAG){String tag=parser.getName();if(tag.equals("tv")&&parser.getDepth()==1)complete=true;
                             if(tag.equals("display-name")){inName=false;if(kind.equals("channel")&&++names<=32)indexName(alias,name.toString(),channel);}
                             else if(tag.equals("episode-num")){inEvent=false;String id=VelaDiscovery.eventId(eventSystem,eventValue.trim());if(!id.isEmpty())eventId=id;}else if(tag.equals("desc")&&inDescription&&parser.getDepth()==3){description=description.trim();inDescription=false;}else if(tag.equals("title")&&inTitle){title=XmlTvTitle.plain(title);inTitle=false;}else if(tag.equals("category")&&parser.getDepth()==3)inCategory=false;
-                            else if(tag.equals("programme")&&parser.getDepth()==2){if(keep&&!title.isEmpty()){indexStation(stations,alias,channel);if(++inserted>100000)throw new IOException("Programme storage limit");programme.bindString(1,channel);programme.bindLong(2,start);programme.bindLong(3,end);programme.bindString(4,title);programme.bindString(5,categories.value());programme.bindString(6,eventId);String savedDescription=end>now&&start<now+24*3600&&descriptionBudget>=description.length()*3?description:"",savedImage=end>now&&imageBudget>=programmeImage.length()*3?programmeImage:"";descriptionBudget-=savedDescription.length()*3;imageBudget-=savedImage.length()*3;programme.bindString(7,savedDescription);programme.bindString(8,savedImage);programme.executeInsert();}keep=false;inTitle=false;kind="";}
+                            else if(tag.equals("programme")&&parser.getDepth()==2){if(keep&&!title.isEmpty()){indexStation(stations,alias,channel);if(++inserted>100000)throw new IOException("Programme storage limit");programme.bindString(1,channel);programme.bindLong(2,start);programme.bindLong(3,end);programme.bindString(4,title);programme.bindString(5,categories.value());programme.bindString(6,eventId);String savedDescription=window.overlaps(channel,start,end,now,now+24*3600)&&descriptionBudget>=description.length()*3?description:"",savedImage=window.overlaps(channel,start,end,now,now+48*3600)&&imageBudget>=programmeImage.length()*3?programmeImage:"";descriptionBudget-=savedDescription.length()*3;imageBudget-=savedImage.length()*3;programme.bindString(7,savedDescription);programme.bindString(8,savedImage);programme.executeInsert();}keep=false;inTitle=false;kind="";}
                             else if(tag.equals("channel")&&parser.getDepth()==2){kind="";inName=false;}
                         }
                     }
-                    if(!complete||inserted==0)throw new IOException("No current XMLTV schedule");ContentValues value=new ContentValues();value.put("id",1);value.put("source",source);value.put("updated",System.currentTimeMillis());db.insertWithOnConflict("meta",null,value,SQLiteDatabase.CONFLICT_REPLACE);db.setTransactionSuccessful();
+                    if(!complete||inserted==0)throw new IOException("No current XMLTV schedule");ContentValues value=new ContentValues();value.put("id",1);value.put("source",source);value.put("coverage",window.key);value.put("updated",System.currentTimeMillis());db.insertWithOnConflict("meta",null,value,SQLiteDatabase.CONFLICT_REPLACE);db.setTransactionSuccessful();
                 }finally{db.endTransaction();}
             }
         }

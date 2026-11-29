@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.16-preview
+
+- Channel time corrections now apply throughout the advertised guide window, including the end of the next 48 hours. Changing a correction updates an otherwise fresh XMLTV cache.
+- The TV guide displays interruptions inside longer programmes and lets the remote move between the original broadcast, the interruption and the resumed broadcast. Playback uses the updated title during the interruption.
+- [Release notes](guide/releases/2.7.16-preview.md).
+
 ## 2.7.15-preview
 
 - Restoring a backup with the remote keeps focus inside the confirmation. Selecting OK, cancelling and returning from a restore now keep the TV remote in the tools panel. An asynchronous refresh respects focus moved to the header.
