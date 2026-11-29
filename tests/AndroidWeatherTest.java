@@ -75,6 +75,26 @@ public class AndroidWeatherTest extends Instrumentation {
         return shown.equals(time.format(new Date(now)))||shown.equals(time.format(new Date(now-1000)));
     }
 
+    private void startClockOnly(AmbientView view)throws Exception {
+        TextView clock=(TextView)field(view,"clock");
+        Handler timer=(Handler)field(view,"main");
+        Runnable minute=(Runnable)field(view,"minute");
+        boolean[] painted={false},queued={false};
+        android.text.TextWatcher duringPaint=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence text,int start,int count,int after){}
+            public void onTextChanged(CharSequence text,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable text){
+                painted[0]=true;
+                queued[0]=timer.hasCallbacks(minute);
+            }
+        };
+        runOnMainSync(()->{
+            clock.addTextChangedListener(duringPaint);
+            try{view.start();}finally{clock.removeTextChangedListener(duringPaint);}
+        });
+        check(painted[0]&&queued[0],"The next screensaver minute must be queued before painting the clock");
+    }
+
     private void offlineLocationDisplays(Context c)throws Exception {
         SharedPreferences prefs=AmbientWeather.prefs(c);
         SharedPreferences widgets=VelaWidgets.prefs(c);
@@ -122,7 +142,7 @@ public class AndroidWeatherTest extends Instrumentation {
                     ||((View)field(dream[0],"weatherIcon")).getVisibility()==View.VISIBLE)failures.add("Offline city change retained the prior clock, city or symbol");
             runOnMainSync(dream[0]::stop);
             AmbientPrefs.get(c).edit().putBoolean("weather",false).commit();
-            runOnMainSync(dream[0]::start);
+            startClockOnly(dream[0]);
             if(!clockIn(dream[0],TimeZone.getDefault()))failures.add("Clock-only screensaver did not use the TV zone");
             runOnMainSync(dream[0]::stop);
             AmbientPrefs.get(c).edit().putBoolean("weather",true).commit();

@@ -26,7 +26,7 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
     private void hideInfoOverlay(){if(!closed&&ready&&!failed&&!blocked&&!pickerShown){infoShown=false;info.fadeOut();}}
     private void hideBadgeOverlay(){badge.setVisibility(GONE);}
     private final Runnable timeout=()->failure(t("The channel is not responding.","El canal no responde."));
-    private final Runnable minute=new Runnable(){public void run(){if(closed)return;load();main.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
+    private final Runnable minute=new Runnable(){public void run(){if(closed)return;main.postDelayed(this,60000-System.currentTimeMillis()%60000);load();}};
     LiteAntennaPlayer(Context c,LiteAntennaData source,LiveTvData.Channel selected,List<LiveTvData.Channel> list,Host host){
         super(c);this.source=source;this.host=host;sleep=new VelaSleepTimer(()->host.exit());allChannels=new ArrayList<>(list);channels=LiteChannelPersonal.visible(c,allChannels);channel=selected;logos=new Logos(c);favourites=new Favourites(c);setBackgroundColor(Color.BLACK);setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);selectPress=new TvRemotePress(this,this::selectClick,()->{if(failed||blocked)host.nativeTv(channel);else channelOptions(channel);});
         television=new TvView(c);addView(television,new FrameLayout.LayoutParams(-1,-1));television.setFocusable(false);

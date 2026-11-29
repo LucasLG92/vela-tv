@@ -31,7 +31,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private final List<ImageView> appImages=new ArrayList<>();
     private final List<Future<?>> jobs=new ArrayList<>();
     private final LruCache<String,Bitmap> appIcons=new LruCache<String,Bitmap>(512*1024){protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}};
-    private final Runnable tick=new Runnable(){public void run(){if(!visible)return;scanProgrammes();if(headerWidgets!=null)headerWidgets.updateClock();main.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
+    private final Runnable tick=new Runnable(){public void run(){if(!visible)return;main.postDelayed(this,60000-System.currentTimeMillis()%60000);scanProgrammes();if(headerWidgets!=null)headerWidgets.updateClock();}};
     private final Runnable inputsChanged=()->{if(this.visible&&this.section==INPUTS)renderInputs(true);};
     private BroadcastReceiver packageReceiver;
     private VelaStartApps inputAppStrip;

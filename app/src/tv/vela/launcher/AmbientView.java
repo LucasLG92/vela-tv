@@ -45,7 +45,7 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
         if(!infoPinned())chrome.animate().alpha(0).setDuration(Visuals.duration(getContext(),650)).start();
     }
     private boolean infoPinned(){return AmbientPrefs.clock(getContext())||AmbientPrefs.weather(getContext());}
-    private final Runnable minute=new Runnable(){public void run(){if(!active||!infoPinned())return;updateInfo();main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);}};
+    private final Runnable minute=new Runnable(){public void run(){if(!active||!infoPinned())return;main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);updateInfo();}};
     AmbientView(Context c,boolean preview){
         super(c);this.preview=preview;plexMode=AmbientPrefs.plex(c);setBackgroundColor(Color.BLACK);setClipChildren(true);
         photoA=new ImageView(c);photoB=new ImageView(c);

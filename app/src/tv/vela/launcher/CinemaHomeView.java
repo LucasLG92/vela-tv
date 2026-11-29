@@ -111,9 +111,10 @@ final class CinemaHomeView extends FrameLayout {
     private String appearanceKey="";
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(closed||!((HomeActivity)activity).foreground())return;
+        // Rendering can cross the minute boundary. Queue the next tick first.
+        main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);
         if(headerStatus.getVisibility()==VISIBLE)headerStatus.updateClock();
         if(active&&plex.connected() && SystemClock.elapsedRealtime()-refreshedAt>300_000)refresh();
-        main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);
     }};
 
     CinemaHomeView(Activity activity){

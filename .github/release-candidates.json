@@ -9,8 +9,8 @@
       "title": "Vela 2.7.10 Preview \u2014 Salvapantallas y ajustes",
       "file": "Vela-2.7.10-preview.apk",
       "size": 3160557,
-      "sha256": "8aa6f2f58b3d6f19129f121ed2bd36a9be050c9c781f0144fe1c8f1a9906ab36",
-      "blob_sha": "1f085be4cc5adc2235417e331a9240c2a22fb28b",
+      "sha256": "3217a01b5d126858c3ca16d22e8253cf25084e6cbb157e7789f920e047c6a165",
+      "blob_sha": "f4f7c29301386c2204b9d3f0d632c09a2b1a7373",
       "chunks": [
         {
           "sha": "e7e56a1546a8d0dc8728f3c2c25419762af124f8",
@@ -45,39 +45,39 @@
           "size": 196608
         },
         {
-          "sha": "17aaca2719d453a43743b264945f7f15be69b1a8",
+          "sha": "4052801d700e7658285b9b64993285879e288e2c",
           "size": 196608
         },
         {
-          "sha": "a2d9363a8b029b6b419ed6b9cb6d3397f8ee629d",
+          "sha": "90a76529ad39393def2f49b3bfff411ce1fb46da",
           "size": 196608
         },
         {
-          "sha": "d998523251eb6eceb22dbecd1f97a231e343a566",
+          "sha": "e062e9d2e5d617f72836a5aa511525b239884016",
           "size": 196608
         },
         {
-          "sha": "dfa0289c5d34b6a30ed737e35ef0edbac9b00970",
+          "sha": "2ba6e25fff93f397b115d07846b0badcf2754572",
           "size": 196608
         },
         {
-          "sha": "6711441cfe4bf3b1c8fd774b0da6f5d476182aca",
+          "sha": "c9fa3bd9c9e7b4398253fef2d3d66df64091988f",
           "size": 196608
         },
         {
-          "sha": "5c158aac956256dc560d0c0ec56a4267176cc60b",
+          "sha": "c14072a5f4e11d2a8e19d435494fc772e77b0bc0",
           "size": 196608
         },
         {
-          "sha": "ab4bae7949ede1ab58258d7a7adad1c9856452ae",
+          "sha": "a176db17f91409d91f8c6b451616d754f3c1b47f",
           "size": 196608
         },
         {
-          "sha": "fc2b4b263184365b685becf07c1323e59dddafb8",
+          "sha": "9eb7498e4442378949e7e98089841b80d18bec47",
           "size": 196608
         },
         {
-          "sha": "4f6914d1d4c9e6b97b5724bb5126310135187ba0",
+          "sha": "e8af2482a26d58a58490c81b59819a0f240f113b",
           "size": 14829
         }
       ],
