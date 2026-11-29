@@ -354,6 +354,90 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             equal("Luna Capítulo 2",rows.get(1).title);
         }
     }
+    private static void checkProviderTime(Context c, boolean xml, Map<String,byte[]> replies, List<String> requests, long now)throws Exception {
+        M3uClient list=new M3uClient(c);
+        String url=xml?GUIDE_B:LiveTvData.EPG;
+        File cache=xml?TvGuideFileCache.playlist(c,url):LiveTvData.cached(c,"epg.json");
+        cache.delete();
+        String[] titles={"Earlier","Original","Later"};
+        StringBuilder records=new StringBuilder();
+        org.json.JSONArray events=new org.json.JSONArray();
+        for(int i=0;i<3;i++){
+            long start=now+(i-1)*7200-60, end=start+600;
+            records.append(programme("feed",start,end,"<title>"+titles[i]+"</title>"));
+            events.put(new org.json.JSONObject().put("hi",start).put("hf",end).put("t",titles[i]));
+        }
+        // Both local channels use one provider ID; JSON object members may arrive in either order.
+        String json="[{\"events\":"+events+",\"name\":\"feed\"}]";
+        List<LiveTvData.Channel> channels=new ArrayList<>();
+        for(String name:Arrays.asList("Delayed","Advanced"))
+            channels.add(new LiveTvData.Channel(name,name,"","",Collections.emptyList(),"","","","","feed"));
+        try{
+            replies.put(url,RefinementHttp.text(xml?"<tv>"+records+"</tv>":json));
+            list.configure(PLAYLIST,xml?GUIDE_B:"",false);
+            try(TvCatalogCache.Writer writer=new TvCatalogCache(c).writer(M3uClient.identity(c))){
+                for(LiveTvData.Channel ch:channels)writer.add(ch,true);
+                writer.commit(new org.json.JSONObject().put("headersVersion",1).put("default",true).put("playlistEpg","").toString());
+            }
+            VelaGuideFix.set(c,"Delayed","",120);
+            VelaGuideFix.set(c,"Advanced","",-120);
+            int before=Collections.frequency(requests,url);
+            Map<String,LiveTvData.Guide> result=list.guide(channels);
+            for(int i=0;i<channels.size();i++){
+                LiveTvData.Guide guide=result.get(channels.get(i).id);
+                if(guide==null||guide.now==null||!guide.now.title.equals(titles[i*2])
+                        ||guide.now.start!=now-60||guide.now.end!=now+540)
+                    throw new AssertionError(channels.get(i).name+" lost its corrected programme");
+            }
+            VelaGuideFix.reset(c,"Delayed");
+            equal("Original",list.guide(channels).get("Delayed").now.title);
+            if(Collections.frequency(requests,url)!=before+1)throw new AssertionError("Correction downloaded the same guide twice");
+            VelaGuideFix.set(c,"Delayed","",120);
+            cache.delete();
+            String older=xml?"<tv>"+programme("feed",now-7260,now-6660,"<title>Earlier</title>")+"</tv>"
+                    :new org.json.JSONArray().put(new org.json.JSONObject().put("name","feed").put("events",
+                            new org.json.JSONArray().put(events.getJSONObject(0)))).toString();
+            replies.put(url,RefinementHttp.text(older));
+            Map<String,LiveTvData.Guide> delayedOnly=list.guide(channels);
+            if(delayedOnly.size()!=1||delayedOnly.get("Delayed")==null)
+                throw new AssertionError("A valid corrected-only guide was rejected");
+            equal("Earlier",delayedOnly.get("Delayed").now.title);
+        }finally{
+            VelaGuideFix.reset(c,"Delayed");VelaGuideFix.reset(c,"Advanced");cache.delete();replies.remove(url);
+        }
+    }
+
+    private static void checkCombinedGuide(Context c,Map<String,byte[]> replies,List<String> requests,long now)throws Exception{
+        XmlTvGuide primary=new XmlTvGuide(c);
+        primary.configure(GUIDE_A);
+        M3uClient list=new M3uClient(c);
+        list.configure(PLAYLIST,GUIDE_B,false);list.refresh(true);
+        List<LiveTvData.Channel> channels=list.page(null,"",null,0).channels;
+        String id=channels.get(0).id;
+        String current=programme(id,now-300,now+900,"<title>Current</title>");
+        String next=programme(id,now+900,now+1800,"<title>Next</title>");
+        String conflict=programme(id,now+900,now+1800,"<title>Other next</title>");
+        File cache=TvGuideFileCache.playlist(c,GUIDE_B);
+        try{
+            for(int scenario=0;scenario<3;scenario++){
+                cache.delete();
+                String main=scenario==0?current:scenario==1?next:current+next;
+                String backup=scenario==0?next:current+conflict;
+                primary.importGuide(new ByteArrayInputStream(RefinementHttp.text("<tv>"+main+"</tv>")),LiveTvData.hash(GUIDE_A),now);
+                replies.put(GUIDE_B,RefinementHttp.text("<tv>"+backup+"</tv>"));
+                int before=Collections.frequency(requests,GUIDE_B);
+                Map<String,LiveTvData.Guide> combined=TvPlayerCatalog.guide(c,"m3u",channels);
+                LiveTvData.Guide guide=combined.get(id);
+                if(guide==null||guide.now==null||guide.next==null||!"Current".equals(guide.now.title)||!"Next".equals(guide.next.title))
+                    throw new AssertionError("Missing or replaced schedule slot in combination "+scenario);
+                List<LiveTvData.Programme> row=TvPlayerCatalog.window(c,channels,now,combined,null).get(id);
+                if(row.size()!=2||!"Current".equals(row.get(0).title)||!"Next".equals(row.get(1).title))
+                    throw new AssertionError("Timeline did not show the combined guide in scenario "+scenario);
+                if(scenario==2&&Collections.frequency(requests,GUIDE_B)!=before)throw new AssertionError("Complete primary guide contacted the provider");
+            }
+        }finally{cache.delete();replies.remove(GUIDE_B);}
+    }
+
     @Override public void onCreate(Bundle args){super.onCreate(args);start();}
     @Override public void onStart(){
         Bundle result=new Bundle();Context base=getTargetContext();
@@ -490,7 +574,12 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             checkSearch(c,full,lite,now);
             checkTimeFormats(c,full,lite,now);
             checkProgrammeOnlyGuide(c,full,lite,now);
-            result.putString("result","PASS redirected M3U and XMLTV with fragments and escaped queries, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
+            List<String> providerFailures=new ArrayList<>();
+            try{checkCombinedGuide(c,cachedFeeds,requests,now);}catch(Exception|AssertionError e){providerFailures.add("Combined: "+e);}
+            for(boolean isXml:new boolean[]{true,false})try{checkProviderTime(c,isXml,cachedFeeds,requests,now);}
+            catch(Exception|AssertionError e){providerFailures.add((isXml?"XMLTV":"JSON")+": "+e);}
+            if(!providerFailures.isEmpty())throw new AssertionError(providerFailures.toString());
+            result.putString("result","PASS complementary current/next from both sources, corrected XMLTV and JSON provider hours for channels with a shared ID, redirected M3U and XMLTV with fragments and escaped queries, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
         }catch(Exception|AssertionError failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finally{
             SQLiteDatabase.deleteDatabase(fullDb);SQLiteDatabase.deleteDatabase(liteDb);
