@@ -180,7 +180,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         LiveTvData.Programme magazine=new LiveTvData.Programme(from,from+9000,"Magazine","");
         LiveTvData.Programme bulletin=new LiveTvData.Programme(from+2700,from+5400,"Bulletin","");
         Map<String,List<LiveTvData.Programme>> overlaps=Collections.singletonMap(channel.id,Arrays.asList(magazine,bulletin));
-        ui(()->{timeline.data(Collections.singletonList(channel),overlaps,from,channel,false);timeline.cursor(from+100);});
+        ui(()->{timeline.data(Collections.singletonList(channel),overlaps,from,channel,false);timeline.cursor(from+100);check(timeline.requestFocus()&&timeline.hasWindowFocus(),"Test guide did not receive window and remote focus");});
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
         check(timeline.programme()==bulletin&&described==bulletin,"Right skipped the bulletin inside the magazine");
         check(LiteTvUi.current(overlaps,channel,bulletin.start)==bulletin,"Antenna playback showed the interrupted magazine");

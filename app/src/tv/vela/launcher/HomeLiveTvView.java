@@ -168,7 +168,9 @@ final class HomeLiveTvView extends FrameLayout {
         if(active&&timeline.followsNow()&&guideStart!=TvTimelineView.present(now)){guideStart=TvTimelineView.present(now);loadTimeline(false);timeline.followNow(now);}
         updateDetail();}
     private void loadGuide(){
-        if(!active||closed||channels.isEmpty()||guideLoading)return;guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);String current=mode;guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=new HashMap<>();try{try{result.putAll(new XmlTvGuide(activity).guide(snapshot));}catch(Exception unavailable){if(Thread.currentThread().isInterrupted())throw unavailable;}List<LiveTvData.Channel> missing=new ArrayList<>();long now=System.currentTimeMillis()/1000;for(LiveTvData.Channel ch:snapshot)if(!result.containsKey(ch.id)||result.get(ch.id).current(now)==null)missing.add(ch);if(!missing.isEmpty()){Map<String,LiveTvData.Guide> fallback=current.equals("xtream")?xtream.guide(missing):current.equals("antenna")?antenna.guide(missing):m3u.guide(missing);for(Map.Entry<String,LiveTvData.Guide> item:fallback.entrySet())if(!result.containsKey(item.getKey())||item.getValue().current(now)!=null)result.put(item.getKey(),item.getValue());}}catch(Exception unavailable){}main.post(()->{if(!active||closed||token!=guideEpoch||generation!=epoch)return;guideLoading=false;guide=result;guideAt=SystemClock.elapsedRealtime();updateProgrammes();if(guideMode&&player==null)loadTimeline(false);});});
+        if(!active||closed||channels.isEmpty()||guideLoading)return;guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);String current=mode;guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=TvPlayerCatalog.guide(activity,snapshot,
+                missing->current.equals("xtream")?xtream.guide(missing):current.equals("antenna")?antenna.guide(missing):m3u.guide(missing));
+            main.post(()->{if(!active||closed||token!=guideEpoch||generation!=epoch)return;guideLoading=false;guide=result;guideAt=SystemClock.elapsedRealtime();updateProgrammes();if(guideMode&&player==null)loadTimeline(false);});});
     }
     private void applyView(){
         guideBackdrop.setVisibility(guideMode?VISIBLE:GONE);if(!guideMode)guideBackdrop.release();
@@ -226,16 +228,7 @@ final class HomeLiveTvView extends FrameLayout {
         Set<String> starred=new HashSet<>();for(LiveTvData.Channel c:guideChannels)if(TvChannelNames.favorite(c,favorites))starred.add(c.id);timeline.favorites(starred);timeline.data(guideChannels,Collections.emptyMap(),guideStart,selected,true);updateDetail();if(focus&&!guideChannels.isEmpty()&&host.ownsFocus()&&!headerFocused())timeline.requestFocus();int generation=epoch;long from=guideStart;List<LiveTvData.Channel> snapshot=new ArrayList<>(guideChannels);Map<String,LiveTvData.Guide> fallback=new HashMap<>(guide);
         final boolean tuner="antenna".equals(mode);
         timelineJob=io.submit(()->{
-            Map<String,List<LiveTvData.Programme>> result=new HashMap<>();
-            try{result.putAll(new XmlTvGuide(activity).window(snapshot,from));}catch(Exception unavailable){}
-            Map<String,List<LiveTvData.Programme>> nativeRows=tuner?antenna.window(snapshot,from):Collections.emptyMap();
-            for(LiveTvData.Channel ch:snapshot){
-                List<LiveTvData.Programme> others=new ArrayList<>(nativeRows.getOrDefault(ch.id,Collections.emptyList()));
-                LiveTvData.Guide g=fallback.get(ch.id);
-                if(g!=null)for(LiveTvData.Programme p:new LiveTvData.Programme[]{g.now,g.next})
-                    if(p!=null&&p.end>from&&p.start<from+TvTimelineView.SECONDS)others.add(p);
-                result.put(ch.id,VelaAntennaListings.merge(result.getOrDefault(ch.id,Collections.emptyList()),others,TvTimelineView.MAX_PROGRAMMES));
-            }
+            Map<String,List<LiveTvData.Programme>> result=TvPlayerCatalog.window(activity,snapshot,from,fallback,tuner?antenna:null);
             main.post(()->{if(!active||closed||!guideMode||generation!=epoch||timelineToken!=timelineEpoch||from!=guideStart)return;timeline.data(snapshot,result,from,selected,false);});
         });
     }

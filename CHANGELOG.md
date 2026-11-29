@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.17-preview
+
+- Full keeps both the current and the upcoming programme when the primary and provider guides each supply part of the schedule. Home, the channel picker and Live TV share this behaviour.
+- M3U and public JSON listings respect each local channel's time correction, including channels with a shared provider ID and different offsets.
+- [Release notes](guide/releases/2.7.17-preview.md).
+
 ## 2.7.16-preview
 
 - Channel time corrections now apply throughout the advertised guide window, including the end of the next 48 hours. Changing a correction updates an otherwise fresh XMLTV cache.

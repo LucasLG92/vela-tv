@@ -73,35 +73,34 @@ final class LiveTvData {
         }
     }
     static Map<String,Guide> publicGuide(Context c,List<Channel> channels)throws Exception{
-        Set<String> ids=new HashSet<>();
-        for(Channel channel:channels)if(!channel.epgId.isEmpty())ids.add(channel.epgId);
-        if(ids.isEmpty())return Collections.emptyMap();
+        return publicGuide(c,new PlaylistGuide(c,channels));
+    }
+    static Map<String,Guide> publicGuide(Context c,PlaylistGuide targets)throws Exception{
+        if(targets.empty())return Collections.emptyMap();
         return TvGuideFileCache.load(cached(c,"epg.json"),file->fetch(EPG,file,8*1024*1024),file->{
             try(Reader reader=new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8)){
-                return parseGuide(reader,ids,System.currentTimeMillis()/1000);
+                return parseGuide(reader,targets,System.currentTimeMillis()/1000);
             }
         });
     }
-    static Map<String,Guide> parseGuide(Reader input,Set<String> wanted,long time)throws Exception{
+    private static Map<String,Guide> parseGuide(Reader input,PlaylistGuide targets,long time)throws Exception{
         Map<String,Guide> result=new HashMap<>();JsonReader reader=new JsonReader(input);reader.beginArray();int count=0;boolean hasProgramme=false;
         while(reader.hasNext()){
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(++count>MAX_CHANNELS*2)throw new IOException("Too many EPG channels");
-            String id="";Guide guide=new Guide();reader.beginObject();
+            String id=null;Map<Long,Guide> clocks=null;reader.beginObject();
             while(reader.hasNext()){
                 String key=reader.nextName();if(key.equals("name"))id=reader.nextString();
                 else if(key.equals("events")){
+                    clocks=targets.clocks(id);
                     reader.beginArray();int events=0;while(reader.hasNext()){
                         if(++events>5000)throw new IOException("Too many programmes");long start=0,end=0;String title="";reader.beginObject();
                         while(reader.hasNext()){String field=reader.nextName();if(field.equals("hi"))start=reader.nextLong();else if(field.equals("hf"))end=reader.nextLong();else if(field.equals("t")){title=reader.nextString();if(title.length()>512)title=title.substring(0,512);}else reader.skipValue();}
                         reader.endObject();
-                        guide.add(new Programme(start,end,title),time);
+                        PlaylistGuide.consider(clocks,new Programme(start,end,title),time);
                     }reader.endArray();
                 }else reader.skipValue();
             }reader.endObject();
-            if(!id.isEmpty()&&(guide.now!=null||guide.next!=null)){
-                hasProgramme=true;
-                if(wanted.contains(id))result.put(id,guide);
-            }
+            if(id!=null&&!id.isEmpty()&&clocks!=null)hasProgramme|=targets.collect(id,clocks,result,time);
         }reader.endArray();
         if(!hasProgramme||reader.peek()!=android.util.JsonToken.END_DOCUMENT)throw new IOException("Invalid programme guide");
         return result;

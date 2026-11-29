@@ -120,9 +120,8 @@ final class M3uClient {
         }return epg;
     }
     Map<String,LiveTvData.Guide> guide(List<LiveTvData.Channel> channels)throws Exception{
-        Set<String> wanted=new HashSet<>();
-        for(LiveTvData.Channel channel:channels)if(!channel.epgId.isEmpty())wanted.add(channel.epgId);
-        if(wanted.isEmpty())return Collections.emptyMap();
+        PlaylistGuide wanted=new PlaylistGuide(context,channels);
+        if(wanted.empty())return Collections.emptyMap();
         String data=cache.metadata(identity(context));if(data.isEmpty())return Collections.emptyMap();
         JSONObject metadata=new JSONObject(data);
         String url=epgUrl();
@@ -130,16 +129,15 @@ final class M3uClient {
             url=metadata.optString("playlistEpg");
             if(!metadata.has("playlistEpg")&&!LiveTvData.prefs(context).getBoolean("m3u-guide-edited",false))url=metadata.optString("epg");
         }
-        if(url.isEmpty())return metadata.optBoolean("default")?index(channels,LiveTvData.publicGuide(context,channels)):Collections.emptyMap();valid(url,allowHttp());
+        if(url.isEmpty())return metadata.optBoolean("default")?LiveTvData.publicGuide(context,wanted):Collections.emptyMap();valid(url,allowHttp());
         final String address=url;
-        Map<String,LiveTvData.Guide> byEpg=TvGuideFileCache.load(TvGuideFileCache.playlist(context,address),file->{
+        return TvGuideFileCache.load(TvGuideFileCache.playlist(context,address),file->{
             try(XtreamClient.Response response=XtreamClient.Response.playlist(address,8*1024*1024,allowHttp());OutputStream out=new FileOutputStream(file)){
                 LiveTvData.copy(response.in,out,8*1024*1024);
             }
         },file->readGuide(file,wanted));
-        return index(channels,byEpg);
     }
-    private static Map<String,LiveTvData.Guide> readGuide(File file,Set<String> wanted)throws Exception{
+    private static Map<String,LiveTvData.Guide> readGuide(File file,PlaylistGuide wanted)throws Exception{
         try(PushbackInputStream in=new PushbackInputStream(new FileInputStream(file),2)){
             int a=in.read(),b=in.read();if(b>=0)in.unread(b);if(a>=0)in.unread(a);
             try(InputStream decoded=a==31&&b==139?new GZIPInputStream(in):in){
@@ -149,14 +147,14 @@ final class M3uClient {
             }
         }
     }
-    static Map<String,LiveTvData.Guide> index(List<LiveTvData.Channel> channels,Map<String,LiveTvData.Guide> byEpg){Map<String,LiveTvData.Guide> result=new HashMap<>();for(LiveTvData.Channel ch:channels)if(byEpg.containsKey(ch.epgId))result.put(ch.id,byEpg.get(ch.epgId));return result;}
     static Map<String,LiveTvData.Guide> xmlGuide(Reader input,Set<String> wanted,long now)throws Exception{
         XmlPullParser parser=Xml.newPullParser();
         parser.setInput(input);
-        return xmlGuide(parser,wanted,now);
+        return xmlGuide(parser,new PlaylistGuide(wanted),now);
     }
-    private static Map<String,LiveTvData.Guide> xmlGuide(XmlPullParser parser,Set<String> wanted,long now)throws Exception{
+    private static Map<String,LiveTvData.Guide> xmlGuide(XmlPullParser parser,PlaylistGuide wanted,long now)throws Exception{
         Map<String,LiveTvData.Guide> result=new HashMap<>();
+        Map<String,Map<Long,LiveTvData.Guide>> stations=new HashMap<>();
         String id="",title="",description="",image="";
         long start=0,end=0;
         boolean keep=false,inTitle=false,inDescription=false,hasProgramme=false,complete=false;
@@ -170,11 +168,11 @@ final class M3uClient {
                 if(depth==1&&!tag.equals("tv"))throw new IOException("Unsupported XMLTV root");
                 if(depth==2&&tag.equals("programme")){
                     id=parser.getAttributeValue(null,"channel");
-                    keep=id!=null&&!id.isEmpty()&&(!hasProgramme||wanted.contains(id));
+                    keep=id!=null&&!id.isEmpty()&&(!hasProgramme||wanted.wants(id));
                     if(keep){
                         start=timestamp(parser.getAttributeValue(null,"start"));
                         end=timestamp(parser.getAttributeValue(null,"stop"));
-                        keep=start>0&&end>start&&end>now;
+                        keep=start>0&&end>start&&wanted.canStillAir(id,end,now);
                     }
                     title=description=image="";
                 }else if(depth==3&&keep){
@@ -194,14 +192,18 @@ final class M3uClient {
                 else if(depth==3&&tag.equals("desc")&&inDescription){description=description.trim();inDescription=false;}
                 else if(depth==2&&tag.equals("programme")){
                     if(keep&&!title.isEmpty()){
-                        hasProgramme=true;
-                        if(wanted.contains(id))result.computeIfAbsent(id,key->new LiveTvData.Guide())
-                                .add(new LiveTvData.Programme(start,end,title,description,image),now);
+                        if(end>now)hasProgramme=true;
+                        if(wanted.wants(id)){
+                            Map<Long,LiveTvData.Guide> clocks=stations.computeIfAbsent(id,wanted::clocks);
+                            PlaylistGuide.consider(clocks,new LiveTvData.Programme(start,end,title,description,image),now);
+                        }
                     }
                     keep=inTitle=inDescription=false;
                 }else if(depth==1&&tag.equals("tv"))complete=true;
             }
         }
+        for(Map.Entry<String,Map<Long,LiveTvData.Guide>> entry:stations.entrySet())
+            hasProgramme|=wanted.collect(entry.getKey(),entry.getValue(),result,now);
         if(!complete||!hasProgramme)throw new IOException("Invalid XMLTV schedule");
         return result;
     }
