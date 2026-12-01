@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.28-preview
+
+- In Full and Lite, open **Apps → Recent apps** to return to any of the last 12 apps opened from Vela. Each profile has its own history and can clear it from the list.
+- Hold OK on an installed app in the grid to open its Android App info screen.
+- [Release notes](guide/releases/2.7.28-preview.md).
+
 ## 2.7.27-preview
 
 - Full displays bitmap subtitles from Media3, including PGS tracks. Captions follow the video when changing between Fit, Crop and Stretch, and clear at the end of a cue or when switched off.

@@ -15,7 +15,7 @@ abstract class ScreenActivity extends Activity {
         public void changed(VelaScreen s){}
         public View navigationTarget(VelaScreen s){return null;}
         public void content(VelaScreen s,View v){setContentView(v);}
-        public void open(VelaScreen s,Intent i){startActivity(i);}
+        public void open(VelaScreen s,Intent i){startActivity(i);VelaRecentActivity.launched(ScreenActivity.this,i);}
         public void close(VelaScreen s){finish();}
         public void fullscreen(VelaScreen s,boolean enabled){}
         public void permission(VelaScreen s,String[] names,int code){requestPermissions(names,code);}
