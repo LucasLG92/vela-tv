@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.37-preview
+
+- Open **Bluetooth accessories** or **Wi-Fi settings** in Full and Lite. Find both under **Settings → System**, assign either to the **Quick access** Home widget or map them to short and long presses on the remote. Vela opens the TV’s own controls.
+- [Release notes](guide/releases/2.7.37-preview.md).
+
 ## 2.7.36-preview
 
 - The optional **Now playing** Home widget identifies the app that is playing media, shows its title and lets you pause or resume supported sessions with the remote. When several sessions are available you can choose one. Full and Lite use the same controls.

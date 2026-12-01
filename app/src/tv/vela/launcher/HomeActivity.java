@@ -138,6 +138,7 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
 
     private void remoteAction(String action){
         if(!action.equals("voice")&&voiceSearchUI!=null)voiceSearchUI.cancel();
+        if(VelaConnectionSettings.isTarget(action)){VelaConnectionSettings.open(this,action);return;}
         if(action.equals("voice")){voiceSearch();return;}if(action.equals("search")){tools(0);return;}if(action.equals("profiles")){tools(4);return;}if(action.equals("widgets")){tools(VelaHub.WIDGETS);return;}
         if(action.startsWith("app:")){String pkg=action.substring(4);android.content.pm.PackageManager pm=getPackageManager();Intent intent=pm.getLeanbackLaunchIntentForPackage(pkg);if(intent==null)intent=pm.getLaunchIntentForPackage(pkg);if(intent!=null)try{startActivity(intent);return;}catch(android.content.ActivityNotFoundException|SecurityException unavailable){}android.widget.Toast.makeText(this,L10n.text("App unavailable"),android.widget.Toast.LENGTH_SHORT).show();return;}
         afterTools(view->{if(action.equals("home"))view.reset();else if(action.equals("tv"))view.navigateSection(6);else if(action.equals("apps"))view.navigateSection(4);else if(action.equals("inputs"))view.navigateSection(5);else if(action.equals("settings"))view.settings();});

@@ -411,6 +411,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private void openSettings(String action){Intent intent=new Intent(action);if(intent.resolveActivity(getPackageManager())==null)intent=new Intent(Settings.ACTION_SETTINGS);launch(intent);}
     private void remoteAction(String action){
         if(!action.equals("voice")&&voiceSearchUI!=null)voiceSearchUI.cancel();
+        if(VelaConnectionSettings.isTarget(action)){VelaConnectionSettings.open(this,action);return;}
         if(action.equals("voice")){voiceSearch();return;}if(action.equals("search")){tools(0);return;}if(action.equals("profiles")){tools(4);return;}if(action.equals("widgets")){tools(VelaHub.WIDGETS);return;}
         if(action.startsWith("app:")){String pkg=action.substring(4);android.content.pm.PackageManager pm=getPackageManager();Intent intent=pm.getLeanbackLaunchIntentForPackage(pkg);if(intent==null)intent=pm.getLaunchIntentForPackage(pkg);if(intent!=null)try{startActivity(intent);return;}catch(android.content.ActivityNotFoundException|SecurityException unavailable){}android.widget.Toast.makeText(this,L10n.text("App unavailable"),android.widget.Toast.LENGTH_SHORT).show();return;}
         if(action.equals("home"))show(startSection(),false);else if(action.equals("tv"))show(TV,false);else if(action.equals("apps"))show(APPS,false);else if(action.equals("inputs"))show(INPUTS,false);else if(action.equals("settings"))show(SETTINGS,false);
