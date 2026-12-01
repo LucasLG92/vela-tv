@@ -126,9 +126,12 @@ public final class AndroidWidgetsTest extends Instrumentation {
     }
 
     void openWeather()throws Exception{
-        View weather=card("weather");
-        ui(weather::requestFocus);
-        check(activity.getCurrentFocus()==weather,"Weather card could not receive remote focus");
+        await(()->{
+            View weather=card("weather");
+            if(weather==null||!weather.isAttachedToWindow()||!weather.isShown()||!activity.hasWindowFocus())return false;
+            ui(weather::requestFocus);
+            return weather==card("weather")&&activity.getCurrentFocus()==weather;
+        });
         key(KeyEvent.KEYCODE_DPAD_CENTER);
     }
 
