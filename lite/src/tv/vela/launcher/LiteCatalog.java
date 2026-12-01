@@ -36,10 +36,16 @@ final class LiteCatalog {
         else context.registerReceiver(receiver, filter);
         return receiver;
     }
-    static List<App> apps(Context c){
+    static List<App> apps(Context c){return apps(c,null);}
+    static App app(Context c,String pkg){
+        if(pkg==null||pkg.isEmpty())return null;
+        List<App> matches=apps(c,pkg);
+        return matches.isEmpty()?null:matches.get(0);
+    }
+    private static List<App> apps(Context c,String pkg){
         PackageManager pm=c.getPackageManager();Map<String,App> result=new LinkedHashMap<>();
         for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}){
-            List<ResolveInfo> found=pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category),0);
+            List<ResolveInfo> found=pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(pkg),0);
             for(ResolveInfo ri:found){ActivityInfo info=ri.activityInfo;if(info==null||!info.enabled||!info.exported||info.packageName.equals(c.getPackageName())||result.containsKey(info.packageName))continue;
                 // Factory calibration and first-boot legal screens stay installed for the firmware,
                 // but are not ordinary applications for a television's app drawer.

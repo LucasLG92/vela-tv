@@ -17,6 +17,10 @@ import java.util.*;
 final class VelaWidgets {
     static final List<String> TYPES=Collections.unmodifiableList(Arrays.asList("clock","weather","date","programme","shortcut"));
     static final int LIMIT=4;
+    static final List<String> DESTINATIONS=Collections.unmodifiableList(Arrays.asList("apps","inputs","tv"));
+    private static boolean validTarget(String value){
+        return DESTINATIONS.contains(value)||(value.length()<=259&&value.matches("app:[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"));
+    }
     static SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"vela-widgets");}
     static final class State {
         final List<String> items=new ArrayList<>();String shortcut="apps";int format;
@@ -25,10 +29,10 @@ final class VelaWidgets {
     static State read(Context c){
         State state=new State();String raw=prefs(c).getString("document","");
         if(raw.isEmpty()){if(!VelaEdition.lite(c)||VelaWorkspace.prefs(c,"lite_home").getBoolean("show_clock",true))state.items.add("clock");if(!VelaEdition.lite(c))state.items.add("weather");return state;}
-        try{if(raw.length()>2048)throw new JSONException("Widget settings too large");JSONObject j=new JSONObject(raw);JSONArray a=j.optJSONArray("items");for(int i=0;a!=null&&i<Math.min(16,a.length())&&state.items.size()<LIMIT;i++){String id=a.optString(i);if(TYPES.contains(id)&&!state.has(id))state.items.add(id);}state.format=Math.max(0,Math.min(2,j.optInt("format")));String shortcut=j.optString("shortcut");if(Arrays.asList("apps","inputs","tv").contains(shortcut))state.shortcut=shortcut;}catch(JSONException|ClassCastException invalid){state.items.clear();state.items.add("clock");}return state;
+        try{if(raw.length()>2048)throw new JSONException("Widget settings too large");JSONObject j=new JSONObject(raw);JSONArray a=j.optJSONArray("items");for(int i=0;a!=null&&i<Math.min(16,a.length())&&state.items.size()<LIMIT;i++){String id=a.optString(i);if(TYPES.contains(id)&&!state.has(id))state.items.add(id);}state.format=Math.max(0,Math.min(2,j.optInt("format")));String shortcut=j.optString("shortcut");if(validTarget(shortcut))state.shortcut=shortcut;}catch(JSONException|ClassCastException invalid){state.items.clear();state.items.add("clock");}return state;
     }
     static void validate(JSONObject j)throws JSONException{
-        if(j.length()>3)throw new JSONException("Unknown widget settings");for(Iterator<String> keys=j.keys();keys.hasNext();)if(!Arrays.asList("items","format","shortcut").contains(keys.next()))throw new JSONException("Unknown widget key");JSONArray a=j.getJSONArray("items");if(a.length()>LIMIT)throw new JSONException("Too many widgets");Set<String> seen=new HashSet<>();for(int i=0;i<a.length();i++)if(!TYPES.contains(a.getString(i))||!seen.add(a.getString(i)))throw new JSONException("Invalid widget");int format=j.optInt("format",0);if(format<0||format>2||!Arrays.asList("apps","inputs","tv").contains(j.optString("shortcut","apps")))throw new JSONException("Invalid widget option");
+        if(j.length()>3)throw new JSONException("Unknown widget settings");for(Iterator<String> keys=j.keys();keys.hasNext();)if(!Arrays.asList("items","format","shortcut").contains(keys.next()))throw new JSONException("Unknown widget key");JSONArray a=j.getJSONArray("items");if(a.length()>LIMIT)throw new JSONException("Too many widgets");Set<String> seen=new HashSet<>();for(int i=0;i<a.length();i++)if(!TYPES.contains(a.getString(i))||!seen.add(a.getString(i)))throw new JSONException("Invalid widget");int format=j.optInt("format",0);if(format<0||format>2||!validTarget(j.optString("shortcut","apps")))throw new JSONException("Invalid widget option");
     }
     static void save(Context c,State state){
         try{JSONObject j=new JSONObject().put("items",new JSONArray(state.items)).put("format",state.format).put("shortcut",state.shortcut);prefs(c).edit().putString("document",j.toString()).commit();}catch(JSONException impossible){throw new IllegalStateException(impossible);}
@@ -37,7 +41,13 @@ final class VelaWidgets {
     static void move(Context c,String id,int delta){State s=read(c);int from=s.items.indexOf(id),to=from+delta;if(from>=0&&to>=0&&to<s.items.size()){Collections.swap(s.items,from,to);save(c,s);}}
     static VelaShows.Airing next(Context c){VelaShows.Airing next=null;long now=System.currentTimeMillis()/1000;for(VelaShows.Airing p:VelaShows.cached(c))if(p.start>=now&&(next==null||p.start<next.start))next=p;return next;}
     static String label(String id){return L10n.text(id.equals("clock")?"Clock":id.equals("weather")?"Weather":id.equals("date")?"Date":id.equals("programme")?"Next programme":"Quick access");}
-    static String target(String id){return L10n.text(id.equals("inputs")?"HDMI inputs":id.equals("tv")?"Live TV":"Apps");}
+    static String target(Context context,String id){
+        if(id.startsWith("app:")){
+            LiteCatalog.App app=LiteCatalog.app(context,id.substring(4));
+            return app==null?L10n.text("Choose application"):app.title;
+        }
+        return L10n.text(id.equals("inputs")?"HDMI inputs":id.equals("tv")?"Live TV":"Apps");
+    }
     static String format(int choice){return L10n.text(choice==1?"24-hour":choice==2?"12-hour":"System");}
     static String detail(String id){return L10n.text(id.equals("clock")?"Your television's local time":id.equals("weather")?"Current temperature and your chosen city":id.equals("date")?"The day and date at a glance":id.equals("programme")?"Your next followed programme from the cached guide":"Open TV, HDMI inputs or your apps");}
 
@@ -50,6 +60,7 @@ final class VelaWidgets {
         private State state;private TextView clock,temperature,city;private ImageView icon;
         private AmbientWeather weather;private AmbientWeather.Snapshot snapshot;private String symbol="",message="",signature="";
         private AlertDialog forecastDialog;
+        private boolean shortcutAppIcon;
         private boolean active,ambient;private SharedPreferences selectedPrefs,showsPrefs;
         private final Handler main=new Handler(Looper.getMainLooper());
         private final Runnable redraw=()->{if(active)refresh();};
@@ -90,20 +101,55 @@ final class VelaWidgets {
                     LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(width,72);if(!cards.isEmpty())bounds.leftMargin=12;line.addView(card,bounds);cards.put(id,card);
                     boolean weatherCard=id.equals("weather"),withIcon=weatherCard||id.equals("programme")||id.equals("shortcut");int inset=weatherCard?66:withIcon?52:18,detailInset=weatherCard?inset:18;
                     TextView value=text(id.equals("clock")?30:weatherCard?26:20,VelaTheme.WHITE),detail=text(14,VelaTheme.SECONDARY);put(card,value,inset,10,width-inset-16,32);put(card,detail,detailInset,44,width-detailInset-(weatherCard?16:18),20);values.put(id,value);details.put(id,detail);
-                    if(withIcon){ImageView image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setColorFilter(VelaTheme.WHITE);put(card,image,18,weatherCard?18:16,weatherCard?36:24,weatherCard?36:24);icons.put(id,image);if(id.equals("programme"))icon(image,"bell");else if(id.equals("shortcut"))icon(image,state.shortcut.equals("inputs")?"hdmi":state.shortcut.equals("tv")?"live_tv":"apps");}
+                    if(withIcon){ImageView image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setColorFilter(VelaTheme.WHITE);put(card,image,18,weatherCard?18:16,weatherCard?36:24,weatherCard?36:24);icons.put(id,image);if(id.equals("programme"))icon(image,"bell");}
                     if(id.equals("clock")){clock=value;clock.setFontFeatureSettings("tnum");clock.setGravity(Gravity.CENTER);clock.setHorizontallyScrolling(false);clock.setAutoSizeTextTypeUniformWithConfiguration(20,Math.round(30*VelaReading.scale(getContext())),1,TypedValue.COMPLEX_UNIT_PX);FrameLayout.LayoutParams clockBounds=(FrameLayout.LayoutParams)clock.getLayoutParams();clockBounds.topMargin=0;clockBounds.height=72;clock.setLayoutParams(clockBounds);detail.setVisibility(GONE);}if(id.equals("weather")){temperature=value;city=detail;icon=icons.get(id);}
                     card.setOnClickListener(v->{
                         if(host==null)return;
                         if(id.equals("weather")&&weather!=null&&weather.place()!=null)openForecast();
+                        else if(id.equals("shortcut")&&state.shortcut.startsWith("app:"))openShortcutApp();
                         else host.activate(id.equals("shortcut")?state.shortcut:id);
                     });
-                    card.setOnFocusChangeListener((v,f)->{card.setBackground(background(id,f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null)icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
+                    card.setOnFocusChangeListener((v,f)->{card.setBackground(background(id,f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null&&!(id.equals("shortcut")&&shortcutAppIcon))icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
                     card.setOnKeyListener((v,k,e)->{if(k==KeyEvent.KEYCODE_DPAD_UP)return true;if(k==KeyEvent.KEYCODE_DPAD_DOWN){if(e.getAction()==KeyEvent.ACTION_DOWN&&(down==null||!down.isShown()||!down.requestFocus())&&host!=null)host.navigation();return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT&&cards.values().iterator().next()==v&&host!=null){if(e.getAction()==KeyEvent.ACTION_DOWN)host.navigation();return true;}return false;});
                 }
                 List<FrameLayout> ordered=new ArrayList<>(cards.values());for(int i=0;i<ordered.size();i++){FrameLayout card=ordered.get(i);card.setNextFocusRightId(ordered.get(Math.min(i+1,ordered.size()-1)).getId());if(i>0)card.setNextFocusLeftId(ordered.get(i-1).getId());if(down!=null)card.setNextFocusDownId(down.getId());}
                 if(wasFocused&&!focusFirst()&&down!=null)down.requestFocus();
             }
-            if(active&&state.has("weather")){if(weather==null)startWeather();}else stopWeather();setVisibility(cards.isEmpty()?GONE:VISIBLE);updateClock();
+            if(active&&state.has("weather")){if(weather==null)startWeather();}else stopWeather();setVisibility(cards.isEmpty()?GONE:VISIBLE);updateShortcut();updateClock();
+        }
+        private void updateShortcut(){
+            if(!state.has("shortcut"))return;
+            Context context=getContext();
+            String action=state.shortcut;
+            LiteCatalog.App app=action.startsWith("app:")?LiteCatalog.app(context,action.substring(4)):null;
+            String name=app!=null?app.title:action.startsWith("app:")?L10n.text("Choose application"):target(context,action);
+            TextView detail=details.get("shortcut");
+            values.get("shortcut").setText(name);
+            detail.setText(L10n.text(app==null&&action.startsWith("app:")?"App unavailable":"Quick access"));
+            FrameLayout card=cards.get("shortcut");
+            card.setContentDescription(label("shortcut")+", "+name+", "+detail.getText());
+            ImageView image=icons.get("shortcut");
+            shortcutAppIcon=false;
+            if(app!=null)try{
+                image.setImageDrawable(context.getPackageManager().getActivityIcon(app.component));
+                image.clearColorFilter();
+                shortcutAppIcon=true;
+            }catch(android.content.pm.PackageManager.NameNotFoundException removed){}
+            if(!shortcutAppIcon){
+                icon(image,action.equals("inputs")?"hdmi":action.equals("tv")?"live_tv":"apps");
+                image.setColorFilter(card.hasFocus()?VelaTheme.INK:VelaTheme.WHITE);
+            }
+        }
+        void packageChanged(String pkg){
+            if(active&&state.has("shortcut")&&state.shortcut.equals("app:"+pkg))updateShortcut();
+        }
+        private void openShortcutApp(){
+            LiteCatalog.App app=LiteCatalog.app(getContext(),state.shortcut.substring(4));
+            if(app!=null)try{
+                getContext().startActivity(app.intent());
+                return;
+            }catch(ActivityNotFoundException|SecurityException unavailable){}
+            host.activate("chooseApp");
         }
         private void bindProfile(){
             SharedPreferences next=prefs(getContext());
@@ -150,7 +196,6 @@ final class VelaWidgets {
                 values.get("programme").setText(next==null?L10n.text("Upcoming"):next.title);
                 details.get("programme").setText(next==null?L10n.text("Follow programmes in the guide"):time.format(new Date(next.start*1000))+" · "+next.channel);
             }
-            if(state.has("shortcut")){values.get("shortcut").setText(target(state.shortcut));details.get("shortcut").setText(L10n.text("Quick access"));}
             updateWeather();updateForecast();for(String id:cards.keySet())cards.get(id).setContentDescription(label(id)+", "+values.get(id).getText()+", "+details.get(id).getText());if(cards.containsKey("weather")&&snapshot!=null&&snapshot.usable(System.currentTimeMillis()))cards.get("weather").setContentDescription(cards.get("weather").getContentDescription()+", "+AmbientWeather.condition(snapshot.code));
         }
         private void updateWeather(){

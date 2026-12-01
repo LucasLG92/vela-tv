@@ -19,7 +19,7 @@ import java.util.concurrent.*;
 /** One shared, themed surface mounted in the existing Activity, with one disposable worker. */
 final class VelaHub extends FrameLayout {
     interface Owner {void tools(int page);default void widgetProgramme(){tools(3);}default boolean requestVoice(){return false;}default void programmeDetails(VelaShows.Airing airing){tools(8);}default void toolsStyles(){tools(6);}default void toolsLayout(){tools(6);}default void toolsGuide(String name){tools(9);}default void channelOptions(String name,Runnable favorite,VelaShows.Airing airing){toolsGuide(name);}}
-    static final int EXPORT=8301,IMPORT=8302,NOTIFICATIONS=8303,WIDGETS=10,WEATHER=11,REMOTE=12,SEARCH_SETTINGS=13,HDMI_LAYOUT=14;
+    static final int EXPORT=8301,IMPORT=8302,NOTIFICATIONS=8303,WIDGETS=10,WEATHER=11,REMOTE=12,SEARCH_SETTINGS=13,HDMI_LAYOUT=14,WIDGET_TARGET=15,WIDGET_APPS=16;
     static final class Hit {
         final String kind,title,detail;final Object value;
         Hit(String kind,String title,String detail,Object value){this.kind=kind;this.title=title;this.detail=detail;this.value=value;}
@@ -82,7 +82,12 @@ final class VelaHub extends FrameLayout {
         TextView profile=text(VelaWorkspace.profiles(a).get(VelaWorkspace.active(a)),28,VelaTheme.WHITE);profile.setSingleLine();profile.setEllipsize(TextUtils.TruncateAt.END);put(canvas,profile,86,24,378,52);put(canvas,text(L10n.text("Profiles"),18,VelaTheme.MUTED),86,84,378,34);
         TextView exit=button("‹  "+L10n.text("Back"),this::close);put(canvas,exit,80,842,390,60);
         for(int i=0;i<categories.length;i++){final int p=i;TextView row=button(t(EN[i],ES[i]),()->{select(p);first(true);});labels[i]=row;row.setCompoundDrawablesWithIntrinsicBounds(new Symbol(i),null,null,null);row.setCompoundDrawablePadding(18);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(24,8,18,8);row.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*VelaReading.scale(a));row.setMaxLines(1);row.setEllipsize(TextUtils.TruncateAt.END);row.setId(View.generateViewId());row.setOnFocusChangeListener((v,f)->{if(f){host.contentFocused();if(!building)select(p);}skin();});row.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_RIGHT){first(true);return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT){if(!host.navigation())close();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){int at=p+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);if(at<0)categories[0].requestFocus();else if(at>=categories.length)exit.requestFocus();else categories[at].requestFocus();return true;}return false;});put(canvas,row,80,154+i*64,390,60);categories[i]=row;}
-        panel=new FrameLayout(a);View divider=new View(a);divider.setBackgroundColor(VelaTheme.LINE);put(panel,divider,0,18,1,858);put(canvas,panel,520,12,1218,904);heading=text("",46,VelaTheme.WHITE);heading.setSingleLine(true);heading.setEllipsize(TextUtils.TruncateAt.END);heading.setTypeface(Ui.displayMedium);put(panel,heading,48,18,1128,74);caption=text("",21,VelaTheme.SECONDARY);caption.setSingleLine(false);caption.setMaxLines(3);put(panel,caption,50,98,1126,88);ScrollView scroll=new ScrollView(a);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);options=new LinearLayout(a);options.setOrientation(LinearLayout.VERTICAL);options.setPadding(0,0,0,24);scroll.addView(options,new ScrollView.LayoutParams(-1,-2));scroll.setOverScrollMode(OVER_SCROLL_NEVER);put(panel,scroll,42,194,1134,626);status=text("",18,VelaTheme.SECONDARY);status.setSingleLine(false);status.setMaxLines(2);put(panel,status,48,830,1118,58);building=false;select(initial==REMOTE?5:initial==WIDGETS||initial==WEATHER||initial==HDMI_LAYOUT?6:Math.max(0,Math.min(categories.length-1,initial==SEARCH_SETTINGS?0:initial)));if(searchView!=null)searchView.focusFirst();else if(discovery!=null)discovery.focusFirst();else categories[page].requestFocus();if(initial==SEARCH_SETTINGS){searchPreferences();}if(initial==HDMI_LAYOUT&&page==6)hdmiLayouts();if(page==6&&(initial==WIDGETS||initial==WEATHER)){if(initial==WEATHER)widgetWeather();else widgetSettings();first();}if(page==5&&initial==REMOTE){remoteShortcuts();first();}}
+        panel=new FrameLayout(a);View divider=new View(a);divider.setBackgroundColor(VelaTheme.LINE);put(panel,divider,0,18,1,858);put(canvas,panel,520,12,1218,904);heading=text("",46,VelaTheme.WHITE);heading.setSingleLine(true);heading.setEllipsize(TextUtils.TruncateAt.END);heading.setTypeface(Ui.displayMedium);put(panel,heading,48,18,1128,74);caption=text("",21,VelaTheme.SECONDARY);caption.setSingleLine(false);caption.setMaxLines(3);put(panel,caption,50,98,1126,88);ScrollView scroll=new ScrollView(a);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);options=new LinearLayout(a);options.setOrientation(LinearLayout.VERTICAL);options.setPadding(0,0,0,24);scroll.addView(options,new ScrollView.LayoutParams(-1,-2));scroll.setOverScrollMode(OVER_SCROLL_NEVER);put(panel,scroll,42,194,1134,626);status=text("",18,VelaTheme.SECONDARY);status.setSingleLine(false);status.setMaxLines(2);put(panel,status,48,830,1118,58);building=false;select(initial==REMOTE?5:initial==WIDGETS||initial==WEATHER||initial==WIDGET_TARGET||initial==WIDGET_APPS||initial==HDMI_LAYOUT?6:Math.max(0,Math.min(categories.length-1,initial==SEARCH_SETTINGS?0:initial)));if(searchView!=null)searchView.focusFirst();else if(discovery!=null)discovery.focusFirst();else categories[page].requestFocus();if(initial==SEARCH_SETTINGS){searchPreferences();}if(initial==HDMI_LAYOUT&&page==6)hdmiLayouts();if(page==6){
+            if(initial==WIDGET_APPS)widgetApps();
+            else if(initial==WIDGET_TARGET)widgetTarget();
+            else if(initial==WEATHER)widgetWeather();
+            else if(initial==WIDGETS)widgetSettings();
+        }if(page==5&&initial==REMOTE){remoteShortcuts();first();}}
     void upcoming(){VelaShows.Airing next=VelaWidgets.next(activity);if(next!=null)airing(next);}
     void focusNavigation(){if(closed)return;if(homeEditor!=null){homeEditor.focusFirst();return;}if(searchView!=null){searchView.focusFirst();return;}if(discovery!=null){if(!host.navigation())discovery.focusFirst();}else categories[page].requestFocus();}
     int page(){return hdmiLayout?HDMI_LAYOUT:searchSettings?SEARCH_SETTINGS:remoteLevel>0?REMOTE:widgetPage==0?page:widgetPage;}
@@ -425,7 +430,7 @@ final class VelaHub extends FrameLayout {
         for(String id:VelaWidgets.TYPES){row((state.has(id)?"✓  ":"")+VelaWidgets.label(id),VelaWidgets.detail(id),()->{if(!VelaWidgets.toggle(activity,id)){status.setText(L10n.text("Hide a widget before adding another."));return;}changed=true;widgetSettings();controls.get(VelaWidgets.TYPES.indexOf(id)).requestFocus();});}
         row(L10n.text("Clock format"),VelaWidgets.format(state.format),()->{state.format=(state.format+1)%3;VelaWidgets.save(activity,state);changed=true;widgetSettings();controls.get(5).requestFocus();});
         row(L10n.text("Weather location"),AmbientWeather.name(activity),this::widgetWeather);
-        row(L10n.text("Quick access action"),VelaWidgets.target(state.shortcut),()->{List<String> targets=Arrays.asList("apps","inputs","tv");state.shortcut=targets.get((targets.indexOf(state.shortcut)+1)%targets.size());VelaWidgets.save(activity,state);changed=true;widgetSettings();controls.get(7).requestFocus();});
+        row(L10n.text("Quick access action"),VelaWidgets.target(activity,state.shortcut),this::widgetTarget);
         row(L10n.text("Temperature unit"),AmbientWeather.fahrenheit(activity)?"°F":"°C",()->{
             if(VelaSessions.blocked(activity))return;
             AmbientWeather.setFahrenheit(activity,!AmbientWeather.fahrenheit(activity));
@@ -433,6 +438,53 @@ final class VelaHub extends FrameLayout {
         });
         if(state.items.size()>1)row(L10n.text("Widget order"),L10n.text("Choose a widget, then move it left or right"),this::widgetOrder);
         row(L10n.text("Reset widgets"),"",()->{VelaWidgets.prefs(activity).edit().remove("document").commit();changed=true;widgetSettings();first();});row(L10n.text("Back to layout"),"",this::render);first();
+    }
+    private void saveWidgetTarget(String target){
+        VelaWidgets.State state=VelaWidgets.read(activity);
+        state.shortcut=target;
+        VelaWidgets.save(activity,state);
+        changed=true;
+        widgetSettings();controls.get(7).requestFocus();
+    }
+    private void widgetTarget(){
+        clear();widgetPage=WIDGET_TARGET;
+        heading.setText(L10n.text("Quick access action"));caption.setText("");
+        for(String target:VelaWidgets.DESTINATIONS)
+            row(VelaWidgets.target(activity,target),"",()->saveWidgetTarget(target));
+        row(L10n.text("Choose application"),L10n.text("Choose an installed application"),this::widgetApps);
+        String current=VelaWidgets.read(activity).shortcut;
+        controls.get(current.startsWith("app:")?3:VelaWidgets.DESTINATIONS.indexOf(current)).requestFocus();
+    }
+    private void widgetApps(){
+        clear();widgetPage=WIDGET_APPS;
+        heading.setText(L10n.text("Choose application"));caption.setText(L10n.text("Loading…"));
+        row(L10n.text("Back"),"",this::widgetTarget);first();
+        String profile=VelaWorkspace.active(activity);
+        work(signal->LiteCatalog.apps(activity),value->{
+            List<LiteCatalog.App> apps=(List<LiteCatalog.App>)value;
+            String current=VelaWidgets.read(activity).shortcut;
+            int selected=0;
+            for(int i=0;i<apps.size();i++)if(current.equals("app:"+apps.get(i).key)){selected=i;break;}
+            widgetAppPage(apps,selected/12,selected%12,profile);
+        });
+    }
+    private void widgetAppPage(List<LiteCatalog.App> apps,int pageNumber,int focus,String profile){
+        boolean focusList=options.hasFocus();
+        clear();widgetPage=WIDGET_APPS;
+        heading.setText(L10n.text("Choose application"));caption.setText("");
+        for(int i=pageNumber*12;i<Math.min(apps.size(),(pageNumber+1)*12);i++){
+            LiteCatalog.App app=apps.get(i);
+            row(app.title,app.key,()->{
+                if(!profile.equals(VelaWorkspace.active(activity))){widgetApps();return;}
+                if(LiteCatalog.app(activity,app.key)==null){widgetApps();status.setText(L10n.text("App unavailable"));return;}
+                saveWidgetTarget("app:"+app.key);
+            });
+        }
+        if(apps.isEmpty())note(L10n.text("No apps available"));
+        if(pageNumber>0)row(L10n.text("‹ Previous"),"",()->widgetAppPage(apps,pageNumber-1,0,profile));
+        if((pageNumber+1)*12<apps.size())row(L10n.text("Next ›"),"",()->widgetAppPage(apps,pageNumber+1,0,profile));
+        row(L10n.text("Back"),"",this::widgetTarget);
+        if(focusList)controls.get(focus).requestFocus();
     }
     private void widgetOrder(){clear();widgetOrdering=true;widgetPage=WIDGETS;heading.setText(L10n.text("Widget order"));caption.setText(L10n.text("Choose a widget, then move it left or right"));for(String id:VelaWidgets.read(activity).items){row(VelaWidgets.label(id),L10n.text("Left / Right to move"),()->{});View control=controls.get(controls.size()-1);control.setOnKeyListener((v,key,e)->{if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){if(e.getAction()==KeyEvent.ACTION_DOWN){VelaWidgets.move(activity,id,key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);changed=true;widgetOrder();controls.get(VelaWidgets.read(activity).items.indexOf(id)).requestFocus();}return true;}return controlKey(v,key,e);});}row(L10n.text("Home widgets"),"",this::widgetSettings);first();}
     private void widgetWeather(){
@@ -466,7 +518,7 @@ final class VelaHub extends FrameLayout {
             public void exit(){close();}public void navigation(){if(!host.navigation()&&discovery!=null)discovery.focusFirst();}public void focused(){host.contentFocused();}public boolean header(View from){return host.header(from);}
         },discoveryMode,discoveryGenre,discoveryPage);put(canvas,discovery,0,0,1790,940);
     }
-    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){pending=null;render();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
+    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WIDGET_APPS)widgetTarget();else if(widgetPage==WIDGET_TARGET){widgetSettings();controls.get(7).requestFocus();}else{if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){pending=null;render();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
 
     private void hdmiLayouts(){
         clear();hdmiLayout=true;
