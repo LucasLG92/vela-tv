@@ -1,0 +1,225 @@
+package tv.vela.launcher;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.TextView;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+/** Reach, leave and deliberately clear app history using the remote in both editions. */
+public final class AndroidAppMenusTest extends Instrumentation {
+    private static final String REMOVED = "tv.vela.fixture.removed.from.tv";
+    private Bundle args;
+    private Activity activity;
+    private Context context;
+
+    @Override public void onCreate(Bundle args) { super.onCreate(args); this.args = args; start(); }
+
+    private void await(BooleanSupplier done, String reason) {
+        long end = SystemClock.uptimeMillis() + 9000;
+        boolean[] ready = {false};
+        do {
+            runOnMainSync(() -> ready[0] = done.getAsBoolean());
+            if (ready[0]) return;
+            SystemClock.sleep(60);
+        } while (SystemClock.uptimeMillis() < end);
+        throw new AssertionError(reason);
+    }
+
+    private void key(int code) { sendKeyDownUpSync(code); waitForIdleSync(); }
+
+    private View root() { return activity.getWindow().getDecorView(); }
+
+    private TextView header(String title) {
+        String text = L10n.text(title);
+        ArrayList<View> matches = new ArrayList<>();
+        root().findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT);
+        for (View v : matches) if (v.isShown() && v instanceof TextView
+                && text.contentEquals(((TextView) v).getText())) return (TextView) v;
+        return null;
+    }
+
+    private <T extends View> T find(View v, Class<T> type) {
+        if (type.isInstance(v)) return type.cast(v);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            T child = find(((ViewGroup) v).getChildAt(i), type);
+            if (child != null) return child;
+        }
+        return null;
+    }
+
+    private void home() {
+        activity = startActivitySync(new Intent().setClassName(context, VelaEdition.home(context))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        await(() -> activity.hasWindowFocus() && find(root(), VelaStartApps.class) != null, "Home apps shortcut missing");
+        runOnMainSync(() -> find(root(), VelaStartApps.class).getChildAt(0).requestFocus());
+    }
+
+    private void drawer() {
+        home();
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(() -> header("Recently installed") != null, "Apps drawer missing");
+        if (!VelaEdition.lite(context)) {
+            await(() -> {
+                InstalledAppsGrid grid = find(root(), InstalledAppsGrid.class);
+                return grid != null && grid.getChildCount() > 0 && grid.hasFocus();
+            }, "Opening Apps normally did not focus the loaded grid");
+            runOnMainSync(activity::finish);
+            waitForIdleSync();
+            home();
+            // Hold the UI turn so the worker can only deliver the catalogue after focus has moved.
+            boolean[] movedWhileLoading = {false};
+            runOnMainSync(() -> {
+                find(root(), VelaStartApps.class).getChildAt(0).performClick();
+                InstalledAppsGrid grid = find(root(), InstalledAppsGrid.class);
+                movedWhileLoading[0] = grid != null && grid.appNames() == null && header("Recent apps").requestFocus();
+            });
+            if (!movedWhileLoading[0]) throw new AssertionError("Could not focus Recent apps before catalogue delivery");
+            await(() -> find(root(), InstalledAppsGrid.class).getChildCount() > 0, "Full app grid did not finish loading");
+            onHeader();
+        }
+        runOnMainSync(() -> header("Recently installed").requestFocus());
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        onHeader();
+    }
+
+    private void onHeader() {
+        await(() -> activity.hasWindowFocus() && header("Recent apps") != null
+                && header("Recent apps").hasFocus(), "Focus did not return to Recent apps");
+    }
+
+    private void open() {
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(() -> !activity.hasWindowFocus(), "Recent apps dialog did not open");
+    }
+
+    // The accessible window tree also covers native dialogs on Android 8 (API 26).
+    private void dialogState(String expected, boolean focus) {
+        String text = L10n.text(expected);
+        long end = SystemClock.uptimeMillis() + 6000;
+        do {
+            AccessibilityNodeInfo window = getUiAutomation().getRootInActiveWindow();
+            if (window != null) {
+                if (focus) {
+                    AccessibilityNodeInfo active = window.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                    if (active != null && text.contentEquals(active.getText() == null ? "" : active.getText())) return;
+                } else for (AccessibilityNodeInfo node : window.findAccessibilityNodeInfosByText(text))
+                    if (text.contentEquals(node.getText() == null ? "" : node.getText())) return;
+            }
+            SystemClock.sleep(65);
+        } while (SystemClock.uptimeMillis() < end);
+        throw new AssertionError("Expected " + (focus ? "focus on " : "message ") + text);
+    }
+
+    private void expectHistory(List<String> history) {
+        if (!VelaRecentActivity.apps(context).equals(history)) throw new AssertionError("Closing changed app history");
+    }
+
+    private void lastRowToClose(int installed) {
+        open();
+        for (int i = 0; i < installed; i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        dialogState("Close", true);
+    }
+
+    private void recentMenus() {
+        VelaRecentActivity.save(context, "app", REMOVED, "Removed fixture", "");
+        List<String> stale = VelaRecentActivity.apps(context);
+        drawer();
+        open();
+        dialogState("Your recent apps are no longer available on this TV.", false);
+        dialogState("Close", true);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        onHeader();
+        expectHistory(stale);
+
+        int installed = 0;
+        for (SidebarApps.Choice app : SidebarApps.choices(context)) {
+            if (VelaRecentActivity.appIntent(context, app.pkg) == null) continue;
+            VelaRecentActivity.save(context, "app", app.pkg, app.label, "");
+            if (++installed == 3) break;
+        }
+        if (installed == 0) throw new AssertionError("A launchable emulator app is required");
+        List<String> history = VelaRecentActivity.apps(context);
+        lastRowToClose(installed);
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        dialogState("Close", true);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        onHeader();
+        expectHistory(history);
+
+        lastRowToClose(installed);
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        dialogState("Clear recent apps", true);
+        key(KeyEvent.KEYCODE_BACK);
+        onHeader();
+        expectHistory(history);
+
+        lastRowToClose(installed);
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        dialogState("Clear recent apps", true);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        onHeader();
+        if (!VelaRecentActivity.apps(context).isEmpty()) throw new AssertionError("Explicit clear left app history");
+        open();
+        dialogState("Apps you open from Vela appear here.", false);
+        dialogState("Close", true);
+        key(KeyEvent.KEYCODE_BACK);
+        onHeader();
+    }
+
+    @Override public void onStart() {
+        context = getTargetContext();
+        Bundle result = new Bundle();
+        try {
+            if (!TestEmulator.running(this)) throw new IOException("Owned emulator required");
+        } catch (IOException failure) {
+            result.putString("error", failure.toString()); finish(1, result); return;
+        }
+        String original = VelaWorkspace.active(context), profile = null;
+        SharedPreferences mode = VelaEdition.prefs(context), setup = context.getSharedPreferences("personalization", 0);
+        String oldMode = mode.getString("mode", null);
+        Map<String, ?> oldSetup = setup.getAll();
+        Ui.init(context);
+        String oldLanguage = L10n.choice();
+        try {
+            profile = VelaWorkspace.create(context, "App menus test");
+            VelaWorkspace.select(context, profile);
+            mode.edit().putString("mode", "unified-lite".equals(args.getString("fixture")) ? "lite" : "full").commit();
+            setup.edit().putBoolean("initialized", true).putBoolean("complete", true).commit();
+            L10n.choose(context, args.getString("language", "es"));
+            VelaLayout.save(context, VelaLayout.preset(VelaLayout.read(context), VelaLayout.DEVICES));
+            recentMenus();
+            result.putString("result", "PASS remote navigation in recent apps, unavailable history, Close, Back and deliberate clear");
+        } catch (Throwable failure) {
+            result.putString("error", android.util.Log.getStackTraceString(failure));
+        } finally {
+            if (activity != null) runOnMainSync(activity::finish);
+            try {
+                VelaWorkspace.select(context, original);
+                if (profile != null) VelaWorkspace.delete(context, profile);
+            } catch (IOException failure) { result.putString("cleanup", failure.toString()); }
+            mode.edit().putString("mode", oldMode).commit();
+            SharedPreferences.Editor restore = setup.edit();
+            for (String key : new String[]{"initialized", "complete"}) {
+                if (oldSetup.containsKey(key)) restore.putBoolean(key, (Boolean) oldSetup.get(key));
+                else restore.remove(key);
+            }
+            restore.commit();
+            L10n.choose(context, oldLanguage);
+        }
+        finish(result.containsKey("error") || result.containsKey("cleanup") ? 1 : -1, result);
+    }
+}

@@ -109,7 +109,9 @@ final class InstalledAppsGrid extends GridView {
         if(catalogue==null||released)return;
         int position=getSelectedItemPosition();
         String selected=position>=0&&position<choices.size()?choices.get(position).pkg:null;
-        boolean focus=initial||hasFocus();
+        // Only transfer the loading message's focus if the viewer is still waiting there.
+        boolean focus=hasFocus()||(initial&&status.hasFocus());
+        status.setFocusable(false);
         Set<String> hidden=VelaLayout.hiddenApps(getContext());
         choices.clear();
         for(SidebarApps.Choice app:catalogue)if(!hidden.contains(app.pkg))choices.add(app);

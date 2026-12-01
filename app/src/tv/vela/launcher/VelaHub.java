@@ -63,7 +63,7 @@ final class VelaHub extends FrameLayout {
     private final ConcurrentLinkedQueue<AutoCloseable> disposables=new ConcurrentLinkedQueue<>();private VelaConnect mobile;private String correction="",guideQuery="";private int guidePage,discoveryMode,discoveryGenre,discoveryPage;
     private VelaHomeEditor homeEditor;private boolean searchSettings,hdmiLayout;private VelaDiscoveryView discovery;private VelaSearchView searchView;private VelaVoice.Request searchRequest;
     private VelaProgrammeArt programmeArt;private VelaPerformance.Session performance;private boolean stylePreview;private int collectionOffset;private final Deque<Integer> previousCollectionOffsets=new ArrayDeque<>();private String collectionSource="",detailLookup="";
-    private Runnable folderBack;
+    private Runnable detailBack;
     private boolean pinEntry,rememberRows;private JSONObject layoutDraft;private String grabbed="";
     private final List<View> controls=new ArrayList<>();private final int[] focusMemory=new int[10];
     private VelaVoice.Request spokenRequest;private int widgetPage;private boolean widgetOrdering;private int remoteLevel,remoteKey,remoteScan,remoteGesture;
@@ -102,7 +102,7 @@ final class VelaHub extends FrameLayout {
     private TextView button(String value,Runnable action){TextView v=text(value,24,VelaTheme.WHITE);v.setGravity(Gravity.CENTER);v.setFocusable(true);v.setFocusableInTouchMode(true);v.setDefaultFocusHighlightEnabled(false);v.setBackground(round(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setPadding(22,14,22,14);v.setOnClickListener(w->action.run());v.setOnFocusChangeListener((w,f)->{if(f)host.contentFocused();v.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);v.setBackground(round(f?VelaReading.accent(activity):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));});return v;}
     private static GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
     private void put(FrameLayout parent,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;parent.addView(v,p);}
-    private void row(String title,String description,Runnable action){Runnable checked=()->{if(VelaSessions.blocked(activity)&&page!=0&&page!=3&&page!=8&&!pinEntry){page=4;unlockPage();return;}action.run();};TextView v=button(title,checked);VelaTheme.rowText(v,title,description,false);v.setBackground(VelaTheme.row(false,VelaReading.accent(activity)));v.setOnFocusChangeListener((w,f)->{if(f){host.contentFocused();if(rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(v));}v.setBackground(VelaTheme.row(f,VelaReading.accent(activity)));VelaTheme.rowText(v,title,description,f);});v.setGravity(Gravity.CENTER_VERTICAL);v.setMinHeight((int)(80*VelaReading.scale(activity)));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=4;options.addView(v,p);controls.add(v);}
+    private TextView row(String title,String description,Runnable action){Runnable checked=()->{if(VelaSessions.blocked(activity)&&page!=0&&page!=3&&page!=8&&!pinEntry){page=4;unlockPage();return;}action.run();};TextView v=button(title,checked);VelaTheme.rowText(v,title,description,false);v.setBackground(VelaTheme.row(false,VelaReading.accent(activity)));v.setOnFocusChangeListener((w,f)->{if(f){host.contentFocused();if(rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(v));}v.setBackground(VelaTheme.row(f,VelaReading.accent(activity)));VelaTheme.rowText(v,title,description,f);});v.setGravity(Gravity.CENTER_VERTICAL);v.setMinHeight((int)(80*VelaReading.scale(activity)));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=4;options.addView(v,p);controls.add(v);return v;}
     private void note(String message){TextView v=text(message,22,VelaTheme.SECONDARY);v.setPadding(6,12,6,24);options.addView(v,new LinearLayout.LayoutParams(-1,-2));}
     private EditText field(String hint){EditText v=new EditText(activity);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,27*VelaReading.scale(activity));v.setTextColor(VelaTheme.WHITE);v.setHintTextColor(VelaTheme.SECONDARY);v.setHint(hint);v.setOnFocusChangeListener((view,focused)->{if(focused&&rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(view));v.setBackground(round(focused?VelaReading.accent(activity):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);v.setHintTextColor(focused?0xFF626773:VelaTheme.SECONDARY);});v.setSingleLine(true);v.setInputType(android.text.InputType.TYPE_CLASS_TEXT);v.setTypeface(Ui.medium);v.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});v.setPadding(24,16,24,16);v.setBackground(round(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,88);p.bottomMargin=16;options.addView(v,p);controls.add(v);return v;}
     private boolean controlKey(View view,int key,KeyEvent event){
@@ -111,7 +111,7 @@ final class VelaHub extends FrameLayout {
     }
     private void first(){first(false);}
     private void first(boolean remembered){if(homeEditor!=null){homeEditor.focusFirst();return;}if(searchView!=null){searchView.focusFirst();return;}if(discovery!=null){discovery.focusFirst();return;}if((!isAttachedToWindow()||hasFocus())&&!controls.isEmpty())controls.get(remembered?Math.min(focusMemory[page],controls.size()-1):0).requestFocus();}
-    private void clear(){folderBack=null;stopSwitches();hdmiLayout=false;if(homeEditor!=null){homeEditor.close();canvas.removeView(homeEditor);homeEditor=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}searchSettings=false;if(searchView!=null){searchView.close();canvas.removeView(searchView);searchView=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}if(discovery!=null){discovery.close();canvas.removeView(discovery);discovery=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}main.removeCallbacks(remoteTimeout);rememberRows=false;if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stylePreview=false;pinEntry=false;stopMobile();cancelWork();
+    private void clear(){detailBack=null;stopSwitches();hdmiLayout=false;if(homeEditor!=null){homeEditor.close();canvas.removeView(homeEditor);homeEditor=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}searchSettings=false;if(searchView!=null){searchView.close();canvas.removeView(searchView);searchView=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}if(discovery!=null){discovery.close();canvas.removeView(discovery);discovery=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}main.removeCallbacks(remoteTimeout);rememberRows=false;if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stylePreview=false;pinEntry=false;stopMobile();cancelWork();
         // Removing the focused option otherwise lets Android select a widget outside this panel.
         if(options.hasFocus()&&page>=0)categories[page].requestFocus();
         options.removeAllViews();controls.clear();status.setText("");testing=false;capture="";input=null;}
@@ -433,25 +433,105 @@ final class VelaHub extends FrameLayout {
         row(L10n.text("Back"),"",this::render);
         first();
     }
-    private void profiles(){if(VelaSessions.blocked(activity)){unlockPage();return;}String active=VelaWorkspace.active(activity);caption.setText(t("Each profile has its own preferences and library accounts. New profiles start without linked accounts.","Cada perfil tiene sus ajustes y cuentas de biblioteca. Los perfiles nuevos empiezan sin cuentas vinculadas."));for(Map.Entry<String,String> e:VelaWorkspace.profiles(activity).entrySet()){
-            String id=e.getKey();
-            row(e.getValue()+(active.equals(id)?"  ✓":""),"",()->{
+    private void profiles(){
+        if(VelaSessions.blocked(activity)){unlockPage();return;}
+        String active=VelaWorkspace.active(activity);
+        Map<String,String> profiles=VelaWorkspace.profiles(activity);
+        caption.setText(L10n.text("Each profile has its own preferences and library accounts. New profiles start without linked accounts."));
+        for(Map.Entry<String,String> entry:profiles.entrySet()){
+            String id=entry.getKey(),name=entry.getValue();
+            boolean current=active.equals(id);
+            TextView profile=row(name+(current?"  ✓":""),"",()->{
                 try{
                     if(VelaSessions.configured(activity)&&id.equals(VelaSessions.prefs(activity).getString("guest",""))){
                         VelaSessions.enterGuest(activity);
                     }else{
                         VelaWorkspace.select(activity,id);
                     }
-                    changed=true;
-                    close();
-                }catch(IOException failure){status.setText(t("Could not change profile.","No se pudo cambiar de perfil."));}
+                    changed=true;close();
+                }catch(IOException failure){status.setText(L10n.text("Could not change profile."));}
+            });
+            profile.setTag(id);
+            if(current){
+                profile.setSelected(true);
+                profile.setContentDescription(name+", "+L10n.text("Active profile"));
+            }
+        }
+        boolean protectedSettings=VelaSessions.configured(activity);
+        row(L10n.text(protectedSettings?"Change settings PIN":"Protect settings with a PIN"),
+                L10n.text("Local Vela settings only"),this::pinPage).setTag("profile-pin");
+        if(protectedSettings){
+            row(L10n.text("Remove settings PIN"),L10n.text("Local Vela settings only"),this::confirmRemovePin).setTag("remove-pin");
+            row(L10n.text("Lock settings now"),"",()->{VelaSessions.lock();render();});
+            row(L10n.text("Enter guest mode"),L10n.text("Separate preferences and no personal library accounts"),()->{
+                try{VelaSessions.enterGuest(activity);changed=true;close();}
+                catch(Exception bad){status.setText(L10n.text("Unlock settings and leave a free profile slot first."));}
             });
         }
-        row(VelaSessions.configured(activity)?L10n.text("Change settings PIN"):L10n.text("Protect settings with a PIN"),L10n.text("Local Vela settings only"),this::pinPage);if(VelaSessions.configured(activity)){row(L10n.text("Remove settings PIN"),L10n.text("Local Vela settings only"),()->{VelaSessions.removePin(activity);render();});row(L10n.text("Lock settings now"),"",()->{VelaSessions.lock();render();});}if(VelaSessions.configured(activity))row(L10n.text("Enter guest mode"),L10n.text("Separate preferences and no personal library accounts"),()->{try{VelaSessions.enterGuest(activity);changed=true;close();}catch(Exception bad){status.setText(L10n.text("Unlock settings and leave a free profile slot first."));}});if(VelaWorkspace.profiles(activity).size()<VelaWorkspace.MAX_PROFILES){input=field(t("New profile name","Nombre del nuevo perfil"));row(t("Create profile","Crear perfil"),"",()->{try{VelaWorkspace.create(activity,input.getText().toString());changed=true;render();}catch(IOException bad){status.setText(bad.getMessage());}});}if(!active.equals(VelaWorkspace.DEFAULT))row(t("Delete this profile","Eliminar este perfil"),t("Local Vela preferences only","Solo sus preferencias locales de Vela"),()->{clear();caption.setText(t("Delete this profile and its local library authorizations?","¿Eliminar este perfil y sus autorizaciones locales de biblioteca?"));row(t("Delete profile","Eliminar perfil"),VelaWorkspace.profiles(activity).get(active),()->{try{VelaWorkspace.delete(activity,active);changed=true;close();}catch(IOException bad){status.setText(t("Could not delete profile.","No se pudo eliminar el perfil."));}});row(t("Cancel","Cancelar"),"",this::render);first();});}
-
+        if(profiles.size()<VelaWorkspace.MAX_PROFILES){
+            input=field(L10n.text("New profile name"));
+            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(32)});
+            row(L10n.text("Create profile"),"",()->{
+                try{
+                    String id=VelaWorkspace.create(activity,input.getText().toString());
+                    changed=true;backToProfiles(id);
+                    status.setText(L10n.text("Profile created. Select it to switch."));
+                }catch(IOException bad){status.setText(bad.getMessage());input.requestFocus();}
+            });
+        }
+        if(!active.equals(VelaWorkspace.DEFAULT)){
+            row(L10n.text("Delete this profile"),L10n.text("Local Vela preferences only"),()->confirmDeleteProfile(active,profiles.get(active))).setTag("delete-profile");
+        }
+    }
+    private void backToProfiles(String tag){
+        render();
+        View target=options.findViewWithTag(tag);
+        if(target!=null && (!isAttachedToWindow() || hasFocus()))target.requestFocus();
+    }
+    private void confirmDeleteProfile(String id,String name){
+        clear();detailBack=()->backToProfiles("delete-profile");
+        heading.setText(L10n.text("Delete this profile"));
+        caption.setText(L10n.text("Delete this profile and its local library authorizations?"));
+        row(L10n.text("Delete profile"),name,()->{
+            try{VelaWorkspace.delete(activity,id);changed=true;close();}
+            catch(IOException bad){status.setText(L10n.text("Could not delete profile."));}
+        });
+        row(L10n.text("Cancel"),"",detailBack).requestFocus();
+    }
+    private void confirmRemovePin(){
+        clear();detailBack=()->backToProfiles("remove-pin");
+        heading.setText(L10n.text("Settings PIN"));
+        caption.setText(L10n.text("Vela settings on this TV will open without a PIN."));
+        row(L10n.text("Remove settings PIN"),"",()->{VelaSessions.removePin(activity);backToProfiles("profile-pin");});
+        row(L10n.text("Cancel"),"",detailBack).requestFocus();
+    }
     private EditText pinField(){EditText v=field(L10n.text("PIN · 4 to 8 digits"));v.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);v.setTypeface(Ui.medium);v.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});v.setSaveEnabled(false);v.setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);return v;}
     private void unlockPage(){clear();pinEntry=true;heading.setText(VelaSessions.guest(activity)?L10n.text("Guest mode"):L10n.text("Protected settings"));caption.setText(L10n.text("Enter your Vela PIN. This does not change Android parental controls."));input=pinField();row(L10n.text("Unlock"),"",()->{String pin=input.getText().toString();input.setText("");work(signal->VelaSessions.unlock(activity,pin),value->{if(!(Boolean)value){status.setText(L10n.text("Incorrect PIN. After five attempts, wait 30 seconds."));return;}if(VelaSessions.guest(activity)){try{VelaSessions.exitGuest(activity);changed=true;close();}catch(Exception bad){status.setText(L10n.text("Could not change profile."));}}else render();});});first();}
-    private void pinPage(){clear();heading.setText(L10n.text("Settings PIN"));caption.setText(L10n.text("Choose 4 to 8 digits. Keep it safe; it is not included in backups."));EditText one=pinField(),two=pinField();two.setHint(L10n.text("Repeat PIN"));row(L10n.text("Save PIN"),"",()->{String pin=one.getText().toString(),confirm=two.getText().toString();one.setText("");two.setText("");if(!pin.equals(confirm)||!pin.matches("[0-9]{4,8}")){status.setText(L10n.text("The PINs must match and contain 4 to 8 digits."));return;}work(signal->{VelaSessions.setPin(activity,pin);return null;},v->render());});row(L10n.text("Cancel"),"",this::render);first();}
+    private void pinPage(){
+        clear();detailBack=()->backToProfiles("profile-pin");
+        heading.setText(L10n.text("Settings PIN"));
+        caption.setText(L10n.text("Choose 4 to 8 digits. Keep it safe; it is not included in backups."));
+        EditText one=pinField(),two=pinField();
+        two.setHint(L10n.text("Repeat PIN"));
+        row(L10n.text("Save PIN"),"",()->{
+            String pin=one.getText().toString();
+            if(!pin.matches("[0-9]{4,8}")){
+                two.setText("");one.requestFocus();
+                status.setText(L10n.text("Enter a PIN with 4 to 8 digits."));return;
+            }
+            if(!pin.contentEquals(two.getText())){
+                two.setText("");two.requestFocus();
+                status.setText(L10n.text("The PINs differ. Enter the second PIN again."));return;
+            }
+            one.setText("");two.setText("");
+            work(signal->{VelaSessions.setPin(activity,pin);return null;},v->{
+                backToProfiles("profile-pin");
+                status.setText(L10n.text("PIN saved."));
+            });
+        });
+        row(L10n.text("Cancel"),"",detailBack);
+        first();
+    }
     private void diagnostics(){row(L10n.text("Performance lab"),L10n.text("Temporary measurements and a local comparison"),this::performance);row(L10n.text("Compatibility assistant"),L10n.text("HDMI, antenna, Home and permissions"),this::compatibility);caption.setText(t("Check this television and its remote, without exposing account data.","Comprueba esta televisión y su mando sin mostrar datos de cuentas."));row(t("Test remote buttons","Probar botones del mando"),t("Back · Finish test","Atrás · Terminar prueba"),()->{testing=true;capture="";status.setText(t("Press a button. Back ends the test.","Pulsa un botón. Atrás termina la prueba."));});row(L10n.text("Remote shortcuts"),L10n.text("Teach Vela a button and choose its short and long press actions"),()->{remoteShortcuts();first();});row(t("Refresh programme guide","Actualizar guía de programas"),t("Keep accounts and channel organisation","Conservar cuentas y organización de canales"),()->{host.repair();status.setText(t("Refresh requested. Open Television to download the guide.","Actualización solicitada. Abre Televisión para descargar la guía."));});row(t("Show device report","Ver informe del dispositivo"),t("Local · No addresses, accounts or credentials","Local · Sin direcciones, cuentas ni credenciales"),()->work(signal->host.diagnosis(signal),v->{clear();heading.setText(t("Device report","Informe del dispositivo"));caption.setText(t("Only shown on this TV.","Solo se muestra en esta TV."));note((String)v);row(t("Back","Volver"),"",this::render);first();}));}
 
     private void compatibility(){clear();heading.setText(L10n.text("Compatibility assistant"));caption.setText(L10n.text("Check one area at a time. Hardware controls remain with your television."));int connected=0;for(TvInputs.Entry e:TvInputs.all(activity))if(e.state==TvInputs.CONNECTED)connected++;row(L10n.text("HDMI connections"),String.format(Ui.locale(),L10n.text("%d connected inputs reported by Android"),connected),()->{clear();heading.setText(L10n.text("HDMI connections"));note(L10n.text("Check the cable and the source device. Enable HDMI-CEC in the television and source settings for power and remote control."));for(TvInputs.Entry e:TvInputs.list(activity))row(e.title,e.port+" · "+TvInputs.status(e.state),()->{close();host.activate(new Hit("HDMI",e.title,e.port,e));});row(L10n.text("Back"),"",this::compatibility);first();});row(L10n.text("Antenna and guide"),L10n.text("Tuning, listings permission and EPG matching"),()->{clear();heading.setText(L10n.text("Antenna and guide"));note(L10n.text("Connect an antenna cable and tune channels in the original TV app. Refresh Vela afterwards. If names or times differ, correct the guide from the channel’s menu."));row(L10n.text("Correct programme guide"),"",()->select(9));row(L10n.text("Open television settings"),"",()->systemSettings(android.provider.Settings.ACTION_SETTINGS));row(L10n.text("Back"),"",this::compatibility);first();});row(L10n.text("Default Home"),L10n.text("Choose Vela in Android’s Home settings"),()->systemSettings(android.provider.Settings.ACTION_HOME_SETTINGS));row(L10n.text("Installation permission"),L10n.text("Allow updates from Vela"),()->systemSettings(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES));row(L10n.text("Run device checks"),L10n.text("No accounts or network addresses are shown"),()->work(signal->host.diagnosis(signal),v->{clear();heading.setText(L10n.text("Device report"));note((String)v);row(L10n.text("Back"),"",this::compatibility);first();}));row(L10n.text("Back"),"",this::render);first();}
@@ -649,7 +729,7 @@ final class VelaHub extends FrameLayout {
         if(index<0){render();first();return;}
         JSONArray members=VelaLayout.folders(activity).optJSONObject(index).optJSONArray("apps");
         int appPage=Math.min(requestedPage,Math.max(0,(members.length()-1)/12));
-        folderBack=()->backToDesign(name);
+        detailBack=()->backToDesign(name);
         heading.setText(name);
         caption.setText(L10n.text(members.length()==0?"This folder is empty. Choose apps to add your first shortcut.":"OK opens an app. You can add or remove apps in this folder."));
         for(int i=appPage*12;i<Math.min(members.length(),appPage*12+12);i++){
@@ -670,22 +750,22 @@ final class VelaHub extends FrameLayout {
         controls.get(controls.size()-1).setTag("choose");
         row(L10n.text("Delete folder"),L10n.text("Your apps stay installed"),()->confirmFolderDeletion(name,appPage));
         controls.get(controls.size()-1).setTag("delete");
-        row(L10n.text("Back to layout"),"",folderBack);focusFolderRow(focus);
+        row(L10n.text("Back to layout"),"",detailBack);focusFolderRow(focus);
     }
     private void confirmFolderDeletion(String name,int appPage){
         clear();heading.setText(L10n.text("Delete ")+name);caption.setText(L10n.text("Your apps stay installed"));
-        folderBack=()->folder(name,appPage,"delete");
+        detailBack=()->folder(name,appPage,"delete");
         row(L10n.text("Confirm deletion"),"",()->{
             int index=folderIndex(name);
             if(index>=0)layoutChange(()->VelaLayout.deleteFolder(activity,index),this::render);
             else{render();first();}
         });
-        row(L10n.text("Cancel"),"",folderBack);controls.get(controls.size()-1).requestFocus();
+        row(L10n.text("Cancel"),"",detailBack);controls.get(controls.size()-1).requestFocus();
     }
     private void folderApps(String name,int parentPage,int appPage){
         clear();heading.setText(name);caption.setText(L10n.text("Loading…"));
-        folderBack=()->folder(name,parentPage,"choose");
-        row(L10n.text("Back to folder"),"",folderBack);first();
+        detailBack=()->folder(name,parentPage,"choose");
+        row(L10n.text("Back to folder"),"",detailBack);first();
         work(signal->host.mobileState(appPage),v->{
             boolean focus=options.hasFocus();
             folderChoices(name,parentPage,appPage,(JSONObject)v,"",focus);
@@ -697,7 +777,7 @@ final class VelaHub extends FrameLayout {
         JSONArray members=VelaLayout.folders(activity).optJSONObject(index).optJSONArray("apps");
         Set<String> selected=new HashSet<>();
         for(int i=0;i<members.length();i++)selected.add(members.optString(i));
-        folderBack=()->folder(name,parentPage,"choose");
+        detailBack=()->folder(name,parentPage,"choose");
         heading.setText(name);
         JSONArray apps=data.optJSONArray("apps");
         caption.setText(L10n.text(apps==null||apps.length()==0?"No apps available":"Choose this folder's apps. Changes are saved when you press OK."));
@@ -722,7 +802,7 @@ final class VelaHub extends FrameLayout {
         }
         if(appPage>0)row(L10n.text("‹ Previous"),"",()->folderApps(name,parentPage,appPage-1));
         if(data.optBoolean("hasMoreApps"))row(L10n.text("Next ›"),"",()->folderApps(name,parentPage,appPage+1));
-        row(L10n.text("Back to folder"),"",folderBack);
+        row(L10n.text("Back to folder"),"",detailBack);
         if(focus)focusFolderRow(focusPkg);
     }
     private void stopMobile(){if(mobile!=null){mobile.close();mobile=null;}}
@@ -744,7 +824,7 @@ final class VelaHub extends FrameLayout {
             public void exit(){close();}public void navigation(){if(!host.navigation()&&discovery!=null)discovery.focusFirst();}public void focused(){host.contentFocused();}public boolean header(View from){return host.header(from);}
         },discoveryMode,discoveryGenre,discoveryPage);put(canvas,discovery,0,0,1790,940);
     }
-    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(folderBack!=null){folderBack.run();return true;}if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WIDGET_APPS)widgetTarget();else if(widgetPage==WIDGET_TARGET){widgetSettings();controls.get(VelaWidgets.TYPES.size()+2).requestFocus();}else{if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){returnFromRestore();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
+    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(detailBack!=null){detailBack.run();return true;}if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WIDGET_APPS)widgetTarget();else if(widgetPage==WIDGET_TARGET){widgetSettings();controls.get(VelaWidgets.TYPES.size()+2).requestFocus();}else{if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){returnFromRestore();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
 
     private void hdmiLayouts(){
         clear();hdmiLayout=true;
