@@ -43,6 +43,10 @@ Full Vela can buffer only the selected supported clear HLS stream in private dis
 
 Past programmes are requested only from the configured M3U/Xtream provider using its existing authorisation and advertised archive support. Lite contains no IPTV network buffer or archive client.
 
+## Now playing
+
+The optional Home widget uses Android’s notification access grant to obtain media sessions. Vela displays the publishing app, playback state and available title on this TV and sends commands only when you use a control. Media titles and listening history are not saved, synced or sent to Vela servers. The Android service has no notification handlers. Widget selection belongs to the Vela profile, and the Android grant belongs to the device user. To revoke access, open Android’s notification access settings.
+
 ## Notifications and reports
 
 Programme alerts are opt-in, require Android notification permission where applicable and use one approximate alarm for cached schedule data. The receiver does not download or tune. Local device reports exclude addresses, account names, tokens and credentials; review any data you choose to share.

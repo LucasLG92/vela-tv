@@ -15,9 +15,9 @@ import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-/** Small profile-owned header modules. No widget provider, service or independent clock timer. */
+/** Small profile-owned header modules. No widget provider or independent clock timer. */
 final class VelaWidgets {
-    static final List<String> TYPES=Collections.unmodifiableList(Arrays.asList("clock","weather","date","programme","shortcut"));
+    static final List<String> TYPES=Collections.unmodifiableList(Arrays.asList("clock","weather","date","programme","shortcut","playing"));
     static final int LIMIT=4;
     static final List<String> DESTINATIONS=Collections.unmodifiableList(Arrays.asList("apps","inputs","tv"));
     private static boolean validTarget(String value){
@@ -48,7 +48,7 @@ final class VelaWidgets {
     static boolean toggle(Context c,String id){if(!TYPES.contains(id))return false;State s=read(c);if(!s.items.remove(id)){if(s.items.size()==LIMIT)return false;s.items.add(id);}save(c,s);return true;}
     static void move(Context c,String id,int delta){State s=read(c);int from=s.items.indexOf(id),to=from+delta;if(from>=0&&to>=0&&to<s.items.size()){Collections.swap(s.items,from,to);save(c,s);}}
     static VelaShows.Airing next(Context c){VelaShows.Airing next=null;long now=System.currentTimeMillis()/1000;for(VelaShows.Airing p:VelaShows.cached(c))if(p.start>=now&&(next==null||p.start<next.start))next=p;return next;}
-    static String label(String id){return L10n.text(id.equals("clock")?"Clock":id.equals("weather")?"Weather":id.equals("date")?"Date":id.equals("programme")?"Next programme":"Quick access");}
+    static String label(String id){return L10n.text(id.equals("clock")?"Clock":id.equals("weather")?"Weather":id.equals("date")?"Date":id.equals("programme")?"Next programme":id.equals("playing")?"Now playing":"Quick access");}
     static String target(Context context,String id){
         if(VelaPinnedShortcut.TARGET.equals(id)){
             VelaPinnedShortcut pin=VelaPinnedShortcut.read(context);
@@ -61,7 +61,7 @@ final class VelaWidgets {
         return L10n.text(id.equals("inputs")?"HDMI inputs":id.equals("tv")?"Live TV":"Apps");
     }
     static String format(int choice){return L10n.text(choice==1?"24-hour":choice==2?"12-hour":"System");}
-    static String detail(String id){return L10n.text(id.equals("clock")?"Your television's local time":id.equals("weather")?"Current temperature and your chosen city":id.equals("date")?"The day and date at a glance":id.equals("programme")?"Your next followed programme from the cached guide":"Open TV, HDMI inputs or your apps");}
+    static String detail(String id){return L10n.text(id.equals("clock")?"Your television's local time":id.equals("weather")?"Current temperature and your chosen city":id.equals("date")?"The day and date at a glance":id.equals("programme")?"Your next followed programme from the cached guide":id.equals("playing")?"Identify and control media playing in other apps":"Open TV, HDMI inputs or your apps");}
 
     static class Strip extends FrameLayout {
         interface Host {void activate(String id);void focused();void navigation();}
@@ -72,6 +72,7 @@ final class VelaWidgets {
         private State state;private TextView clock,temperature,city;private ImageView icon;
         private AmbientWeather weather;private AmbientWeather.Snapshot snapshot;private String symbol="",message="",signature="";
         private AlertDialog forecastDialog;
+        private VelaNowPlaying playback;
         private boolean shortcutAppIcon;
         private LauncherApps watchedShortcuts;
         private final LauncherApps.Callback shortcutChanges=new LauncherApps.Callback(){
@@ -127,9 +128,10 @@ final class VelaWidgets {
             if(active)bindProfile();
             State next=read(getContext());String key=VelaWorkspace.active(getContext())+next.items+next.shortcut+next.format;
             if(!key.equals(signature)){
+                closePlayback();
                 boolean wasFocused=hasFocus();signature=key;state=next;line.removeAllViews();cards.clear();values.clear();details.clear();icons.clear();clock=null;temperature=null;city=null;icon=null;symbol="";
                 for(String id:state.items){
-                    int width=id.equals("clock")?180:id.equals("weather")?224:id.equals("date")?184:id.equals("programme")?300:208;
+                    int width=id.equals("clock")?180:id.equals("weather")?224:id.equals("date")?184:id.equals("programme")?300:id.equals("playing")?260:208;
                     FrameLayout card=new FrameLayout(getContext());card.setId(View.generateViewId());card.setFocusable(true);card.setFocusableInTouchMode(true);card.setDefaultFocusHighlightEnabled(false);card.setBackground(background(id,false));
                     LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(width,72);if(!cards.isEmpty())bounds.leftMargin=12;line.addView(card,bounds);cards.put(id,card);
                     boolean weatherCard=id.equals("weather"),withIcon=weatherCard||id.equals("programme")||id.equals("shortcut");int inset=weatherCard?66:withIcon?52:18,detailInset=weatherCard?inset:18;
@@ -138,7 +140,8 @@ final class VelaWidgets {
                     if(id.equals("clock")){clock=value;clock.setFontFeatureSettings("tnum");clock.setGravity(Gravity.CENTER);clock.setHorizontallyScrolling(false);clock.setAutoSizeTextTypeUniformWithConfiguration(20,Math.round(30*VelaReading.scale(getContext())),1,TypedValue.COMPLEX_UNIT_PX);FrameLayout.LayoutParams clockBounds=(FrameLayout.LayoutParams)clock.getLayoutParams();clockBounds.topMargin=0;clockBounds.height=72;clock.setLayoutParams(clockBounds);detail.setVisibility(GONE);}if(id.equals("weather")){temperature=value;city=detail;icon=icons.get(id);}
                     card.setOnClickListener(v->{
                         if(host==null)return;
-                        if(id.equals("weather")&&weather!=null&&weather.place()!=null)openForecast();
+                        if(id.equals("playing")&&playback!=null)playback.open();
+                        else if(id.equals("weather")&&weather!=null&&weather.place()!=null)openForecast();
                         else if(id.equals("shortcut")&&VelaPinnedShortcut.TARGET.equals(state.shortcut)){
                             VelaPinnedShortcut pin=VelaPinnedShortcut.read(getContext());
                             if(pin==null||!pin.open(getContext())){
@@ -153,6 +156,14 @@ final class VelaWidgets {
                 }
                 List<FrameLayout> ordered=new ArrayList<>(cards.values());for(int i=0;i<ordered.size();i++){FrameLayout card=ordered.get(i);card.setNextFocusRightId(ordered.get(Math.min(i+1,ordered.size()-1)).getId());if(i>0)card.setNextFocusLeftId(ordered.get(i-1).getId());if(down!=null)card.setNextFocusDownId(down.getId());}
                 if(wasFocused&&!focusFirst()&&down!=null)down.requestFocus();
+            }
+            if(active&&state.has("playing")){
+                if(playback==null)playback=new VelaNowPlaying(getContext(),(app,detail)->{
+                    values.get("playing").setText(app);
+                    details.get("playing").setText(detail);
+                    cards.get("playing").setContentDescription(label("playing")+", "+app+", "+detail);
+                });
+                playback.refresh();
             }
             if(active&&state.has("weather")){if(weather==null)startWeather();}else stopWeather();setVisibility(cards.isEmpty()?GONE:VISIBLE);updateShortcut();updateClock();
         }
@@ -306,7 +317,11 @@ final class VelaWidgets {
                 unit.setText(next);unit.setContentDescription(L10n.text("Temperature unit")+" · "+next);
             }
         }
+        private void closePlayback(){
+            if(playback!=null){playback.close();playback=null;}
+        }
         void stop(){
+            closePlayback();
             watchShortcuts(false);
             active=false;
             unbindProfile();

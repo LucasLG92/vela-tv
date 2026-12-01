@@ -25,8 +25,10 @@
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="content" android:host="android.media.tv" /></intent>
         <package android:name="com.xiaomi.mitv.tvplayer" /><package android:name="com.xiaomi.mitv.tvinput" /><package android:name="com.xiaomi.mitv.tvhome" />
         <package android:name="com.mediatek.wwtv.tvcenter" /><package android:name="com.google.android.tv" /><package android:name="com.android.tv" />
+        <intent><action android:name="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS" /></intent>
     </queries>
-    <!-- Antenna listings + public HTTPS programme metadata. No IPTV client or background service. -->
+    <!-- Antenna listings + public HTTPS programme metadata. Media sessions are available through Android’s optional listener grant. -->
     <application android:label="Vela Lite" android:icon="@drawable/icon" android:banner="@drawable/banner" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/Vela.Lite">
         <activity android:name="tv.vela.launcher.PinShortcutActivity" android:exported="true"
             android:excludeFromRecents="true" android:taskAffinity=""
@@ -43,5 +45,11 @@
         <provider android:name="tv.vela.launcher.LiteMigrationProvider" android:authorities="tv.vela.launcher.lite.migration" android:exported="false" android:grantUriPermissions="true" />
         <provider android:name="tv.vela.launcher.LiteUpdateProvider" android:authorities="tv.vela.launcher.lite.updates" android:exported="false" android:grantUriPermissions="true"/>
         <receiver android:name="tv.vela.launcher.VelaReminderReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
+        <service android:name="tv.vela.launcher.VelaMediaAccess"
+            android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="" />
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="ongoing|conversations|alerting|silent" />
+        </service>
     </application>
 </manifest>

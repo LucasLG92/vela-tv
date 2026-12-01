@@ -17,8 +17,11 @@ with zipfile.ZipFile(apk) as z:
  assert z.read('assets/fonts/InterVariable.ttf')==(root.parent/'app/assets/fonts/InterVariable.ttf').read_bytes(),'Font differs from Vela'
  assert 'assets/licenses/LICENSE.txt' in names and 'assets/licenses/Inter-OFL.txt' in names
  components=subprocess.check_output([str(bt/('aapt2.exe' if os.name=='nt' else 'aapt2')),'dump','xmltree',str(apk),'--file','AndroidManifest.xml']).decode()
- assert not re.search(r'E: service\b',components),'Unexpected background service'
+ services=re.split(r'E: service\b',components)
+ assert len(services)==2,'Only the optional Android media access component is expected'
+ service=services[1]
+ assert 'VelaMediaAccess' in service and 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' in service and 'ongoing|conversations|alerting|silent' in service,'Unexpected media access component'
  assert len(re.findall(r'E: receiver\b',components))==1 and 'VelaReminderReceiver' in components,'Only the cached programme reminder receiver may be declared'
  assert len(re.findall(r'E: provider\b',components))==2 and 'LiteUpdateProvider' in components and 'LiteMigrationProvider' in components,'Only the private APK and one-use migration providers may be declared'
  assert len(data)<2415*1024,'Lite package grew beyond its profile, voice, sleep, watchlist, six-language, home-editor, service-choice preferences, visual styles, programme artwork, temporary measurements, local-font, optional header/weather-widget and foreground remote-binding budget'
-print(json.dumps({'result':'PASS','package':'tv.vela.launcher.lite','minimum_android':'8.0','bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'permissions':permissions,'background_services':0,'cached_reminder_receivers':1,'private_apk_providers':1,'one_use_profile_migration_providers':1,'full_vela_clients_in_apk':False,'font_identical_to_vela':True},indent=2))
+print(json.dumps({'result':'PASS','package':'tv.vela.launcher.lite','minimum_android':'8.0','bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'permissions':permissions,'optional_system_media_listener':1,'cached_reminder_receivers':1,'private_apk_providers':1,'one_use_profile_migration_providers':1,'full_vela_clients_in_apk':False,'font_identical_to_vela':True},indent=2))
