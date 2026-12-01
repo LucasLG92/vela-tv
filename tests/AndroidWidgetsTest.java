@@ -132,6 +132,11 @@ public final class AndroidWidgetsTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_CENTER);
     }
 
+    void backFromForecast()throws Exception{
+        AlertDialog dialog=(AlertDialog)field(strip(),"forecastDialog");
+        await(()->dialog!=null&&dialog.isShowing()&&dialog.getWindow().getDecorView().hasWindowFocus());
+        key(KeyEvent.KEYCODE_BACK);
+    }
     void forecastDialog()throws Exception{
         String title=L10n.text("Weather forecast");
         String[] permissions=context.getPackageManager().getPackageInfo(context.getPackageName(),
@@ -149,13 +154,13 @@ public final class AndroidWidgetsTest extends Instrumentation {
         await(()->temperature().equals("39 °F")&&windowText("°C")&&windowText("50"));
         check(AmbientWeather.fahrenheit(context)&&field(strip(),"weather")==client,
                 "Unit change lost the active cached forecast");
-        key(KeyEvent.KEYCODE_BACK);
+        backFromForecast();
         await(()->activity.hasWindowFocus()&&activity.getCurrentFocus()==card("weather"));
         check(hub()==null&&weatherRequests.get()==requests,"Opening or reformatting a cached forecast started a fetch or left Home");
         openWeather();
         await(()->windowText(title));
         dialogButton(AlertDialog.BUTTON_NEUTRAL,L10n.text("Weather location"));
-        await(()->hub()!=null&&hub().page()==VelaHub.WEATHER);
+        await(()->activity.hasWindowFocus()&&hub()!=null&&hub().page()==VelaHub.WEATHER);
         check(permission==context.checkSelfPermission(AmbientWeather.PERMISSION),"Manual forecast changed location permission");
         key(KeyEvent.KEYCODE_BACK);
         await(()->hub().page()==VelaHub.WIDGETS);
@@ -182,7 +187,7 @@ public final class AndroidWidgetsTest extends Instrumentation {
         openWeather();
         await(()->windowText(L10n.text("Daily forecast unavailable."))&&windowText("Bergen"));
         check(!windowText("Reikiavik")&&!windowText(L10n.text("Tomorrow")),"Current-only city displayed another city's forecast");
-        key(KeyEvent.KEYCODE_BACK);
+        backFromForecast();
         await(activity::hasWindowFocus);
         weatherPrefs.edit().clear().putString("city","").putString("mode","manual").commit();
         await(()->field(strip(),"snapshot")==null&&card("weather")!=null

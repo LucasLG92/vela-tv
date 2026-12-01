@@ -91,19 +91,19 @@ try:
  (out/'result.txt').write_text(result,encoding='utf8');print(result.encode('ascii','backslashreplace').decode())
  assert 'INSTRUMENTATION_CODE: -1' in result,'Native optimization check failed'
  if a.capture_panel:
-  run(adb+['pull',f'/sdcard/Android/data/{pkg}/files/now-playing-panel.png',out/'panel.png'])
+  run(adb+['pull','/data/local/tmp/vela-now-playing-panel.png',out/'panel.png'])
  if a.test=='app-visibility':
   for state in ('editor','empty'):
    capture=f'/sdcard/Android/data/{pkg}/files/app-visibility-{state}.png'
    run(adb+['pull',capture,out/(state+'.png')])
    run(adb+['shell','rm',capture])
 finally:
- if a.capture_panel:
-  run(adb+['shell','rm','-f',f'/sdcard/Android/data/{pkg}/files/now-playing-panel.png'])
  if a.test=='now-playing':
   run(adb+['shell','cmd','notification','allow_listener' if old_listener else 'disallow_listener',listener])
  run(adb+['shell','am','force-stop',pkg])
  run(adb+['uninstall',testpkg])
+ if a.capture_panel:
+  run(adb+['shell','rm','-f','/data/local/tmp/vela-now-playing-panel.png'])
  if a.test in ('app-replacement','favorite-widget','app-visibility'):
   subprocess.run(list(map(str,adb+['uninstall',app_replacement_fixture.PACKAGE])),stdout=subprocess.DEVNULL)
   run(adb+['shell','rm','-r',app_replacement_fixture.DEVICE_DIR])

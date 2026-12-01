@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -20,8 +19,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Map;
@@ -144,11 +141,7 @@ public final class AndroidNowPlayingTest extends Instrumentation {
         waitNode(track, false);
         waitNode("Pause", true);
         getUiAutomation().waitForIdle(300, 5000);
-        Bitmap frame = getUiAutomation().takeScreenshot();
-        if (frame == null) throw new AssertionError("Android did not capture the panel");
-        try (FileOutputStream stream = new FileOutputStream(new File(context.getExternalFilesDir(null), "now-playing-panel.png"))) {
-            if (!frame.compress(Bitmap.CompressFormat.PNG, 100, stream)) throw new AssertionError("Could not encode screenshot");
-        } finally { frame.recycle(); }
+        shell("screencap -p /data/local/tmp/vela-now-playing-panel.png");
     }
 
     private void scenario() throws Exception {
