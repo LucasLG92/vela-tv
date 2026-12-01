@@ -23,6 +23,7 @@ final class AppsScreen extends VelaScreen {
         place(count,80,16,230,62);
         TextView organize=headerButton("Organize");
         TextView history=headerButton("Recent apps");
+        TextView installed=headerButton("Recently installed");
         organize.setOnKeyListener((v,key,event)->{
             if(event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_LEFT){
                 navigation.navigationTarget(this).requestFocus();return true;
@@ -30,13 +31,17 @@ final class AppsScreen extends VelaScreen {
             return downToGrid(key,event);
         });
         history.setOnKeyListener((v,key,event)->downToGrid(key,event));
+        installed.setOnKeyListener((v,key,event)->downToGrid(key,event));
+        installed.setOnClickListener(v->VelaAppActions.installed(owner,v,this::startActivity));
         organize.setOnClickListener(v->{if(owner instanceof VelaHub.Owner)((VelaHub.Owner)owner).tools(6);});
         history.setOnClickListener(v->VelaAppActions.recent(owner,this::startActivity,()->{
             if(recent!=null&&VelaRecentActivity.available(this).length()==0){
-                recent.setVisibility(View.GONE);history.setNextFocusRightId(View.NO_ID);
+                recent.setVisibility(View.GONE);installed.setNextFocusRightId(View.NO_ID);
             }
         }));
         place(history,553,18,288,56);
+        place(installed,855,18,292,56);
+        history.setNextFocusRightId(installed.getId());installed.setNextFocusLeftId(history.getId());
         organize.setNextFocusRightId(history.getId());history.setNextFocusLeftId(organize.getId());
         place(organize,325,18,206,56);
         place(status,80,130,1520,70);
@@ -44,8 +49,8 @@ final class AppsScreen extends VelaScreen {
         if(item.length()>0&&(owner instanceof HomeActivity||VelaRecentActivity.intent(this,item)!=null)){
             recent=new VelaRecentActivity.Card(this,item,()->{if(owner instanceof HomeActivity)((HomeActivity)owner).reopenActivity(item);else {Intent intent=VelaRecentActivity.intent(this,item);if(intent!=null)startActivity(intent);}});
             place(recent,1170,6,520,78);
-            recent.setNextFocusLeftId(history.getId());
-            history.setNextFocusRightId(recent.getId());
+            recent.setNextFocusLeftId(installed.getId());
+            installed.setNextFocusRightId(recent.getId());
             recent.setOnKeyListener((v,k,e)->e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null&&grid.requestFocus());
         }
         grid=new InstalledAppsGrid(this,Arrays.asList(SidebarApps.slots(this)),history,status,count,app->{

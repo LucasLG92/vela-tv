@@ -85,6 +85,8 @@ public class AndroidAppsGridTest extends Instrumentation {
             }
             check(grid.getCount()==all.size(),"Favorites duplicated or removed installed apps");
             for(int i=0;i<pinned.size();i++)check(((SidebarApps.Choice)grid.getItemAtPosition(i)).pkg.equals(pinned.get(i)),"Favorite order was lost beyond the fourth app");
+            // Android can consume the first directional key solely to leave touch mode.
+            if(grid.isInTouchMode())key(KeyEvent.KEYCODE_DPAD_RIGHT);
             View close=(View)field(grid,"close");ui(()->{grid.requestFocus();grid.setSelection(0);});Thread.sleep(180);key(KeyEvent.KEYCODE_DPAD_UP);check(a.getCurrentFocus()==close,"Up did not reach recent apps; selected="+grid.getSelectedItemPosition()+" focus="+a.getCurrentFocus());key(KeyEvent.KEYCODE_DPAD_DOWN);check(grid.hasFocus(),"Down did not return from recent apps");key(KeyEvent.KEYCODE_DPAD_LEFT);check(from.hasFocus(),"Left did not reach app navigation");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(grid.hasFocus(),"Right did not return from app navigation");
             ui(()->grid.setSelection(0));Thread.sleep(120);
             int count=grid.getCount();
@@ -113,7 +115,13 @@ public class AndroidAppsGridTest extends Instrumentation {
             await(a::hasWindowFocus,"App list did not close");ui(close::requestFocus);key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!a.hasWindowFocus(),"Clear dialog did not open");chooseDialogEntry(L10n.text("Clear recent apps"));
             check(VelaRecentActivity.apps(c).isEmpty(),"Clear in the chooser did not remove the history");
             removeMonitor(monitor);monitor=null;
-            await(a::hasWindowFocus,"Clear dialog did not close");ui(grid::requestFocus);
+            await(a::hasWindowFocus,"Clear dialog did not close");
+            int selectedBeforeInstallDialog=grid.getSelectedItemPosition();
+            RecentlyInstalledContract.verify(this,a,close,()->{
+                check(grid==grid(home)&&grid.getSelectedItemPosition()==selectedBeforeInstallDialog,"Back from installed apps lost the app grid or its selection");
+                check(grid.hasFocus(),"Down from installation history did not return to the grid");
+            });
+            ui(grid::requestFocus);
             key(KeyEvent.KEYCODE_BACK);
             await(from::hasFocus,"Back did not focus app navigation");ui(()->((List<View>)unchecked(home,"sideButtons")).get(0).performClick());
             check(grid(home)==null,"Leaving Apps retained its grid");
@@ -123,7 +131,7 @@ public class AndroidAppsGridTest extends Instrumentation {
             ui(()->{try{Bitmap small=((BitmapDrawable)((ImageView)field(reopened.getChildAt(0),"image")).getDrawable()).getBitmap();check(small.getWidth()==128,"Light mode did not reduce artwork");check(((LruCache<?,?>)field(reopened,"icons")).maxSize()==512*1024,"Light cache budget was not reduced");reopened.trim();check(((LruCache<?,?>)field(reopened,"icons")).size()==0,"Memory pressure did not clear cache");}catch(Exception e){throw new RuntimeException(e);}});
             ui(()->home.pause());check(grid(home)==null,"Pause retained the apps grid");ui(()->home.resume());
             check(account.equals(new PlexClient(c).prefs.getAll())&&Arrays.equals(shortcuts,SidebarApps.slots(c)),"App grid changed accounts or shortcuts");
-            result.putString("result","PASS rounded original square icons, no full gray cards, one library without duplicate favorites, favorite stars and custom order, 176px normal / 128px light artwork, 1MiB / 512KiB caches, recycled cells, actual remote navigation, short OK launch, hold OK for system details, recent app relaunch and clear, Back/reopen/pause cleanup, trim and worker shutdown. Accounts and shortcuts preserved.");
+            result.putString("result","PASS rounded original square icons, no full gray cards, one library without duplicate favorites, favorite stars and custom order, 176px normal / 128px light artwork, 1MiB / 512KiB caches, recycled cells, actual remote navigation, short OK launch, hold OK for system details, recent app relaunch and clear, install-time ordering and chooser navigation, Back/reopen/pause cleanup, trim and worker shutdown. Accounts and shortcuts preserved.");
         }catch(Throwable error){result.putString("error",android.util.Log.getStackTraceString(error));}
         finally{if(monitor!=null)removeMonitor(monitor);if(activity!=null){HomeActivity a=activity;ui(()->a.finish());}restore(preferences,saved);restore(sidebar,savedSidebar);restore(visuals,savedVisuals);restore(recentPrefs,savedRecent);}
         finish(result.containsKey("error")?1:-1,result);

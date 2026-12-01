@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.31-preview
+
+- Open **Apps → Recently installed** in Full or Lite to find the last 12 launchable apps you installed on this TV, with their original installation dates. Updating an app keeps its place. Hold OK on a result to open its Android App info screen.
+- [Release notes](guide/releases/2.7.31-preview.md).
+
 ## 2.7.30-preview
 
 - Hold OK on an HDMI port in Full or Lite to rename it or hide it for the current profile. Restore hidden ports from the HDMI layout settings or directly from Inputs if all ports are hidden.

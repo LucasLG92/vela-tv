@@ -32,7 +32,7 @@ manifest=f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android
 def run(a):subprocess.run(list(map(str,a)),check=True)
 assets=['-A',root/'tests/gallery/assets'] if args.test=='gallery' else ['-A',root/'out/update-fixtures/assets'] if args.test in ('updates','update-permission','integrated-update-permission') else []
 run([bt/('aapt2'+exe),'link','-o',out/'base.apk','-I',android,'--manifest',out/'manifest.xml','--min-sdk-version','30','--target-sdk-version','33',*assets])
-run([jdk/('bin/javac'+exe),'-encoding','UTF-8','-source','8','-target','8','-cp',os.pathsep.join([str(root/'out/classes'),str(android)]),'-d',out/'classes',root/'tests/TestEmulator.java',root/('tests/'+test_class+'.java')]+([root/'tests/RefinementHttp.java'] if args.test=='tv-logos' else []))
+run([jdk/('bin/javac'+exe),'-encoding','UTF-8','-source','8','-target','8','-cp',os.pathsep.join([str(root/'out/classes'),str(android)]),'-d',out/'classes',root/'tests/TestEmulator.java',root/('tests/'+test_class+'.java')]+([root/'tests/RefinementHttp.java'] if args.test=='tv-logos' else [])+([root/'tests/RecentlyInstalledContract.java'] if args.test=='apps-grid' else []))
 run([jdk/('bin/jar'+exe),'cf',out/'classes.jar','-C',out/'classes','.'])
 run([bt/('d8'+bat),'--min-api','30','--lib',android,'--output',out,out/'classes.jar'])
 run([jdk/('bin/jar'+exe),'uf',out/'base.apk','-C',out,'classes.dex'])
