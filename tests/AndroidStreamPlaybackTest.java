@@ -3,6 +3,8 @@ package tv.vela.launcher;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.graphics.*;
+import java.util.concurrent.FutureTask;
 import android.view.*;
 import org.json.*;
 import java.io.*;
@@ -155,9 +157,122 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         base=args.getString("fixture","");URI uri=new URI(base);check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getRawPath().isEmpty(),"Owned loopback fixture required");
         check(!new XtreamClient(context).connected()&&!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts are not allowed");previous=VelaWorkspace.active(context);mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,"full");profile=VelaWorkspace.create(context,"Playback fixture");VelaWorkspace.select(context,profile);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();new XmlTvGuide(context).configure("");Ui.init(context);VelaFrameRate.mode(context,0);VelaPlaybackPanel.prefs(context).edit().putInt("buffer",0).commit();policy();
         activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
-        m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
+        bitmapPresentation();m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, visible PGS pixels in Fit, Crop and Stretch, timed bitmap clearing, styled WebVTT, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
     }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}finally{try{if(player!=null)ui(player::pause);if(profile!=null)new XtreamClient(context).disconnect();if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(mode!=null){if(mode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,mode);}}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
+    }
+
+    <T> T onPlayerThread(java.util.concurrent.Callable<T> action)throws Exception{
+        FutureTask<T> task=new FutureTask<>(action);
+        runOnMainSync(task);
+        return task.get();
+    }
+    static boolean green(int pixel){
+        return Color.green(pixel)>205&&Color.red(pixel)<45&&Color.blue(pixel)<45;
+    }
+    void pauseOnBitmap(boolean visible)throws Exception{
+        // The fixture alternates three seconds of PGS and three seconds of clear video.
+        await(()->onPlayerThread(()->{
+            long phaseMs=player.dvr.position()%6000;
+            long start=visible?0:3000;
+            if(phaseMs<start+650||phaseMs>start+2350)return false;
+            return player.key(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        }));
+        check((Boolean)field(player,"paused"),"Could not hold the decoded PGS display set");
+        pressPlayerKey(KeyEvent.KEYCODE_BACK);
+    }
+    Rect screenRect(View view)throws Exception{
+        return onPlayerThread(()->{
+            int[] xy=new int[2];view.getLocationOnScreen(xy);
+            return new Rect(xy[0],xy[1],xy[0]+view.getWidth(),xy[1]+view.getHeight());
+        });
+    }
+    Rect greenPixels(Rect viewport){
+        Bitmap capture=getUiAutomation().takeScreenshot();
+        check(capture!=null,"No display capture");
+        if(capture.getConfig()==Bitmap.Config.HARDWARE){
+            Bitmap software=capture.copy(Bitmap.Config.ARGB_8888,false);capture.recycle();capture=software;
+        }
+        try{
+            Rect found=new Rect();
+            int[] row=new int[viewport.width()];
+            // Skip the top status badge while checking the whole image width for displaced pixels.
+            for(int y=viewport.top+viewport.height()/4;y<viewport.bottom;y+=2){
+                capture.getPixels(row,0,row.length,viewport.left,y,row.length,1);
+                for(int x=0;x<row.length;x+=2)if(green(row[x]))found.union(viewport.left+x,y,viewport.left+x+1,y+1);
+            }
+            return found;
+        }finally{capture.recycle();}
+    }
+    static boolean near(Rect actual,Rect expected){
+        return Math.abs(actual.left-expected.left)<=3&&Math.abs(actual.right-expected.right)<=3
+                &&Math.abs(actual.top-expected.top)<=3&&Math.abs(actual.bottom-expected.bottom)<=3;
+    }
+    void expectBitmap(Rect viewport,Rect expected){
+        long until=SystemClock.elapsedRealtime()+2500;
+        Rect actual;
+        do{
+            actual=greenPixels(viewport);
+            if(near(actual,expected))return;
+            SystemClock.sleep(80);
+        }while(SystemClock.elapsedRealtime()<until);
+        throw new AssertionError("Displayed green PGS bounds "+actual+"; expected "+expected);
+    }
+    Rect expectedVideo(Rect viewport,int mode){
+        if(mode==2)return new Rect(viewport);
+        float scale=mode==1?Math.max(viewport.width()/4f,viewport.height()/3f):Math.min(viewport.width()/4f,viewport.height()/3f);
+        int w=Math.round(4*scale),h=Math.round(3*scale);
+        int x=viewport.left+(viewport.width()-w)/2,y=viewport.top+(viewport.height()-h)/2;
+        return new Rect(x,y,x+w,y+h);
+    }
+    void checkBitmapLayout(Rect viewport,int mode)throws Exception{
+        Rect video=expectedVideo(viewport,mode);
+        Rect expected=new Rect(video.left+Math.round(video.width()*.10f),video.top+Math.round(video.height()*.60f),
+                video.left+Math.round(video.width()*.30f),video.top+Math.round(video.height()*.80f));
+        expectBitmap(viewport,expected);
+        Rect surface=screenRect(player.video);
+        check(near(surface,video),"Video surface "+surface+" failed DAR 4:3 in "+mode+", expected "+video);
+    }
+    void bitmapPresentation()throws Exception{
+        phase="selecting the PGS stream in the Matroska recording";
+        SharedPreferences prefs=VelaPlaybackPanel.prefs(context);
+        int engine=prefs.getInt("engine",VelaPlaybackPolicy.AUTO);
+        prefs.edit().putInt("engine",VelaPlaybackPolicy.MEDIA3).commit();
+        LiveTvData.Channel channel=channel("anamorphic-pgs","/bitmap.mkv");
+        long end=System.currentTimeMillis()/1000-60;
+        ui(()->{player.selectReplay(channel,new LiveTvData.Programme(end-33,end,"PGS fixture"),base+"/bitmap.mkv");player.resume();});
+        decoded();
+        await(()->subtitle("Green PGS")!=null);
+        ui(subtitle("Green PGS").action);awaitSubtitle("Green PGS");
+        phase="holding the PGS presentation at its authored time";
+        pauseOnBitmap(true);
+        Rect viewport=screenRect(player);
+        check(Math.abs(viewport.width()/(float)viewport.height()-4f/3)>.08f,"The TV must have a different aspect ratio from the fixture");
+        phase="displaying decoded PGS pixels over fitted anamorphic video";
+        checkBitmapLayout(viewport,0);
+        Method items=LiveTvPlayer.class.getDeclaredMethod("playbackItems");items.setAccessible(true);
+        String[] modes={"Original · Fit","Fill · Crop","Stretch"};
+        for(int mode=1;mode<=2;mode++){
+            String label=L10n.text(modes[mode]);
+            phase="displaying the paused PGS bitmap in "+label;
+            onPlayerThread(()->{
+                for(Object entry:(List<?>)items.invoke(player)){
+                    VelaPlaybackPanel.Item item=(VelaPlaybackPanel.Item)entry;
+                    if(item.group==VelaPlaybackPanel.Group.PICTURE&&item.title.equals(label)){item.action.run();return true;}
+                }
+                throw new AssertionError("Missing picture option "+label);
+            });
+            checkBitmapLayout(viewport,mode);
+        }
+        phase="clearing a displayed PGS bitmap at the authored gap";
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);pauseOnBitmap(false);
+        expectBitmap(viewport,new Rect());
+        phase="disabling a displayed PGS track on pause";
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);pauseOnBitmap(true);
+        checkBitmapLayout(viewport,2);
+        ui(subtitle(L10n.text("Off")).action);awaitSubtitle(L10n.text("Off"));
+        expectBitmap(viewport,new Rect());
+        stop();prefs.edit().putInt("engine",engine).commit();
     }
 
     boolean captionOnScreen(String expected)throws Exception{
@@ -169,6 +284,17 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
             matches[0]=expected.contentEquals(view.getText())&&(expected.isEmpty()?!shown:shown);
         });
         return matches[0];
+    }
+    boolean hasItalicCaption()throws Exception{
+        return onPlayerThread(()->{
+            CharSequence text=((android.widget.TextView)field(player,"captions")).getText();
+            if(!(text instanceof android.text.Spanned)||!"Vela captions".contentEquals(text))return false;
+            android.text.Spanned spans=(android.text.Spanned)text;
+            for(android.text.style.StyleSpan style:spans.getSpans(5,text.length(),android.text.style.StyleSpan.class)){
+                if((style.getStyle()&android.graphics.Typeface.ITALIC)!=0&&spans.getSpanStart(style)==5&&spans.getSpanEnd(style)==13)return true;
+            }
+            return false;
+        });
     }
     void pressPlayerKey(int code){
         ui(()->{player.key(new KeyEvent(KeyEvent.ACTION_DOWN,code));player.key(new KeyEvent(KeyEvent.ACTION_UP,code));});
@@ -203,6 +329,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         phase="rendering the alternate HLS subtitle and its scheduled gap";
         ui(subtitle("Vela captions").action);awaitSubtitle("Vela captions");
         await(()->captionOnScreen("Vela captions"));
+        await(this::hasItalicCaption);
         await(()->captionOnScreen(""));
         await(()->captionOnScreen("Vela captions"));
         pressPlayerKey(KeyEvent.KEYCODE_DPAD_RIGHT);
