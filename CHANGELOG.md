@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.34-preview
+
+- When Vela is the default Home, compatible apps can pin a folder or another destination to Quick access in Full and Lite. Each Vela profile keeps its own shortcut on this TV.
+- [Release notes](guide/releases/2.7.34-preview.md).
+
 ## 2.7.33-preview
 
 - Set a favourite app as the Home quick access widget in Full and Lite. The picker includes launchable sideloaded apps, distinguishes matching names by package and lets you choose a replacement directly from the card if the app disappears.

@@ -69,6 +69,9 @@ final class VelaWorkspace {
                 }
             }
         }
+        return profilePrefs(c,id,name);
+    }
+    static SharedPreferences profilePrefs(Context c,String id,String name){
         return c.getSharedPreferences(DEFAULT.equals(id)?name:"vp-"+id+"-"+name,0);
     }
     static LinkedHashMap<String,String> profiles(Context c){return readProfiles(catalogue(registry(c)));}
@@ -82,7 +85,7 @@ final class VelaWorkspace {
         VelaShows.dismissNotifications(c);
         VelaShows.schedule(c);
     }
-    static synchronized void delete(Context c,String id)throws IOException{if(DEFAULT.equals(id)||!profiles(c).containsKey(id))throw new IOException("Invalid profile");if(active(c).equals(id))select(c,DEFAULT);LinkedHashMap<String,String> all=profiles(c);all.remove(id);saveProfiles(c,all);File[] files=new File(c.getApplicationInfo().dataDir,"shared_prefs").listFiles();if(files!=null)for(File file:files)if(file.getName().startsWith("vp-"+id+"-")&&file.getName().endsWith(".xml")){String name=file.getName().substring(0,file.getName().length()-4);c.getSharedPreferences(name,0).edit().clear().commit();c.deleteSharedPreferences(name);}File undo=new File(c.getFilesDir(),"vela-undo-"+id+".json");undo.delete();new File(c.getFilesDir(),"vela-settings-"+id+".json").delete();registry(c).edit().remove("names-"+id).commit();SharedPreferences.Editor sync=VelaSync.prefs(c).edit();for(String key:VelaSync.prefs(c).getAll().keySet())if(key.startsWith(id+"-"))sync.remove(key);sync.commit();VelaConnect.privatePrefs(c).edit().remove("host-token-"+id).remove(id+"-peer").commit();}
+    static synchronized void delete(Context c,String id)throws IOException{if(DEFAULT.equals(id)||!profiles(c).containsKey(id))throw new IOException("Invalid profile");if(active(c).equals(id))select(c,DEFAULT);LinkedHashMap<String,String> all=profiles(c);VelaPinnedShortcut savedPin=VelaPinnedShortcut.read(profilePrefs(c,id,"vela-widgets"));all.remove(id);saveProfiles(c,all);if(savedPin!=null)savedPin.releaseIfUnused(c);File[] files=new File(c.getApplicationInfo().dataDir,"shared_prefs").listFiles();if(files!=null)for(File file:files)if(file.getName().startsWith("vp-"+id+"-")&&file.getName().endsWith(".xml")){String name=file.getName().substring(0,file.getName().length()-4);c.getSharedPreferences(name,0).edit().clear().commit();c.deleteSharedPreferences(name);}File undo=new File(c.getFilesDir(),"vela-undo-"+id+".json");undo.delete();new File(c.getFilesDir(),"vela-settings-"+id+".json").delete();registry(c).edit().remove("names-"+id).commit();SharedPreferences.Editor sync=VelaSync.prefs(c).edit();for(String key:VelaSync.prefs(c).getAll().keySet())if(key.startsWith(id+"-"))sync.remove(key);sync.commit();VelaConnect.privatePrefs(c).edit().remove("host-token-"+id).remove(id+"-peer").commit();}
     static String t(String en,String es){return Ui.tr(en,en,es);}
     static String clean(String s,int limit){
         if(s==null)return "";

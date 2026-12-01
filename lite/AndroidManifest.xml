@@ -28,6 +28,11 @@
     </queries>
     <!-- Antenna listings + public HTTPS programme metadata. No IPTV client or background service. -->
     <application android:label="Vela Lite" android:icon="@drawable/icon" android:banner="@drawable/banner" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/Vela.Lite">
+        <activity android:name="tv.vela.launcher.PinShortcutActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter><action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
         <activity android:name="tv.vela.launcher.LiteHomeActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection">
             <meta-data android:name="android.app.searchable" android:resource="@xml/searchable" />
             <intent-filter><action android:name="android.intent.action.SEARCH" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
