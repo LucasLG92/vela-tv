@@ -2,6 +2,8 @@ package tv.vela.launcher;
 
 import android.app.AlertDialog;
 import android.content.*;
+import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
 import android.graphics.drawable.*;
 import android.os.*;
 import android.text.TextUtils;
@@ -19,7 +21,7 @@ final class VelaWidgets {
     static final int LIMIT=4;
     static final List<String> DESTINATIONS=Collections.unmodifiableList(Arrays.asList("apps","inputs","tv"));
     private static boolean validTarget(String value){
-        return DESTINATIONS.contains(value)||(value.length()<=259&&value.matches("app:[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"));
+        return VelaPinnedShortcut.TARGET.equals(value)||DESTINATIONS.contains(value)||(value.length()<=259&&value.matches("app:[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"));
     }
     static SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"vela-widgets");}
     static final class State {
@@ -35,13 +37,23 @@ final class VelaWidgets {
         if(j.length()>3)throw new JSONException("Unknown widget settings");for(Iterator<String> keys=j.keys();keys.hasNext();)if(!Arrays.asList("items","format","shortcut").contains(keys.next()))throw new JSONException("Unknown widget key");JSONArray a=j.getJSONArray("items");if(a.length()>LIMIT)throw new JSONException("Too many widgets");Set<String> seen=new HashSet<>();for(int i=0;i<a.length();i++)if(!TYPES.contains(a.getString(i))||!seen.add(a.getString(i)))throw new JSONException("Invalid widget");int format=j.optInt("format",0);if(format<0||format>2||!validTarget(j.optString("shortcut","apps")))throw new JSONException("Invalid widget option");
     }
     static void save(Context c,State state){
-        try{JSONObject j=new JSONObject().put("items",new JSONArray(state.items)).put("format",state.format).put("shortcut",state.shortcut);prefs(c).edit().putString("document",j.toString()).commit();}catch(JSONException impossible){throw new IllegalStateException(impossible);}
+        write(prefs(c).edit(),state);
+    }
+    static boolean write(SharedPreferences.Editor editor,State state){
+        try{
+            JSONObject j=new JSONObject().put("items",new JSONArray(state.items)).put("format",state.format).put("shortcut",state.shortcut);
+            return editor.putString("document",j.toString()).commit();
+        }catch(JSONException impossible){throw new IllegalStateException(impossible);}
     }
     static boolean toggle(Context c,String id){if(!TYPES.contains(id))return false;State s=read(c);if(!s.items.remove(id)){if(s.items.size()==LIMIT)return false;s.items.add(id);}save(c,s);return true;}
     static void move(Context c,String id,int delta){State s=read(c);int from=s.items.indexOf(id),to=from+delta;if(from>=0&&to>=0&&to<s.items.size()){Collections.swap(s.items,from,to);save(c,s);}}
     static VelaShows.Airing next(Context c){VelaShows.Airing next=null;long now=System.currentTimeMillis()/1000;for(VelaShows.Airing p:VelaShows.cached(c))if(p.start>=now&&(next==null||p.start<next.start))next=p;return next;}
     static String label(String id){return L10n.text(id.equals("clock")?"Clock":id.equals("weather")?"Weather":id.equals("date")?"Date":id.equals("programme")?"Next programme":"Quick access");}
     static String target(Context context,String id){
+        if(VelaPinnedShortcut.TARGET.equals(id)){
+            VelaPinnedShortcut pin=VelaPinnedShortcut.read(context);
+            return pin==null?L10n.text("Pinned shortcut"):pin.display(pin.resolve(context));
+        }
         if(id.startsWith("app:")){
             LiteCatalog.App app=LiteCatalog.app(context,id.substring(4));
             return app==null?L10n.text("Choose application"):app.title;
@@ -61,6 +73,27 @@ final class VelaWidgets {
         private AmbientWeather weather;private AmbientWeather.Snapshot snapshot;private String symbol="",message="",signature="";
         private AlertDialog forecastDialog;
         private boolean shortcutAppIcon;
+        private LauncherApps watchedShortcuts;
+        private final LauncherApps.Callback shortcutChanges=new LauncherApps.Callback(){
+            public void onShortcutsChanged(String pkg,List<ShortcutInfo> changes,UserHandle user){
+                if(android.os.Process.myUserHandle().equals(user))packageChanged(pkg);
+            }
+            public void onPackageAdded(String pkg,UserHandle user){}
+            public void onPackageRemoved(String pkg,UserHandle user){}
+            public void onPackageChanged(String pkg,UserHandle user){}
+            public void onPackagesAvailable(String[] pkgs,UserHandle user,boolean replacing){}
+            public void onPackagesUnavailable(String[] pkgs,UserHandle user,boolean replacing){}
+        };
+        private void watchShortcuts(boolean enabled){
+            if(enabled==(watchedShortcuts!=null))return;
+            if(enabled){
+                LauncherApps apps=getContext().getSystemService(LauncherApps.class);
+                try{apps.registerCallback(shortcutChanges,main);watchedShortcuts=apps;}
+                catch(SecurityException unavailable){}
+            }else{
+                watchedShortcuts.unregisterCallback(shortcutChanges);watchedShortcuts=null;
+            }
+        }
         private boolean active,ambient;private SharedPreferences selectedPrefs,showsPrefs;
         private final Handler main=new Handler(Looper.getMainLooper());
         private final Runnable redraw=()->{if(active)refresh();};
@@ -106,7 +139,13 @@ final class VelaWidgets {
                     card.setOnClickListener(v->{
                         if(host==null)return;
                         if(id.equals("weather")&&weather!=null&&weather.place()!=null)openForecast();
-                        else if(id.equals("shortcut")&&state.shortcut.startsWith("app:"))openShortcutApp();
+                        else if(id.equals("shortcut")&&VelaPinnedShortcut.TARGET.equals(state.shortcut)){
+                            VelaPinnedShortcut pin=VelaPinnedShortcut.read(getContext());
+                            if(pin==null||!pin.open(getContext())){
+                                Toast.makeText(getContext(),L10n.text("Shortcut unavailable"),Toast.LENGTH_SHORT).show();
+                                host.activate("widgetTarget");
+                            }
+                        }else if(id.equals("shortcut")&&state.shortcut.startsWith("app:"))openShortcutApp();
                         else host.activate(id.equals("shortcut")?state.shortcut:id);
                     });
                     card.setOnFocusChangeListener((v,f)->{card.setBackground(background(id,f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null&&!(id.equals("shortcut")&&shortcutAppIcon))icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
@@ -118,14 +157,19 @@ final class VelaWidgets {
             if(active&&state.has("weather")){if(weather==null)startWeather();}else stopWeather();setVisibility(cards.isEmpty()?GONE:VISIBLE);updateShortcut();updateClock();
         }
         private void updateShortcut(){
+            boolean pinned=state.has("shortcut")&&VelaPinnedShortcut.TARGET.equals(state.shortcut);
+            watchShortcuts(pinned&&active);
             if(!state.has("shortcut"))return;
             Context context=getContext();
             String action=state.shortcut;
             LiteCatalog.App app=action.startsWith("app:")?LiteCatalog.app(context,action.substring(4)):null;
-            String name=app!=null?app.title:action.startsWith("app:")?L10n.text("Choose application"):target(context,action);
+            VelaPinnedShortcut pin=pinned?VelaPinnedShortcut.read(context):null;
+            ShortcutInfo info=pin==null?null:pin.resolve(context);
+            String name=pinned?(pin==null?L10n.text("Pinned shortcut"):pin.display(info)):app!=null?app.title:action.startsWith("app:")?L10n.text("Choose application"):target(context,action);
             TextView detail=details.get("shortcut");
             values.get("shortcut").setText(name);
-            detail.setText(L10n.text(app==null&&action.startsWith("app:")?"App unavailable":"Quick access"));
+            detail.setText(L10n.text(pinned&&(pin==null||(info!=null?!info.isEnabled():context.getSystemService(LauncherApps.class).hasShortcutHostPermission()))?"Shortcut unavailable":
+                    app==null&&action.startsWith("app:")?"App unavailable":"Quick access"));
             FrameLayout card=cards.get("shortcut");
             card.setContentDescription(label("shortcut")+", "+name+", "+detail.getText());
             ImageView image=icons.get("shortcut");
@@ -135,13 +179,19 @@ final class VelaWidgets {
                 image.clearColorFilter();
                 shortcutAppIcon=true;
             }catch(android.content.pm.PackageManager.NameNotFoundException removed){}
+            if(info!=null)try{
+                Drawable drawable=context.getSystemService(LauncherApps.class).getShortcutIconDrawable(info,context.getResources().getDisplayMetrics().densityDpi);
+                if(drawable!=null){image.setImageDrawable(drawable);image.clearColorFilter();shortcutAppIcon=true;}
+            }catch(RuntimeException unavailable){}
             if(!shortcutAppIcon){
                 icon(image,action.equals("inputs")?"hdmi":action.equals("tv")?"live_tv":"apps");
                 image.setColorFilter(card.hasFocus()?VelaTheme.INK:VelaTheme.WHITE);
             }
         }
         void packageChanged(String pkg){
-            if(active&&state.has("shortcut")&&state.shortcut.equals("app:"+pkg))updateShortcut();
+            if(!active||!state.has("shortcut"))return;
+            VelaPinnedShortcut pin=VelaPinnedShortcut.TARGET.equals(state.shortcut)?VelaPinnedShortcut.read(getContext()):null;
+            if(state.shortcut.equals("app:"+pkg)||(pin!=null&&pin.pkg.equals(pkg)))updateShortcut();
         }
         private void openShortcutApp(){
             LiteCatalog.App app=LiteCatalog.app(getContext(),state.shortcut.substring(4));
@@ -257,6 +307,7 @@ final class VelaWidgets {
             }
         }
         void stop(){
+            watchShortcuts(false);
             active=false;
             unbindProfile();
             VelaWorkspace.registry(getContext()).unregisterOnSharedPreferenceChangeListener(profileChanged);

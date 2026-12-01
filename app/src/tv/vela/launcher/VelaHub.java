@@ -453,7 +453,18 @@ final class VelaHub extends FrameLayout {
             row(VelaWidgets.target(activity,target),"",()->saveWidgetTarget(target));
         row(L10n.text("Choose application"),L10n.text("Choose an installed application"),this::widgetApps);
         String current=VelaWidgets.read(activity).shortcut;
-        controls.get(current.startsWith("app:")?3:VelaWidgets.DESTINATIONS.indexOf(current)).requestFocus();
+        VelaPinnedShortcut pin=VelaPinnedShortcut.read(activity);
+        String help=L10n.text("In a compatible app, select Add to Home to pin a folder or another destination.");
+        String name=pin==null?L10n.text("Pinned shortcut"):VelaWidgets.target(activity,VelaPinnedShortcut.TARGET);
+        row(L10n.text("Pinned shortcut"),pin==null?help:name,()->{
+            if(pin==null){status.setText(help);return;}
+            saveWidgetTarget(VelaPinnedShortcut.TARGET);
+        });
+        if(pin!=null)row(L10n.text("Remove shortcut"),name,()->{
+            if(VelaPinnedShortcut.remove(activity)){changed=true;widgetTarget();}
+        });
+        int focus=current.startsWith("app:")?3:VelaPinnedShortcut.TARGET.equals(current)?4:VelaWidgets.DESTINATIONS.indexOf(current);
+        controls.get(focus).requestFocus();
     }
     private void widgetApps(){
         clear();widgetPage=WIDGET_APPS;

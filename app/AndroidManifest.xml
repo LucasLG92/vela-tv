@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="tv.vela.launcher"
-    android:versionCode="131"
-    android:versionName="2.7.33-preview">
+    android:versionCode="132"
+    android:versionName="2.7.34-preview">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -71,6 +71,11 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="true">
 
+        <activity android:name="tv.vela.launcher.PinShortcutActivity" android:process=":home" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter><action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
         <activity android:name=".EditionActivity" android:process=":home" android:exported="true" android:screenOrientation="landscape" android:theme="@style/Vela.Home" />
         <activity android:name=".LiteHomeActivity" android:process=":home" android:exported="false" android:launchMode="singleTask" android:screenOrientation="landscape" android:theme="@style/Vela.Home" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"><meta-data android:name="android.app.searchable" android:resource="@xml/searchable" /><intent-filter><action android:name="android.intent.action.SEARCH" /><category android:name="android.intent.category.DEFAULT" /></intent-filter></activity>
         <provider android:name=".LiteUpdateProvider" android:authorities="tv.vela.launcher.lite-updates" android:exported="false" android:grantUriPermissions="true" />
