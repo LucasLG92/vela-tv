@@ -184,19 +184,28 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         closePreview();rebuildingInputs=true;final String restorePort=selectedPort;
         boolean keepOutsideFocus=preserveNavigation&&getCurrentFocus()!=null&&!content.hasFocus();
         if(devices==null)devices=new DeviceIcons(this);else devices.clearViews();content.removeAllViews();tiles.clear();pager.removeAllViews();
-        List<TvInputs.Entry> entries=inputSource.read();
+        List<TvInputs.Entry> all=inputSource.read();
+        List<TvInputs.Entry> entries=TvInputs.visible(this,all);
         boolean appsHome=VelaLayout.DEVICES.equals(VelaLayout.start(this));
         TvInputs.Layout style=TvInputs.Layout.selected(this);
         if(!entries.isEmpty()&&style!=TvInputs.Layout.CARDS){liveInputs(entries,style,keepOutsideFocus,appsHome);return;}
         if(entries.isEmpty()){
-            put(content,text(t("Nenhuma entrada compartilhada pela TV","No inputs shared by this TV","La TV no comparte entradas HDMI"),36,VelaTheme.WHITE),64,110,1560,70);
-            put(content,text(t("Instale o Vela Lite na televisão, não no aparelho HDMI.","Install Vela Lite on the television, rather than the HDMI box.","Instala Vela Lite en la televisión, en lugar del dispositivo HDMI."),25,VelaTheme.SECONDARY),64,205,1560,60);
-            TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,320,570,76);tiles.add(settings);
+            boolean allHidden=!all.isEmpty();
+            if(allHidden){
+                put(content,text(L10n.text("All HDMI inputs are hidden"),36,VelaTheme.WHITE),64,110,1560,70);
+                put(content,text(L10n.text("Choose which ports to show for this profile."),25,VelaTheme.SECONDARY),64,205,1560,60);
+                TextView manage=button(L10n.text("Manage HDMI inputs"),()->VelaHdmiPorts.manage(this,inputSource.read(),this::renderInputs));
+                put(content,manage,64,320,570,76);tiles.add(manage);
+            }else{
+                put(content,text(t("Nenhuma entrada compartilhada pela TV","No inputs shared by this TV","La TV no comparte entradas HDMI"),36,VelaTheme.WHITE),64,110,1560,70);
+                put(content,text(t("Instale o Vela Lite na televisão, não no aparelho HDMI.","Install Vela Lite on the television, rather than the HDMI box.","Instala Vela Lite en la televisión, en lugar del dispositivo HDMI."),25,VelaTheme.SECONDARY),64,205,1560,60);
+                TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,320,570,76);tiles.add(settings);
+            }
             View appsStrip=appsHome?inputApps(450):null;
             addDrives(appsHome?552:423);
             rebuildingInputs=false;
             if(!keepOutsideFocus){
-                if(appsStrip!=null)appsStrip.requestFocus();else focusFirst();
+                if(appsStrip!=null&&!allHidden)appsStrip.requestFocus();else focusFirst();
             }
             return;
         }
@@ -217,7 +226,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(appsHome){inputApps(790);}else{
             TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,806,420,58);
         }
-        FrameLayout.LayoutParams hint=(FrameLayout.LayoutParams)footer.getLayoutParams();hint.leftMargin=652;hint.topMargin=926;hint.width=1180;footer.setLayoutParams(hint);footer.setText(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"));
+        FrameLayout.LayoutParams hint=(FrameLayout.LayoutParams)footer.getLayoutParams();hint.leftMargin=652;hint.topMargin=926;hint.width=1180;footer.setLayoutParams(hint);footer.setText(L10n.text("OK · Open     Hold OK · Input options"));
         addDrives(872);rebuildingInputs=false;
         if(keepOutsideFocus)return;
         if(restored!=null)restored.requestFocus();else if(connected!=null)connected.requestFocus();else focusFirst();
@@ -246,7 +255,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         }
         if(appsHome)inputApps(790);
         else put(content,button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS)),64,806,420,58);
-        footer.setText(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"));rebuildingInputs=false;
+        footer.setText(L10n.text("OK · Open     Hold OK · Input options"));rebuildingInputs=false;
         addDrives(872);if(!keepOutsideFocus)hdmi.initial.requestFocus();
     }
     private void addDrives(int y){put(content,new VelaDrives(this),64,y,760,56);}
@@ -369,9 +378,10 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     }
     private void paging(int page,int pages,Runnable before,Runnable after){TextView prev=button("‹",before),next=button("›",after);prev.setEnabled(page>0);prev.setFocusable(page>0);prev.setAlpha(page>0?1f:.3f);next.setEnabled(page+1<pages);next.setFocusable(page+1<pages);next.setAlpha(page+1<pages?1f:.3f);put(pager,prev,0,0,82,62);TextView count=text((page+1)+" / "+pages,21,VelaTheme.SECONDARY);count.setGravity(Gravity.CENTER);put(pager,count,90,0,160,62);put(pager,next,268,0,82,62);}
     private void chooseProfile(TvInputs.Entry entry){
-        inputSource.stop();main.removeCallbacks(inputsChanged);resetContent();section=PROFILE;editing=entry;heading.setText(entry.port+" · "+t("Identificar dispositivo","Identify device","Identificar dispositivo"));
-        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);put(content,scroll,0,0,1600,770);String chosen=TvInputs.preset(this,entry.key);View focus=null;
-        for(String profile:TvInputs.PRESETS){TextView item=button(TvInputs.name(profile)+(profile.equals(chosen)?"  ✓":""),()->{TvInputs.assign(this,entry.key,profile);selectedPort=entry.key;show(INPUTS,false);});item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(30,0,30,0);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,76);params.bottomMargin=12;list.addView(item,params);if(profile.equals(chosen))focus=item;}if(focus!=null)focus.requestFocus();footer.setText(t("O modelo só aparece com conexão ativa. Voltar · Cancelar","A device model is shown only with an active connection. Back · Cancel","El modelo solo aparece con conexión activa. Atrás · Cancelar"));
+        inputSource.stop();main.removeCallbacks(inputsChanged);resetContent();section=PROFILE;editing=entry;heading.setText(entry.port+" · "+L10n.text("Input options"));
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);put(content,scroll,0,0,1600,770);String chosen=TvInputs.preset(this,entry.key);
+        VelaHdmiPorts.actions(this,list,entry,()->{selectedPort=entry.key;show(INPUTS,false);});
+        for(String profile:TvInputs.PRESETS){TextView item=button(TvInputs.name(profile)+(profile.equals(chosen)?"  ✓":""),()->{TvInputs.assign(this,entry.key,profile);selectedPort=entry.key;show(INPUTS,false);});item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(30,0,30,0);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,76);params.bottomMargin=12;list.addView(item,params);}list.getChildAt(0).requestFocus();footer.setText(t("O modelo só aparece com conexão ativa. Voltar · Cancelar","A device model is shown only with an active connection. Back · Cancel","El modelo solo aparece con conexión activa. Atrás · Cancelar"));
     }
     private void renderSettings(int destination){
         if(destination==TV_SETTINGS)settingsCategory=0;else if(destination==APPEARANCE)settingsCategory=1;else if(destination==UPDATES)settingsCategory=2;else if(destination==LICENSES)settingsCategory=4;section=SETTINGS;heading.setText(t("Ajustes","Settings","Ajustes"));styleNavigation();settingsView=new LiteSettingsView(this,updates,settingsCategory,new LiteSettingsView.Host(){public void navigation(){LiteHomeActivity.this.navigation[SETTINGS].requestFocus();}public void category(int page){settingsCategory=page;}public void homeSettings(){openSettings(Settings.ACTION_HOME_SETTINGS);}public void systemSettings(){openSettings(Settings.ACTION_SETTINGS);}public void antenna(){openNativeTv(null);}public void appearance(){headerWidgets.start();stage.invalidate();}public void install(){updates.requestInstall(LiteHomeActivity.this);}});put(content,settingsView,0,0,1790,940);

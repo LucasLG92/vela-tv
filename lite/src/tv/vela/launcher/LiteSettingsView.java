@@ -41,6 +41,7 @@ final class LiteSettingsView extends FrameLayout {
             header(L10n.text("HDMI layout"),L10n.text("Choose how HDMI inputs appear for this profile."));
             TvInputs.Layout current=TvInputs.Layout.selected(c);
             for(TvInputs.Layout layout:TvInputs.Layout.values())row(layout.label(),layout==current?"✓":"",204,()->{layout.save(c);hdmiChoices=false;render(1);});
+            row(L10n.text("Manage HDMI inputs"),"›",204,()->VelaHdmiPorts.manage((android.app.Activity)c,TvInputs.all(c),()->{}));
             right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();controls.get(current.ordinal()).requestFocus();building=false;skin();return;
         }
         if(languages){header(L10n.text("Language"),L10n.text("Choose a language or follow this television's system language."));for(int i=0;i<L10n.CODES.length;i++){final String code=L10n.CODES[i];row(i==0?L10n.text("System language"):L10n.NAMES[i],L10n.choice().equals(code)?"✓":"",204+i*98,()->{if(!L10n.choose(c,code)){Toast.makeText(c,L10n.text("Could not save language."),Toast.LENGTH_SHORT).show();return;}Ui.init(c);((android.app.Activity)c).recreate();});}right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();focusControl();building=false;skin();return;}

@@ -29,7 +29,7 @@ final class TvInputs {
         };
         SystemSource(Context c){context=c.getApplicationContext();manager=(TvInputManager)context.getSystemService(Context.TV_INPUT_SERVICE);}
         private void notifyChange(){if(changed!=null)changed.run();}
-        public List<Entry> read(){return list(context);}
+        public List<Entry> read(){return all(context);}
         public void start(Runnable listener){stop();changed=listener;if(manager!=null)try{manager.registerCallback(callback,new Handler(Looper.getMainLooper()));registered=true;}catch(RuntimeException unavailable){}}
         public void stop(){changed=null;if(registered){registered=false;try{manager.unregisterCallback(callback);}catch(RuntimeException ignored){}}}
     }
@@ -61,7 +61,31 @@ final class TvInputs {
             result.add(new Raw(info.getId(),info.getParentId(),label,custom,state));
         }}catch(RuntimeException unavailable){}return result;
     }
-    static List<Entry> list(Context c){return resolve(c,read(c));}
+    static List<Entry> all(Context c){return resolve(c,read(c));}
+    static List<Entry> list(Context c){return visible(c,all(c));}
+
+    static List<Entry> visible(Context c,List<Entry> all){
+        List<Entry> result=new ArrayList<>(all.size());
+        for(Entry entry:all)if(!hidden(c,entry.key))result.add(entry);
+        return result;
+    }
+
+    // These local preferences are keyed by the physical parent, independently of the current CEC child.
+    private static String hiddenKey(String key){return "hidden_"+LiveTvData.hash(key);}
+    static boolean hidden(Context c,String key){return prefs(c).getBoolean(hiddenKey(key),false);}
+    static void setHidden(SharedPreferences.Editor edit,String key,boolean hidden){
+        if(hidden)edit.putBoolean(hiddenKey(key),true);else edit.remove(hiddenKey(key));
+    }
+    static void setHidden(Context c,String key,boolean hidden){
+        SharedPreferences.Editor edit=prefs(c).edit();setHidden(edit,key,hidden);edit.apply();
+    }
+    static String alias(Context c,String key){return prefs(c).getString("alias_"+LiveTvData.hash(key),"");}
+    static void rename(Context c,String key,String name){
+        String value=VelaWorkspace.clean(name==null?"":name,60),pref="alias_"+LiveTvData.hash(key);
+        SharedPreferences.Editor edit=prefs(c).edit();
+        if(value.isEmpty())edit.remove(pref);else edit.putString(pref,value);
+        edit.apply();
+    }
     private static int rank(Raw r){return (r.state==CONNECTED?30:r.state==STANDBY?10:0)+(detect(r.name()).equals("other")?0:5)+(r.name().isEmpty()?0:1);}
     static List<Entry> resolve(Context c,List<Raw> raw){
         Map<String,Raw> all=new TreeMap<>();for(Raw r:raw)if(r.id!=null&&!r.id.isEmpty())all.put(r.id,r);
@@ -94,6 +118,9 @@ final class TvInputs {
             if(!portLabel.isEmpty()&&!port.custom.isEmpty())device=portLabel;else if(device.isEmpty()||detect(device).equals("other")&&!detect(portLabel).equals("other"))device=portLabel;
             String model=manual?override:detect(device);String title=manual?name(model):!model.equals("other")?name(model):!device.isEmpty()&&!device.matches("(?i)HDMI[\\s_-]*[0-9]*(?:\\s*\\(.*\\))?")?device:portName;
             if(state!=CONNECTED){title=portName;model="other";}else if(model.equals("other"))title=portName;
+            if(state==CONNECTED&&!manual&&port!=null&&!port.custom.isEmpty())title=port.custom;
+            String alias=alias(c,key);
+            if(!alias.isEmpty())title=alias;
             String launch=chosen!=null&&chosen.state==CONNECTED&&state==CONNECTED?chosen.id:port!=null?port.id:chosen==null?key:chosen.id;
             out.add(new Entry(key,launch,portName,title,model,state,manual));
         }
