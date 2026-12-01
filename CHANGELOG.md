@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.27-preview
+
+- Full displays bitmap subtitles from Media3, including PGS tracks. Captions follow the video when changing between Fit, Crop and Stretch, and clear at the end of a cue or when switched off.
+- Full accounts for non-square pixels when fitting or cropping anamorphic video. Text subtitles keep embedded formatting such as italics.
+- [Release notes](guide/releases/2.7.27-preview.md).
+
 ## 2.7.26-preview
 
 - IPTV audio, subtitle and picture choices now belong to the channel in its playlist or Xtream account. A change to the channel's display name keeps those choices when its ID stays the same.

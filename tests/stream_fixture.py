@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from functools import lru_cache
 from pathlib import Path
 import base64, json, subprocess, tempfile, threading, time, urllib.parse
+from pgs_fixture import make_movie
 
 parser=ArgumentParser()
 parser.add_argument('--media-dir',type=Path,required=True)
@@ -32,6 +33,13 @@ def audio_fixture():
             '-c','copy','-bsf:a','aac_adtstoasc','-metadata:s:a:0','language=eng',
             '-metadata:s:a:1','language=spa','-disposition:a:0','default','-disposition:a:1','0',
             '-movflags','+faststart',str(movie)],check=True)
+        return movie.read_bytes()
+
+@lru_cache(maxsize=1)
+def bitmap_fixture():
+    with tempfile.TemporaryDirectory() as tmp:
+        movie=Path(tmp)/'bitmap.mkv'
+        make_movie(movie)
         return movie.read_bytes()
 
 class Handler(BaseHTTPRequestHandler):
@@ -79,22 +87,23 @@ class Handler(BaseHTTPRequestHandler):
             except (KeyError,ValueError):
                 self.body(b'',code=400);return
             pts=video_start_pts(segments[index])
-            cue='Accessible captions' if path.endswith('sdh.vtt') else 'Vela captions'
+            cue='Accessible captions' if path.endswith('sdh.vtt') else 'Vela <i>captions</i>'
             self.body(f'WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:{pts}\n\n00:00:00.000 --> 00:00:01.600\n{cue}\n'.encode(),'text/vtt');return
         if path.endswith('/master.m3u8'):
             self.body(b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360\nlive.m3u8\n','application/vnd.apple.mpegurl');return
-        if path=='/audio.mp4':
-            movie=audio_fixture();size=len(movie);specified=self.headers.get('Range','')
+        if path in ('/audio.mp4','/bitmap.mkv'):
+            movie,kind=(bitmap_fixture(),'video/x-matroska') if path=='/bitmap.mkv' else (audio_fixture(),'video/mp4')
+            size=len(movie);specified=self.headers.get('Range','')
             if specified.startswith('bytes='):
                 start,_,end=specified[6:].partition('-')
                 first=int(start or 0);last=min(int(end or size-1),size-1)
                 if first>last:self.body(b'',code=416);return
-                self.send_response(206);self.send_header('Content-Type','video/mp4')
+                self.send_response(206);self.send_header('Content-Type',kind)
                 self.send_header('Content-Range',f'bytes {first}-{last}/{size}')
                 self.send_header('Content-Length',str(last-first+1));self.end_headers()
                 try:self.wfile.write(movie[first:last+1])
                 except (BrokenPipeError,ConnectionResetError):pass
-            else:self.body(movie,'video/mp4')
+            else:self.body(movie,kind)
             return
         if path=='/radio.aac':
             self.body((args.media_dir/'radio.aac').read_bytes(),'audio/aac');return

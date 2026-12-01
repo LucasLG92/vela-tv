@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
 import androidx.media3.common.*;
+import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DecoderCounters;
@@ -15,7 +16,7 @@ import java.util.*;
 
 /** The bounded Media3 network engine; never runs alongside MediaPlayer. */
 final class VelaDvrPlayer {
-    interface Events {void ready();void frame();void size(int height);void failed();default void failed(VelaPlaybackRecovery.Failure reason){failed();}void captions(String text);default void ended(){}default void tracksChanged(){}}
+    interface Events {void ready();void frame();void size(int height);void failed();default void failed(VelaPlaybackRecovery.Failure reason){failed();}void captions(List<Cue> cues);default void ended(){}default void tracksChanged(){}}
     private final ExoPlayer engine;private final VelaPlaybackPanel.ChannelChoices choices;private boolean ready;private volatile boolean closed;int seeks;
     private final Events events;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -45,14 +46,7 @@ final class VelaDvrPlayer {
             @Override public void onPlayerError(PlaybackException error){if(closed)return;if(error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW&&engine.getPlayWhenReady()&&liveWindowRecoveries++==0){try{engine.seekToDefaultPosition();engine.prepare();engine.play();return;}catch(RuntimeException unavailable){events.failed(VelaPlaybackRecovery.Failure.NETWORK);return;}}events.failed(classify(error));}
             @Override public void onCues(CueGroup cues){
                 if(closed||engine.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))return;
-                StringBuilder text=new StringBuilder();
-                for(androidx.media3.common.text.Cue cue:cues.cues){
-                    if(cue.text==null||cue.text.length()==0)continue;
-                    if(text.length()>0)text.append('\n');
-                    text.append(cue.text,0,Math.min(cue.text.length(),4096-text.length()));
-                    if(text.length()==4096)break;
-                }
-                events.captions(text.toString());
+                events.captions(cues.cues);
             }
             @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,Player.PositionInfo newPosition,int reason){if(reason==Player.DISCONTINUITY_REASON_SEEK)seeks++;}
             @Override public void onTracksChanged(Tracks tracks){if(closed)return;restore();events.tracksChanged();if(frameRate!=null&&audioOnly()){timingUnavailable=true;frameRate.unknown();}}
@@ -81,6 +75,7 @@ final class VelaDvrPlayer {
     void play(){engine.play();}void pause(){engine.pause();}boolean playing(){return engine.isPlaying();}
     long position(){return engine.getCurrentPosition();}long duration(){return engine.getDuration();}boolean seekable(){return engine.isCurrentMediaItemSeekable();}
     void seek(long position){engine.seekTo(Math.max(0,position));}void live(){engine.seekToDefaultPosition();engine.play();}
+    float pixelAspectRatio(){return engine.getVideoSize().pixelWidthHeightRatio;}
     int width(){return engine.getVideoSize().width;}int height(){return engine.getVideoSize().height;}
     void close(){if(closed)return;closed=true;main.removeCallbacksAndMessages(null);try{engine.release();}finally{if(frameRate!=null)frameRate.close();}}
     private void restore(){
@@ -118,7 +113,7 @@ final class VelaDvrPlayer {
         if(subtitles)items.add(new VelaPlaybackPanel.Item(VelaPlaybackPanel.Group.SUBTITLES,L10n.text("Off"),
                 !current.isTypeSelected(C.TRACK_TYPE_TEXT),"off",()->{
             choices.saveTrack("sub","off");
-            events.captions("");
+            events.captions(Collections.emptyList());
             engine.setTrackSelectionParameters(engine.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());
         }));
         Set<String> formats=new LinkedHashSet<>();

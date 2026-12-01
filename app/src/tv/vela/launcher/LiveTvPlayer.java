@@ -8,6 +8,7 @@ import android.media.tv.*;
 import android.net.Uri;
 import android.os.*;
 import android.util.TypedValue;
+import androidx.media3.common.text.Cue;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -40,7 +41,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     boolean active,rendered,prepared;
     private VelaHlsBuffer buffer;private String directOnlySignal="";private String replayUrl="";private LiveTvData.Programme replayProgramme;
     private final VelaSleepTimer sleep;
-    private boolean media3Attempt;private String frameworkSignal="";private boolean paused;private VelaPlaybackTray controls;private int controlsKey=-1;private TextView captions;private int timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;private long timeShiftStart,timeShiftCurrent;
+    private boolean media3Attempt;private String frameworkSignal="";private boolean paused;private VelaPlaybackTray controls;private int controlsKey=-1;private TextView captions;private VelaBitmapCaptions graphicCaptions;private int timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;private long timeShiftStart,timeShiftCurrent;
     private TvSignalFallback signals;
     private TvSignalFallback.Signal signal;
     private final TvSignalFallback.Progress progress=new TvSignalFallback.Progress();
@@ -148,7 +149,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
                     public void size(int h){if(active&&attempt==generation){resize();quality(h);}}
                     public void failed(){failed(VelaPlaybackRecovery.Failure.UNKNOWN);}
                     public void failed(VelaPlaybackRecovery.Failure reason){if(active&&attempt==generation)LiveTvPlayer.this.failed(reason);}
-                    public void captions(String value){if(active&&attempt==generation)caption(value);}
+                    public void captions(List<Cue> cues){if(active&&attempt==generation)showCues(cues);}
                     public void ended(){if(active&&attempt==generation)completed();}
                 });
             }else{
@@ -204,14 +205,20 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         message.setVisibility(VISIBLE);message.setText(L10n.text("Trying another signal…"));panel.setVisibility(VISIBLE);main.postDelayed(retry,250);
     }
     private void unavailable(){intro.setVisibility(GONE);message.setVisibility(VISIBLE);message.setText(selected!=null&&selected.antenna()?Ui.tr("Sem sinal de antena. Confira o cabo e os canais sintonizados.","No antenna signal. Check the cable and tuned channels.","Sin señal de antena. Comprueba el cable y los canales sintonizados."):Ui.tr("Nenhuma emissão disponível. Pressione OK para tentar novamente ou → para ver os canais.","No signal available. Press OK to retry or → for channels.","No hay señales disponibles. Pulsa OK para reintentar o → para ver los canales."));if(lastFailure==VelaPlaybackRecovery.Failure.ACCESS||recovery.sameVariantOnly())message.setText(L10n.text("The source refused access. Check the source settings."));showControls();}
+    private static int pictureDimension(double pixels){
+        return (int)Math.max(1,Math.min(View.MEASURED_SIZE_MASK,Math.round(pixels)));
+    }
     private void resize(){
         if(player==null&&dvr==null)return;
         try{
             int vw=dvr!=null?dvr.width():player.getVideoWidth(),vh=dvr!=null?dvr.height():player.getVideoHeight(),w=getWidth(),h=getHeight();
             if(vw<=0||vh<=0||w<=0||h<=0)return;
             int mode=selected==null?0:choices.picture();
-            float scale=mode==1?Math.max(w/(float)vw,h/(float)vh):Math.min(w/(float)vw,h/(float)vh);
-            int targetW=mode==2?-1:Math.round(vw*scale),targetH=mode==2?-1:Math.round(vh*scale);
+            float ratio=dvr==null?1f:dvr.pixelAspectRatio();
+            double displayWidth=vw*(ratio>0&&Float.isFinite(ratio)?(double)ratio:1d);
+            double scale=mode==1?Math.max(w/displayWidth,(double)h/vh):Math.min(w/displayWidth,(double)h/vh);
+            int targetW=mode==2?-1:pictureDimension(displayWidth*scale);
+            int targetH=mode==2?-1:pictureDimension(vh*scale);
             LayoutParams p=(LayoutParams)video.getLayoutParams();if(p.width==targetW&&p.height==targetH&&p.gravity==Gravity.CENTER)return;
             p.width=targetW;p.height=targetH;p.gravity=Gravity.CENTER;video.setLayoutParams(p);
         }catch(IllegalStateException unavailable){}
@@ -219,7 +226,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     private void release(){
         media3Attempt=false;
         if(remember!=null){main.removeCallbacks(remember);remember=null;}
-        if(dvr!=null){dvr.close();dvr=null;}if(buffer!=null){buffer.close();buffer=null;}generation++;main.removeCallbacks(hideIntro);main.removeCallbacks(timeout);main.removeCallbacks(hide);main.removeCallbacks(retry);main.removeCallbacks(watch);TvView oldTuner=tuner;tuner=null;if(oldTuner!=null){oldTuner.setCallback(null);oldTuner.reset();removeView(oldTuner);}video.setVisibility(VISIBLE);if(captions!=null){captions.setText("");captions.setVisibility(GONE);}MediaPlayer old=player;player=null;prepared=false;rendered=false;
+        if(dvr!=null){dvr.close();dvr=null;}if(buffer!=null){buffer.close();buffer=null;}generation++;main.removeCallbacks(hideIntro);main.removeCallbacks(timeout);main.removeCallbacks(hide);main.removeCallbacks(retry);main.removeCallbacks(watch);TvView oldTuner=tuner;tuner=null;if(oldTuner!=null){oldTuner.setCallback(null);oldTuner.reset();removeView(oldTuner);}video.setVisibility(VISIBLE);clearCaptions();MediaPlayer old=player;player=null;prepared=false;rendered=false;
         if(old!=null){old.setOnPreparedListener(null);old.setOnInfoListener(null);old.setOnErrorListener(null);old.setOnCompletionListener(null);old.setOnVideoSizeChangedListener(null);old.setOnTimedTextListener(null);old.release();}
         if(audio!=null&&audioFocus!=null)audio.abandonAudioFocusRequest(audioFocus);audioFocus=null;
     }
@@ -371,8 +378,28 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         try{PersistableBundle metrics=player.getMetrics();Object frames=metrics==null?null:metrics.get(MediaPlayer.MetricsConstants.FRAMES);if(frames instanceof Number&&((Number)frames).longValue()>0)return ((Number)frames).longValue();}catch(RuntimeException unavailable){}
         long time=player.getCurrentPosition();return time>0?time:Long.MIN_VALUE;
     }
-    private void caption(String value){
-        if(value==null||value.isEmpty()){if(captions!=null){captions.setText("");captions.setVisibility(GONE);}return;}
+    private void clearCaptions(){
+        caption("");
+        if(graphicCaptions!=null)graphicCaptions.show(Collections.emptyList());
+    }
+    private void showCues(List<Cue> cues){
+        android.text.SpannableStringBuilder text=new android.text.SpannableStringBuilder();
+        boolean hasBitmap=false;
+        for(Cue cue:cues){
+            if(cue.bitmap!=null)hasBitmap=true;
+            if(cue.text==null||cue.text.length()==0||text.length()>=4096)continue;
+            if(text.length()>0)text.append('\n');
+            text.append(cue.text,0,Math.min(cue.text.length(),4096-text.length()));
+        }
+        if(hasBitmap&&graphicCaptions==null){
+            graphicCaptions=new VelaBitmapCaptions(activity,video);
+            addView(graphicCaptions,indexOfChild(video)+1,new LayoutParams(-1,-1));
+        }
+        if(graphicCaptions!=null)graphicCaptions.show(hasBitmap?cues:Collections.emptyList());
+        caption(text);
+    }
+    private void caption(CharSequence value){
+        if(value==null||value.length()==0){if(captions!=null){captions.setText("");captions.setVisibility(GONE);}return;}
         if(captions==null){captions=new TextView(activity);captions.setTextColor(android.graphics.Color.WHITE);captions.setTextSize(24);captions.setGravity(Gravity.CENTER);captions.setBackgroundColor(0x99000000);LayoutParams cp=new LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);cp.bottomMargin=60;cp.leftMargin=120;cp.rightMargin=120;addView(captions,indexOfChild(stage),cp);}captions.setText(value);captions.setVisibility(VISIBLE);
     }
     private void restoreTracks(MediaPlayer p){
