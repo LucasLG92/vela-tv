@@ -6,6 +6,10 @@ Inputs shares Vela's sidebar, header, graphite palette and remote navigation. Ch
 - **Hold OK:** choose a device family/model or return to Automatic.
 - **Left from the first input:** return to the sidebar.
 
+## Removable storage
+
+With a USB drive or SD card mounted by Android, **Removable storage** appears in Inputs. Press OK to open it. If several drives are connected, choose one by name. Depending on the TV, Android can open the drive in a file manager, offer a file picker, or open a file manager at its start screen. Removing a drive updates the control. Vela requests no general storage permission.
+
 ## What detection means
 
 Vela reads ports, labels and logical HDMI-CEC inputs published by `TvInputManager`. It groups a device with its physical port and listens for system changes while the screen is visible. It does not scan the network or identify devices by IP address.
