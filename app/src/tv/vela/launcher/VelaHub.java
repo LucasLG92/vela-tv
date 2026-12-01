@@ -463,7 +463,8 @@ final class VelaHub extends FrameLayout {
         if(pin!=null)row(L10n.text("Remove shortcut"),name,()->{
             if(VelaPinnedShortcut.remove(activity)){changed=true;widgetTarget();}
         });
-        int focus=current.startsWith("app:")?3:VelaPinnedShortcut.TARGET.equals(current)?4:VelaWidgets.DESTINATIONS.indexOf(current);
+        int appRow=VelaWidgets.DESTINATIONS.size();
+        int focus=current.startsWith("app:")?appRow:VelaPinnedShortcut.TARGET.equals(current)?appRow+1:VelaWidgets.DESTINATIONS.indexOf(current);
         controls.get(focus).requestFocus();
     }
     private void widgetApps(){

@@ -27,6 +27,13 @@
         <package android:name="com.mediatek.wwtv.tvcenter" /><package android:name="com.google.android.tv" /><package android:name="com.android.tv" />
         <intent><action android:name="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" /></intent>
         <intent><action android:name="android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS" /></intent>
+        <provider android:authorities="com.android.tv.settings.accessories.sliceprovider" />
+        <intent><action android:name="android.settings.SLICE_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.BLUETOOTH_SETTINGS" /></intent>
+        <intent><action android:name="com.android.tv.settings.CONNECTED_DEVICES" /></intent>
+        <intent><action android:name="android.settings.WIFI_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.WIRELESS_SETTINGS" /></intent>
+        <intent><action android:name="android.settings.SETTINGS" /></intent>
     </queries>
     <!-- Antenna listings + public HTTPS programme metadata. Media sessions are available through Android’s optional listener grant. -->
     <application android:label="Vela Lite" android:icon="@drawable/icon" android:banner="@drawable/banner" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/Vela.Lite">

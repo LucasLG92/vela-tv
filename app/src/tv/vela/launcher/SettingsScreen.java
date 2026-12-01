@@ -161,6 +161,10 @@ class SettingsScreen extends VelaScreen {
                 section(Ui.tr("SISTEMA","SYSTEM","SISTEMA"),0);
                 row(L10n.text("Home screen"),mode(),0,L10n.text("Your television, your way."),L10n.text("Choose Vela as your home screen or return to your TV's original home."),()->open(1,0));
                 row(L10n.text("TV settings"),"›",0,L10n.text("Your TV controls, close at hand."),L10n.text("Picture, sound, network, Bluetooth and television controls."),()->launch(new Intent(Settings.ACTION_SETTINGS)));
+                for(String target:VelaConnectionSettings.TARGETS){
+                    String name=VelaConnectionSettings.label(target);
+                    row(name,"›",0,name,VelaConnectionSettings.description(target),()->VelaConnectionSettings.open(activity.owner,target));
+                }
                 row(Ui.tr("Assistente de configuração","Setup guide","Asistente de configuración"),"›",0,L10n.text("Everything, your way."),L10n.text("Review accounts, apps and location without clearing your settings."),()->activity.startActivity(new Intent(activity,SetupActivity.class)));
                 row(L10n.text("Launcher mode"),L10n.text("Full"),0,L10n.text("Choose your Vela"),L10n.text("Switch modes without deleting your profiles or accounts."),()->VelaEdition.chooser(activity.owner));
                 row(L10n.text("Remote shortcuts"),"›",0,L10n.text("Remote shortcuts"),L10n.text("Teach Vela a button and choose its short and long press actions"),()->tools(VelaHub.REMOTE));

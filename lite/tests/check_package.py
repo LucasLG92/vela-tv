@@ -17,6 +17,8 @@ with zipfile.ZipFile(apk) as z:
  assert z.read('assets/fonts/InterVariable.ttf')==(root.parent/'app/assets/fonts/InterVariable.ttf').read_bytes(),'Font differs from Vela'
  assert 'assets/licenses/LICENSE.txt' in names and 'assets/licenses/Inter-OFL.txt' in names
  components=subprocess.check_output([str(bt/('aapt2.exe' if os.name=='nt' else 'aapt2')),'dump','xmltree',str(apk),'--file','AndroidManifest.xml']).decode()
+ # Package visibility queries can also contain provider tags. Only the application declares components.
+ components=components.split('E: application ',1)[1]
  services=re.split(r'E: service\b',components)
  assert len(services)==2,'Only the optional Android media access component is expected'
  service=services[1]

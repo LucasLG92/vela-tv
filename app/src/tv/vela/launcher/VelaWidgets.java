@@ -19,7 +19,7 @@ import java.util.*;
 final class VelaWidgets {
     static final List<String> TYPES=Collections.unmodifiableList(Arrays.asList("clock","weather","date","programme","shortcut","playing"));
     static final int LIMIT=4;
-    static final List<String> DESTINATIONS=Collections.unmodifiableList(Arrays.asList("apps","inputs","tv"));
+    static final List<String> DESTINATIONS=Collections.unmodifiableList(Arrays.asList("apps","inputs","tv",VelaConnectionSettings.BLUETOOTH,VelaConnectionSettings.WIFI));
     private static boolean validTarget(String value){
         return VelaPinnedShortcut.TARGET.equals(value)||DESTINATIONS.contains(value)||(value.length()<=259&&value.matches("app:[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"));
     }
@@ -50,6 +50,7 @@ final class VelaWidgets {
     static VelaShows.Airing next(Context c){VelaShows.Airing next=null;long now=System.currentTimeMillis()/1000;for(VelaShows.Airing p:VelaShows.cached(c))if(p.start>=now&&(next==null||p.start<next.start))next=p;return next;}
     static String label(String id){return L10n.text(id.equals("clock")?"Clock":id.equals("weather")?"Weather":id.equals("date")?"Date":id.equals("programme")?"Next programme":id.equals("playing")?"Now playing":"Quick access");}
     static String target(Context context,String id){
+        if(VelaConnectionSettings.isTarget(id))return VelaConnectionSettings.label(id);
         if(VelaPinnedShortcut.TARGET.equals(id)){
             VelaPinnedShortcut pin=VelaPinnedShortcut.read(context);
             return pin==null?L10n.text("Pinned shortcut"):pin.display(pin.resolve(context));
@@ -61,7 +62,7 @@ final class VelaWidgets {
         return L10n.text(id.equals("inputs")?"HDMI inputs":id.equals("tv")?"Live TV":"Apps");
     }
     static String format(int choice){return L10n.text(choice==1?"24-hour":choice==2?"12-hour":"System");}
-    static String detail(String id){return L10n.text(id.equals("clock")?"Your television's local time":id.equals("weather")?"Current temperature and your chosen city":id.equals("date")?"The day and date at a glance":id.equals("programme")?"Your next followed programme from the cached guide":id.equals("playing")?"Identify and control media playing in other apps":"Open TV, HDMI inputs or your apps");}
+    static String detail(String id){return L10n.text(id.equals("clock")?"Your television's local time":id.equals("weather")?"Current temperature and your chosen city":id.equals("date")?"The day and date at a glance":id.equals("programme")?"Your next followed programme from the cached guide":id.equals("playing")?"Identify and control media playing in other apps":"Open an app, TV, an HDMI input, Bluetooth or Wi-Fi");}
 
     static class Strip extends FrameLayout {
         interface Host {void activate(String id);void focused();void navigation();}
@@ -148,6 +149,8 @@ final class VelaWidgets {
                                 Toast.makeText(getContext(),L10n.text("Shortcut unavailable"),Toast.LENGTH_SHORT).show();
                                 host.activate("widgetTarget");
                             }
+                        }else if(id.equals("shortcut")&&VelaConnectionSettings.isTarget(state.shortcut)){
+                            VelaConnectionSettings.open(getContext(),state.shortcut);
                         }else if(id.equals("shortcut")&&state.shortcut.startsWith("app:"))openShortcutApp();
                         else host.activate(id.equals("shortcut")?state.shortcut:id);
                     });
@@ -195,7 +198,9 @@ final class VelaWidgets {
                 if(drawable!=null){image.setImageDrawable(drawable);image.clearColorFilter();shortcutAppIcon=true;}
             }catch(RuntimeException unavailable){}
             if(!shortcutAppIcon){
-                icon(image,action.equals("inputs")?"hdmi":action.equals("tv")?"live_tv":"apps");
+                if(VelaConnectionSettings.isTarget(action))
+                    image.setImageResource(VelaConnectionSettings.BLUETOOTH.equals(action)?R.drawable.shortcut_bluetooth:R.drawable.shortcut_wifi);
+                else icon(image,action.equals("inputs")?"hdmi":action.equals("tv")?"live_tv":"apps");
                 image.setColorFilter(card.hasFocus()?VelaTheme.INK:VelaTheme.WHITE);
             }
         }
