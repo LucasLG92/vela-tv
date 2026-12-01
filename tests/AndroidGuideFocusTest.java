@@ -47,7 +47,8 @@ public final class AndroidGuideFocusTest extends Instrumentation {
                 boolean permitted(){return true;}
                 boolean refreshGuide(List<LiveTvData.Channel> all,CancellationSignal cancel){return false;}
                 List<LiveTvData.Channel> channels(CancellationSignal cancel){
-                    return Collections.singletonList(new LiveTvData.Channel(1,"test-input","1","Test channel",false,true,false,"dvb:1"));
+                    return Arrays.asList(new LiveTvData.Channel(1,"test-input","1","Test channel",false,true,false,"dvb:1"),
+                            new LiveTvData.Channel(2,"test-input","2","Channel without listings",false,true,false,"dvb:2"));
                 }
                 Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal cancel){
                     List<LiveTvData.Programme> items=new ArrayList<>();
@@ -95,6 +96,13 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(ready.programme().start>start&&!ready.followsNow(),"Right did not browse future antenna programmes");
         sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();
         check(ready.hasFocus()&&ready.programme().start==start&&ready.followsNow(),"Back did not return Lite to live");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();
+        check(ready.hasFocus()&&ready.programme()==null,"Down did not reach the channel without listings");
+        String liveGap=ready.getContentDescription().toString();
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(!liveGap.equals(ready.getContentDescription().toString()),"Right did not describe the new time on the empty channel");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(liveGap.equals(ready.getContentDescription().toString()),"Left did not restore the previous time in the gap");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();
         check(ready.hasFocus(),"Down escaped from the last channel into the footer");
         ui(()->{try{show.invoke(activity,0,false);}catch(Exception e){throw new RuntimeException(e);}});
@@ -221,6 +229,13 @@ public final class AndroidGuideFocusTest extends Instrumentation {
             check(timeline.getContentDescription().toString().contains("06:45–07:15"),"Guide retained cached times from the previous zone");
         }finally{TimeZone.setDefault(previousZone);}
         phase="honest empty guide";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from,channel,false));check(timeline.programme()==null&&described==null,"Completed empty guide retained stale listings");
+        phase="visible focus in a gap";
+        ui(()->{timeline.cursor(from+600);timeline.requestFocus();});
+        RectF early=draw().blocks.get(0);
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        RectF later=draw().blocks.get(0);
+        check(early.width()>0&&early.width()<(timeline.getWidth()-222)/5f&&later.left>early.right,
+                "Empty half-hours shared the same painted focus");
         phase="new time window";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from+5400,channel,true));check(timeline.programme()==null,"New window borrowed old guide data");
         phase="rebound channel isolation";LiveTvData.Channel rebound=demo(lite);ui(()->{timeline.data(Collections.singletonList(channel),schedule,from,channel,false);timeline.data(Collections.singletonList(rebound),Collections.emptyMap(),from,rebound,true);});check(timeline.programme()==null,"Rebound channel records borrowed the previous guide");
         result.putString("result","PASS current/next focus geometry, unchanged programme footprint, idle minute/redraw stability, retained selection during same-window refresh, short programmes browsed from both sides of a gap, interrupted and resumed programme details, half-hour grid across time-zone changes, honest completed gaps and new-window isolation. Shared native guide, synthetic metadata, no stream or tuner opened.");

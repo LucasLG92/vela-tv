@@ -329,7 +329,8 @@ final class CinemaHomeView extends FrameLayout {
             public void focusNavigation(){sideButtons.get(home?0:6).requestFocus();}
             public void guide(){openLiveTv(false,true);}
             public void contentFocused(View view){lastContent=view;setSidebar(false);}
-            public boolean ownsFocus(){return getVisibility()==VISIBLE&&!sidebarOpen;}
+            // The catalogue can finish after the viewer has moved up to a shared header widget.
+            public boolean ownsFocus(){return getVisibility()==VISIBLE&&!sidebarOpen&&!headerStatus.hasFocus();}
             public boolean header(View from){if(focusHeader(from))return true;focusNavigation();return true;}
             public void modal(boolean open){sidebar.setDescendantFocusability(open?FOCUS_BLOCK_DESCENDANTS:FOCUS_AFTER_DESCENDANTS);}
         },home,forceGuide);stage.addView(liveTv,stage.indexOfChild(sharedHeader),new LayoutParams(1920,1080));startHeader();setSidebar(false);styleSidebar();liveTv.resume();

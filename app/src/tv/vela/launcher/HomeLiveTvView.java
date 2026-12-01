@@ -35,7 +35,7 @@ final class HomeLiveTvView extends FrameLayout {
     private final Map<String,CategoryPosition> categoryPositions=new HashMap<>();
     private String displayedGroup="";
     private CategoryPosition pendingPosition;
-    private boolean externalPlayback;
+    private boolean externalPlayback,catalogFailed;
     private boolean firstHomeCategory;
     private int preferredSlot=-1,categoryColumn;private boolean categoryPending;private final Runnable switchCategory=()->load(0,true);
     private final TextView title,station,when,nextShow,watch,favorite,section,category,origin,previous,next,pages,status,guideDetail,guideStation,guideTiming,guideNext,guideNextWhen;
@@ -144,8 +144,8 @@ final class HomeLiveTvView extends FrameLayout {
         final int requestedSlot=restore==null?preferredSlot:restore.column;
         final boolean homeFallback=firstHomeCategory;
         final int initialPicker=pickerEpoch;
-        categoryPending=false;preferredSlot=-1;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);loading=true;guideLoading=false;int token=++epoch;guideEpoch++;timelineEpoch++;String wantedMode=mode,wantedSource=source,wantedGroup=group,selectedId=restore!=null?restore.channel:selected==null?LiveTvData.prefs(activity).getString("last-"+LiveTvData.hash(source),""):selected.id;
-        status.setText(t("Carregando canais…","Loading channels…","Cargando canales…"));catalogJob=io.submit(()->{try{
+        categoryPending=false;preferredSlot=-1;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);loading=true;catalogFailed=false;guideLoading=false;int token=++epoch;guideEpoch++;timelineEpoch++;String wantedMode=mode,wantedSource=source,wantedGroup=group,selectedId=restore!=null?restore.channel:selected==null?LiveTvData.prefs(activity).getString("last-"+LiveTvData.hash(source),""):selected.id;
+        status.setText(t("Carregando canais…","Loading channels…","Cargando canales…"));if(channels.isEmpty())updateDetail();catalogJob=io.submit(()->{try{
             List<TvCatalogCache.Group> options=baseGroups();
             Set<String> saved;if(wantedMode.equals("xtream")){for(XtreamClient.Category g:xtream.categories(false))options.add(new TvCatalogCache.Group("@xc:"+g.id,g.name,0));saved=xtream.favoriteIds();}else{saved=LiveTvData.favorites(activity,wantedSource);if(wantedMode.equals("m3u")){m3u.refresh(false);for(TvCatalogCache.Group g:m3u.groups())options.add(new TvCatalogCache.Group("@m3u:"+g.id,g.name,g.count));}}
             List<TvCatalogCache.Group> complete=new ArrayList<>(options);TvPersonalization personal=new TvPersonalization(activity,wantedSource);Set<String> hiddenGroups=new HashSet<>();for(TvPersonalization.Item item:personal.groups())hiddenGroups.add(item.key);options.removeIf(g->hiddenGroups.contains(g.id)&&!g.id.equals(ALL));String chosen=groupName(options,wantedGroup).isEmpty()?ALL:wantedGroup;
@@ -178,7 +178,7 @@ final class HomeLiveTvView extends FrameLayout {
                     setPlayerPage();
                 }
                 save();loadGuide();});
-        }catch(Exception error){main.post(()->{if(!active||closed||token!=epoch)return;loading=false;status.setText(t("Não foi possível carregar. Confira a fonte em Ajustes → TV em direto.","Could not load channels. Check your source in Settings → Live TV.","No se han podido cargar los canales. Revisa la fuente en Ajustes → TV en directo."));watch.setEnabled(false);if(cards.isEmpty()&&!guideMode&&host.ownsFocus()&&!headerFocused())origin.requestFocus();});}});
+        }catch(Exception error){main.post(()->{if(!active||closed||token!=epoch)return;loading=false;catalogFailed=true;status.setText(t("Não foi possível carregar. Confira a fonte em Ajustes → TV em direto.","Could not load channels. Check your source in Settings → Live TV.","No se han podido cargar los canales. Revisa la fuente en Ajustes → TV en directo."));if(channels.isEmpty())updateDetail();watch.setEnabled(false);if(cards.isEmpty()&&!guideMode&&host.ownsFocus()&&!headerFocused())origin.requestFocus();});}});
     }
     private boolean headerFocused(){return origin.hasFocus()||organizeAction.hasFocus()||discoverAction.hasFocus()||startPage&&(homeGuide.hasFocus()||homePrevious.hasFocus());}
     private void render(boolean focus){
@@ -239,6 +239,31 @@ final class HomeLiveTvView extends FrameLayout {
     }
     private void updateDetail(){
         if(!guideMode)return;
+        detailLogo.setVisibility(selected==null?GONE:VISIBLE);
+        timeline.setVisibility(channels.isEmpty()?GONE:VISIBLE);
+        if(selected==null){
+            guideBackdrop.show("");
+            guideStation.setText("");guideNext.setText("");guideNextWhen.setText("");
+            detailProgress.setVisibility(INVISIBLE);
+            String heading,hint="";
+            if(catalogFailed){
+                heading=L10n.text("Unavailable");
+                hint=L10n.text("Could not load channels. Check your source in Settings → Live TV.");
+            }else if(loading||displayedGroup.isEmpty()){
+                heading=L10n.text("Loading channels…");
+            }else if(FAVORITES.equals(group)){
+                heading=L10n.text("No favorites yet");
+                hint=L10n.text("Hold OK on a channel to add a favorite.");
+            }else if(ALL.equals(group)){
+                heading=L10n.text("antenna".equals(mode)?"No tuned channels":"No channels in this selection.");
+                hint=L10n.text("Choose your source");
+            }else{
+                heading=displayGroup(groupName(groups,group));
+                hint=L10n.text("No channels in this selection. Choose another category.");
+            }
+            guideDetail.setText(heading);guideTiming.setText(hint);
+            return;
+        }
         LiveTvData.Programme p=detailProgramme;
         guideBackdrop.show(active&&player==null&&p!=null?p.image:"");long now=System.currentTimeMillis()/1000;
         String name=selected==null?"":TvChannelNames.display(selected.name);

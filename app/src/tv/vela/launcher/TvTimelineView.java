@@ -98,8 +98,14 @@ final class TvTimelineView extends FrameLayout {
         return null;
     }
     LiveTvData.Programme programme(){ProgrammeSchedule.Slot slot=selectedSlot();return slot==null?null:slot.programme;}
-    private void describe(){if(channels.isEmpty())return;LiveTvData.Programme p=programme();LiveTvData.Channel c=channels.get(row);setContentDescription((favoriteIds.contains(c.id)?"★ ":"")+names[row]+" · "+(p==null?Ui.tr("Sem programação","No programme information","Sin programación"):p.title+" · "+time(p.start)+"–"+time(p.end)));}
-    private void notifySelection(){if(channels.isEmpty())return;describe();actions.selected(channels.get(row),programme());}
+    private String gapLabel(){return loading?Ui.tr("Carregando…","Loading…","Cargando…"):Ui.tr("Sem programação","No programme information","Sin programación");}
+    private void describe(){
+        if(channels.isEmpty()){setContentDescription(null);return;}
+        LiveTvData.Programme p=programme();
+        String detail=p==null?gapLabel()+" · "+time(cursor):p.title+" · "+time(p.start)+"–"+time(p.end);
+        setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+names[row]+" · "+detail);
+    }
+    private void notifySelection(){describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
     private final android.util.LruCache<Long,String> times=new android.util.LruCache<>(96);
     private final Date stamp=new Date();
     private String time(long value){
@@ -199,15 +205,27 @@ final class TvTimelineView extends FrameLayout {
         while(labels.size()>labelCursor)labels.remove(labels.size()-1);
     }
     private void block(Canvas c,long from,long to,float top,LiveTvData.Programme p,boolean focused){
-        if(to<=from)return;float left=Math.max(LABEL,x(from))+3,right=Math.min(getWidth(),x(to))-3;if(right-left<3){
+        if(to<=from)return;
+        boolean chosen=focused&&cursor>=from&&cursor<to;
+        if(chosen&&p==null){
+            // A gap can span the whole screen. Show the half-hour the remote is browsing.
+            long halfHour=start+(cursor-start)/1800*1800;
+            from=Math.max(from,halfHour);to=Math.min(to,halfHour+1800);
+        }
+        float left=Math.max(LABEL,x(from))+3,right=Math.min(getWidth(),x(to))-3;if(right-left<3){
             if(focused&&cursor>=from&&cursor<to){paint.setColor(focusColor);float mid=(left+right)/2;c.drawRect(mid-1,top+8,mid+1,top+rowHeight-16,paint);}
             return;
         }
-        boolean chosen=focused&&cursor>=from&&cursor<to;paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x10455B65:0x076B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
+        paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x10455B65:0x076B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
         if(!chosen){paint.setColor(0x10FFFFFF);c.drawRect(right,top+15,right+1,top+rowHeight-22,paint);}
         if(right-left<104)return;
-        String title=p==null?(loading?Ui.tr("Carregando…","Loading…","Cargando…"):Ui.tr("Sem programação","No programme information","Sin programación")):p.title;
         float reading=textScale,titleBaseline=top+31+(rowHeight-ROW)/2f,timingBaseline=top+rowHeight-20,lineStep=23*reading;
+        if(chosen&&p==null){
+            label(c,time(cursor),left+14,titleBaseline,right-left-28,21,VelaTheme.INK,Ui.medium);
+            label(c,gapLabel(),left+14,timingBaseline,right-left-28,14,0xFF4F5857,Ui.regular);
+            return;
+        }
+        String title=p==null?gapLabel():p.title;
         paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);float descent=paint.descent();paint.setTextSize(14*reading);float timingTop=timingBaseline+paint.ascent();
         boolean expanded=chosen&&p!=null&&right-left>=180*reading&&titleBaseline+lineStep+descent<=timingTop-4;
         if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,21,VelaTheme.INK,Ui.medium);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,21,VelaTheme.INK,Ui.medium);}
