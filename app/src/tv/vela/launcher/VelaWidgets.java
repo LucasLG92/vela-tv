@@ -330,8 +330,13 @@ final class VelaWidgets {
             });
             updateForecast();
             boolean noData=snapshot==null || !snapshot.usable(System.currentTimeMillis());
-            if(!(noData && weather.canRetry() && forecastView.focusRetry()))
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+            View initial=noData && weather.canRetry()?forecastView.retryAction():dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            initial.setFocusedByDefault(true);
+            initial.requestFocus();
+            initial.post(()->{
+                if(forecastDialog==dialog && (dialog.getCurrentFocus()==null || dialog.getCurrentFocus()==forecastView))
+                    initial.requestFocus();
+            });
         }
         private String nextUnitLabel(boolean fahrenheit){
             return String.format(L10n.locale(),L10n.text("Show in %s"),fahrenheit?"°C":"°F");

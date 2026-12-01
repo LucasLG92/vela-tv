@@ -49,7 +49,7 @@ final class VelaForecastView extends ScrollView {
     }
 
     boolean retryFocused(){return retry.hasFocus();}
-    boolean focusRetry(){return retry.isShown() && retry.isEnabled() && retry.requestFocus();}
+    Button retryAction(){return retry;}
 
     private int dp(float value){
         return Math.round(value*getResources().getDisplayMetrics().density);
