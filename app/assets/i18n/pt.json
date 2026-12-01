@@ -1,4 +1,12 @@
 {
+  "Weather forecast": "Previsão do tempo",
+  "Temperature unit": "Unidade de temperatura",
+  "Today": "Hoje",
+  "Tomorrow": "Amanhã",
+  "Low temp.": "Mín.",
+  "High temp.": "Máx.",
+  "Precipitation chance": "Prob. de precipitação",
+  "Daily forecast unavailable.": "A previsão diária não está disponível.",
   "Recently installed": "Instalados recentemente",
   "Apps you install on this TV appear here.": "Os aplicativos que você instalar nesta TV aparecem aqui.",
   "Could not load apps.": "Não foi possível carregar os aplicativos.",

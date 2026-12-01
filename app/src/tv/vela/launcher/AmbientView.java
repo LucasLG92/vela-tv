@@ -2,6 +2,7 @@ package tv.vela.launcher;
 
 import android.animation.*;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
@@ -44,6 +45,9 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
         caption.animate().alpha(0).setDuration(Visuals.duration(getContext(),650)).start();
         if(!infoPinned())chrome.animate().alpha(0).setDuration(Visuals.duration(getContext(),650)).start();
     }
+    private final SharedPreferences.OnSharedPreferenceChangeListener unitChanged=(prefs,key)->{
+        if(active&&"fahrenheit".equals(key))updateInfo();
+    };
     private boolean infoPinned(){return AmbientPrefs.clock(getContext())||AmbientPrefs.weather(getContext());}
     private final Runnable minute=new Runnable(){public void run(){if(!active||!infoPinned())return;main.postDelayed(this,60_000-System.currentTimeMillis()%60_000);updateInfo();}};
     AmbientView(Context c,boolean preview){
@@ -69,7 +73,7 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
     void start(){
         if(active)return;active=true;weatherMessage=L10n.text("Loading weather…");failures=0;index=-1;generation++;io=Visuals.worker(1);status.setVisibility(VISIBLE);status.setText(plexMode?L10n.text("Preparing your library…"):L10n.text("Preparing landscapes…"));
         if(infoPinned()){chrome.setAlpha(1);minute.run();}
-        if(AmbientPrefs.weather(getContext())){weather=new AmbientWeather(getContext(),(snapshot,message)->{if(!active)return;weatherSnapshot=snapshot;weatherMessage=message;updateInfo();});weather.start();}
+        if(AmbientPrefs.weather(getContext())){AmbientWeather.prefs(getContext()).registerOnSharedPreferenceChangeListener(unitChanged);weather=new AmbientWeather(getContext(),(snapshot,message)->{if(!active)return;weatherSnapshot=snapshot;weatherMessage=message;updateInfo();});weather.start();}
         if(plexMode){
             LibraryClient plex=new LibraryClient(getContext());images=new CinemaImages(getContext(),plex);
             io.execute(()->{List<PlexClient.Film> library=plex.cached();if(library.isEmpty()&&plex.connected())try{library=plex.library();}catch(Exception ignored){}
@@ -142,7 +146,7 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
         if(!enabled){weatherIcon.setVisibility(GONE);return;}
         long now=System.currentTimeMillis();
         if(weatherSnapshot!=null&&weatherSnapshot.usable(now)){
-            weatherText.setText(weatherSnapshot.degrees()+" · "+AmbientWeather.condition(weatherSnapshot.code));weatherCity.setText(weatherSnapshot.city+(weatherSnapshot.fresh(now)?"":L10n.text(" · Latest saved data")));
+            weatherText.setText(weatherSnapshot.degrees(AmbientWeather.fahrenheit(getContext()))+" · "+AmbientWeather.condition(weatherSnapshot.code));weatherCity.setText(weatherSnapshot.city+(weatherSnapshot.fresh(now)?"":L10n.text(" · Latest saved data")));
             String icon=AmbientWeather.icon(weatherSnapshot.code,weatherSnapshot.day);
             if(!icon.isEmpty()&&!icon.equals(weatherSymbol))try(java.io.InputStream in=getContext().getAssets().open("symbols/"+icon+".png")){weatherIcon.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));weatherSymbol=icon;}catch(java.io.IOException ignored){}
             weatherIcon.setVisibility(icon.isEmpty()?GONE:VISIBLE);
@@ -161,7 +165,7 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
     @Override public void surfaceDestroyed(SurfaceHolder holder){releasePlayer();}
     void stop(){
         active=false;generation++;main.removeCallbacksAndMessages(null);releasePlayer();
-        if(weather!=null){weather.close();weather=null;}weatherSnapshot=null;weatherIcon.setImageDrawable(null);weatherSymbol="";
+        if(weather!=null){AmbientWeather.prefs(getContext()).unregisterOnSharedPreferenceChangeListener(unitChanged);weather.close();weather=null;}weatherSnapshot=null;weatherIcon.setImageDrawable(null);weatherSymbol="";
         if(pan!=null){pan.cancel();pan=null;}
         for(ImageView photo:new ImageView[]{photoA,photoB}){photo.animate().cancel();photo.setImageDrawable(null);photo.setAlpha(0f);}
         veil.animate().cancel();chrome.animate().cancel();caption.animate().cancel();currentPhoto=null;request=null;

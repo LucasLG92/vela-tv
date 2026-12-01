@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.32-preview
+
+- Open the weather widget in Full or Lite for a three-day forecast in the city's local time, including highs, lows and precipitation probability when supplied.
+- Choose °C or °F from the forecast or the Home widget settings. The current temperature and forecast use the same unit, including the Full screensaver.
+- [Release notes](guide/releases/2.7.32-preview.md).
+
 ## 2.7.31-preview
 
 - Open **Apps → Recently installed** in Full or Lite to find the last 12 launchable apps you installed on this TV, with their original installation dates. Updating an app keeps its place. Hold OK on a result to open its Android App info screen.

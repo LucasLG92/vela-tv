@@ -31,7 +31,7 @@ public class AndroidWeatherTest extends Instrumentation {
     private void infoVisible(AmbientView view)throws Exception{
         await(()->field(view,"weatherSnapshot")!=null,"Live weather never arrived");
         AmbientWeather.Snapshot snapshot=(AmbientWeather.Snapshot)field(view,"weatherSnapshot");check(snapshot.city.equals("Madrid"),"Weather associated with wrong city");
-        check(((TextView)field(view,"weatherText")).getText().toString().equals(snapshot.degrees()+" · "+AmbientWeather.condition(snapshot.code)),"Temperature or localized condition missing");
+        check(((TextView)field(view,"weatherText")).getText().toString().equals(snapshot.degrees(AmbientWeather.fahrenheit(view.getContext()))+" · "+AmbientWeather.condition(snapshot.code)),"Temperature or localized condition missing");
         check(((TextView)field(view,"clock")).getText().toString().matches("[0-2][0-9]:[0-5][0-9]"),"Clock missing");
         check(((TextView)field(view,"weatherCity")).getText().toString().equals("Madrid"),"City missing");
     }
@@ -101,6 +101,7 @@ public class AndroidWeatherTest extends Instrumentation {
         Map<String,?> savedWidgets=new HashMap<>(widgets.getAll());
         TimeZone previousZone=TimeZone.getDefault();
         java.net.ProxySelector previousProxy=java.net.ProxySelector.getDefault();
+        java.util.concurrent.atomic.AtomicInteger requests=new java.util.concurrent.atomic.AtomicInteger();
         Context noProvider=new ContextWrapper(c){
             @Override public Context getApplicationContext(){return this;}
             @Override public Object getSystemService(String name){return LOCATION_SERVICE.equals(name)?null:super.getSystemService(name);}
@@ -110,7 +111,10 @@ public class AndroidWeatherTest extends Instrumentation {
         try{
             java.net.ProxySelector.setDefault(new java.net.ProxySelector(){
                 @Override public List<java.net.Proxy> select(java.net.URI uri){
-                    if("api.open-meteo.com".equals(uri.getHost()))throw new IllegalStateException("Offline forecast fixture");
+                    if("api.open-meteo.com".equals(uri.getHost())){
+                        requests.incrementAndGet();
+                        throw new IllegalStateException("Offline forecast fixture");
+                    }
                     return previousProxy==null?Collections.singletonList(java.net.Proxy.NO_PROXY):previousProxy.select(uri);
                 }
                 @Override public void connectFailed(java.net.URI uri,java.net.SocketAddress address,IOException failure){}
@@ -126,6 +130,18 @@ public class AndroidWeatherTest extends Instrumentation {
             runOnMainSync(()->{dream[0]=new AmbientView(c,true);dream[0].start();});
             check(clockIn(dream[0],TimeZone.getTimeZone(city.zone))&&value(dream[0],"weatherText").contains("21 °C"),
                     "Fresh Kathmandu forecast or city clock missing");
+            Object client=field(dream[0],"weather"),cached=field(dream[0],"weatherSnapshot");
+            int before=requests.get();
+            runOnMainSync(()->AmbientWeather.setFahrenheit(c,true));
+            await(()->value(dream[0],"weatherText").equals("70 °F · "+AmbientWeather.condition(0)),
+                    "Running screensaver did not repaint its cached temperature in Fahrenheit");
+            check(field(dream[0],"weather")==client&&field(dream[0],"weatherSnapshot")==cached&&requests.get()==before,
+                    "Changing units restarted the screensaver weather client or fetched another forecast");
+            runOnMainSync(dream[0]::stop);
+            runOnMainSync(dream[0]::start);
+            check(value(dream[0],"weatherText").startsWith("70 °F"),"Screensaver forgot the unit on resume");
+            runOnMainSync(()->AmbientWeather.setFahrenheit(c,false));
+            await(()->value(dream[0],"weatherText").startsWith("21 °C"),"Screensaver did not restore Celsius");
             runOnMainSync(dream[0]::stop);
             prefs.edit().putLong("cacheAt",System.currentTimeMillis()-AmbientWeather.MAX_AGE-1000).commit();
             runOnMainSync(dream[0]::start);
@@ -168,10 +184,11 @@ public class AndroidWeatherTest extends Instrumentation {
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();Map<String,?> ambient=new HashMap<>(AmbientPrefs.get(c).getAll()),weather=new HashMap<>(AmbientWeather.prefs(c).getAll());SettingsActivity activity=null;
         try{
+            AmbientWeather.setFahrenheit(c,false);
             automaticFallbackCache(c);
             if(cacheOnly){
                 offlineLocationDisplays(c);
-                result.putString("result","PASS offline manual and automatic locations, cached weather and screensaver clock on resume.");
+                result.putString("result","PASS offline manual and automatic locations, cached weather, shared temperature unit live repaint without refetch, and screensaver clock on resume.");
                 return;
             }
             AmbientPrefs.get(c).edit().clear().commit();check(AmbientPrefs.clock(c)&&AmbientPrefs.weather(c),"Clock/weather not enabled by default");
