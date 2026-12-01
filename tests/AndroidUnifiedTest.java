@@ -186,7 +186,12 @@ public final class AndroidUnifiedTest extends Instrumentation {
         check(title(chooser.findViewById(android.R.id.content),"Library")==null,"Lite offered a media library");
         ui(devices::requestFocus);shot("01b-layout");
         ui(devices::performClick);check(VelaEdition.mode(context).isEmpty(),"HDMI layout step committed the install early");
-        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();press(chooser,"HDMI and apps");
+        press(chooser,"Back");
+        check(title(chooser.findViewById(android.R.id.content),"HDMI and apps").hasFocus(),"Back from HDMI styles selected another Home layout");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();
+        check(chooser.getCurrentFocus()!=null && chooser.getCurrentFocus().getContentDescription().toString().startsWith("Lite."),"Back from layouts selected another edition");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();
+        press(chooser,"HDMI and apps");
         check(title(chooser.findViewById(android.R.id.content),"Device cards")!=null,"Classic layout missing in setup");
         shot("hdmi-choose");press(chooser,"Preview window");check(VelaLayout.DEVICES.equals(VelaLayout.start(context)),"Layout not persisted");
         Activity lite=foreground(LiteHomeActivity.class.getName());check(VelaEdition.lite(context)&&field(lite,"shell")!=null,"Lite controller did not start");

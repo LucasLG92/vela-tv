@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.40-preview
+
+- When organising apps in a folder, the remote stays on the shortcut you add or remove. Back returns to the folder and then to its row in Home design. Empty folders explain the next step, and cancelling a deletion keeps the folder selected.
+- During first-time setup, going back from HDMI styles returns to the HDMI layout. Going back again highlights the edition you were setting up.
+- The guide shows the selected time in a gap in the listings, including in its accessibility description. Full also distinguishes an empty category from a channel without programme data and keeps the remote on the header when channels finish loading.
+- [Release notes](guide/releases/2.7.40-preview.md).
+
 ## 2.7.39-preview
 
 - When a weather update fails, Home shows how old the saved forecast is. Select **Try again** to refresh in place. If no temperature is available, the card identifies the missing data. The screensaver also shows the age of saved conditions.

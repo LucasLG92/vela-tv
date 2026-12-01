@@ -9,6 +9,7 @@ import android.text.*;
 import android.util.TypedValue;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.*;
 import org.json.*;
 import java.io.*;
@@ -61,6 +62,7 @@ final class VelaHub extends FrameLayout {
     private final ConcurrentLinkedQueue<AutoCloseable> disposables=new ConcurrentLinkedQueue<>();private VelaConnect mobile;private String correction="",guideQuery="";private int guidePage,discoveryMode,discoveryGenre,discoveryPage;
     private VelaHomeEditor homeEditor;private boolean searchSettings,hdmiLayout;private VelaDiscoveryView discovery;private VelaSearchView searchView;private VelaVoice.Request searchRequest;
     private VelaProgrammeArt programmeArt;private VelaPerformance.Session performance;private boolean stylePreview;private int collectionOffset;private final Deque<Integer> previousCollectionOffsets=new ArrayDeque<>();private String collectionSource="",detailLookup="";
+    private Runnable folderBack;
     private boolean pinEntry,rememberRows;private JSONObject layoutDraft;private String grabbed="";
     private final List<View> controls=new ArrayList<>();private final int[] focusMemory=new int[10];
     private VelaVoice.Request spokenRequest;private int widgetPage;private boolean widgetOrdering;private int remoteLevel,remoteKey,remoteScan,remoteGesture;
@@ -105,7 +107,7 @@ final class VelaHub extends FrameLayout {
     }
     private void first(){first(false);}
     private void first(boolean remembered){if(homeEditor!=null){homeEditor.focusFirst();return;}if(searchView!=null){searchView.focusFirst();return;}if(discovery!=null){discovery.focusFirst();return;}if((!isAttachedToWindow()||hasFocus())&&!controls.isEmpty())controls.get(remembered?Math.min(focusMemory[page],controls.size()-1):0).requestFocus();}
-    private void clear(){stopSwitches();hdmiLayout=false;if(homeEditor!=null){homeEditor.close();canvas.removeView(homeEditor);homeEditor=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}searchSettings=false;if(searchView!=null){searchView.close();canvas.removeView(searchView);searchView=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}if(discovery!=null){discovery.close();canvas.removeView(discovery);discovery=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}main.removeCallbacks(remoteTimeout);rememberRows=false;if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stylePreview=false;pinEntry=false;stopMobile();cancelWork();
+    private void clear(){folderBack=null;stopSwitches();hdmiLayout=false;if(homeEditor!=null){homeEditor.close();canvas.removeView(homeEditor);homeEditor=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}searchSettings=false;if(searchView!=null){searchView.close();canvas.removeView(searchView);searchView=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}if(discovery!=null){discovery.close();canvas.removeView(discovery);discovery=null;for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(VISIBLE);}main.removeCallbacks(remoteTimeout);rememberRows=false;if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(performance!=null){performance.close();performance=null;}stylePreview=false;pinEntry=false;stopMobile();cancelWork();
         // Removing the focused option otherwise lets Android select a widget outside this panel.
         if(options.hasFocus()&&page>=0)categories[page].requestFocus();
         options.removeAllViews();controls.clear();status.setText("");testing=false;capture="";input=null;}
@@ -412,7 +414,23 @@ final class VelaHub extends FrameLayout {
     }
     private void remoteFirst(){if(!closed&&!controls.isEmpty())controls.get(0).requestFocus();}
     private void remoteBack(){if(remoteLevel==1){render();remoteFirst();}else if(remoteLevel==3)remoteButton();else if(remoteLevel==4)remoteActions();else{remoteShortcuts();remoteFirst();}}
-    private void design(){row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),this::styles);row(L10n.text("Home widgets"),L10n.text("Clock, weather and useful shortcuts"),this::widgetSettings);if(host.hasCollections())row(L10n.text("Home collections"),L10n.text("Pin up to six collections from your server"),()->openCollections(""));caption.setText(t("Edit your home without leaving Vela. Folders work in both editions.","Organiza tu inicio sin salir de Vela. Las carpetas funcionan en ambas versiones."));row(L10n.text("Edit home sections"),L10n.text("Hold OK to move · Arrows to arrange · Save or cancel"),()->{layoutDraft=VelaLayout.read(activity);editLayout("");});JSONArray folders=VelaLayout.folders(activity);for(int i=0;i<folders.length();i++){final int at=i;JSONObject f=folders.optJSONObject(i);row("▦  "+f.optString("name"),f.optJSONArray("apps").length()+(f.optJSONArray("apps").length()==1?L10n.text(" app"):L10n.text(" apps")),()->folder(at,0));}input=field(L10n.text("New folder name"));row(L10n.text("Create folder"),L10n.text("Up to 12 folders"),()->{try{VelaLayout.folder(activity,input.getText().toString().trim(),"");changed=true;render();}catch(Exception bad){status.setText(L10n.text("Choose a different name, up to 40 characters."));}});}
+    private void design(){row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),this::styles);row(L10n.text("Home widgets"),L10n.text("Clock, weather and useful shortcuts"),this::widgetSettings);if(host.hasCollections())row(L10n.text("Home collections"),L10n.text("Pin up to six collections from your server"),()->openCollections(""));caption.setText(t("Edit your home without leaving Vela. Folders work in both editions.","Organiza tu inicio sin salir de Vela. Las carpetas funcionan en ambas versiones."));row(L10n.text("Edit home sections"),L10n.text("Hold OK to move · Arrows to arrange · Save or cancel"),()->{layoutDraft=VelaLayout.read(activity);editLayout("");});JSONArray folders=VelaLayout.folders(activity);
+        for(int i=0;i<folders.length();i++){
+            JSONObject f=folders.optJSONObject(i);
+            String name=f.optString("name");int count=f.optJSONArray("apps").length();
+            row("▦  "+name,count+L10n.text(count==1?" app":" apps"),()->folder(name,0,""));
+            controls.get(controls.size()-1).setTag(name);
+        }
+        input=field(L10n.text("New folder name"));
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
+        row(L10n.text("Create folder"),L10n.text("Up to 12 folders"),()->{
+            try{
+                String name=VelaWorkspace.clean(input.getText().toString().trim(),40);
+                if(folderIndex(name)>=0){status.setText(L10n.text("Choose a different name, up to 40 characters."));input.requestFocus();return;}
+                VelaLayout.folder(activity,name,"");changed=true;folder(name,0,"");
+            }catch(Exception invalid){status.setText(L10n.text("Choose a different name, up to 40 characters."));}
+        });
+    }
 
     private void editLayout(String focus){
         clear();heading.setText(L10n.text("Your Home"));caption.setText(L10n.text("Loading…"));JSONObject draft=layoutDraft;
@@ -548,8 +566,98 @@ final class VelaHub extends FrameLayout {
     interface Change {void run()throws Exception;}
     private void layoutChange(Change change,Runnable refresh){try{change.run();changed=true;clear();refresh.run();first();}catch(Exception bad){status.setText(L10n.text("Could not save the change."));}}
     private void appRow(String pkg,String label,Runnable open){row(label,L10n.text("Open application"),open);TextView button=(TextView)controls.get(controls.size()-1);try{android.graphics.drawable.Drawable original=activity.getPackageManager().getApplicationIcon(pkg);android.graphics.Bitmap icon=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas canvas=new android.graphics.Canvas(icon);original.setBounds(0,0,64,64);original.draw(canvas);android.graphics.drawable.BitmapDrawable drawable=new android.graphics.drawable.BitmapDrawable(activity.getResources(),icon);drawable.setBounds(0,0,64,64);button.setCompoundDrawables(drawable,null,null,null);button.setCompoundDrawablePadding(24);}catch(Exception unavailable){}}
-    private void folder(int index,int appPage){clear();JSONObject folder=VelaLayout.folders(activity).optJSONObject(index);if(folder==null){render();return;}String name=folder.optString("name");heading.setText(name);caption.setText(L10n.text("OK opens an app. You can add or remove apps in this folder."));JSONArray members=folder.optJSONArray("apps");for(int i=appPage*12;i<Math.min(members.length(),appPage*12+12);i++){String pkg=members.optString(i);String label=pkg;try{label=activity.getPackageManager().getApplicationLabel(activity.getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(Exception missing){}appRow(pkg,label,()->{Intent launch=activity.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);if(launch==null)launch=activity.getPackageManager().getLaunchIntentForPackage(pkg);if(launch!=null){Intent target=launch;close();host.activate(new Hit("App",pkg,"",target));}});}if(appPage>0)row(L10n.text("‹ Previous"),"",()->folder(index,appPage-1));if((appPage+1)*12<members.length())row(L10n.text("Next ›"),"",()->folder(index,appPage+1));row(L10n.text("Choose apps"),L10n.text("Add or remove"),()->folderApps(index,0));row(L10n.text("Delete folder"),L10n.text("Your apps stay installed"),()->{clear();heading.setText(L10n.text("Delete ")+name);row(L10n.text("Confirm deletion"),"",()->layoutChange(()->VelaLayout.deleteFolder(activity,index),this::render));row(L10n.text("Cancel"),"",()->folder(index,0));first();});row(L10n.text("Back to layout"),"",this::render);first();}
-    private void folderApps(int index,int appPage){clear();JSONObject f=VelaLayout.folders(activity).optJSONObject(index);if(f==null){render();return;}heading.setText(f.optString("name"));caption.setText(L10n.text("Choose this folder's apps. Changes are saved when you press OK."));work(signal->host.mobileState(appPage),v->{JSONObject data=(JSONObject)v;JSONArray a=data.optJSONArray("apps");Set<String> selected=new HashSet<>();JSONArray members=f.optJSONArray("apps");for(int i=0;i<members.length();i++)selected.add(members.optString(i));for(int i=0;a!=null&&i<a.length();i++){JSONObject app=a.optJSONObject(i);String pkg=app.optString("pkg");row((selected.contains(pkg)?"✓  ":"")+app.optString("name"),"",()->layoutChange(()->VelaLayout.folder(activity,f.optString("name"),pkg),()->folderApps(index,appPage)));}if(appPage>0)row(L10n.text("‹ Previous"),"",()->folderApps(index,appPage-1));if(a!=null&&a.length()==12)row(L10n.text("Next ›"),"",()->folderApps(index,appPage+1));row(L10n.text("Back to folder"),"",()->folder(index,0));first();});}
+    private int folderIndex(String name){
+        JSONArray folders=VelaLayout.folders(activity);
+        for(int i=0;i<folders.length();i++)if(name.equals(folders.optJSONObject(i).optString("name")))return i;
+        return -1;
+    }
+    private void focusFolderRow(String tag){
+        for(View control:controls)if(tag.equals(control.getTag())){control.requestFocus();return;}
+        first();
+    }
+    private void backToDesign(String name){render();focusFolderRow(name);}
+    private void folder(String name,int requestedPage,String focus){
+        clear();
+        int index=folderIndex(name);
+        if(index<0){render();first();return;}
+        JSONArray members=VelaLayout.folders(activity).optJSONObject(index).optJSONArray("apps");
+        int appPage=Math.min(requestedPage,Math.max(0,(members.length()-1)/12));
+        folderBack=()->backToDesign(name);
+        heading.setText(name);
+        caption.setText(L10n.text(members.length()==0?"This folder is empty. Choose apps to add your first shortcut.":"OK opens an app. You can add or remove apps in this folder."));
+        for(int i=appPage*12;i<Math.min(members.length(),appPage*12+12);i++){
+            String pkg=members.optString(i);
+            String label=pkg;
+            try{label=activity.getPackageManager().getApplicationLabel(activity.getPackageManager().getApplicationInfo(pkg,0)).toString();}
+            catch(android.content.pm.PackageManager.NameNotFoundException missing){/* Keep the saved package label. */}
+            appRow(pkg,label,()->{
+                Intent target=activity.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+                if(target==null)target=activity.getPackageManager().getLaunchIntentForPackage(pkg);
+                if(target!=null){close();host.activate(new Hit("App",pkg,"",target));}
+                else status.setText(L10n.text("This app is no longer available."));
+            });
+        }
+        if(appPage>0)row(L10n.text("‹ Previous"),"",()->folder(name,appPage-1,""));
+        if((appPage+1)*12<members.length())row(L10n.text("Next ›"),"",()->folder(name,appPage+1,""));
+        row(L10n.text("Choose apps"),L10n.text("Add or remove"),()->folderApps(name,appPage,0));
+        controls.get(controls.size()-1).setTag("choose");
+        row(L10n.text("Delete folder"),L10n.text("Your apps stay installed"),()->confirmFolderDeletion(name,appPage));
+        controls.get(controls.size()-1).setTag("delete");
+        row(L10n.text("Back to layout"),"",folderBack);focusFolderRow(focus);
+    }
+    private void confirmFolderDeletion(String name,int appPage){
+        clear();heading.setText(L10n.text("Delete ")+name);caption.setText(L10n.text("Your apps stay installed"));
+        folderBack=()->folder(name,appPage,"delete");
+        row(L10n.text("Confirm deletion"),"",()->{
+            int index=folderIndex(name);
+            if(index>=0)layoutChange(()->VelaLayout.deleteFolder(activity,index),this::render);
+            else{render();first();}
+        });
+        row(L10n.text("Cancel"),"",folderBack);controls.get(controls.size()-1).requestFocus();
+    }
+    private void folderApps(String name,int parentPage,int appPage){
+        clear();heading.setText(name);caption.setText(L10n.text("Loading…"));
+        folderBack=()->folder(name,parentPage,"choose");
+        row(L10n.text("Back to folder"),"",folderBack);first();
+        work(signal->host.mobileState(appPage),v->{
+            boolean focus=options.hasFocus();
+            folderChoices(name,parentPage,appPage,(JSONObject)v,"",focus);
+        });
+    }
+    private void folderChoices(String name,int parentPage,int appPage,JSONObject data,String focusPkg,boolean focus){
+        clear();
+        int index=folderIndex(name);if(index<0){render();first();return;}
+        JSONArray members=VelaLayout.folders(activity).optJSONObject(index).optJSONArray("apps");
+        Set<String> selected=new HashSet<>();
+        for(int i=0;i<members.length();i++)selected.add(members.optString(i));
+        folderBack=()->folder(name,parentPage,"choose");
+        heading.setText(name);
+        JSONArray apps=data.optJSONArray("apps");
+        caption.setText(L10n.text(apps==null||apps.length()==0?"No apps available":"Choose this folder's apps. Changes are saved when you press OK."));
+        for(int i=0;apps!=null && i<apps.length();i++){
+            JSONObject app=apps.optJSONObject(i);if(app==null)continue;
+            String pkg=app.optString("pkg"),label=app.optString("name");
+            boolean included=selected.contains(pkg);
+            row((included?"✓  ":"")+label,"",()->{
+                try{
+                    VelaLayout.folder(activity,name,pkg);changed=true;
+                    folderChoices(name,parentPage,appPage,data,pkg,true);
+                }catch(Exception invalid){status.setText(L10n.text("Could not save the change."));}
+            });
+            View choice=controls.get(controls.size()-1);
+            choice.setTag(pkg);
+            choice.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+                @Override public void onInitializeAccessibilityNodeInfo(View view,AccessibilityNodeInfo info){
+                    super.onInitializeAccessibilityNodeInfo(view,info);
+                    info.setText(label);info.setCheckable(true);info.setChecked(included);
+                }
+            });
+        }
+        if(appPage>0)row(L10n.text("‹ Previous"),"",()->folderApps(name,parentPage,appPage-1));
+        if(data.optBoolean("hasMoreApps"))row(L10n.text("Next ›"),"",()->folderApps(name,parentPage,appPage+1));
+        row(L10n.text("Back to folder"),"",folderBack);
+        if(focus)focusFolderRow(focusPkg);
+    }
     private void stopMobile(){if(mobile!=null){mobile.close();mobile=null;}}
     private void connections(){caption.setText(L10n.text("Set up from your phone or share preferences with another Vela on your network."));row(L10n.text("Set up from your phone"),L10n.text("QR · 10-minute HTTPS session"),()->openConnection(true));boolean enabled=VelaSync.prefs(activity).getBoolean(VelaSync.key(activity,"host"),false);row(L10n.text("Use this TV as the preferences source"),enabled?L10n.text("On while Vela is visible"):L10n.text("Off"),()->{VelaSync.prefs(activity).edit().putBoolean(VelaSync.key(activity,"host"),!enabled).commit();changed=true;render();});if(enabled)row(L10n.text("Pair another television"),L10n.text("Show QR and certificate-pinned link"),()->openConnection(false));input=field(L10n.text("Source TV link"));input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1024)});input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);input.setTypeface(Ui.medium);row(L10n.text("Review and pair source"),L10n.text("Accounts and credentials stay on each TV"),()->{String link=input.getText().toString().trim();input.setText("");work(signal->VelaConnect.receive(link),v->pairPreview(link,(JSONObject)v));});if(VelaSync.prefs(activity).getBoolean(VelaSync.key(activity,"receive"),false))row(L10n.text("Unpair source TV"),L10n.text("Keep your current preferences"),()->layoutChange(()->VelaSync.forget(activity),this::render));if(VelaSync.prefs(activity).getBoolean(VelaSync.key(activity,"conflict"),false))note(L10n.text("Both TVs have changes. Pair again and review the backup before replacing them."));note(L10n.text("Sync checks for changes when Vela opens. The source TV must have Vela visible on the same network. Full and Lite share only compatible settings."));}
     private void pairPreview(String link,JSONObject copy){clear();heading.setText(L10n.text("Pair preferences"));caption.setText(VelaWorkspace.description(copy));row(L10n.text("Pair and receive when Vela opens"),L10n.text("A recovery backup is saved"),()->mutate(signal->{VelaSync.pair(activity,link,copy);return null;},v->{changed=true;render();status.setText(L10n.text("Source paired. Credentials remain separate."));}));row(L10n.text("Cancel"),"",this::render);first();}
@@ -569,7 +677,7 @@ final class VelaHub extends FrameLayout {
             public void exit(){close();}public void navigation(){if(!host.navigation()&&discovery!=null)discovery.focusFirst();}public void focused(){host.contentFocused();}public boolean header(View from){return host.header(from);}
         },discoveryMode,discoveryGenre,discoveryPage);put(canvas,discovery,0,0,1790,940);
     }
-    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WIDGET_APPS)widgetTarget();else if(widgetPage==WIDGET_TARGET){widgetSettings();controls.get(VelaWidgets.TYPES.size()+2).requestFocus();}else{if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){pending=null;render();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
+    boolean remote(KeyEvent event){if(event.getKeyCode()==KeyEvent.KEYCODE_BACK||event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B||event.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(event.getAction()==KeyEvent.ACTION_UP){if(folderBack!=null){folderBack.run();return true;}if(hdmiLayout){close();return true;}if(switchPlans!=null){backFromSwitches();return true;}if(testing){testing=false;capture="";main.removeCallbacks(remoteTimeout);if(remoteLevel>0){remoteShortcuts();first();}else status.setText(t("Test finished.","Prueba terminada."));}else if(remoteLevel>0){remoteBack();}else if(widgetPage!=0){if(widgetPage==WIDGET_APPS)widgetTarget();else if(widgetPage==WIDGET_TARGET){widgetSettings();controls.get(VelaWidgets.TYPES.size()+2).requestFocus();}else{if(widgetPage==WEATHER||widgetOrdering)widgetSettings();else render();first();}}else if(stylePreview){styles();first();}else if(homeEditor!=null&&homeEditor.back()){}else if(layoutDraft!=null){layoutDraft=null;grabbed="";render();}else if(pending!=null){pending=null;render();}else if(searchSettings){render();first();}else if(discovery!=null&&discovery.back()){}else close();}return true;}if(testing){if(capture.equals("binding")){if(TvRemotePress.select(event.getKeyCode())||event.getKeyCode()>=KeyEvent.KEYCODE_DPAD_UP&&event.getKeyCode()<=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){if(VelaRemote.allowed(event)){remoteKey=event.getKeyCode();remoteScan=remoteKey==0?event.getScanCode():0;remoteButton();}else status.setText(L10n.text("That button is reserved. Choose another, or Back to cancel."));}return true;}status.setText(KeyEvent.keyCodeToString(event.getKeyCode())+" · "+(event.getAction()==0?"↓":"↑")+" · "+t("device ","dispositivo ")+event.getDeviceId());if(!capture.isEmpty()&&event.getAction()==KeyEvent.ACTION_UP){if(VelaRemote.allowed(event.getKeyCode())){VelaRemote.assign(activity,capture,event.getKeyCode());changed=true;testing=false;capture="";render();status.setText(t("Shortcut saved.","Atajo guardado."));}else status.setText(t("That button is reserved. Choose another, or Back to cancel.","Ese botón está reservado. Elige otro o pulsa Atrás para cancelar."));}return true;}return false;}
 
     private void hdmiLayouts(){
         clear();hdmiLayout=true;
