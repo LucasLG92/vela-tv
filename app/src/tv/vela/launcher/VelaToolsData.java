@@ -49,7 +49,7 @@ abstract class VelaToolsData implements VelaHub.Host {
     private List<VelaHub.Hit> search(String query,int page,CancellationSignal signal,int target,String provider)throws Exception{
         if(query.trim().isEmpty()||query.length()>80||page<0||page>1000)return Collections.emptyList();VelaHub.Hits out=new VelaHub.Hits();
         if(target==VelaVoice.ANY||target==VelaVoice.APP){
-            PackageManager pm=activity.getPackageManager();TreeMap<String,ResolveInfo> apps=new TreeMap<>();Set<String> seen=new HashSet<>();
+            PackageManager pm=activity.getPackageManager();TreeMap<String,ResolveInfo> apps=new TreeMap<>();Set<String> seen=new HashSet<>(VelaLayout.hiddenApps(activity));
             for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER})for(ResolveInfo info:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category),0)){
                 signal.throwIfCanceled();if(info.activityInfo==null||!info.activityInfo.enabled)continue;String pkg=info.activityInfo.packageName;
                 if(pkg.equals(activity.getPackageName())||seen.contains(pkg))continue;

@@ -260,7 +260,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         addDrives(872);if(!keepOutsideFocus)hdmi.initial.requestFocus();
     }
     private void addDrives(int y){put(content,new VelaDrives(this),64,y,760,56);}
-    private View recentCard(){org.json.JSONObject item=VelaRecentActivity.available(this);if(item.length()==0)return null;VelaRecentActivity.Card card=new VelaRecentActivity.Card(this,item,()->resumeActivity(item));put(content,card,1170,6,520,78);return card;}
+    private View recentCard(){org.json.JSONObject item=VelaRecentActivity.available(this);if(item.length()==0)return null;VelaRecentActivity.Card card=new VelaRecentActivity.Card(this,item,()->resumeActivity(item));put(content,card,1260,6,430,78);return card;}
     private void resumeActivity(org.json.JSONObject item){
         String profile=VelaWorkspace.active(this);if(!profile.equals(item.optString("profile")))return;
         Intent intent=VelaRecentActivity.intent(this,item);if(intent!=null){launch(intent);return;}
@@ -304,18 +304,31 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         heading.setText(VelaLayout.title(this,"apps"));put(content,text(t("Carregando aplicativos…","Loading apps…","Cargando aplicaciones…"),30,VelaTheme.SECONDARY),0,100,1300,70);worker=Executors.newSingleThreadExecutor();int token=generation;
         jobs.add(worker.submit(()->{List<LiteCatalog.App> found;try{found=readApps();}catch(RuntimeException unavailable){found=Collections.emptyList();}List<LiteCatalog.App> result=found;main.post(()->{if(!visible||section!=APPS||token!=generation)return;apps=new ArrayList<>(result);List<String> order=VelaLayout.apps(this);if(!order.isEmpty())apps.sort(Comparator.comparingInt(app->{int at=order.indexOf(app.component.getPackageName());return at<0?10000:at;}));renderAppsPage();});}));
     }
-    private void renderAppsPage(){
+    private void renderAppsPage(){renderAppsPage(false);}
+    private void renderAppsPage(boolean focusVisibility){
         content.removeAllViews();pager.removeAllViews();tiles.clear();for(ImageView image:appImages)image.setImageDrawable(null);appImages.clear();appIcons.evictAll();for(Future<?> job:jobs)job.cancel(true);jobs.clear();generation++;int token=generation;
+        Set<String> hidden=VelaLayout.hiddenApps(this);
+        List<LiteCatalog.App> visibleApps=new ArrayList<>(apps);
+        visibleApps.removeIf(app->hidden.contains(app.key));
+        TextView visibility=button(L10n.text("Visible apps"),()->{});
+        visibility.setId(View.generateViewId());
+        visibility.setOnKeyListener(this::widgetsUp);
+        visibility.setOnClickListener(v->{
+            Map<String,String> names=new LinkedHashMap<>();
+            for(LiteCatalog.App app:apps)names.put(app.key,app.title);
+            VelaAppActions.visibility(this,v,names,()->renderAppsPage(true));
+        });
+        put(content,visibility,360,18,264,56);
         TextView folders=button(L10n.text("Organize"),()->tools(6));
         folders.setId(View.generateViewId());
         folders.setOnKeyListener(this::widgetsUp);
-        put(content,folders,325,18,206,56);
+        put(content,folders,175,18,174,56);
         View recent=recentCard();
         TextView history=button(L10n.text("Recent apps"),()->{});
         TextView installed=button(L10n.text("Recently installed"),()->{});
         installed.setOnClickListener(v->VelaAppActions.installed(this,v,this::launch));
         installed.setId(View.generateViewId());installed.setOnKeyListener(this::widgetsUp);
-        put(content,installed,855,18,292,56);
+        put(content,installed,908,18,340,56);
         history.setOnClickListener(v->VelaAppActions.recent(this,this::launch,()->{
             if(recent!=null&&VelaRecentActivity.available(this).length()==0){
                 recent.setVisibility(View.GONE);
@@ -324,22 +337,23 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             }
         }));
         history.setId(View.generateViewId());history.setOnKeyListener(this::widgetsUp);
-        put(content,history,553,18,288,56);
-        folders.setNextFocusRightId(history.getId());history.setNextFocusLeftId(folders.getId());
+        put(content,history,636,18,260,56);
+        folders.setNextFocusRightId(visibility.getId());visibility.setNextFocusLeftId(folders.getId());
+        visibility.setNextFocusRightId(history.getId());history.setNextFocusLeftId(visibility.getId());
         history.setNextFocusRightId(installed.getId());installed.setNextFocusLeftId(history.getId());
         if(recent!=null){
             recent.setOnKeyListener(this::widgetsUp);
             installed.setNextFocusRightId(recent.getId());recent.setNextFocusLeftId(installed.getId());
         }
-        TextView total=text(apps.size()+t(" aplicativos"," apps"," apps"),22,VelaTheme.SECONDARY);
-        put(content,total,80,16,230,62);
+        TextView total=text(VelaAppActions.countLabel(visibleApps.size()),22,VelaTheme.SECONDARY);
+        put(content,total,28,16,142,62);
 
-        int pages=Math.max(1,(apps.size()+11)/12);
+        int pages=Math.max(1,(visibleApps.size()+11)/12);
         appPage=Math.min(appPage,pages-1);
         int start=appPage*12;
         float cardSize=new float[]{.84f,1f,1.04f}[VelaLayout.size(this,"apps",1)];
-        for(int i=start;i<Math.min(start+12,apps.size());i++){
-            LiteCatalog.App app=apps.get(i);
+        for(int i=start;i<Math.min(start+12,visibleApps.size());i++){
+            LiteCatalog.App app=visibleApps.get(i);
             int slot=i-start;
             FrameLayout card=new FrameLayout(this);
             card.setId(View.generateViewId());
@@ -376,11 +390,11 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             });
             tiles.add(card);
             edgeNavigation(card,slot,6);
-            if(slot<6)card.setNextFocusUpId((recent!=null&&slot>=4?recent:slot>=3?installed:slot>=2?history:folders).getId());
+            if(slot<6)card.setNextFocusUpId((recent!=null&&slot>=4?recent:slot>=3?installed:slot>=2?history:slot==1?visibility:folders).getId());
             jobs.add(worker.submit(()->{Bitmap bitmap=appIcons.get(app.key);if(bitmap==null)try{Drawable drawable=getPackageManager().getActivityIcon(app.component);bitmap=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);Path mask=new Path();mask.addRoundRect(new RectF(0,0,128,128),28.7f,28.7f,Path.Direction.CW);canvas.clipPath(mask);if(drawable instanceof AdaptiveIconDrawable){AdaptiveIconDrawable adaptive=(AdaptiveIconDrawable)drawable;for(Drawable layer:new Drawable[]{adaptive.getBackground(),adaptive.getForeground()})if(layer!=null){layer.setBounds(-32,-32,160,160);layer.draw(canvas);}}else{drawable.setBounds(0,0,128,128);drawable.draw(canvas);}}catch(PackageManager.NameNotFoundException|RuntimeException unavailable){}Bitmap result=bitmap;if(Thread.currentThread().isInterrupted())return;main.post(()->{if(visible&&section==APPS&&token==generation&&result!=null){appIcons.put(app.key,result);image.setImageBitmap(result);}});}));
         }
-        if(!tiles.isEmpty()){folders.setNextFocusDownId(tiles.get(0).getId());history.setNextFocusDownId(tiles.get(Math.min(2,tiles.size()-1)).getId());installed.setNextFocusDownId(tiles.get(Math.min(3,tiles.size()-1)).getId());if(recent!=null)recent.setNextFocusDownId(tiles.get(0).getId());}else{tiles.add(recent==null?folders:recent);}if(apps.isEmpty())put(content,text(t("Nenhum aplicativo disponível","No apps available","No hay aplicaciones disponibles"),32,VelaTheme.SECONDARY),0,110,1500,60);
-        if(pages>1)paging(appPage,pages,()->{appPage--;renderAppsPage();},()->{appPage++;renderAppsPage();});footer.setText(L10n.text("OK · Open app     Hold OK · App info"));focusFirst();
+        if(!tiles.isEmpty()){folders.setNextFocusDownId(tiles.get(0).getId());visibility.setNextFocusDownId(tiles.get(Math.min(1,tiles.size()-1)).getId());history.setNextFocusDownId(tiles.get(Math.min(2,tiles.size()-1)).getId());installed.setNextFocusDownId(tiles.get(Math.min(3,tiles.size()-1)).getId());if(recent!=null)recent.setNextFocusDownId(tiles.get(0).getId());}else{tiles.add(visibility);}if(visibleApps.isEmpty())put(content,text(L10n.text(apps.isEmpty()?"No apps available.":"Choose Visible apps to show apps here."),32,VelaTheme.SECONDARY),0,110,1500,60);
+        if(pages>1)paging(appPage,pages,()->{appPage--;renderAppsPage();},()->{appPage++;renderAppsPage();});footer.setText(visibleApps.isEmpty()?"":L10n.text("OK · Open app     Hold OK · App info"));focusFirst();if(focusVisibility)visibility.requestFocus();
     }
     private void paging(int page,int pages,Runnable before,Runnable after){TextView prev=button("‹",before),next=button("›",after);prev.setEnabled(page>0);prev.setFocusable(page>0);prev.setAlpha(page>0?1f:.3f);next.setEnabled(page+1<pages);next.setFocusable(page+1<pages);next.setAlpha(page+1<pages?1f:.3f);put(pager,prev,0,0,82,62);TextView count=text((page+1)+" / "+pages,21,VelaTheme.SECONDARY);count.setGravity(Gravity.CENTER);put(pager,count,90,0,160,62);put(pager,next,268,0,82,62);}
     private void chooseProfile(TvInputs.Entry entry){

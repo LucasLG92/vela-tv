@@ -33,7 +33,9 @@ final class VelaRecentActivity {
     /** Sorted package IDs, newest first. The caller can intersect them with its installed app catalogue. */
     static List<String> apps(Context c) {
         synchronized (VelaWorkspace.class) {
-            return apps(c,prefs(c));
+            List<String> result=apps(c,prefs(c));
+            result.removeAll(VelaLayout.hiddenApps(c));
+            return result;
         }
     }
 
@@ -66,6 +68,7 @@ final class VelaRecentActivity {
 
     static JSONObject available(Context c){
         JSONObject item=read(c);String kind=item.optString("kind");
+        if(kind.equals("app")&&VelaLayout.hiddenApps(c).contains(item.optString("key")))return new JSONObject();
         if(kind.equals("hdmi")){
             TvInputs.Entry entry=recentInput(c,item.optString("key"));
             if(entry==null)return new JSONObject();

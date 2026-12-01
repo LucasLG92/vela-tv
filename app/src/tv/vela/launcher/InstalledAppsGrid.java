@@ -24,10 +24,11 @@ final class InstalledAppsGrid extends GridView {
     private final LruCache<String,Bitmap> icons;
     private final Set<String> pending=new HashSet<>(),favorites;
     private final List<SidebarApps.Choice> choices=new ArrayList<>();
-    private final View close;
+    private final View close,emptyAction,hint;
     private final AppsAdapter adapter=new AppsAdapter();
     private volatile boolean released;
     private int initialPosition;
+    private List<SidebarApps.Choice> catalogue;
     private final List<String> order;
     private final TextView status,count;
     private final Set<String> changedPackages=new HashSet<>();
@@ -41,18 +42,19 @@ final class InstalledAppsGrid extends GridView {
         }
     };
 
-    InstalledAppsGrid(Context context,List<String> featured,View close,TextView status,TextView count,Consumer<SidebarApps.Choice> open){
-        this(context,featured,close,status,count,open,true);
-    }
-    InstalledAppsGrid(Context context,List<String> featured,View close,TextView status,TextView count,Consumer<SidebarApps.Choice> open,boolean connectCloseDown){
-        super(context);this.close=close;favorites=new HashSet<>(featured);
+    InstalledAppsGrid(Context context,List<String> featured,View close,View emptyAction,TextView status,TextView count,View hint,Consumer<SidebarApps.Choice> open){
+        super(context);
+        this.close=close;
+        this.emptyAction=emptyAction;
+        this.hint=hint;
+        favorites=new HashSet<>(featured);
         iconSize=Visuals.light(context)?128:176;cacheBytes=Visuals.light(context)?512*1024:1024*1024;
         icons=new LruCache<String,Bitmap>(cacheBytes){@Override protected int sizeOf(String key,Bitmap bitmap){return bitmap.getAllocationByteCount();}};
         setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);
         setNumColumns(COLUMNS);setColumnWidth(264);setHorizontalSpacing(26);setVerticalSpacing(27);setStretchMode(NO_STRETCH);
         setPadding(12,16,12,16);setClipToPadding(false);setClipChildren(false);setGravity(Gravity.LEFT);
         setSelector(new ColorDrawable(Color.TRANSPARENT));setCacheColorHint(Color.TRANSPARENT);setVerticalScrollBarEnabled(false);
-        setAdapter(adapter);setEmptyView(status);if(connectCloseDown)close.setNextFocusDownId(getId());
+        setAdapter(adapter);setEmptyView(status);
         setOnItemClickListener((parent,view,position,id)->{if(!released&&position>=0&&position<choices.size())open.accept(choices.get(position));});
         setOnItemSelectedListener(new OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> parent,View view,int position,long id){highlight();}
@@ -88,23 +90,38 @@ final class InstalledAppsGrid extends GridView {
             }catch(RuntimeException ignored){}
             main.post(()->{
                 if(released)return;
-                int position=getSelectedItemPosition();
-                String selected=position>=0&&position<choices.size()?choices.get(position).pkg:null;
-                boolean initial=changed.isEmpty();
-                boolean focus=initial||hasFocus();
                 for(String pkg:changed)icons.remove(pkg);
                 favorites.clear();favorites.addAll(currentOrder);
-                choices.clear();choices.addAll(found);adapter.notifyDataSetChanged();
-                count.setText(choices.size()+Ui.tr(" aplicativos"," apps"," apps"));
-                status.setText(Ui.tr("Nenhum aplicativo disponível.","No apps available.","No hay aplicaciones disponibles."));
-                if(choices.isEmpty()){if(focus)close.requestFocus();}
-                else{
-                    int target=initial||position<0?initialPosition:position;
-                    if(selected!=null)for(int i=0;i<choices.size();i++)if(choices.get(i).pkg.equals(selected)){target=i;break;}
-                    setSelection(Math.min(target,choices.size()-1));if(focus)requestFocus();
-                }
+                catalogue=found;
+                applyVisibility(changed.isEmpty());
             });
         });
+    }
+
+    Map<String,String> appNames(){
+        if(catalogue==null)return null;
+        Map<String,String> names=new LinkedHashMap<>();
+        for(SidebarApps.Choice app:catalogue)names.put(app.pkg,app.label);
+        return names;
+    }
+
+    void applyVisibility(boolean initial){
+        if(catalogue==null||released)return;
+        int position=getSelectedItemPosition();
+        String selected=position>=0&&position<choices.size()?choices.get(position).pkg:null;
+        boolean focus=initial||hasFocus();
+        Set<String> hidden=VelaLayout.hiddenApps(getContext());
+        choices.clear();
+        for(SidebarApps.Choice app:catalogue)if(!hidden.contains(app.pkg))choices.add(app);
+        adapter.notifyDataSetChanged();
+        count.setText(VelaAppActions.countLabel(choices.size()));
+        status.setText(L10n.text(catalogue.isEmpty()?"No apps available.":"Choose Visible apps to show apps here."));
+        hint.setVisibility(choices.isEmpty()?View.GONE:View.VISIBLE);
+        if(choices.isEmpty()){if(focus)emptyAction.requestFocus();return;}
+        int target=initial||position<0?initialPosition:position;
+        if(selected!=null)for(int i=0;i<choices.size();i++)if(choices.get(i).pkg.equals(selected)){target=i;break;}
+        setSelection(Math.min(target,choices.size()-1));
+        if(focus)requestFocus();
     }
 
     void initialSelection(int position){initialPosition=Math.max(0,position);if(!choices.isEmpty())setSelection(Math.min(initialPosition,choices.size()-1));}

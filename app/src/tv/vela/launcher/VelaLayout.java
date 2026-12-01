@@ -61,14 +61,27 @@ final class VelaLayout {
     }
     static boolean clearFocus(Context c){return settings(c).optString("focus","soft").equals("clear");}
     static JSONObject validate(JSONObject j)throws IOException,JSONException{
-        for(Iterator<String> it=j.keys();it.hasNext();)if(!Arrays.asList("order","hidden","sizes","folders","appsOrder","extraRowsConfigured","librarySource","appResume","resumeServices","titles","sources","hero","focus","start").contains(it.next()))throw new IOException("Unknown layout field");
+        for(Iterator<String> it=j.keys();it.hasNext();)if(!Arrays.asList("order","hidden","sizes","folders","appsOrder","hiddenApps","extraRowsConfigured","librarySource","appResume","resumeServices","titles","sources","hero","focus","start").contains(it.next()))throw new IOException("Unknown layout field");
         if(j.has("hero")&&(!(j.get("hero") instanceof String)||!PRESENTATIONS.contains(j.getString("hero")))||j.has("focus")&&(!(j.get("focus") instanceof String)||!Arrays.asList("soft","clear").contains(j.getString("focus"))))throw new IOException("Invalid home appearance");
         if(j.has("start")&&(!(j.get("start") instanceof String)||!Arrays.asList(LIBRARY,TELEVISION,DEVICES).contains(j.getString("start"))))throw new IOException("Invalid Home layout");
         JSONArray services=j.optJSONArray("resumeServices");if(j.has("resumeServices")&&services==null||services!=null&&services.length()>128)throw new IOException("Invalid resume services");Set<String> serviceKeys=new HashSet<>();for(int i=0;services!=null&&i<services.length();i++){String key=services.getString(i);if(key.length()>256||!key.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")||!serviceKeys.add(key))throw new IOException("Invalid service");}
         for(String field:Arrays.asList("titles","sources")){JSONObject values=j.optJSONObject(field);if(j.has(field)&&values==null)throw new IOException("Invalid section preferences");if(values!=null)for(Iterator<String> it=values.keys();it.hasNext();){String key=it.next();if(!ROWS.contains(key)||!(values.get(key) instanceof String))throw new IOException("Invalid section preference");String value=values.getString(key);if(field.equals("titles")?(value.isEmpty()||value.length()>40||!value.equals(VelaWorkspace.clean(value,40))||value.contains("://")):!Arrays.asList("home","current","plex","jellyfin","both").contains(value))throw new IOException("Invalid section preference");}}
         if(j.has("librarySource")&&(!(j.get("librarySource") instanceof String)||!Arrays.asList("current","plex","jellyfin","both").contains(j.getString("librarySource"))))throw new IOException("Invalid home library");
         for(String key:Arrays.asList("extraRowsConfigured","appResume"))if(j.has(key)&&!(j.get(key) instanceof Boolean))throw new IOException("Invalid home choice");
-        if(j.toString().length()>64*1024)throw new IOException("Layout size limit");JSONArray appOrder=j.optJSONArray("appsOrder");if(j.has("appsOrder")&&appOrder==null||appOrder!=null&&appOrder.length()>256)throw new IOException("App order limit");Set<String> ordered=new HashSet<>();for(int i=0;appOrder!=null&&i<appOrder.length();i++){String pkg=appOrder.getString(i);if(pkg.length()>256||!pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")||!ordered.add(pkg))throw new IOException("Invalid app order");}
+        if(j.toString().length()>64*1024)throw new IOException("Layout size limit");
+        for(String field:Arrays.asList("appsOrder","hiddenApps")){
+            if(!j.has(field))continue;
+            JSONArray packages=j.getJSONArray(field);
+            if(packages.length()>256)throw new IOException("Too many app preferences");
+            Set<String> seen=new HashSet<>();
+            for(int i=0;i<packages.length();i++){
+                Object value=packages.get(i);
+                if(!(value instanceof String))throw new IOException("Invalid package");
+                String pkg=(String)value;
+                if(pkg.length()>256||!pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")||!seen.add(pkg))
+                    throw new IOException("Invalid app preference");
+            }
+        }
         for(String field:Arrays.asList("order","hidden")){JSONArray a=j.optJSONArray(field);if(j.has(field)&&a==null||a!=null&&a.length()>ROWS.size())throw new IOException("Invalid rows");Set<String> seen=new HashSet<>();for(int i=0;a!=null&&i<a.length();i++)if(!ROWS.contains(a.getString(i))||!seen.add(a.getString(i)))throw new IOException("Invalid row");}
         JSONObject sizes=j.optJSONObject("sizes");if(j.has("sizes")&&sizes==null)throw new IOException("Invalid sizes");if(sizes!=null)for(Iterator<String> it=sizes.keys();it.hasNext();){String key=it.next();Object n=sizes.get(key);if(!ROWS.contains(key)||!(n instanceof Integer)||(Integer)n<0||(Integer)n>2)throw new IOException("Invalid row size");}
         JSONArray folders=j.optJSONArray("folders");if(j.has("folders")&&folders==null||folders!=null&&folders.length()>12)throw new IOException("Folder limit");Set<String> names=new HashSet<>();
@@ -111,6 +124,18 @@ final class VelaLayout {
     static void cycle(Context c,String key)throws Exception{JSONObject j=read(c),sizes=j.optJSONObject("sizes");if(sizes==null)sizes=new JSONObject();sizes.put(key,(size(c,key,1)+1)%3);save(c,j.put("sizes",sizes));}
     static void folder(Context c,String name,String app)throws Exception{JSONObject j=read(c);JSONArray a=folders(c);JSONObject target=null;for(int i=0;i<a.length();i++)if(a.getJSONObject(i).getString("name").equals(name))target=a.getJSONObject(i);if(target==null){target=new JSONObject().put("name",VelaWorkspace.clean(name,40)).put("apps",new JSONArray());a.put(target);}JSONArray next=new JSONArray(),old=target.getJSONArray("apps");boolean exists=false;for(int i=0;i<old.length();i++){String key=old.getString(i);if(key.equals(app))exists=true;else next.put(key);}if(!app.isEmpty()&&!exists)next.put(app);target.put("apps",next);save(c,j.put("folders",a));}
     static List<String> apps(Context c){List<String> out=new ArrayList<>();JSONArray a=settings(c).optJSONArray("appsOrder");for(int i=0;a!=null&&i<a.length();i++)out.add(a.optString(i));return out;}
+    static Set<String> hiddenApps(Context c){
+        Set<String> result=new LinkedHashSet<>();
+        JSONArray packages=settings(c).optJSONArray("hiddenApps");
+        for(int i=0;packages!=null&&i<packages.length();i++)result.add(packages.optString(i));
+        return result;
+    }
+    static void setHiddenApps(Context c,Set<String> packages)throws Exception{
+        JSONObject layout=read(c);
+        if(packages.isEmpty())layout.remove("hiddenApps");
+        else layout.put("hiddenApps",new JSONArray(new TreeSet<>(packages)));
+        save(c,layout);
+    }
     static int rank(Context c,String pkg){int index=apps(c).indexOf(pkg);return index<0?10000:index;}
     static void moveApp(Context c,String pkg,int direction)throws Exception{
         if(direction!=-1&&direction!=1)throw new IOException("Invalid move direction");
