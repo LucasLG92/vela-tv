@@ -25,7 +25,7 @@ import java.util.Objects;
 
 /** Removable media belongs to Android storage, independently of TV input and HDMI state. */
 final class VelaDrives extends TextView {
-    static final int PICK_FILE=8340;
+    static final int PICK_FILE=8352;
     private static final String PROVIDER="com.android.externalstorage.documents";
     private final Activity owner;
     private boolean listening;

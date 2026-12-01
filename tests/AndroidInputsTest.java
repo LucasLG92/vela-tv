@@ -30,16 +30,17 @@ public final class AndroidInputsTest extends Instrumentation {
     View text(View view,String text){if(view instanceof TextView&&((TextView)view).getText().toString().equals(text))return view;if(view instanceof ViewGroup)for(int n=0;n<((ViewGroup)view).getChildCount();n++){View found=text(((ViewGroup)view).getChildAt(n),text);if(found!=null)return found;}return null;}
     void restore(SharedPreferences p,Map<String,?> values){SharedPreferences.Editor e=p.edit().clear();for(Map.Entry<String,?> entry:values.entrySet()){Object v=entry.getValue();if(v instanceof Boolean)e.putBoolean(entry.getKey(),(Boolean)v);else if(v instanceof String)e.putString(entry.getKey(),(String)v);else if(v instanceof Integer)e.putInt(entry.getKey(),(Integer)v);else if(v instanceof Long)e.putLong(entry.getKey(),(Long)v);else if(v instanceof Float)e.putFloat(entry.getKey(),(Float)v);}e.commit();}
     void selectedFile(){
+        check(VelaDrives.PICK_FILE!=VelaVoice.REQUEST,"Document selection collides with voice input");
         created.captureFile=true;
         try{
             android.net.Uri uri=android.net.Uri.parse("content://tv.vela.test.documents/document/usb-file");
             Intent answer=new Intent().setDataAndType(uri,"text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            VelaDrives.fileResult(activity,Activity.RESULT_CANCELED,answer);
-            VelaDrives.fileResult(activity,Activity.RESULT_OK,new Intent(answer).setFlags(0));
-            VelaDrives.fileResult(activity,Activity.RESULT_OK,new Intent(answer).setData(android.net.Uri.parse("file:///example")));
-            VelaDrives.fileResult(activity,Activity.RESULT_OK,new Intent(answer).setData(android.net.Uri.parse("content://0@"+activity.getPackageName()+".updates/file")));
+            created.onActivityResult(VelaDrives.PICK_FILE,Activity.RESULT_CANCELED,answer);
+            created.onActivityResult(VelaDrives.PICK_FILE,Activity.RESULT_OK,new Intent(answer).setFlags(0));
+            created.onActivityResult(VelaDrives.PICK_FILE,Activity.RESULT_OK,new Intent(answer).setData(android.net.Uri.parse("file:///example")));
+            created.onActivityResult(VelaDrives.PICK_FILE,Activity.RESULT_OK,new Intent(answer).setData(android.net.Uri.parse("content://0@"+activity.getPackageName()+".updates/file")));
             check(created.openedFile==null,"Canceled or invalid picker result launched a viewer");
-            VelaDrives.fileResult(activity,Activity.RESULT_OK,answer);
+            created.onActivityResult(VelaDrives.PICK_FILE,Activity.RESULT_OK,answer);
             Intent viewer=created.openedFile;
             check(viewer!=null&&uri.equals(viewer.getData())&&"text/plain".equals(viewer.getType())&&viewer.getFlags()==Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     "Picker did not hand the selected document and read-only grant to the viewer");
