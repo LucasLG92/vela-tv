@@ -6,21 +6,141 @@ import android.view.*;
 import android.widget.*;
 import org.json.*;
 
-/** One profile-local activity reference. No provider URLs, accounts, tokens or intent serialization. */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** Profile-local shortcuts. Only package names enter app history. */
 final class VelaRecentActivity {
+    static final int MAX_APPS = 12;
+    private static final Pattern PACKAGE = Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+");
+
     static SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"vela-last-activity");}
-    static JSONObject read(Context c){try{JSONObject j=new JSONObject(prefs(c).getString("item","{}"));return j.optString("profile").equals(VelaWorkspace.active(c))?j:new JSONObject();}catch(JSONException bad){return new JSONObject();}}
+    static JSONObject read(Context c){return read(c,prefs(c));}
+
+    private static JSONObject read(Context c,SharedPreferences prefs) {
+        try {
+            JSONObject item = new JSONObject(prefs.getString("item","{}"));
+            if (VelaWorkspace.active(c).equals(item.optString("profile"))) return item;
+        } catch (JSONException | ClassCastException ignored) {}
+        return new JSONObject();
+    }
+
+    private static boolean externalPackage(Context c,String pkg) {
+        return pkg != null && pkg.length() <= 255 && !pkg.equals(c.getPackageName()) && PACKAGE.matcher(pkg).matches();
+    }
+
+    /** Sorted package IDs, newest first. The caller can intersect them with its installed app catalogue. */
+    static List<String> apps(Context c) {
+        synchronized (VelaWorkspace.class) {
+            return apps(c,prefs(c));
+        }
+    }
+
+    private static List<String> apps(Context c,SharedPreferences prefs) {
+        List<String> result = new ArrayList<>();
+        if (!prefs.contains("apps")) {
+            JSONObject old = read(c,prefs);
+            String pkg = old.optString("key");
+            if ("app".equals(old.optString("kind")) && externalPackage(c,pkg)) result.add(pkg);
+            return result;
+        }
+        try {
+            JSONArray saved = new JSONArray(prefs.getString("apps","[]"));
+            for (int i=0; i<Math.min(MAX_APPS,saved.length()); i++) {
+                String pkg = saved.optString(i);
+                if (externalPackage(c,pkg) && !result.contains(pkg)) result.add(pkg);
+            }
+        } catch (JSONException | ClassCastException ignored) {}
+        return result;
+    }
+
+    static void clearApps(Context c) {
+        synchronized (VelaWorkspace.class) {
+            SharedPreferences prefs = prefs(c);
+            SharedPreferences.Editor edit = prefs.edit().putString("apps","[]");
+            if ("app".equals(read(c,prefs).optString("kind"))) edit.remove("item");
+            edit.apply();
+        }
+    }
+
     static JSONObject available(Context c){JSONObject item=read(c);String kind=item.optString("kind");return kind.equals("channel")||intent(c,item)!=null?item:new JSONObject();}
     static void channel(Context c,String key,String name,String scope){save(c,"channel",key,name,scope);}
-    static void save(Context c,String kind,String key,String title,String scope){if(key==null||key.isEmpty()||key.length()>512||title==null)return;try{prefs(c).edit().putString("item",new JSONObject().put("kind",kind).put("key",key).put("title",VelaWorkspace.clean(title,120)).put("scope",scope).put("profile",VelaWorkspace.active(c)).toString()).apply();}catch(JSONException impossible){}}
-    static void launched(Context c,Intent intent){
-        if(intent==null)return;try{
-        if(Intent.ACTION_VIEW.equals(intent.getAction())&&intent.getData()!=null&&"android.media.tv".equals(intent.getData().getAuthority())&&intent.getData().getPath()!=null&&intent.getData().getPath().startsWith("/passthrough/")){for(TvInputs.Entry e:TvInputs.list(c))if(e.state==TvInputs.CONNECTED&&intent.getData().equals(android.media.tv.TvContract.buildChannelUriForPassthroughInput(e.inputId))){save(c,"hdmi",e.key,e.title,e.port);return;}}
-        String pkg=intent.getComponent()!=null?intent.getComponent().getPackageName():intent.getPackage();if(pkg==null||pkg.equals(c.getPackageName())||!pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"))return;
-        PackageManager pm=c.getPackageManager();if(pm.getLeanbackLaunchIntentForPackage(pkg)==null&&pm.getLaunchIntentForPackage(pkg)==null)return;try{save(c,"app",pkg,pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString(),"");}catch(PackageManager.NameNotFoundException ignored){}
-        }catch(RuntimeException unavailable){/* Bookkeeping never interrupts a successful launch. */}
+
+    static void save(Context c,String kind,String key,String title,String scope) {
+        if (key==null || key.isEmpty() || key.length()>512 || title==null) return;
+        boolean app = "app".equals(kind);
+        if (app && !externalPackage(c,key)) return;
+        synchronized (VelaWorkspace.class) {
+            SharedPreferences prefs = prefs(c);
+            try {
+                JSONObject item = new JSONObject().put("kind",kind).put("key",key)
+                        .put("title",VelaWorkspace.clean(title,120)).put("scope",scope)
+                        .put("profile",VelaWorkspace.active(c));
+                SharedPreferences.Editor edit = prefs.edit().putString("item",item.toString());
+                // Capture an older installation's single app before another activity overwrites it.
+                if (app || !prefs.contains("apps")) {
+                    List<String> history = apps(c,prefs);
+                    if (app) {
+                        history.remove(key);
+                        history.add(0,key);
+                        if (history.size()>MAX_APPS) history.remove(MAX_APPS);
+                    }
+                    edit.putString("apps",new JSONArray(history).toString());
+                }
+                edit.apply();
+            } catch (JSONException impossible) {}
+        }
     }
-    static Intent intent(Context c,JSONObject j){String kind=j.optString("kind"),key=j.optString("key");if(kind.equals("app")){PackageManager pm=c.getPackageManager();Intent i=pm.getLeanbackLaunchIntentForPackage(key);return i==null?pm.getLaunchIntentForPackage(key):i;}if(kind.equals("hdmi"))for(TvInputs.Entry e:TvInputs.list(c))if(e.key.equals(key)&&e.state==TvInputs.CONNECTED)return new Intent(Intent.ACTION_VIEW,android.media.tv.TvContract.buildChannelUriForPassthroughInput(e.inputId));return null;}
+
+    static void launched(Context c,Intent intent) {
+        if (intent==null) return;
+        try {
+            if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData()!=null
+                    && "android.media.tv".equals(intent.getData().getAuthority())
+                    && intent.getData().getPath()!=null && intent.getData().getPath().startsWith("/passthrough/")) {
+                for (TvInputs.Entry entry : TvInputs.list(c)) {
+                    if (entry.state==TvInputs.CONNECTED && intent.getData().equals(android.media.tv.TvContract.buildChannelUriForPassthroughInput(entry.inputId))) {
+                        save(c,"hdmi",entry.key,entry.title,entry.port);
+                        break;
+                    }
+                }
+                return;
+            }
+            // Jellyfin title links use MAIN with ItemId extras. Plex and tuner links use VIEW.
+            if (!Intent.ACTION_MAIN.equals(intent.getAction()) || intent.getData()!=null
+                    || intent.getExtras()!=null || intent.getSelector()!=null || intent.getClipData()!=null) return;
+            String pkg = intent.getComponent()==null ? intent.getPackage() : intent.getComponent().getPackageName();
+            if (appIntent(c,pkg)==null) return;
+            PackageManager pm = c.getPackageManager();
+            save(c,"app",pkg,pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString(),"");
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+            // The target may have disappeared after Android accepted the launch.
+        }
+    }
+
+    /** Resolve at click time and only accept an entry point belonging to this package. */
+    static Intent appIntent(Context c,String pkg) {
+        if (!externalPackage(c,pkg)) return null;
+        PackageManager pm = c.getPackageManager();
+        try {
+            Intent intent = pm.getLeanbackLaunchIntentForPackage(pkg);
+            if (intent==null) intent = pm.getLaunchIntentForPackage(pkg);
+            return intent!=null && intent.getComponent()!=null && pkg.equals(intent.getComponent().getPackageName()) ? intent : null;
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    static Intent intent(Context c,JSONObject item) {
+        String kind=item.optString("kind"), key=item.optString("key");
+        if (kind.equals("app")) return appIntent(c,key);
+        if (kind.equals("hdmi")) for (TvInputs.Entry entry : TvInputs.list(c)) {
+            if (entry.key.equals(key) && entry.state==TvInputs.CONNECTED)
+                return new Intent(Intent.ACTION_VIEW,android.media.tv.TvContract.buildChannelUriForPassthroughInput(entry.inputId));
+        }
+        return null;
+    }
     /** One compact launcher action in Apps, with no artwork over the Home hero. */
     static final class Card extends FrameLayout {
         Card(Context c,JSONObject item,Runnable open){

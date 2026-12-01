@@ -299,10 +299,20 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         folders.setOnKeyListener(this::widgetsUp);
         put(content,folders,325,18,206,56);
         View recent=recentCard();
+        TextView history=button(L10n.text("Recent apps"),()->{});
+        history.setOnClickListener(v->VelaAppActions.recent(this,this::launch,()->{
+            if(recent!=null&&VelaRecentActivity.available(this).length()==0){
+                recent.setVisibility(View.GONE);
+                history.setNextFocusRightId(View.NO_ID);
+                for(View tile:tiles)if(tile.getNextFocusUpId()==recent.getId())tile.setNextFocusUpId(history.getId());
+            }
+        }));
+        history.setId(View.generateViewId());history.setOnKeyListener(this::widgetsUp);
+        put(content,history,553,18,288,56);
+        folders.setNextFocusRightId(history.getId());history.setNextFocusLeftId(folders.getId());
         if(recent!=null){
             recent.setOnKeyListener(this::widgetsUp);
-            folders.setNextFocusRightId(recent.getId());
-            recent.setNextFocusLeftId(folders.getId());
+            history.setNextFocusRightId(recent.getId());recent.setNextFocusLeftId(history.getId());
         }
         TextView total=text(apps.size()+t(" aplicativos"," apps"," apps"),22,VelaTheme.SECONDARY);
         put(content,total,80,16,230,62);
@@ -337,6 +347,10 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             put(card,label,0,191,264,32);
 
             card.setOnClickListener(v->launch(app.intent()));
+            card.setOnLongClickListener(v->{
+                VelaAppActions.details(this,app.component.getPackageName(),this::launch);
+                return true;
+            });
             card.setOnFocusChangeListener((v,focused)->{
                 well.setForeground(focused?VelaTheme.artworkFocus(VelaReading.accent(this),39):null);
                 label.setTextColor(focused?VelaTheme.WHITE:VelaTheme.SECONDARY);
@@ -345,11 +359,11 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             });
             tiles.add(card);
             edgeNavigation(card,slot,6);
-            if(slot<6)card.setNextFocusUpId((recent!=null&&slot>=2?recent:folders).getId());
+            if(slot<6)card.setNextFocusUpId((recent!=null&&slot>=4?recent:slot>=2?history:folders).getId());
             jobs.add(worker.submit(()->{Bitmap bitmap=appIcons.get(app.key);if(bitmap==null)try{Drawable drawable=getPackageManager().getActivityIcon(app.component);bitmap=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);Path mask=new Path();mask.addRoundRect(new RectF(0,0,128,128),28.7f,28.7f,Path.Direction.CW);canvas.clipPath(mask);if(drawable instanceof AdaptiveIconDrawable){AdaptiveIconDrawable adaptive=(AdaptiveIconDrawable)drawable;for(Drawable layer:new Drawable[]{adaptive.getBackground(),adaptive.getForeground()})if(layer!=null){layer.setBounds(-32,-32,160,160);layer.draw(canvas);}}else{drawable.setBounds(0,0,128,128);drawable.draw(canvas);}}catch(PackageManager.NameNotFoundException|RuntimeException unavailable){}Bitmap result=bitmap;if(Thread.currentThread().isInterrupted())return;main.post(()->{if(visible&&section==APPS&&token==generation&&result!=null){appIcons.put(app.key,result);image.setImageBitmap(result);}});}));
         }
-        if(!tiles.isEmpty()){folders.setNextFocusDownId(tiles.get(0).getId());if(recent!=null)recent.setNextFocusDownId(tiles.get(0).getId());}else{tiles.add(recent==null?folders:recent);}if(apps.isEmpty())put(content,text(t("Nenhum aplicativo disponível","No apps available","No hay aplicaciones disponibles"),32,VelaTheme.SECONDARY),0,110,1500,60);
-        if(pages>1)paging(appPage,pages,()->{appPage--;renderAppsPage();},()->{appPage++;renderAppsPage();});footer.setText(t("OK · Abrir aplicativo","OK · Open app","OK · Abrir aplicación"));focusFirst();
+        if(!tiles.isEmpty()){folders.setNextFocusDownId(tiles.get(0).getId());history.setNextFocusDownId(tiles.get(Math.min(2,tiles.size()-1)).getId());if(recent!=null)recent.setNextFocusDownId(tiles.get(0).getId());}else{tiles.add(recent==null?folders:recent);}if(apps.isEmpty())put(content,text(t("Nenhum aplicativo disponível","No apps available","No hay aplicaciones disponibles"),32,VelaTheme.SECONDARY),0,110,1500,60);
+        if(pages>1)paging(appPage,pages,()->{appPage--;renderAppsPage();},()->{appPage++;renderAppsPage();});footer.setText(L10n.text("OK · Open app     Hold OK · App info"));focusFirst();
     }
     private void paging(int page,int pages,Runnable before,Runnable after){TextView prev=button("‹",before),next=button("›",after);prev.setEnabled(page>0);prev.setFocusable(page>0);prev.setAlpha(page>0?1f:.3f);next.setEnabled(page+1<pages);next.setFocusable(page+1<pages);next.setAlpha(page+1<pages?1f:.3f);put(pager,prev,0,0,82,62);TextView count=text((page+1)+" / "+pages,21,VelaTheme.SECONDARY);count.setGravity(Gravity.CENTER);put(pager,count,90,0,160,62);put(pager,next,268,0,82,62);}
     private void chooseProfile(TvInputs.Entry entry){

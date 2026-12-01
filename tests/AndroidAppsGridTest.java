@@ -23,10 +23,41 @@ public class AndroidAppsGridTest extends Instrumentation {
     private interface Ready{boolean ready()throws Exception;}
     private void await(Ready condition,String why)throws Exception{long end=SystemClock.uptimeMillis()+15_000;while(SystemClock.uptimeMillis()<end){boolean[] ready={false};ui(()->{try{ready[0]=condition.ready();}catch(Exception e){throw new RuntimeException(e);}});if(ready[0])return;Thread.sleep(80);}throw new AssertionError(why);}
     private void show(CinemaHomeView home,View from){ui(()->{try{Method m=CinemaHomeView.class.getDeclaredMethod("showApps",View.class);m.setAccessible(true);m.invoke(home,from);}catch(Exception e){throw new RuntimeException(e);}});}
+    private void holdOk(){
+        long start=SystemClock.uptimeMillis();int code=KeyEvent.KEYCODE_DPAD_CENTER;
+        sendKeySync(new KeyEvent(start,start,KeyEvent.ACTION_DOWN,code,0));
+        SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+200);
+        sendKeySync(new KeyEvent(start,SystemClock.uptimeMillis(),KeyEvent.ACTION_UP,code,0));
+        waitForIdleSync();
+    }
+    private ListView findList(View root){
+        if(root instanceof ListView)return (ListView)root;
+        if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){
+            ListView list=findList(((ViewGroup)root).getChildAt(i));if(list!=null)return list;
+        }
+        return null;
+    }
+    private void chooseDialogEntry(String text)throws Exception{
+        await(()->{
+            for(View root:android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                if(!root.hasWindowFocus())continue;
+                ListView list=findList(root);
+                if(list!=null)for(int i=0;i<list.getCount();i++){
+                    if(text.contentEquals(list.getItemAtPosition(i).toString())){
+                        list.requestFocus();list.setSelection(i);return true;
+                    }
+                }
+                TextView clear=root.findViewById(android.R.id.button3);
+                if(clear!=null&&text.contentEquals(clear.getText()))return clear.requestFocus();
+            }
+            return false;
+        },"Missing dialog entry "+text);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
     private void restore(SharedPreferences p,Map<String,?> saved){SharedPreferences.Editor e=p.edit().clear();for(Map.Entry<String,?> item:saved.entrySet()){Object v=item.getValue();if(v instanceof String)e.putString(item.getKey(),(String)v);else if(v instanceof Boolean)e.putBoolean(item.getKey(),(Boolean)v);else if(v instanceof Integer)e.putInt(item.getKey(),(Integer)v);else if(v instanceof Long)e.putLong(item.getKey(),(Long)v);}e.commit();}
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){
-        Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences preferences=Personalization.prefs(c);Map<String,?> saved=new HashMap<>(preferences.getAll());SharedPreferences sidebar=SidebarApps.prefs(c),visuals=Visuals.prefs(c);Map<String,?> savedSidebar=new HashMap<>(sidebar.getAll()),savedVisuals=new HashMap<>(visuals.getAll());HomeActivity activity=null;ActivityMonitor monitor=null;
+        Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences preferences=Personalization.prefs(c);Map<String,?> saved=new HashMap<>(preferences.getAll());SharedPreferences sidebar=SidebarApps.prefs(c),visuals=Visuals.prefs(c);Map<String,?> savedSidebar=new HashMap<>(sidebar.getAll()),savedVisuals=new HashMap<>(visuals.getAll());SharedPreferences recentPrefs=VelaRecentActivity.prefs(c);Map<String,?> savedRecent=new HashMap<>(recentPrefs.getAll());HomeActivity activity=null;ActivityMonitor monitor=null;
         try{
             Locale.setDefault(new Locale("es","ES"));Personalization.prepare(c);Personalization.complete(c);
             Map<String,?> account=new HashMap<>(new PlexClient(c).prefs.getAll());
@@ -54,7 +85,7 @@ public class AndroidAppsGridTest extends Instrumentation {
             }
             check(grid.getCount()==all.size(),"Favorites duplicated or removed installed apps");
             for(int i=0;i<pinned.size();i++)check(((SidebarApps.Choice)grid.getItemAtPosition(i)).pkg.equals(pinned.get(i)),"Favorite order was lost beyond the fourth app");
-            View close=(View)field(grid,"close");ui(()->{grid.requestFocus();grid.setSelection(0);});Thread.sleep(180);key(KeyEvent.KEYCODE_DPAD_UP);check(a.getCurrentFocus()==close,"Up did not reach the folders control; selected="+grid.getSelectedItemPosition()+" focus="+a.getCurrentFocus());key(KeyEvent.KEYCODE_DPAD_DOWN);check(grid.hasFocus(),"Down did not return from the folders control");key(KeyEvent.KEYCODE_DPAD_LEFT);check(from.hasFocus(),"Left did not reach app navigation");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(grid.hasFocus(),"Right did not return from app navigation");
+            View close=(View)field(grid,"close");ui(()->{grid.requestFocus();grid.setSelection(0);});Thread.sleep(180);key(KeyEvent.KEYCODE_DPAD_UP);check(a.getCurrentFocus()==close,"Up did not reach recent apps; selected="+grid.getSelectedItemPosition()+" focus="+a.getCurrentFocus());key(KeyEvent.KEYCODE_DPAD_DOWN);check(grid.hasFocus(),"Down did not return from recent apps");key(KeyEvent.KEYCODE_DPAD_LEFT);check(from.hasFocus(),"Left did not reach app navigation");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(grid.hasFocus(),"Right did not return from app navigation");
             ui(()->grid.setSelection(0));Thread.sleep(120);
             int count=grid.getCount();
             for(int i=0;i<(count+5)/6;i++)key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -65,12 +96,26 @@ public class AndroidAppsGridTest extends Instrumentation {
             check(grid.getChildCount()<=24,"Scrolling retained offscreen app cells");
             check(((LruCache<?,?>)field(grid,"icons")).size()<=1024*1024,"Icon cache grew beyond its budget");
             ui(()->{grid.requestFocus();grid.setSelection(0);});Thread.sleep(180);
-            ui(()->{grid.requestFocus();grid.setSelection(0);});Thread.sleep(180);
             SidebarApps.Choice chosen=(SidebarApps.Choice)grid.getItemAtPosition(0);Intent launch=HomeApps.launchIntent(c.getPackageManager(),chosen.pkg);check(launch!=null&&launch.getComponent()!=null,"Selected app has no launch activity");
             monitor=addMonitor(launch.getComponent().getClassName(),null,true);ActivityMonitor blocked=monitor;
-            key(KeyEvent.KEYCODE_DPAD_CENTER);check(blocked.getHits()==1,"OK did not open the selected app");removeMonitor(monitor);monitor=null;
+            IntentFilter info=new IntentFilter(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            info.addDataScheme("package");info.addDataSchemeSpecificPart(chosen.pkg,android.os.PatternMatcher.PATTERN_LITERAL);
+            ActivityMonitor details=addMonitor(info,null,true);
+            try{
+                holdOk();check(details.getHits()==1&&blocked.getHits()==0,"Holding OK must open only this app’s Android details");
+            }finally{removeMonitor(details);}
+            key(KeyEvent.KEYCODE_DPAD_CENTER);check(blocked.getHits()==1,"OK did not open the selected app");
+            check(chosen.pkg.equals(VelaRecentActivity.apps(c).get(0)),"Launched app was not first in recent apps");
+            ui(()->{grid.requestFocus();grid.setSelection(0);});key(KeyEvent.KEYCODE_DPAD_UP);await(close::hasFocus,"Recent apps header did not receive focus");key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!a.hasWindowFocus(),"Recent apps dialog did not open");
+            String name=c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(chosen.pkg,0)).toString();
+            chooseDialogEntry(name);
+            check(blocked.getHits()==2,"Selecting the recent app did not launch it exactly once");
+            await(a::hasWindowFocus,"App list did not close");ui(close::requestFocus);key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!a.hasWindowFocus(),"Clear dialog did not open");chooseDialogEntry(L10n.text("Clear recent apps"));
+            check(VelaRecentActivity.apps(c).isEmpty(),"Clear in the chooser did not remove the history");
+            removeMonitor(monitor);monitor=null;
+            await(a::hasWindowFocus,"Clear dialog did not close");ui(grid::requestFocus);
             key(KeyEvent.KEYCODE_BACK);
-            check(a.getCurrentFocus()==from,"Back did not focus app navigation");ui(()->((List<View>)unchecked(home,"sideButtons")).get(0).performClick());
+            await(from::hasFocus,"Back did not focus app navigation");ui(()->((List<View>)unchecked(home,"sideButtons")).get(0).performClick());
             check(grid(home)==null,"Leaving Apps retained its grid");
             check(((FrameLayout)field(home,"overlay")).getChildCount()==0,"Closed panel retained icon views");
             check(((ThreadPoolExecutor)field(grid,"worker")).isShutdown()&&((LruCache<?,?>)field(grid,"icons")).size()==0,"Closing the panel kept its icon loader/cache");
@@ -78,9 +123,9 @@ public class AndroidAppsGridTest extends Instrumentation {
             ui(()->{try{Bitmap small=((BitmapDrawable)((ImageView)field(reopened.getChildAt(0),"image")).getDrawable()).getBitmap();check(small.getWidth()==128,"Light mode did not reduce artwork");check(((LruCache<?,?>)field(reopened,"icons")).maxSize()==512*1024,"Light cache budget was not reduced");reopened.trim();check(((LruCache<?,?>)field(reopened,"icons")).size()==0,"Memory pressure did not clear cache");}catch(Exception e){throw new RuntimeException(e);}});
             ui(()->home.pause());check(grid(home)==null,"Pause retained the apps grid");ui(()->home.resume());
             check(account.equals(new PlexClient(c).prefs.getAll())&&Arrays.equals(shortcuts,SidebarApps.slots(c)),"App grid changed accounts or shortcuts");
-            result.putString("result","PASS rounded original square icons, no full gray cards, one library without duplicate favorites, favorite stars and custom order, 176px normal / 128px light artwork, 1MiB / 512KiB caches, recycled cells, actual remote navigation and selected-app launch, Back/reopen/pause cleanup, trim and worker shutdown. Accounts and shortcuts preserved.");
+            result.putString("result","PASS rounded original square icons, no full gray cards, one library without duplicate favorites, favorite stars and custom order, 176px normal / 128px light artwork, 1MiB / 512KiB caches, recycled cells, actual remote navigation, short OK launch, hold OK for system details, recent app relaunch and clear, Back/reopen/pause cleanup, trim and worker shutdown. Accounts and shortcuts preserved.");
         }catch(Throwable error){result.putString("error",android.util.Log.getStackTraceString(error));}
-        finally{if(monitor!=null)removeMonitor(monitor);if(activity!=null){HomeActivity a=activity;ui(()->a.finish());}restore(preferences,saved);restore(sidebar,savedSidebar);restore(visuals,savedVisuals);}
+        finally{if(monitor!=null)removeMonitor(monitor);if(activity!=null){HomeActivity a=activity;ui(()->a.finish());}restore(preferences,saved);restore(sidebar,savedSidebar);restore(visuals,savedVisuals);restore(recentPrefs,savedRecent);}
         finish(result.containsKey("error")?1:-1,result);
     }
 }

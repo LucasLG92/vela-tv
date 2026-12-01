@@ -21,47 +21,69 @@ final class AppsScreen extends VelaScreen {
         TextView count=label("",22);
         count.setGravity(Gravity.CENTER_VERTICAL);
         place(count,80,16,230,62);
-        TextView organize=label(L10n.text("Organize"),22);
-        organize.setGravity(Gravity.CENTER);
-        organize.setDefaultFocusHighlightEnabled(false);
-        organize.setBackground(VelaTheme.shape(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));
-        organize.setOnFocusChangeListener((v,focused)->{
-            organize.setTextColor(focused?VelaTheme.INK:VelaTheme.SECONDARY);
-            organize.setBackground(VelaTheme.shape(focused?Appearance.accent(this):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));
-        });
-        organize.setFocusable(true);
-        organize.setId(View.generateViewId());
+        TextView organize=headerButton("Organize");
+        TextView history=headerButton("Recent apps");
         organize.setOnKeyListener((v,key,event)->{
-            if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
-            if(key==KeyEvent.KEYCODE_DPAD_LEFT){navigation.navigationTarget(this).requestFocus();return true;}
-            if(key==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null)return grid.requestFocus();
-            return false;
+            if(event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_LEFT){
+                navigation.navigationTarget(this).requestFocus();return true;
+            }
+            return downToGrid(key,event);
         });
+        history.setOnKeyListener((v,key,event)->downToGrid(key,event));
         organize.setOnClickListener(v->{if(owner instanceof VelaHub.Owner)((VelaHub.Owner)owner).tools(6);});
+        history.setOnClickListener(v->VelaAppActions.recent(owner,this::startActivity,()->{
+            if(recent!=null&&VelaRecentActivity.available(this).length()==0){
+                recent.setVisibility(View.GONE);history.setNextFocusRightId(View.NO_ID);
+            }
+        }));
+        place(history,553,18,288,56);
+        organize.setNextFocusRightId(history.getId());history.setNextFocusLeftId(organize.getId());
         place(organize,325,18,206,56);
         place(status,80,130,1520,70);
         org.json.JSONObject item=VelaRecentActivity.available(this);
         if(item.length()>0&&(owner instanceof HomeActivity||VelaRecentActivity.intent(this,item)!=null)){
             recent=new VelaRecentActivity.Card(this,item,()->{if(owner instanceof HomeActivity)((HomeActivity)owner).reopenActivity(item);else {Intent intent=VelaRecentActivity.intent(this,item);if(intent!=null)startActivity(intent);}});
             place(recent,1170,6,520,78);
-            recent.setNextFocusLeftId(organize.getId());
-            organize.setNextFocusRightId(recent.getId());
+            recent.setNextFocusLeftId(history.getId());
+            history.setNextFocusRightId(recent.getId());
             recent.setOnKeyListener((v,k,e)->e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null&&grid.requestFocus());
         }
-        grid=new InstalledAppsGrid(this,Arrays.asList(SidebarApps.slots(this)),recent==null?organize:recent,status,count,app->{
+        grid=new InstalledAppsGrid(this,Arrays.asList(SidebarApps.slots(this)),history,status,count,app->{
             Intent intent=HomeApps.launchIntent(getPackageManager(),app.pkg);
             if(intent!=null)startActivity(intent);
         },false);
+        grid.setOnItemLongClickListener((parent,tile,position,id)->{
+            SidebarApps.Choice app=(SidebarApps.Choice)parent.getItemAtPosition(position);
+            if(app!=null)VelaAppActions.details(this,app.pkg,this::startActivity);
+            return true;
+        });
         place(grid,26,128,1738,770);
+        place(label(L10n.text("OK · Open app     Hold OK · App info"),20),80,906,1500,52);
         grid.initialSelection(selection);
         setContentView(root);
+    }
+    private boolean downToGrid(int key,KeyEvent event){
+        return event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null&&grid.requestFocus();
+    }
+    private TextView headerButton(String title){
+        TextView button=label(L10n.text(title),22);
+        button.setGravity(Gravity.CENTER);button.setId(View.generateViewId());button.setFocusable(true);button.setFocusableInTouchMode(true);
+        button.setDefaultFocusHighlightEnabled(false);
+        button.setBackground(VelaTheme.shape(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));
+        button.setOnFocusChangeListener((v,focused)->{
+            button.setTextColor(focused?VelaTheme.INK:VelaTheme.SECONDARY);
+            button.setBackground(VelaTheme.shape(focused?Appearance.accent(this):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));
+        });
+        return button;
     }
     private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(VelaTheme.SECONDARY);v.setTypeface(Ui.medium);return v;}
     private void place(View v,int x,int y,int w,int h){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;root.addView(v,p);}
     void packagesChanged(String pkg){if(grid!=null)grid.packagesChanged(pkg);}
     void focusGrid(){if(grid!=null)grid.requestFocus();}
     @Override boolean standaloneChrome(){return false;}
-    @Override boolean navigationLeft(){return grid==null||grid.getSelectedItemPosition()%InstalledAppsGrid.COLUMNS==0;}
+    @Override boolean navigationLeft(){View focus=owner.getCurrentFocus();
+        return grid==null||((focus==grid)?grid.getSelectedItemPosition()%InstalledAppsGrid.COLUMNS==0:
+                focus==null||focus.getNextFocusLeftId()==View.NO_ID);}
     protected void onPause(){recent=null;if(grid!=null){selection=Math.max(0,grid.getSelectedItemPosition());grid.release();grid=null;}if(root!=null)root.removeAllViews();}
     protected void onDestroy(){onPause();}
     @Override void onTrimMemory(int level){if(grid!=null)grid.trim();}

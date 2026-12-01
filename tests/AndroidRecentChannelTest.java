@@ -128,10 +128,73 @@ public final class AndroidRecentChannelTest extends Instrumentation {
         check(otherSource.equals(field(tv,"source"))&&(Integer)field(tv,"total")==1
                 &&((LiveTvData.Channel)field(tv,"selected")).id.equals(other.id),"New source returned old channels");
     }
+    void appHistory() throws Exception {
+        phase="profile-app-history";
+        SharedPreferences prefs=VelaRecentActivity.prefs(context);
+        String old="org.example.previous";
+        org.json.JSONObject legacy=new org.json.JSONObject().put("kind","app").put("key",old)
+                .put("title","Previously opened app").put("profile",profile);
+        prefs.edit().putString("item",legacy.toString()).commit();
+        check(VelaRecentActivity.apps(context).equals(Collections.singletonList(old)),"Upgrade lost the previous app");
+        VelaRecentActivity.channel(context,"channel","Demo channel","antenna");
+        check(VelaRecentActivity.apps(context).equals(Collections.singletonList(old)),"A channel replaced app history");
+
+        List<String> expected=new ArrayList<>();
+        for(int i=0;i<VelaRecentActivity.MAX_APPS+3;i++){
+            String pkg="org.example.app"+i;
+            VelaRecentActivity.save(context,"app",pkg,"App "+i,"");
+            expected.add(0,pkg);
+        }
+        expected=new ArrayList<>(expected.subList(0,VelaRecentActivity.MAX_APPS));
+        check(expected.equals(VelaRecentActivity.apps(context)),"App history is unbounded or out of order");
+        String reopened=expected.remove(4);
+        expected.add(0,reopened);
+        VelaRecentActivity.save(context,"app",reopened,"Reopened","");
+        check(expected.equals(VelaRecentActivity.apps(context)),"Reopening an app duplicated it or discarded earlier apps");
+        check(VelaRecentActivity.appIntent(context,reopened)==null,"Uninstalled app resolved to another package");
+
+        List<LiteCatalog.App> installed=LiteCatalog.apps(context);
+        check(!installed.isEmpty(),"Fixture needs an external launcher app");
+        Intent direct=installed.get(0).intent();
+        String pkg=direct.getComponent().getPackageName();
+        VelaRecentActivity.launched(context,new Intent(direct).setAction(Intent.ACTION_VIEW)
+                .setData(android.net.Uri.parse("content://android.media.tv/channel/18")));
+        VelaRecentActivity.launched(context,new Intent(direct).putExtra("ItemId","fictional-title"));
+        VelaRecentActivity.launched(context,new Intent(Intent.ACTION_MAIN));
+        VelaRecentActivity.launched(context,new Intent(context,HomeActivity.class).setAction(Intent.ACTION_MAIN));
+        check(expected.equals(VelaRecentActivity.apps(context)),"A channel, title, chooser or Vela was counted as an app");
+        VelaRecentActivity.launched(context,direct);
+        Intent resolved=VelaRecentActivity.appIntent(context,pkg);
+        check(resolved!=null && pkg.equals(resolved.getComponent().getPackageName()),"App resolution changed package");
+        check(pkg.equals(VelaRecentActivity.apps(context).get(0)),"Direct launch was not recorded");
+        check(!VelaWorkspace.snapshot(context).getJSONObject("settings").has("vela-last-activity"),"App history reached portable settings");
+
+        String other=VelaWorkspace.create(context,"Other recent apps");
+        try {
+            VelaWorkspace.select(context,other);
+            check(VelaRecentActivity.apps(context).isEmpty(),"App history crossed profiles");
+            VelaRecentActivity.clearApps(context);
+        } finally {
+            VelaWorkspace.select(context,profile);
+            VelaWorkspace.delete(context,other);
+        }
+        check(pkg.equals(VelaRecentActivity.apps(context).get(0)),"Clearing another profile affected this one");
+        VelaRecentActivity.clearApps(context);
+        check(VelaRecentActivity.apps(context).isEmpty() && VelaRecentActivity.read(context).length()==0,"Cleared app remained accessible");
+        for(String kind:new String[]{"channel","hdmi"}) {
+            VelaRecentActivity.save(context,"app",old,"Example","");
+            VelaRecentActivity.save(context,kind,"example","Example","");
+            VelaRecentActivity.clearApps(context);
+            check(VelaRecentActivity.apps(context).isEmpty() && kind.equals(VelaRecentActivity.read(context).optString("kind")),
+                    "Clearing apps lost the last "+kind+" or revived history");
+        }
+    }
+
     public void onCreate(Bundle b){super.onCreate(b);start();}
     public void onStart(){Bundle result=new Bundle();context=getTargetContext();Map<String,?> before=new HashMap<>(LiveTvData.prefs(context).getAll());try{
         try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}
         setInTouchMode(false);RefinementHttp.install(url->null);language=L10n.choice();previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"Recent Demo");VelaWorkspace.select(context,profile);L10n.choose(context,"en");Ui.init(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();
+        appHistory();
         M3uClient client=new M3uClient(context);client.configure("https://vela-fixture.invalid/recent-channels.m3u","",false);source=M3uClient.identity(context);
         LiveTvData.Channel target=new LiveTvData.Channel("recent-target","[ES] Canal Demo FHD","Demo","",Collections.singletonList("http://127.0.0.1:9/never-play/target.ts"));
         try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(source)){for(int i=1;i<=30;i++)writer.add(new LiveTvData.Channel("recent-"+i,"[ES] Canal Demo "+i+" HD","Demo","",Collections.singletonList("http://127.0.0.1:9/never-play/"+i+".ts")),false);writer.add(target,false);writer.commit("{}");}
