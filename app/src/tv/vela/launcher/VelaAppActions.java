@@ -10,6 +10,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.provider.Settings;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
@@ -19,15 +20,91 @@ import java.util.Date;
 import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.HashMap;
 import java.util.function.Consumer;
 
 /** Actions shared by the Full and Lite app libraries. */
 final class VelaAppActions {
     private VelaAppActions() {}
 
+    static String countLabel(int count){
+        return count+(count==1?L10n.text(" app"):L10n.text(" apps"));
+    }
+
     static void details(Context context,String pkg,Consumer<Intent> open){
         Intent intent=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null));
         launch(context,intent,open);
+    }
+
+    static void visibility(Activity owner,View anchor,Map<String,String> catalogue,Runnable changed){
+        if(VelaSessions.blocked(owner)){
+            if(owner instanceof VelaHub.Owner)((VelaHub.Owner)owner).tools(4);
+            return;
+        }
+        if(catalogue==null){
+            Toast.makeText(owner,L10n.text("Loading apps…"),Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String profile=VelaWorkspace.active(owner);
+        Set<String> initial=VelaLayout.hiddenApps(owner);
+        Map<String,String> titles=new HashMap<>(catalogue);
+        // Keep choices from backups and disconnected devices editable before an app is reinstalled.
+        for(String pkg:initial)if(!titles.containsKey(pkg))titles.put(pkg,pkg);
+        List<String> packages=new ArrayList<>(titles.keySet());
+        Collator order=Collator.getInstance(L10n.locale());
+        packages.sort((a,b)->{
+            int byTitle=order.compare(titles.get(a),titles.get(b));
+            return byTitle!=0?byTitle:a.compareTo(b);
+        });
+        Map<String,Integer> counts=new HashMap<>();
+        for(String name:titles.values())counts.put(name,counts.getOrDefault(name,0)+1);
+        String[] labels=new String[packages.size()];
+        boolean[] checked=new boolean[packages.size()];
+        for(int i=0;i<packages.size();i++){
+            String pkg=packages.get(i),name=titles.get(pkg);
+            labels[i]=counts.get(name)>1?name+" · "+pkg:name;
+            checked[i]=!initial.contains(pkg);
+        }
+        AlertDialog.Builder builder=new AlertDialog.Builder(owner).setTitle(L10n.text("Visible apps"))
+                .setNegativeButton(L10n.text("Cancel"),null);
+        if(packages.isEmpty())builder.setMessage(L10n.text("No apps available."));
+        else builder.setMultiChoiceItems(labels,checked,(d,i,value)->checked[i]=value)
+                .setPositiveButton(L10n.text("Save"),null);
+        AlertDialog dialog=builder.create();
+        View.OnAttachStateChangeListener lifetime=new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){}
+            public void onViewDetachedFromWindow(View v){dialog.dismiss();}
+        };
+        dialog.setOnDismissListener(d->anchor.removeOnAttachStateChangeListener(lifetime));
+        anchor.addOnAttachStateChangeListener(lifetime);
+        dialog.show();
+        if(packages.isEmpty())return;
+        Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        dialog.getListView().setOnKeyListener((v,key,event)->{
+            if(key!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;
+            if(event.getAction()==KeyEvent.ACTION_DOWN)save.requestFocus();
+            return true;
+        });
+        save.setOnClickListener(v->{
+            synchronized(VelaWorkspace.class){
+                if(!profile.equals(VelaWorkspace.active(owner))||VelaSessions.blocked(owner)){dialog.dismiss();return;}
+                Set<String> next=VelaLayout.hiddenApps(owner);
+                for(int i=0;i<packages.size();i++){
+                    String pkg=packages.get(i);
+                    boolean wasVisible=!initial.contains(pkg);
+                    if(checked[i]==wasVisible)continue;
+                    if(checked[i])next.remove(pkg);else next.add(pkg);
+                }
+                try{VelaLayout.setHiddenApps(owner,next);}
+                catch(Exception failure){
+                    Toast.makeText(owner,L10n.text(next.size()>256?"Up to 256 apps can be hidden.":"Could not save the change."),Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }
+            dialog.dismiss();changed.run();
+        });
     }
 
     static void recent(Activity owner,Consumer<Intent> open,Runnable cleared){
@@ -74,7 +151,9 @@ final class VelaAppActions {
     static List<Installed> newest(Context context,List<LiteCatalog.App> catalogue){
         List<Installed> matches=new ArrayList<>();
         PackageManager pm=context.getPackageManager();
+        Set<String> hidden=VelaLayout.hiddenApps(context);
         for(LiteCatalog.App app:catalogue){
+            if(hidden.contains(app.key))continue;
             if(Thread.currentThread().isInterrupted())return Collections.emptyList();
             try{
                 PackageInfo info=pm.getPackageInfo(app.component.getPackageName(),0);

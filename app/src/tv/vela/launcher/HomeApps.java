@@ -116,7 +116,9 @@ final class HomeApps {
     static List<Item> shelf(Context c, boolean extract) {
         List<Item> items = new ArrayList<>();
         PackageManager pm = c.getPackageManager();
+        Set<String> hidden=VelaLayout.hiddenApps(c);
         for (String[] d : SHELF) {
+            if (hidden.contains(d[2])) continue;
             if (items.size() >= MAX_SHELF) break;
             if (launchIntent(pm, d[2]) == null) continue;
             Item it = new Item();
@@ -211,7 +213,7 @@ final class HomeApps {
     /** Installed, enabled TV apps that are not on the home screen (the TV's Settings is among them), plus our own. */
     static List<Item> others(Context c) {
         PackageManager pm = c.getPackageManager();
-        Set<String> skip = new HashSet<>();
+        Set<String> skip = new HashSet<>(VelaLayout.hiddenApps(c));
         for (Item item : shelf(c, false)) skip.add(item.pkg);
         skip.addAll(java.util.Arrays.asList(LIVE_TV_APPS));
         skip.add(c.getPackageName());

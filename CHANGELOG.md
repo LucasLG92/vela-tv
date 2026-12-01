@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.35-preview
+
+- Choose which installed apps appear in each profile from **Apps → Visible apps** in Full and Lite. Restore them from the same list, even after hiding every app. App search, recent lists and automatic app suggestions respect this choice.
+- [Release notes](guide/releases/2.7.35-preview.md).
+
 ## 2.7.34-preview
 
 - When Vela is the default Home, compatible apps can pin a folder or another destination to Quick access in Full and Lite. Each Vela profile keeps its own shortcut on this TV.

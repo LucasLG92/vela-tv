@@ -19,6 +19,8 @@ final class VelaStartApps extends LinearLayout {
 
     static List<LiteCatalog.App> read(Context context) {
         List<LiteCatalog.App> apps = LiteCatalog.apps(context);
+        java.util.Set<String> hidden=VelaLayout.hiddenApps(context);
+        apps.removeIf(app->hidden.contains(app.key));
         List<String> order = VelaLayout.apps(context);
         Map<String, Integer> rank = new HashMap<>();
         for (int i = 0; i < order.size(); i++) rank.put(order.get(i), i);
