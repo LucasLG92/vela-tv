@@ -1,0 +1,144 @@
+package tv.vela.launcher;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Rect;
+import android.media.tv.TvTrackInfo;
+import android.media.tv.TvView;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Exercises both players' actual Menu/OK/directional/Back handling with a fixture tuner. */
+public final class AndroidPlaybackTracksTest extends Instrumentation {
+    private static final String PREFIX="Español · Comentarios de ";
+    private static final String[] NAMES={"Inglés","Alemán","Francés","Italiano",PREFIX+"producción",PREFIX+"dirección",PREFIX+"fotografía"};
+    private Activity activity;
+    private LiveTvPlayer full;
+    private LiteAntennaPlayer lite;
+    private TrackTuner tuner;
+    private View player;
+    private boolean liteMode,capture;
+
+    private static final class TrackTuner extends TvView {
+        final List<TvTrackInfo> tracks=new ArrayList<>();
+        String selected="5";
+        TrackTuner(Context c){
+            super(c);
+            for(int i=0;i<NAMES.length;i++)tracks.add(new TvTrackInfo.Builder(TvTrackInfo.TYPE_SUBTITLE,Integer.toString(i))
+                    .setDescription(NAMES[i]).build());
+        }
+        @Override public List<TvTrackInfo> getTracks(int type){return type==TvTrackInfo.TYPE_SUBTITLE?tracks:Collections.emptyList();}
+        @Override public String getSelectedTrack(int type){return type==TvTrackInfo.TYPE_SUBTITLE?selected:null;}
+        @Override public void selectTrack(int type,String id){selected=id;}
+        @Override public void setCaptionEnabled(boolean enabled){}
+    }
+    private static void check(boolean value,String reason){if(!value)throw new AssertionError(reason);}
+    @Override public void onCreate(Bundle args){
+        super.onCreate(args);
+        liteMode="unified-lite".equals(args.getString("fixture"));
+        capture="true".equals(args.getString("capturePanel"));
+        start();
+    }
+    private void mount(){
+        LiveTvData.Channel channel=new LiveTvData.Channel(91802,"fixture/input","41","Canal de prueba",false,true,false);
+        tuner=new TrackTuner(activity);
+        if(liteMode){
+            lite=new LiteAntennaPlayer(activity,new LiteAntennaData(activity),channel,Collections.singletonList(channel),
+                    new LiteAntennaPlayer.Host(){public void exit(){}public void nativeTv(LiveTvData.Channel ch){}});
+            // Supply tracks in place of the system tuner; the rest of the player handles real KeyEvents.
+            try{
+                Field television=LiteAntennaPlayer.class.getDeclaredField("television");
+                television.setAccessible(true);television.set(lite,tuner);
+            }catch(ReflectiveOperationException error){throw new AssertionError(error);}
+            player=lite;
+        }else{
+            full=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){
+                public void back(){}public void zap(int direction){}public void channels(int page){}public void choose(LiveTvData.Channel ch){}
+            });
+            full.select(channel);full.tuner=tuner;player=full;
+        }
+        activity.setContentView(player);player.requestFocus();
+    }
+    private void key(int code){
+        runOnMainSync(()->{
+            long time=SystemClock.uptimeMillis();
+            for(int action:new int[]{KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP}){
+                KeyEvent event=new KeyEvent(time,SystemClock.uptimeMillis(),action,code,0);
+                if(!(liteMode?lite.remote(event):full.key(event)))player.dispatchKeyEvent(event);
+            }
+        });
+        waitForIdleSync();
+    }
+    private String focused(){
+        View focus=player.findFocus();
+        return focus==null||focus.getContentDescription()==null?"":focus.getContentDescription().toString();
+    }
+    private void shot(String step)throws Exception{
+        if(!capture)return;
+        waitForIdleSync();SystemClock.sleep(150);
+        try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand(
+                "screencap -p /data/local/tmp/vela-tracks-"+step+".png"))){while(in.read()!=-1){}}
+    }
+    private void measureText(ViewGroup tile,Bundle result){
+        TextView name=(TextView)tile.getChildAt(0),tick=(TextView)tile.getChildAt(1);
+        Rect label=new Rect(),mark=new Rect();
+        name.getHitRect(label);tick.getHitRect(mark);
+        int clipped=0;
+        for(int i=0;i<name.getLayout().getLineCount();i++)clipped+=name.getLayout().getEllipsisCount(i);
+        result.putInt("overlap_px",Math.max(0,Math.min(label.right,mark.right)-Math.max(label.left,mark.left)));
+        result.putInt("hidden_characters",clipped);
+    }
+    @Override public void onStart(){
+        Context c=getTargetContext();Bundle result=new Bundle();
+        String previous=VelaWorkspace.active(c),profile=null,oldMode=VelaEdition.prefs(c).getString("mode",null);
+        Ui.init(c);String oldLanguage=L10n.choice();
+        try{
+            check(TestEmulator.running(this),"Owned emulator required");setInTouchMode(false);
+            profile=VelaWorkspace.create(c,"Playback tracks fixture");VelaWorkspace.select(c,profile);
+            VelaEdition.prefs(c).edit().putString("mode",liteMode?"lite":"full").commit();
+            VelaReading.prefs(c).edit().putInt("text",2).commit();L10n.choose(c,"es");
+            activity=startActivitySync(new Intent(c,liteMode?LiteHomeActivity.class:SettingsActivity.class).putExtra("fromSetup",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            runOnMainSync(this::mount);waitForIdleSync();
+            key(KeyEvent.KEYCODE_MENU);key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            String origin=focused();check(origin.startsWith(L10n.text("Subtitles")), "Missing subtitles button: "+origin);
+            key(KeyEvent.KEYCODE_DPAD_CENTER);
+            check(focused().equals(NAMES[5])&&player.findFocus().isSelected(),"Did not enter on the active track: "+focused());
+            shot("selected");
+            runOnMainSync(()->measureText((ViewGroup)player.findFocus(),result));
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);check(focused().equals(NAMES[6]),"Last track unreachable");shot("last");
+            ArrayList<View> positions=new ArrayList<>();
+            player.findViewsWithText(positions,"8 / 8",View.FIND_VIEWS_WITH_TEXT);
+            check(!positions.isEmpty(),"The position indicator did not follow focus to the last track");
+            for(int i=NAMES.length-2;i>=0;i--){
+                key(KeyEvent.KEYCODE_DPAD_LEFT);check(focused().equals(NAMES[i]),"Unreachable track "+i+": "+focused());
+            }
+            key(KeyEvent.KEYCODE_DPAD_LEFT);check(focused().equals(L10n.text("Off")),"Off unreachable");
+            key(KeyEvent.KEYCODE_BACK);check(origin.equals(focused()),"Back did not restore subtitles button");
+            key(KeyEvent.KEYCODE_DPAD_CENTER);key(KeyEvent.KEYCODE_DPAD_LEFT);key(KeyEvent.KEYCODE_DPAD_CENTER);
+            check("4".equals(tuner.selected)&&focused().startsWith(L10n.text("Subtitles")),"Wrong track or focus after selection");
+            key(KeyEvent.KEYCODE_BACK);check(player.hasFocus()&&focused().isEmpty(),"Back did not return to the player");
+            check(result.getInt("overlap_px")==0,"Long selected title overlaps the checkmark");
+            check(result.getInt("hidden_characters")==0,"The track's distinguishing suffix is hidden");
+            result.putString("result","PASS active track beyond first page, last option, all eight choices, selection, return to group and player, long title and checkmark");
+        }catch(Throwable failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
+        finally{
+            if(activity!=null)runOnMainSync(()->{if(lite!=null)lite.close();if(full!=null)full.pause();activity.finish();});
+            try{VelaWorkspace.select(c,previous);if(profile!=null)VelaWorkspace.delete(c,profile);}
+            catch(Exception failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
+            VelaEdition.prefs(c).edit().putString("mode",oldMode).commit();L10n.choose(c,oldLanguage);
+        }
+        finish(result.containsKey("error")?1:-1,result);
+    }
+}
