@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="VelaDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+        <item name="android:colorAccent">#E2E7E2</item>
+        <item name="android:textColorPrimary">#F4F4EF</item>
+        <item name="android:textColorSecondary">#BEC5C2</item>
+        <item name="android:buttonBarButtonStyle">@style/VelaDialogAction</item>
+    </style>
+    <style name="VelaDialogAction" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/dialog_action</item>
+        <item name="android:textColor">@color/dialog_action_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+    </style>
+</resources>

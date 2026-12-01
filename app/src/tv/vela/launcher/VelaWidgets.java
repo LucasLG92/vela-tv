@@ -73,6 +73,7 @@ final class VelaWidgets {
         private State state;private TextView clock,temperature,city;private ImageView icon;
         private AmbientWeather weather;private AmbientWeather.Snapshot snapshot;private String symbol="",message="",signature="";
         private AlertDialog forecastDialog;
+        private VelaForecastView forecastView;
         private VelaNowPlaying playback;
         private boolean shortcutAppIcon;
         private LauncherApps watchedShortcuts;
@@ -285,41 +286,42 @@ final class VelaWidgets {
         private void openForecast(){
             if(forecastDialog!=null)return;
             Context context=getContext();
+            forecastView=new VelaForecastView(context);
             AlertDialog.Builder builder=new AlertDialog.Builder(context).setTitle(L10n.text("Weather forecast"))
-                    .setMessage(L10n.text("Loading weather…")).setPositiveButton(L10n.text("Close"),null)
+                    .setView(forecastView).setPositiveButton(L10n.text("Close"),null)
                     .setNeutralButton(L10n.text("Weather location"),(d,which)->host.activate("weather"));
             boolean editable=!VelaSessions.blocked(context);
-            if(editable)builder.setNegativeButton(AmbientWeather.fahrenheit(context)?"°C":"°F",null);
+            if(editable)builder.setNegativeButton(nextUnitLabel(AmbientWeather.fahrenheit(context)),null);
             AlertDialog dialog=builder.create();
             forecastDialog=dialog;
-            dialog.setOnDismissListener(d->{if(forecastDialog==dialog)forecastDialog=null;});
+            dialog.setOnDismissListener(d->{if(forecastDialog==dialog){forecastDialog=null;forecastView=null;}});
             dialog.show();
+            Window window=dialog.getWindow();
+            if(window!=null){
+                int width=Math.round(Math.min(context.getResources().getConfiguration().screenWidthDp-32,820)
+                        *context.getResources().getDisplayMetrics().density);
+                window.setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT);
+            }
             if(editable)dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{
                 if(!VelaSessions.blocked(context))AmbientWeather.setFahrenheit(context,!AmbientWeather.fahrenheit(context));
             });
             updateForecast();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+        }
+        private String nextUnitLabel(boolean fahrenheit){
+            return String.format(L10n.locale(),L10n.text("Show in %s"),fahrenheit?"°C":"°F");
         }
         private void closeForecast(){
-            if(forecastDialog!=null){forecastDialog.dismiss();forecastDialog=null;}
+            if(forecastDialog!=null){forecastDialog.dismiss();forecastDialog=null;forecastView=null;}
         }
         private void updateForecast(){
             if(forecastDialog==null||!forecastDialog.isShowing()||weather==null||weather.place()==null)return;
             long now=System.currentTimeMillis();
             boolean fahrenheit=AmbientWeather.fahrenheit(getContext());
-            StringBuilder description=new StringBuilder(weather.place().name);
-            if(snapshot!=null&&snapshot.usable(now)){
-                description.append(" · ").append(snapshot.degrees(fahrenheit)).append(" · ").append(AmbientWeather.condition(snapshot.code));
-                if(!snapshot.fresh(now))description.append(L10n.text(" · Latest saved data"));
-                String days=snapshot.forecast(now,fahrenheit);
-                description.append("\n\n").append(days.isEmpty()?L10n.text("Daily forecast unavailable."):days);
-            }else{
-                description.append("\n\n").append(message.isEmpty()?L10n.text("Weather unavailable"):message);
-            }
-            forecastDialog.setMessage(description.toString());
+            forecastView.showWeather(weather.place().name,snapshot,message.isEmpty()?L10n.text("Weather unavailable"):message,now,fahrenheit);
             Button unit=forecastDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
             if(unit!=null&&unit.getVisibility()==VISIBLE){
-                String next=fahrenheit?"°C":"°F";
-                unit.setText(next);unit.setContentDescription(L10n.text("Temperature unit")+" · "+next);
+                unit.setText(nextUnitLabel(fahrenheit));
             }
         }
         private void closePlayback(){

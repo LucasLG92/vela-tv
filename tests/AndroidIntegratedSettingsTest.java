@@ -47,6 +47,28 @@ public final class AndroidIntegratedSettingsTest extends Instrumentation {
         throw new AssertionError("Visible control missing: "+title);
     }
     void option(HomeScreenHost host,String title)throws Exception{click(labeled(rows(host),title));}
+    void verifyAccountLinks(HomeScreenHost host)throws Exception{
+        String[] links={Ui.tr("Biblioteca do início","Home library","Biblioteca de Inicio"),
+                Ui.tr("TV em direto","Live TV","TV en directo"),
+                Ui.tr("Outros aplicativos","Other apps","Otras aplicaciones"),"YouTube","Plex"};
+        int[] pages={21,22,11,3,15};
+        Object view=field(host.screen,"view");
+        for(int i=0;i<links.length;i++){
+            option(host,links[i]);
+            check((Integer)field(view,"page")==pages[i],"Account link opened the wrong page: "+links[i]);
+            key(KeyEvent.KEYCODE_BACK);
+            check((Integer)field(view,"page")==14&&labeled(rows(host),links[i]).hasFocus(),
+                    "Back did not restore the account link: "+links[i]);
+        }
+        option(host,Ui.tr("TV em direto","Live TV","TV en directo"));
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_BACK);
+        View[] rail=(View[])field(view,"categories");
+        check(rail[0].hasFocus(),"Selecting TV from its own category reused a stale Accounts link");
+    }
     void category(HomeScreenHost host,String title)throws Exception{
         View[] rail=(View[])field(field(host.screen,"view"),"categories");
         View target=labeled(Arrays.asList(rail),title);
@@ -80,7 +102,7 @@ public final class AndroidIntegratedSettingsTest extends Instrumentation {
         option(host,Ui.tr("Cor de destaque","Accent color","Color de acento"));option(host,Appearance.colorName(2));check(Appearance.colorIndex(c)==2,"Accent did not persist");ui(()->Appearance.set(c,"color",0));key(KeyEvent.KEYCODE_BACK);check((Integer)field(settingsView,"page")==17,"Back did not return to Appearance");
         phase="rail-navigation";View[] rail=(View[])field(settingsView,"categories");ui(rail[0]::requestFocus);for(int i=1;i<rail.length;i++){key(KeyEvent.KEYCODE_DPAD_DOWN);check(rail[i].hasFocus(),"Category focus escaped at "+i);}key(KeyEvent.KEYCODE_DPAD_DOWN);check(rail[rail.length-1].hasFocus(),"Category overflow at bottom");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(!rail[rail.length-1].hasFocus(),"Right failed to enter options");key(KeyEvent.KEYCODE_DPAD_LEFT);check(rail[rail.length-1].hasFocus(),"Left bypassed the category rail");
         phase="updates";category(host,Ui.tr("Atualizações","Updates","Actualizaciones"));settingsView=field(host.screen,"view");check((Integer)field(settingsView,"page")==23&&host.showingUpdates(),"Updates not mounted inside Settings");VelaScreen updates=(VelaScreen)field(settingsView,"updates");check(updates instanceof UpdatesScreen&&((Boolean)field(updates,"detailOnly")),"Updates used standalone layout");capture("03-actualizaciones");category(host,Ui.tr("Televisão","Television","Televisión"));check(!(Boolean)field(updates,"active"),"Updates remained active after category exit");
-        phase="accounts";category(host,Ui.tr("Contas","Accounts","Cuentas"));settingsView=field(host.screen,"view");check((Integer)field(settingsView,"page")==14,"Account settings missing");capture("04-cuentas");option(host,"Plex");option(host,Ui.tr("Conectar Plex","Connect Plex","Conectar Plex"));check(host.screen instanceof PlexLinkScreen,"Plex linking opened a separate activity");PlexLinkScreen linked=(PlexLinkScreen)host.screen;await(()->((TextView)field(linked,"code")).getText().toString().equals("DEMO"),"Demo Plex code not rendered");capture("05-plex");VelaScreen plex=host.screen;key(KeyEvent.KEYCODE_BACK);check(((ScheduledThreadPoolExecutor)field(plex,"io")).isShutdown(),"Plex polling worker retained");
+        phase="accounts";category(host,Ui.tr("Contas","Accounts","Cuentas"));settingsView=field(host.screen,"view");check((Integer)field(settingsView,"page")==14,"Account settings missing");capture("04-cuentas");verifyAccountLinks(host);category(host,Ui.tr("Contas","Accounts","Cuentas"));option(host,"Plex");option(host,Ui.tr("Conectar Plex","Connect Plex","Conectar Plex"));check(host.screen instanceof PlexLinkScreen,"Plex linking opened a separate activity");PlexLinkScreen linked=(PlexLinkScreen)host.screen;await(()->((TextView)field(linked,"code")).getText().toString().equals("DEMO"),"Demo Plex code not rendered");capture("05-plex");VelaScreen plex=host.screen;key(KeyEvent.KEYCODE_BACK);check(((ScheduledThreadPoolExecutor)field(plex,"io")).isShutdown(),"Plex polling worker retained");
         phase="secure-accounts";key(KeyEvent.KEYCODE_BACK);settingsView=field(host.screen,"view");option(host,"Jellyfin");check(host.screen instanceof JellyfinLinkScreen,"Jellyfin linking opened outside Home: "+host.screen.getClass().getSimpleName()+"; page="+(host.screen instanceof SettingsScreen?field(field(host.screen,"view"),"page"):"n/a")+"; focus="+activity.getCurrentFocus());check((activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0,"Jellyfin form is not protected");VelaScreen jelly=host.screen;key(KeyEvent.KEYCODE_BACK);check(((ExecutorService)field(jelly,"io")).isShutdown(),"Jellyfin worker retained");check((activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)==0,"Secure flag leaked to ordinary settings");
         phase="tv-sources";click(labeled(side,L10n.text("Settings")));host=panels(home);category(host,Ui.tr("Televisão","Television","Televisión"));option(host,Ui.tr("Listas e ajustes","Playlists and settings","Listas y ajustes"));check(host.screen instanceof TvSettingsScreen,"Source settings opened a channel browser activity");capture("06-fuentes-tv");
         List<View> sourceRows=host.screen.content.getFocusables(View.FOCUS_FORWARD);click(labeled(sourceRows,Ui.tr("Configurar lista M3U","Configure M3U playlist","Configurar lista M3U")));check((activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0,"M3U fields are not protected");EditText url=(EditText)field(host.screen,"address");ui(()->url.setText("https://example.invalid/demo.m3u?token=disposable-test"));Bundle snapshot=host.save();check(snapshot.getBundle("current").getBundle("state").isEmpty()&&!snapshot.toString().contains("disposable-test"),"Private input entered saved navigation state");key(KeyEvent.KEYCODE_BACK);check(url.getText().length()==0&&(activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)==0,"M3U cancellation retained input or protected the public page");sourceRows=host.screen.content.getFocusables(View.FOCUS_FORWARD);

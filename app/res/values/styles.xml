@@ -4,6 +4,7 @@
     <color name="home_background">#090E15</color>
 
     <style name="Vela.Home" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:alertDialogTheme">@style/VelaDialog</item>
         <item name="android:windowBackground">@color/home_background</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowShowWallpaper">false</item>

@@ -33,6 +33,16 @@ final class AmbientWeather {
             this.low=low;this.high=high;this.rain=rain;this.code=code;
         }
     }
+    static final class ForecastDay {
+        final String label;
+        private final Day value;
+        ForecastDay(String label, Day value){this.label=label;this.value=value;}
+        String condition(){return Condition.from(value.code)==Condition.UNKNOWN?"":AmbientWeather.condition(value.code);}
+        String low(boolean fahrenheit){return L10n.text("Low temp.")+" "+formatTemperature(value.low,fahrenheit);}
+        String high(boolean fahrenheit){return L10n.text("High temp.")+" "+formatTemperature(value.high,fahrenheit);}
+        String precipitation(){return value.rain>=0 && value.rain<=100?L10n.text("Precipitation chance")+" "+Math.round(value.rain)+"%":"";}
+        String icon(){return AmbientWeather.icon(value.code,true);}
+    }
     static final class Snapshot {
         final String city,zone;final double temperature;final int code;final boolean day;final long at;
         private final Map<LocalDate,Day> days;
@@ -46,25 +56,23 @@ final class AmbientWeather {
         boolean fresh(long now){return now>=at&&now-at<FRESH;}
         String degrees(){return degrees(false);}
         String degrees(boolean fahrenheit){return formatTemperature(temperature,fahrenheit);}
-        String forecast(long now,boolean fahrenheit){
-            if(!usable(now)||days.isEmpty())return "";
+        List<ForecastDay> forecast(long now){
+            if(!usable(now)||days.isEmpty())return Collections.emptyList();
             LocalDate today;
             try{today=Instant.ofEpochMilli(now).atZone(ZoneId.of(zone)).toLocalDate();}
-            catch(DateTimeException invalid){return "";}
+            catch(DateTimeException invalid){return Collections.emptyList();}
             DateTimeFormatter weekday=DateTimeFormatter.ofPattern(
                     android.text.format.DateFormat.getBestDateTimePattern(L10n.locale(),"EEEMMMd"),L10n.locale());
-            StringBuilder result=new StringBuilder();
+            List<ForecastDay> result=new ArrayList<>(3);
             for(int offset=0;offset<3;offset++){
                 LocalDate date=today.plusDays(offset);
-                Day value=days.get(date);if(value==null)continue;
-                if(result.length()>0)result.append("\n\n");
-                result.append(offset==0?L10n.text("Today"):offset==1?L10n.text("Tomorrow"):weekday.format(date));
-                if(Condition.from(value.code)!=Condition.UNKNOWN)result.append(" · ").append(condition(value.code));
-                result.append("\n").append(L10n.text("Low temp.")).append(' ').append(formatTemperature(value.low,fahrenheit))
-                        .append(" · ").append(L10n.text("High temp.")).append(' ').append(formatTemperature(value.high,fahrenheit));
-                if(value.rain>=0&&value.rain<=100)result.append(" · ").append(L10n.text("Precipitation chance")).append(' ').append(Math.round(value.rain)).append('%');
+                Day value=days.get(date);
+                if(value!=null){
+                    String label=offset==0?L10n.text("Today"):offset==1?L10n.text("Tomorrow"):weekday.format(date);
+                    result.add(new ForecastDay(label,value));
+                }
             }
-            return result.toString();
+            return result;
         }
     }
     private static String formatTemperature(double celsius,boolean fahrenheit){

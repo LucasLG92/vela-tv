@@ -28,13 +28,25 @@ class SettingsScreen extends VelaScreen {
         super.onCreate(state);Watchdog.install(this);Ui.init(this);returnToCaller=getIntent().getBooleanExtra("returnToCaller",false);
         if(!getIntent().getBooleanExtra("fromSetup",false)&&Personalization.launchIfNeeded(owner)){finish();return;}
         if(HomeMode.state(this).optBoolean("switchPending"))HomeMode.verify(this);
-        view=new SettingsView(this);setContentView(view);if(state!=null){returnToSetup=state.getBoolean("returnToSetup");entryPage=state.getInt("entryPage");view.updateState=state.getBundle("updateState");view.render(state.getInt("settingsPage",22));view.returnRow=state.getInt("settingsReturnRow",0);view.savedRow=state.getInt("settingsFocusedRow",-1);}
+        view=new SettingsView(this);
+        setContentView(view);
+        if(state!=null){
+            returnToSetup=state.getBoolean("returnToSetup");
+            entryPage=state.getInt("entryPage");
+            view.updateState=state.getBundle("updateState");
+            view.render(state.getInt("settingsPage",22));
+            view.returnRow=state.getInt("settingsReturnRow",0);
+            view.savedRow=state.getInt("settingsFocusedRow",-1);
+            view.accountDestination=state.getInt("accountDestination",-1);
+            view.accountReturnRow=state.getInt("accountReturnRow",0);
+        }
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         getWindow().setBackgroundDrawable(null);
     }
     @Override protected void onResume() {
         super.onResume();if(view==null)return;if(getIntent().getIntExtra("page",-1)==23){getIntent().removeExtra("page");view.render(23);}if(!view.showingUpdates()&&Updates.resumeInstallation(owner))return;view.resume();
         if(getIntent().hasExtra("page")){
+            view.accountDestination=-1;
             int target=getIntent().getIntExtra("page",0);getIntent().removeExtra("page");
             returnToSetup=getIntent().getBooleanExtra("fromSetup",false);getIntent().removeExtra("fromSetup");
             if(target==1||target==3||target==4||target==9||target==11||target==14||target==15||target==17||target==21||target==22||target==23||target==25){entryPage=target;view.render(target);}
@@ -44,7 +56,18 @@ class SettingsScreen extends VelaScreen {
         if(preview==null&&getIntent().getBooleanExtra("screensaver",false)){getIntent().removeExtra("screensaver");showPreview();}
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);}
-    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("returnToSetup",returnToSetup);out.putInt("entryPage",entryPage);out.putInt("settingsPage",view==null?0:view.page);out.putInt("settingsReturnRow",view==null?0:view.returnRow);if(view!=null)out.putInt("settingsFocusedRow",view.rows.indexOf(getCurrentFocus()));if(view!=null&&view.updates!=null)out.putBundle("updateState",view.updates.save());}
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putBoolean("returnToSetup",returnToSetup);
+        out.putInt("entryPage",entryPage);
+        out.putInt("settingsPage",view==null?0:view.page);
+        out.putInt("settingsReturnRow",view==null?0:view.returnRow);
+        if(view!=null){
+            out.putInt("settingsFocusedRow",view.rows.indexOf(getCurrentFocus()));
+            out.putInt("accountDestination",view.accountDestination);
+            out.putInt("accountReturnRow",view.accountReturnRow);
+            if(view.updates!=null)out.putBundle("updateState",view.updates.save());
+        }
+    }
     @Override protected void onPause(){closePreview();if(view!=null)view.pause();super.onPause();}
     @Override protected void onDestroy(){if(view!=null)view.destroy();super.onDestroy();}
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -87,6 +110,7 @@ class SettingsScreen extends VelaScreen {
         private long pendingAt;
         private int page,returnRow,searchGeneration,savedRow=-1;private final int[] focusMemory=new int[27];
         private int shortcutSlot,pickerFocus;
+        private int accountDestination=-1,accountReturnRow;
         private EditText cityInput;
         private String cityQuery="";
         private List<AmbientWeather.Place> cityResults=Collections.emptyList();
@@ -108,8 +132,15 @@ class SettingsScreen extends VelaScreen {
             for(int i=0;i<categories.length;i++){
                 final int index=i;FrameLayout row=new FrameLayout(a);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setDefaultFocusHighlightEnabled(false);row.setContentDescription(categoryTitles[i]);
                 CategoryIcon icon=new CategoryIcon(a,i);categoryIcons[i]=icon;put(row,icon,22,18,28,28);TextView label=text(categoryTitles[i],23,WHITE,Ui.medium);categoryText[i]=label;put(row,label,72,0,288,64);put(stage,row,80,278+i*65,398,60);categories[i]=row;
-                row.setOnFocusChangeListener((v,focus)->{if(!building&&focus&&categoryFor(page)!=index){categoryBrowsing=true;try{render(destinations[index]);}finally{categoryBrowsing=false;}}skin();});
-                row.setOnClickListener(v->{render(destinations[index]);focusOptions();});
+                row.setOnFocusChangeListener((v,focus)->{
+                    if(!building&&focus&&categoryFor(page)!=index){
+                        accountDestination=-1;
+                        categoryBrowsing=true;
+                        try{render(destinations[index]);}finally{categoryBrowsing=false;}
+                    }
+                    skin();
+                });
+                row.setOnClickListener(v->{accountDestination=-1;render(destinations[index]);focusOptions();});
                 row.setOnKeyListener((v,key,event)->{if(key!=KeyEvent.KEYCODE_DPAD_UP&&key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_LEFT&&key!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_DPAD_LEFT)navigation();else if(key==KeyEvent.KEYCODE_DPAD_RIGHT)focusOptions();else categories[Math.max(0,Math.min(categories.length-1,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();}return true;});
             }
             footer=text(version(),18,VelaTheme.MUTED,Ui.medium);put(stage,footer,86,816,380,32);
@@ -307,14 +338,14 @@ class SettingsScreen extends VelaScreen {
             }else if(page==14){
                 section(Ui.tr("CONTAS E SERVIÇOS","ACCOUNTS AND SERVICES","CUENTAS Y SERVICIOS"),0);
                 PlexClient plex=new PlexClient(activity);
-                row("Plex",plex.connected()?plex.name():Ui.tr("Conectar","Connect","Conectar"),54,Ui.tr("Sua biblioteca, automaticamente.","Your library, automatically.","Tu biblioteca, automáticamente."),Ui.tr("Seus filmes, séries e cartazes originais, juntos ao conectar sua biblioteca.","Your movies, series and original posters, together when you connect your library.","Tus películas, tus series y sus carteles originales, juntos al conectar tu biblioteca."),()->render(15));
+                row("Plex",plex.connected()?plex.name():Ui.tr("Conectar","Connect","Conectar"),54,Ui.tr("Sua biblioteca, automaticamente.","Your library, automatically.","Tu biblioteca, automáticamente."),Ui.tr("Seus filmes, séries e cartazes originais, juntos ao conectar sua biblioteca.","Your movies, series and original posters, together when you connect your library.","Tus películas, tus series y sus carteles originales, juntos al conectar tu biblioteca."),accountLink(15));
                 JellyfinClient jellyfin=new JellyfinClient(activity);
                 row("Jellyfin",jellyfin.connected()?jellyfin.name():Ui.tr("Conectar","Connect","Conectar"),154,Ui.tr("Seu servidor, no início.","Your server, at home.","Tu servidor, en Inicio."),Ui.tr("Conecte seu servidor Jellyfin com um código ou usuário e senha. Cartazes, novidades e progresso vêm da sua conta.","Connect your Jellyfin server with a code or username and password. Posters, recent additions and progress come from your account.","Conecta tu servidor Jellyfin con un código o con usuario y contraseña. Los carteles, novedades y progreso proceden de tu cuenta."),()->activity.startActivity(new Intent(activity,JellyfinLinkActivity.class)));
-                row("YouTube",SidebarApps.launchable(activity,SidebarApps.YOUTUBE)?Ui.tr("No app","In the app","En su app"):Ui.tr("Não instalado","Not installed","No instalada"),254,Ui.tr("Sua sessão do YouTube.","Your YouTube session.","Tu sesión de YouTube."),Ui.tr("Entre ou troque de conta no YouTube. Vela pode mostrar as filas que o app compartilha com a TV.","Sign in or switch accounts in YouTube. Vela can show the rows the app shares with the TV.","Inicia sesión o cambia de cuenta dentro de YouTube. Vela puede mostrar las filas que la app comparta con la TV."),()->render(3));
+                row("YouTube",SidebarApps.launchable(activity,SidebarApps.YOUTUBE)?Ui.tr("No app","In the app","En su app"):Ui.tr("Não instalado","Not installed","No instalada"),254,Ui.tr("Sua sessão do YouTube.","Your YouTube session.","Tu sesión de YouTube."),Ui.tr("Entre ou troque de conta no YouTube. Vela pode mostrar as filas que o app compartilha com a TV.","Sign in or switch accounts in YouTube. Vela can show the rows the app shares with the TV.","Inicia sesión o cambia de cuenta dentro de YouTube. Vela puede mostrar las filas que la app comparta con la TV."),accountLink(3));
                 providerRow("Prime Video","com.amazon.amazonvideo.livingroom",354);
-                row(Ui.tr("Outros aplicativos","Other apps","Otras aplicaciones"),"›",454,Ui.tr("Seus apps e suas contas.","Your apps and accounts.","Tus apps y tus cuentas."),Ui.tr("Adicione apps instalados ao menu. Cada serviço gerencia sua própria sessão.","Add installed apps to the menu. Each service manages its own session.","Añade las apps instaladas al menú. Cada servicio gestiona su propia sesión."),()->render(11));
-                row(Ui.tr("TV em direto","Live TV","TV en directo"),"›",554,Ui.tr("Seus canais, no Vela.","Your channels, in Vela.","Tus canales, dentro de Vela."),Ui.tr("M3U, Xtream e antena. Canais, favoritos e programação em uma interface nativa.","M3U, Xtream and antenna. Channels, favorites and listings in a native interface.","M3U, Xtream y antena. Canales, favoritos y programación en una interfaz nativa."),()->render(22));
-                row(Ui.tr("Biblioteca do início","Home library","Biblioteca de Inicio"),new LibraryClient(activity).provider(),654,Ui.tr("Escolha sua biblioteca.","Choose your library.","Elige tu biblioteca."),Ui.tr("Escolha Plex ou Jellyfin para o início, catálogo e fundos do protetor de tela. As duas contas são mantidas.","Choose Plex or Jellyfin for home, catalog and library screensaver artwork. Both authorizations are kept.","Elige Plex o Jellyfin para Inicio, catálogo y fondos del salvapantallas. Se conservan las dos autorizaciones."),()->render(21));
+                row(Ui.tr("Outros aplicativos","Other apps","Otras aplicaciones"),"›",454,Ui.tr("Seus apps e suas contas.","Your apps and accounts.","Tus apps y tus cuentas."),Ui.tr("Adicione apps instalados ao menu. Cada serviço gerencia sua própria sessão.","Add installed apps to the menu. Each service manages its own session.","Añade las apps instaladas al menú. Cada servicio gestiona su propia sesión."),accountLink(11));
+                row(Ui.tr("TV em direto","Live TV","TV en directo"),"›",554,Ui.tr("Seus canais, no Vela.","Your channels, in Vela.","Tus canales, dentro de Vela."),Ui.tr("M3U, Xtream e antena. Canais, favoritos e programação em uma interface nativa.","M3U, Xtream and antenna. Channels, favorites and listings in a native interface.","M3U, Xtream y antena. Canales, favoritos y programación en una interfaz nativa."),accountLink(22));
+                row(Ui.tr("Biblioteca do início","Home library","Biblioteca de Inicio"),new LibraryClient(activity).provider(),654,Ui.tr("Escolha sua biblioteca.","Choose your library.","Elige tu biblioteca."),Ui.tr("Escolha Plex ou Jellyfin para o início, catálogo e fundos do protetor de tela. As duas contas são mantidas.","Choose Plex or Jellyfin for home, catalog and library screensaver artwork. Both authorizations are kept.","Elige Plex o Jellyfin para Inicio, catálogo y fondos del salvapantallas. Se conservan las dos autorizaciones."),accountLink(21));
             }else if(page==22){
                 section(Ui.tr("TV EM DIRETO","LIVE TV","TV EN DIRECTO"),0);
                 boolean guide=LiveTvData.guideView(activity);
@@ -356,6 +387,14 @@ class SettingsScreen extends VelaScreen {
             for(int i=0;i<rows.size();i++){if(i>0)rows.get(i).setNextFocusUpId(rows.get(i-1).getId());if(i+1<rows.size())rows.get(i).setNextFocusDownId(rows.get(i+1).getId());}
             if(!categoryBrowsing&&page==10&&cityResults.isEmpty())cityInput.requestFocus();else if(!categoryBrowsing&&!rows.isEmpty())rows.get(page==26?TvInputs.Layout.selected(activity).ordinal():page==12?pickerFocus:page==18?Appearance.colorIndex(activity):page==19?Appearance.sizeIndex(activity):page==20?Appearance.backdropIndex(activity):0).requestFocus();
             if(categoryBrowsing)categories[categoryFor(page)].requestFocus();building=wasBuilding;skin();
+        }
+        private Runnable accountLink(int destination){
+            int origin=rows.size();
+            return ()->{
+                accountDestination=destination;
+                accountReturnRow=origin;
+                render(destination);
+            };
         }
         private void returnToAppearance(){
             int previous=focusMemory[17];
@@ -428,6 +467,14 @@ class SettingsScreen extends VelaScreen {
         boolean onKey(KeyEvent e){
             View focusedView=activity.getCurrentFocus();int key=e.getKeyCode();
             if(key==KeyEvent.KEYCODE_DPAD_LEFT&&hasFocus()&&!(focusedView instanceof EditText)){if(e.getAction()==KeyEvent.ACTION_DOWN){if(surface.hasFocus())categories[categoryFor(page)].requestFocus();else navigation();}return true;}
+            if(key==KeyEvent.KEYCODE_BACK&&page==accountDestination){
+                if(e.getAction()==KeyEvent.ACTION_UP){
+                    accountDestination=-1;
+                    render(14);
+                    rows.get(Math.min(accountReturnRow,rows.size()-1)).requestFocus();
+                }
+                return true;
+            }
             boolean root=false;for(int destination:destinations)root|=destination==page;
             if(key==KeyEvent.KEYCODE_BACK&&root&&surface.hasFocus()&&!activity.returnToSetup&&!activity.returnToCaller){if(e.getAction()==KeyEvent.ACTION_UP)categories[categoryFor(page)].requestFocus();return true;}
             if(key==KeyEvent.KEYCODE_BACK&&root&&categories[categoryFor(page)].hasFocus()){if(e.getAction()==KeyEvent.ACTION_UP)activity.finish();return true;}
