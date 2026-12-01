@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.33-preview
+
+- Set a favourite app as the Home quick access widget in Full and Lite. The picker includes launchable sideloaded apps, distinguishes matching names by package and lets you choose a replacement directly from the card if the app disappears.
+- [Release notes](guide/releases/2.7.33-preview.md).
+
 ## 2.7.32-preview
 
 - Open the weather widget in Full or Lite for a three-day forecast in the city's local time, including highs, lows and precipitation probability when supplied.
