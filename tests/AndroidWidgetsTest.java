@@ -126,12 +126,20 @@ public final class AndroidWidgetsTest extends Instrumentation {
     }
 
     void openWeather()throws Exception{
-        View weather=card("weather");
-        ui(weather::requestFocus);
-        check(activity.getCurrentFocus()==weather,"Weather card could not receive remote focus");
+        await(()->{
+            View weather=card("weather");
+            if(weather==null||!weather.isAttachedToWindow()||!weather.isShown()||!activity.hasWindowFocus())return false;
+            ui(weather::requestFocus);
+            return weather==card("weather")&&activity.getCurrentFocus()==weather;
+        });
         key(KeyEvent.KEYCODE_DPAD_CENTER);
     }
 
+    void backFromForecast()throws Exception{
+        AlertDialog dialog=(AlertDialog)field(strip(),"forecastDialog");
+        await(()->dialog!=null&&dialog.isShowing()&&dialog.getWindow().getDecorView().hasWindowFocus());
+        key(KeyEvent.KEYCODE_BACK);
+    }
     void forecastDialog()throws Exception{
         String title=L10n.text("Weather forecast");
         String[] permissions=context.getPackageManager().getPackageInfo(context.getPackageName(),
@@ -149,13 +157,13 @@ public final class AndroidWidgetsTest extends Instrumentation {
         await(()->temperature().equals("39 °F")&&windowText("°C")&&windowText("50"));
         check(AmbientWeather.fahrenheit(context)&&field(strip(),"weather")==client,
                 "Unit change lost the active cached forecast");
-        key(KeyEvent.KEYCODE_BACK);
+        backFromForecast();
         await(()->activity.hasWindowFocus()&&activity.getCurrentFocus()==card("weather"));
         check(hub()==null&&weatherRequests.get()==requests,"Opening or reformatting a cached forecast started a fetch or left Home");
         openWeather();
         await(()->windowText(title));
         dialogButton(AlertDialog.BUTTON_NEUTRAL,L10n.text("Weather location"));
-        await(()->hub()!=null&&hub().page()==VelaHub.WEATHER);
+        await(()->activity.hasWindowFocus()&&hub()!=null&&hub().page()==VelaHub.WEATHER);
         check(permission==context.checkSelfPermission(AmbientWeather.PERMISSION),"Manual forecast changed location permission");
         key(KeyEvent.KEYCODE_BACK);
         await(()->hub().page()==VelaHub.WIDGETS);
@@ -182,7 +190,7 @@ public final class AndroidWidgetsTest extends Instrumentation {
         openWeather();
         await(()->windowText(L10n.text("Daily forecast unavailable."))&&windowText("Bergen"));
         check(!windowText("Reikiavik")&&!windowText(L10n.text("Tomorrow")),"Current-only city displayed another city's forecast");
-        key(KeyEvent.KEYCODE_BACK);
+        backFromForecast();
         await(activity::hasWindowFocus);
         weatherPrefs.edit().clear().putString("city","").putString("mode","manual").commit();
         await(()->field(strip(),"snapshot")==null&&card("weather")!=null
@@ -243,7 +251,7 @@ public final class AndroidWidgetsTest extends Instrumentation {
         phase="programme-action";View programme=card("programme");ui(programme::requestFocus);key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->hub()!=null&&((TextView)field(hub(),"heading")).getText().toString().equals("Cine de noche"));shot("programme");key(KeyEvent.KEYCODE_BACK);
         phase="settings";ui(()->((VelaHub.Owner)activity).tools(VelaHub.WIDGETS));await(()->hub()!=null&&hub().page()==VelaHub.WIDGETS);shot("settings");
         click(2);check(VelaWidgets.read(context).items.size()==4&&((TextView)field(hub(),"status")).getText().toString().contains(L10n.text("Hide a widget before adding another.")),"Settings did not explain the selection limit");
-        AmbientWeather old=(AmbientWeather)field(strip(),"weather");click(1);await(()->field(strip(),"weather")==null);if(old!=null)check(((ExecutorService)field(old,"io")).isShutdown(),"Hidden weather retained its worker");click(2);check(VelaWidgets.read(context).has("date"),"Date cannot replace another widget");shot("date");click(2);click(1);await(()->field(strip(),"weather")!=null);AmbientWeather client=(AmbientWeather)field(strip(),"weather");click(5);check(VelaWidgets.read(context).format==2,"Clock format not saved");TextView clock=(TextView)field(strip(),"clock");check(clock.getLayout().getEllipsisCount(0)==0,"Twelve-hour clock clipped its time");check(field(strip(),"weather")==client,"Clock formatting recreated the weather client");
+        AmbientWeather old=(AmbientWeather)field(strip(),"weather");click(1);await(()->field(strip(),"weather")==null);if(old!=null)check(((ExecutorService)field(old,"io")).isShutdown(),"Hidden weather retained its worker");click(2);check(VelaWidgets.read(context).has("date"),"Date cannot replace another widget");shot("date");click(2);click(1);await(()->field(strip(),"weather")!=null);AmbientWeather client=(AmbientWeather)field(strip(),"weather");clickRow("Clock format");check(VelaWidgets.read(context).format==2,"Clock format not saved");TextView clock=(TextView)field(strip(),"clock");check(clock.getLayout().getEllipsisCount(0)==0,"Twelve-hour clock clipped its time");check(field(strip(),"weather")==client,"Clock formatting recreated the weather client");
         String startTime=new java.text.SimpleDateFormat("h:mm a",Ui.locale()).format(new Date((now+1800)*1000));
         check(card("programme").getContentDescription().toString().contains(startTime+" · La 1"),"Next programme ignored the selected clock format");
         phase="order";clickRow("Widget order");View first=controls().get(0);ui(first::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);check(VelaWidgets.read(context).items.get(1).equals("clock"),"Widget ordering did not move the selected module");key(KeyEvent.KEYCODE_BACK);

@@ -6,7 +6,7 @@
 
 Your films, live channels, apps and HDMI devices — together in a home screen you control.
 
-**[Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.35-preview)** · **[See it in action](gallery/README.md)** · [Get started](guide/INSTALL.md)
+**[Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.36-preview)** · **[See it in action](gallery/README.md)** · [Get started](guide/INSTALL.md)
 
 **Free & open source · Android TV / Google TV · One APK, Full or Lite · Six languages**
 
@@ -84,7 +84,7 @@ Arrange, rename, resize or hide your Home shelves. Pick the source for each libr
 
 **Your remote.** Pin apps to the sidebar, hold OK to move or remove shortcuts, and assign available buttons to your own short-press and long-press actions. Bind Vela voice search to a button; a subtle light around the sidebar responds while you speak.
 
-**Your glanceable information.** Choose and arrange up to four widgets: time, weather, date, an upcoming followed programme or useful shortcuts. Press OK on the weather widget for a three-day forecast with daily highs, lows and the chance of precipitation. Choose °C or °F with the remote. Reading size, contrast, guide density, margins and reduced motion help Vela fit your screen.
+**Your glanceable information.** Choose and arrange up to four widgets: time, weather, date, an upcoming followed programme, a shortcut or media playback. The optional Now playing card shows which app is playing and its available pause or resume control. Press OK on the weather widget for a three-day forecast with daily highs, lows and the chance of precipitation. Choose °C or °F with the remote. Reading size, contrast, guide density, margins and reduced motion help Vela fit your screen.
 
 **Your way to set it up.** Use the remote, or start a temporary local phone session from a QR code. Profiles, app folders, preference backups and optional paired-TV preference sync help keep your setup organised. Accounts and provider credentials stay on their own device.
 
@@ -129,7 +129,7 @@ Lite leaves Full's multimedia Home, library clients and IPTV player inactive. Bo
 
 ## Start in a few minutes
 
-1. **[Download the official APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.35-preview)** and install it on your Android TV or Google TV device.
+1. **[Download the official APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.36-preview)** and install it on your Android TV or Google TV device.
 2. **Choose Full or Lite**, then pick your Home layout. Link your media accounts and add your TV sources when you are ready.
 3. **Make it yours.** Choose your Home shelves and sidebar apps, then use Vela's Home-screen setting if you want it as your default launcher.
 

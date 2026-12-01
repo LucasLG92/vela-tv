@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.36-preview
+
+- The optional **Now playing** Home widget identifies the app that is playing media, shows its title and lets you pause or resume supported sessions with the remote. When several sessions are available you can choose one. Full and Lite use the same controls.
+- [Release notes](guide/releases/2.7.36-preview.md).
+
 ## 2.7.35-preview
 
 - Choose which installed apps appear in each profile from **Apps → Visible apps** in Full and Lite. Restore them from the same list, even after hiding every app. App search, recent lists and automatic app suggestions respect this choice.

@@ -44,7 +44,7 @@ The tool rejects draft releases and mismatched local size/hash. Commit `lite/upd
 
 ## Permissions and lifecycle
 
-Lite declares TV listings, Internet, network status, package installation and the notification/boot permissions used for optional cached programme alerts. It asks for neither location, accessibility nor overlays. There are no services. One private reminder receiver handles cached alerts/reboot/package replacement without downloading; one private provider grants the installer temporary read access to one APK.
+Lite declares TV listings, Internet, network status, package installation and the notification/boot permissions used for optional cached programme alerts. It asks for neither location, accessibility nor overlays. Android can bind the optional notification listener after the user grants access for the Now playing widget. The widget observes media sessions while Home is visible. One private reminder receiver handles cached alerts/reboot/package replacement without downloading; one private provider grants the installer temporary read access to one APK.
 
 Views, queries, observers, workers, icons and tuner sessions release on section change/pause. Android may retain a launcher process for fast return; Lite does not claim zero RAM use.
 
