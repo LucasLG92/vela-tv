@@ -263,30 +263,53 @@ final class VelaWidgets {
                 values.get("programme").setText(next==null?L10n.text("Upcoming"):next.title);
                 details.get("programme").setText(next==null?L10n.text("Follow programmes in the guide"):time.format(new Date(next.start*1000))+" · "+next.channel);
             }
-            updateWeather();updateForecast();for(String id:cards.keySet())cards.get(id).setContentDescription(label(id)+", "+values.get(id).getText()+", "+details.get(id).getText());if(cards.containsKey("weather")&&snapshot!=null&&snapshot.usable(System.currentTimeMillis()))cards.get("weather").setContentDescription(cards.get("weather").getContentDescription()+", "+AmbientWeather.condition(snapshot.code));
+            updateWeather();
+            updateForecast();
+            for(String id:cards.keySet()){
+                String detail=details.get(id).getText().toString();
+                if(id.equals("weather") && snapshot!=null && snapshot.usable(now.getTime())){
+                    detail=snapshot.city;
+                    if(!snapshot.fresh(now.getTime()))detail+=", "+snapshot.savedAge(now.getTime());
+                    detail+=", "+AmbientWeather.condition(snapshot.code);
+                }
+                cards.get(id).setContentDescription(label(id)+", "+values.get(id).getText()+", "+detail);
+            }
         }
         private void updateWeather(){
             if(temperature==null)return;long now=System.currentTimeMillis();
             if(snapshot!=null&&snapshot.usable(now)){
                 temperature.setText(snapshot.degrees(AmbientWeather.fahrenheit(getContext())));
-                city.setText(snapshot.city+(snapshot.fresh(now)?"":" · "+L10n.text("Last update")));
-                String name=AmbientWeather.icon(snapshot.code,snapshot.day);
-                if(!name.isEmpty()&&!name.equals(symbol)){icon(icon,name);symbol=name;}
-                icon.setVisibility(name.isEmpty()?GONE:VISIBLE);
-            }
-            else{
-                temperature.setText("—");
+                city.setText(snapshot.fresh(now)?snapshot.city:snapshot.compactAge(now));
+                weatherSymbol(AmbientWeather.icon(snapshot.code,snapshot.day));
+            }else{
                 AmbientWeather.Place place=weather==null?null:weather.place();
-                String loading=Ui.tr("Consultando…","Loading…","Consultando…");
-                if(place==null)city.setText(weather!=null&&message.isEmpty()?loading:L10n.text("Choose your city"));
-                else city.setText((message.startsWith(L10n.text("Loading weather for "))?loading:L10n.text("Weather unavailable"))+" · "+place.name);
-                icon(icon,"cloud");symbol="";icon.setVisibility(VISIBLE);
+                boolean loading=weather!=null && (weather.recovering()||message.isEmpty()
+                        ||message.startsWith(L10n.text("Loading weather for ")));
+                temperature.setText(L10n.text(place!=null && !loading?"No data":"Weather"));
+                city.setText(place!=null?place.name:loading?L10n.text("Loading weather…"):L10n.text("Choose your city"));
+                weatherSymbol("");
             }
+        }
+        private void weatherSymbol(String name){
+            boolean visible=!name.isEmpty();
+            if(visible && !name.equals(symbol))icon(icon,name);
+            symbol=name;
+            icon.setVisibility(visible?VISIBLE:GONE);
+            int inset=visible?66:18;
+            weatherInset(temperature,inset);
+            weatherInset(city,inset);
+        }
+        private void weatherInset(TextView view,int inset){
+            FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)view.getLayoutParams();
+            if(p.leftMargin==inset)return;
+            p.width+=p.leftMargin-inset;
+            p.leftMargin=inset;
+            view.setLayoutParams(p);
         }
         private void openForecast(){
             if(forecastDialog!=null)return;
             Context context=getContext();
-            forecastView=new VelaForecastView(context);
+            forecastView=new VelaForecastView(context,()->{if(weather!=null)weather.retry();});
             AlertDialog.Builder builder=new AlertDialog.Builder(context).setTitle(L10n.text("Weather forecast"))
                     .setView(forecastView).setPositiveButton(L10n.text("Close"),null)
                     .setNeutralButton(L10n.text("Weather location"),(d,which)->host.activate("weather"));
@@ -306,7 +329,9 @@ final class VelaWidgets {
                 if(!VelaSessions.blocked(context))AmbientWeather.setFahrenheit(context,!AmbientWeather.fahrenheit(context));
             });
             updateForecast();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+            boolean noData=snapshot==null || !snapshot.usable(System.currentTimeMillis());
+            if(!(noData && weather.canRetry() && forecastView.focusRetry()))
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
         }
         private String nextUnitLabel(boolean fahrenheit){
             return String.format(L10n.locale(),L10n.text("Show in %s"),fahrenheit?"°C":"°F");
@@ -318,11 +343,14 @@ final class VelaWidgets {
             if(forecastDialog==null||!forecastDialog.isShowing()||weather==null||weather.place()==null)return;
             long now=System.currentTimeMillis();
             boolean fahrenheit=AmbientWeather.fahrenheit(getContext());
-            forecastView.showWeather(weather.place().name,snapshot,message.isEmpty()?L10n.text("Weather unavailable"):message,now,fahrenheit);
+            boolean retryHadFocus=forecastView.retryFocused();
+            forecastView.showWeather(weather.place().name,snapshot,message.isEmpty()?L10n.text("Weather unavailable"):message,now,fahrenheit,weather.canRetry(),weather.recovering());
             Button unit=forecastDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-            if(unit!=null&&unit.getVisibility()==VISIBLE){
+            if(unit!=null){
+                unit.setVisibility(!VelaSessions.blocked(getContext()) && snapshot!=null && snapshot.usable(now)?VISIBLE:GONE);
                 unit.setText(nextUnitLabel(fahrenheit));
             }
+            if(retryHadFocus && !weather.canRetry())forecastDialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
         }
         private void closePlayback(){
             if(playback!=null){playback.close();playback=null;}

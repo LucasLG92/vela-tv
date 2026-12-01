@@ -137,6 +137,56 @@ public final class AndroidSearchUxTest extends Instrumentation {
         XtreamClient.NetworkBudget slow=new XtreamClient.NetworkBudget(wire,12,5,()->clock[0]);try{slow.read(buffer);throw new AssertionError("Slow wire escaped budget");}catch(InterruptedIOException expected){}
         XtreamClient.NetworkBudget large=new XtreamClient.NetworkBudget(new ByteArrayInputStream(new byte[4]),1,100,()->0);try{large.read(buffer);throw new AssertionError("Byte limit escaped");}catch(IOException expected){}
     }
+    void emptySearch()throws Exception{
+        fixture();
+        VelaSearchView searchView=view();
+        View[] filters=(View[])field(searchView,"filters");
+        TextView empty=(TextView)field(searchView,"empty");
+        TextView count=(TextView)field(searchView,"count");
+        View back=(View)field(searchView,"back");
+        View next=(View)field(searchView,"next");
+        ui(filters[1]::requestFocus);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        shot("07-before-query");
+        check(requests.get()==0&&L10n.text("Search your library, channels, apps and inputs.").contentEquals(empty.getText())&&count.length()==0,"Selecting a category described a search that never ran");
+        check(filters[1].isSelected()&&!filters[0].isSelected(),"Accessibility did not expose the selected category");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(back.hasFocus(),"Down from an empty category skipped Back");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check(filters[1].hasFocus(),"Up from Back did not return to the selected category");
+
+        failSearch=true;
+        try{
+            search("Offline");
+            await(()->L10n.text("Could not search. Try again.").contentEquals(empty.getText()));
+            check(filters[1].isSelected(),"Submitting the first query discarded the chosen category");
+            ui(filters[2]::requestFocus);
+            key(KeyEvent.KEYCODE_DPAD_CENTER);
+            check(L10n.text("Could not search. Try again.").contentEquals(empty.getText()),"Changing category erased a search error");
+        }finally{failSearch=false;}
+
+        VelaHub.Hits matches=new VelaHub.Hits();
+        matches.add(new VelaHub.Hit("App","Demo player","",new Intent(Intent.ACTION_MAIN)));
+        matches.more=true;
+        values=matches;
+        search("Demo");
+        await(()->tiles().size()==1);
+        ui(filters[1]::requestFocus);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(L10n.text("No matches in this category.").contentEquals(empty.getText()),"Missing empty category message");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(next.hasFocus(),"Down did not reach the next provider page in an empty category");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check(filters[1].hasFocus(),"Up from Next did not return to the selected category");
+
+        values=Collections.emptyList();
+        search("Nothing");
+        await(()->L10n.text("No matches. Try another name.").contentEquals(empty.getText()));
+        search("");
+        ui(filters[2]::requestFocus);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(L10n.text("Enter a name to search.").contentEquals(count.getText()),"Changing category erased the empty query prompt");
+    }
     void pendingQuery()throws Exception{
         VelaHub.Hits first=new VelaHub.Hits();
         first.add(new VelaHub.Hit("Plex","Alien","",new Object()));
@@ -197,6 +247,7 @@ public final class AndroidSearchUxTest extends Instrumentation {
         try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}
         RefinementHttp.install(this::providerReply);previous=VelaWorkspace.active(context);language=L10n.choice();mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,Build.VERSION.SDK_INT<30||args.getString("fixture","").equals("unified-lite")?"lite":"full");profile=VelaWorkspace.create(context,"Search demo");VelaWorkspace.select(context,profile);L10n.choose(context,args.getString("language","en"));Ui.init(context);
         context.getSharedPreferences("updates",0).edit().putBoolean("automatic",false).commit();LiteUpdateManager.prefs(context).edit().putBoolean("automatic",false).commit();activity=startActivitySync(new Intent().setClassName(context.getPackageName(),VelaEdition.home(context)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->((VelaHub.Owner)activity).tools(0));anchor=(VelaHub)field(activity,"hub");ui(()->{anchor.pause();anchor.setVisibility(View.GONE);});
+        phase="empty-search";emptySearch();
         phase="pending-query";pendingQuery();
         phase="source-isolation-and-global-search";sources();
         artwork();voiceSurfaces();

@@ -198,8 +198,8 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
                 TextView manage=button(L10n.text("Manage HDMI inputs"),()->VelaHdmiPorts.manage(this,inputSource.read(),this::renderInputs));
                 put(content,manage,64,320,570,76);tiles.add(manage);
             }else{
-                put(content,text(t("Nenhuma entrada compartilhada pela TV","No inputs shared by this TV","La TV no comparte entradas HDMI"),36,VelaTheme.WHITE),64,110,1560,70);
-                put(content,text(t("Instale o Vela Lite na televisão, não no aparelho HDMI.","Install Vela Lite on the television, rather than the HDMI box.","Instala Vela Lite en la televisión, en lugar del dispositivo HDMI."),25,VelaTheme.SECONDARY),64,205,1560,60);
+                put(content,text(L10n.text("No HDMI inputs reported by this TV."),36,VelaTheme.WHITE),64,110,1560,70);
+                put(content,text(L10n.text("Try the Input or Source button on your TV remote."),25,VelaTheme.SECONDARY),64,205,1560,60);
                 TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,320,570,76);tiles.add(settings);
             }
             View appsStrip=appsHome?inputApps(450):null;

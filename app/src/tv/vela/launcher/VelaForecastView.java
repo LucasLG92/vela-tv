@@ -7,6 +7,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -19,16 +20,36 @@ import java.util.List;
 /** Weather detail opened from the Home bar in both editions. */
 final class VelaForecastView extends ScrollView {
     private final LinearLayout body;
+    private final Button retry;
+    private final TextView notice;
+    private final LinearLayout recovery;
+    private TextView conditionText;
     private String previous="";
     private static final int WRAP=LayoutParams.WRAP_CONTENT, MATCH=LayoutParams.MATCH_PARENT;
 
-    VelaForecastView(Context context){
+    VelaForecastView(Context context,Runnable onRetry){
         super(context);
         setFillViewport(false);
         body=column();
-        body.setPadding(dp(24),dp(10),dp(24),dp(12));
-        addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
+        LinearLayout layout=column();
+        layout.setPadding(dp(24),dp(10),dp(24),dp(12));
+        layout.addView(body);
+        recovery=new LinearLayout(context);
+        recovery.setGravity(Gravity.CENTER_VERTICAL);
+        recovery.setPadding(0,dp(8),0,0);
+        notice=text("",16,VelaTheme.SECONDARY,Ui.regular);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        recovery.addView(notice,new LinearLayout.LayoutParams(0,WRAP,1));
+        retry=new Button(context,null,0,R.style.VelaDialogAction);
+        retry.setText(L10n.text("Try again"));
+        retry.setOnClickListener(v->onRetry.run());
+        recovery.addView(retry,new LinearLayout.LayoutParams(WRAP,WRAP));
+        layout.addView(recovery);
+        addView(layout,new ScrollView.LayoutParams(MATCH,WRAP));
     }
+
+    boolean retryFocused(){return retry.hasFocus();}
+    boolean focusRetry(){return retry.isShown() && retry.isEnabled() && retry.requestFocus();}
 
     private int dp(float value){
         return Math.round(value*getResources().getDisplayMetrics().density);
@@ -62,17 +83,27 @@ final class VelaForecastView extends ScrollView {
         }catch(IOException missing){/* The condition is also displayed as text. */}
     }
 
-    void showWeather(String city,AmbientWeather.Snapshot snapshot,String message,long now,boolean fahrenheit){
+    void showWeather(String city,AmbientWeather.Snapshot snapshot,String message,long now,boolean fahrenheit,boolean failed,boolean recovering){
         boolean usable=snapshot!=null && snapshot.usable(now);
+        recovery.setVisibility(failed||recovering?VISIBLE:GONE);
+        String status="";
+        if(usable && recovering)status=L10n.text("Refreshing…");
+        else if(usable && failed)status=L10n.text("Could not update the forecast.");
+        notice.setVisibility(status.isEmpty()?GONE:VISIBLE);
+        if(!status.contentEquals(notice.getText()))notice.setText(status);
+        retry.setEnabled(failed);
         String condition=usable?AmbientWeather.condition(snapshot.code):message;
         String degrees=usable?snapshot.degrees(fahrenheit):"";
         String currentIcon=usable?AmbientWeather.icon(snapshot.code,snapshot.day):"";
-        if(usable && !snapshot.fresh(now))condition+=L10n.text(" · Latest saved data");
         List<AmbientWeather.ForecastDay> days=usable?snapshot.forecast(now):Collections.emptyList();
         StringBuilder key=new StringBuilder(city).append('|').append(condition).append(degrees).append(currentIcon);
         for(AmbientWeather.ForecastDay day:days)
             key.append(day.label).append(day.condition()).append(day.low(fahrenheit)).append(day.high(fahrenheit)).append(day.precipitation());
-        if(previous.contentEquals(key))return;
+        if(usable && !snapshot.fresh(now))condition+=" · "+snapshot.savedAge(now);
+        if(previous.contentEquals(key)){
+            if(!condition.contentEquals(conditionText.getText()))conditionText.setText(condition);
+            return;
+        }
         previous=key.toString();
         body.removeAllViews();
 
@@ -88,7 +119,8 @@ final class VelaForecastView extends ScrollView {
         }
         LinearLayout place=column();
         place.addView(text(city,22,VelaTheme.WHITE,Ui.medium));
-        place.addView(text(condition,17,VelaTheme.SECONDARY,Ui.regular));
+        conditionText=text(condition,17,VelaTheme.SECONDARY,Ui.regular);
+        place.addView(conditionText);
         current.addView(place,new LinearLayout.LayoutParams(0,WRAP,1));
         body.addView(current);
         if(days.isEmpty()){

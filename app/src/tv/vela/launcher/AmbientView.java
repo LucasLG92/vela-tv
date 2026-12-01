@@ -146,7 +146,7 @@ final class AmbientView extends FrameLayout implements SurfaceHolder.Callback {
         if(!enabled){weatherIcon.setVisibility(GONE);return;}
         long now=System.currentTimeMillis();
         if(weatherSnapshot!=null&&weatherSnapshot.usable(now)){
-            weatherText.setText(weatherSnapshot.degrees(AmbientWeather.fahrenheit(getContext()))+" · "+AmbientWeather.condition(weatherSnapshot.code));weatherCity.setText(weatherSnapshot.city+(weatherSnapshot.fresh(now)?"":L10n.text(" · Latest saved data")));
+            weatherText.setText(weatherSnapshot.degrees(AmbientWeather.fahrenheit(getContext()))+" · "+AmbientWeather.condition(weatherSnapshot.code));weatherCity.setText(weatherSnapshot.city+(weatherSnapshot.fresh(now)?"":" · "+weatherSnapshot.savedAge(now)));
             String icon=AmbientWeather.icon(weatherSnapshot.code,weatherSnapshot.day);
             if(!icon.isEmpty()&&!icon.equals(weatherSymbol))try(java.io.InputStream in=getContext().getAssets().open("symbols/"+icon+".png")){weatherIcon.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));weatherSymbol=icon;}catch(java.io.IOException ignored){}
             weatherIcon.setVisibility(icon.isEmpty()?GONE:VISIBLE);

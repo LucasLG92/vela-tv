@@ -20,6 +20,7 @@ public final class AndroidWidgetsTest extends Instrumentation {
     private Context context;private Activity activity;private String previous,profile,phase="setup";private boolean lite;private final Bundle result=new Bundle();
     private String previousMode,language;
     private boolean nativeResolution;
+    private volatile java.util.concurrent.CountDownLatch releaseForecast;
     private final AtomicInteger weatherRequests=new AtomicInteger();
     private Map<String,?> savedWeather;private SharedPreferences weatherPrefs;
     static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
@@ -184,6 +185,56 @@ public final class AndroidWidgetsTest extends Instrumentation {
         await(()->hub()==null);
     }
 
+    void restartWeather(){
+        ui(()->{VelaWidgets.Strip bar=stripUnchecked();bar.stop();bar.start();});
+    }
+    void recoverWeather()throws Exception{
+        for(boolean saved:new boolean[]{true,false}){
+            seedWeather();
+            long age=saved?50*60_000L:AmbientWeather.MAX_AGE+60_000L;
+            weatherPrefs.edit().putLong("cacheAt",System.currentTimeMillis()-age).commit();
+            restartWeather();
+            AmbientWeather client=(AmbientWeather)field(strip(),"weather");
+            await(client::canRetry);
+            if(!saved){
+                check(temperature().equals(L10n.text("No data")) && !((View)field(strip(),"icon")).isShown(),
+                        "No forecast displayed a temperature or weather symbol");
+            }
+            openWeather();
+            await(()->windowText(L10n.text("Try again")));
+            AlertDialog panel=(AlertDialog)field(strip(),"forecastDialog");
+            Button unit=panel.getButton(AlertDialog.BUTTON_NEGATIVE);
+            check(unit.isShown()==saved,"Unit must only be offered when a temperature is visible");
+            if(saved){
+                String ageLabel=String.format(L10n.locale(),L10n.text("Saved %d min ago"),50);
+                check(windowText(ageLabel) && card("weather").getContentDescription().toString().contains(ageLabel)
+                        && ((TextView)field(strip(),"city")).getText().toString().equals(String.format(L10n.locale(),L10n.text("%d min ago"),50)),
+                        "The age of the saved forecast is missing");
+            }
+            shot(saved?"saved":"offline");
+            Button retry=(Button)field(field(strip(),"forecastView"),"retry");
+            int requests=weatherRequests.get();
+            java.util.concurrent.CountDownLatch gate=new java.util.concurrent.CountDownLatch(1);
+            releaseForecast=gate;
+            try{
+                if(saved)key(KeyEvent.KEYCODE_DPAD_UP);
+                await(()->panel.getCurrentFocus()==retry);
+                key(KeyEvent.KEYCODE_DPAD_CENTER);
+                await(()->client.recovering() && !retry.isEnabled() && weatherRequests.get()==requests+1);
+                ui(client::retry);
+                check(weatherRequests.get()==requests+1,"Duplicate retry started another request");
+            }finally{gate.countDown();}
+            await(()->temperature().equals("9 °C") && !client.recovering() && !client.canRetry());
+            check(panel.getCurrentFocus()==panel.getButton(AlertDialog.BUTTON_POSITIVE),"Retry left the remote without a return action");
+            check(!retry.isShown() && unit.isShown() && panel.isShowing(),"Recovery lost the forecast or its unit control");
+            releaseForecast=null;
+            backFromForecast();
+            await(()->activity.hasWindowFocus() && activity.getCurrentFocus()==card("weather"));
+        }
+        seedWeather();restartWeather();
+        await(()->temperature().equals("4 °C"));
+    }
+
     void clickRow(String key)throws Exception{
         String title=L10n.text(key);
         for(int i=0;i<controls().size();i++){
@@ -217,6 +268,11 @@ public final class AndroidWidgetsTest extends Instrumentation {
             return RefinementHttp.text("{\"results\":[{\"name\":\"Bergen · Demo\",\"admin1\":\"Vestland\",\"country\":\"Norway\",\"latitude\":60.39,\"longitude\":5.32}]}");
         }
         weatherRequests.incrementAndGet();
+        java.util.concurrent.CountDownLatch gate=releaseForecast;
+        if(gate!=null){
+            check(gate.await(8,java.util.concurrent.TimeUnit.SECONDS),"Timed out waiting for retry");
+            return RefinementHttp.text(current("Atlantic/Reykjavik",9,2).toString());
+        }
         android.net.Uri uri=android.net.Uri.parse(url.toString());
         String daily=uri.getQueryParameter("daily");
         if("60.39".equals(uri.getQueryParameter("latitude"))&&"5.32".equals(uri.getQueryParameter("longitude"))
@@ -257,6 +313,7 @@ public final class AndroidWidgetsTest extends Instrumentation {
         check(card("weather").getContentDescription().toString().endsWith(L10n.text("Drizzle")),"Header announced the wrong weather condition");
         check(AmbientWeather.condition(42).equals(L10n.text("Local weather"))&&AmbientWeather.icon(42,true).isEmpty(),"Unknown weather was shown as rain");
         phase="forecast remote actions";forecastDialog();
+        phase="offline forecast and retry";recoverWeather();
         ui(()->VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing("Cine de noche","La 1",now+1800,now+7200))));
         cards=new ArrayList<>((Collection<View>)((Map<?,?>)field(strip(),"cards")).values());
         if(!lite){View play=(View)field(field(activity,"home"),"play");ui(play::requestFocus);key(KeyEvent.KEYCODE_DPAD_UP);check(activity.getCurrentFocus()==card("clock"),"Up cannot reach the header");}else ui(()->stripUnchecked().focusFirst());
