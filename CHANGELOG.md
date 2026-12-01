@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.38-preview
+
+- Read current conditions and compare the next three days in the Home weather detail in Full and Lite. Temperature units, saved data and days with missing values remain explicit. City searches keep what you typed when you retry.
+- Vela's native dialogs use the launcher's graphite surface and a visible focus for actions. In Full, Back returns to the option you opened from Accounts, including Home library and Live TV.
+- [Release notes](guide/releases/2.7.38-preview.md).
+
 ## 2.7.37-preview
 
 - Open **Bluetooth accessories** or **Wi-Fi settings** in Full and Lite. Find both under **Settings → System**, assign either to the **Quick access** Home widget or map them to short and long presses on the remote. Vela opens the TV’s own controls.

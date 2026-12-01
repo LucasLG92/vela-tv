@@ -60,20 +60,27 @@ public final class AndroidWidgetsTest extends Instrumentation {
                 .putLong("cacheAt",System.currentTimeMillis()).commit();
     }
 
+    String forecastText(AmbientWeather.Snapshot snapshot,long now,boolean fahrenheit){
+        StringBuilder text=new StringBuilder();
+        for(AmbientWeather.ForecastDay day:snapshot.forecast(now)){
+            text.append(day.label).append(day.condition()).append(day.low(fahrenheit)).append(day.high(fahrenheit)).append(day.precipitation());
+        }
+        return text.toString();
+    }
     void forecastDates()throws Exception{
         String zone="Pacific/Kiritimati";
         long midnight=Instant.parse("2026-02-28T10:00:00Z").toEpochMilli();
         JSONObject body=current(zone,4.4,51);
         AmbientWeather.Snapshot legacy=AmbientWeather.parse(body.toString(),"Test",midnight);
         check(legacy.degrees().equals("4 °C")&&legacy.degrees(true).equals("40 °F"),"Conversion rounded the source temperature prematurely");
-        check(legacy.forecast(midnight,false).isEmpty(),"Current-only cache fabricated a daily forecast");
+        check(forecastText(legacy,midnight,false).isEmpty(),"Current-only cache fabricated a daily forecast");
 
         JSONObject days=daily(new String[]{"2026-02-28","2026-03-01","2026-03-02","2026-03-03"},
                 new Object[]{1,-3,4,7},new Object[]{5,6,9,10});
         days.put("weather_code",new JSONArray("[95,71,0,45]")).put("precipitation_probability_max",new JSONArray("[99,0,null,84]"));
         body.put("daily",days);
         AmbientWeather.Snapshot forecast=AmbientWeather.parse(body.toString(),"Test",midnight-1);
-        String before=forecast.forecast(midnight-1,false),after=forecast.forecast(midnight,false),alternate=forecast.forecast(midnight,true);
+        String before=forecastText(forecast,midnight-1,false),after=forecastText(forecast,midnight,false),alternate=forecastText(forecast,midnight,true);
         check(before.contains(AmbientWeather.condition(95))&&!before.contains(AmbientWeather.condition(45)),"City-local window before midnight: "+before);
         check(!after.contains(AmbientWeather.condition(95))&&after.contains(AmbientWeather.condition(71))
                 &&after.contains(AmbientWeather.condition(0))&&after.contains(AmbientWeather.condition(45)),
@@ -83,9 +90,9 @@ public final class AndroidWidgetsTest extends Instrumentation {
         check(alternate.contains("°F")&&!alternate.contains("°C")&&alternate.contains("27")&&alternate.contains("50"),
                 "Daily low/high were not converted to Fahrenheit: "+alternate);
         long later=midnight+4*86400000L;
-        check(AmbientWeather.parse(body.toString(),"Test",later).forecast(later,false).isEmpty(),
+        check(forecastText(AmbientWeather.parse(body.toString(),"Test",later),later,false).isEmpty(),
                 "Outdated dates in a newly received response were relabelled as upcoming");
-        check(forecast.forecast(midnight+AmbientWeather.MAX_AGE,false).isEmpty(),
+        check(forecastText(forecast,midnight+AmbientWeather.MAX_AGE,false).isEmpty(),
                 "Expired cache displayed a forecast even though the calendar dates still matched");
 
         for(JSONObject broken:Arrays.asList(
@@ -94,11 +101,11 @@ public final class AndroidWidgetsTest extends Instrumentation {
                 daily(new String[]{"2026-03-01"},new Object[]{2},new Object[]{"Infinity"}),
                 daily(new String[]{"2026-03-01"},new Object[]{7},new Object[]{2}))){
             AmbientWeather.Snapshot snapshot=AmbientWeather.parse(body.put("daily",broken).toString(),"Test",midnight);
-            check(snapshot.forecast(midnight,false).isEmpty()&&snapshot.degrees().equals("4 °C"),
+            check(forecastText(snapshot,midnight,false).isEmpty()&&snapshot.degrees().equals("4 °C"),
                     "Invalid daily values were displayed or damaged current weather: "+broken);
         }
         JSONObject optional=daily(new String[]{"2026-03-01","2026-03-02"},new Object[]{null,1},new Object[]{8,2});
-        String line=AmbientWeather.parse(body.put("daily",optional).toString(),"Test",midnight).forecast(midnight,false);
+        String line=forecastText(AmbientWeather.parse(body.put("daily",optional).toString(),"Test",midnight),midnight,false);
         check(line.contains(L10n.text("Tomorrow"))&&!line.contains(L10n.text("Today"))&&line.contains("°C")&&!line.contains("%")&&!line.contains(AmbientWeather.condition(0)),
                 "Missing optional weather falsely displayed as clear or dry: "+line);
     }
@@ -152,8 +159,10 @@ public final class AndroidWidgetsTest extends Instrumentation {
         int requests=weatherRequests.get();
         openWeather();
         await(()->windowText(title)&&windowText("Reikiavik")&&windowText(AmbientWeather.condition(95)));
+        AlertDialog panel=(AlertDialog)field(strip(),"forecastDialog");
+        check(panel.getCurrentFocus()==panel.getButton(AlertDialog.BUTTON_POSITIVE),"Forecast opened without a visible Close action");
         shot("forecast");
-        dialogButton(AlertDialog.BUTTON_NEGATIVE,"°F");
+        dialogButton(AlertDialog.BUTTON_NEGATIVE,String.format(L10n.locale(),L10n.text("Show in %s"),"°F"));
         await(()->temperature().equals("39 °F")&&windowText("°C")&&windowText("50"));
         check(AmbientWeather.fahrenheit(context)&&field(strip(),"weather")==client,
                 "Unit change lost the active cached forecast");
@@ -201,8 +210,12 @@ public final class AndroidWidgetsTest extends Instrumentation {
     }
 
     byte[] weatherResponse(java.net.URL url)throws Exception{
-        if(url.getHost().equals("geocoding-api.open-meteo.com"))
+        if(url.getHost().equals("geocoding-api.open-meteo.com")){
+            String query=android.net.Uri.parse(url.toString()).getQueryParameter("name");
+            if("missing".equals(query))return RefinementHttp.text("{\"results\":[]}");
+            if("offline".equals(query))throw new IOException("Offline fixture");
             return RefinementHttp.text("{\"results\":[{\"name\":\"Bergen · Demo\",\"admin1\":\"Vestland\",\"country\":\"Norway\",\"latitude\":60.39,\"longitude\":5.32}]}");
+        }
         weatherRequests.incrementAndGet();
         android.net.Uri uri=android.net.Uri.parse(url.toString());
         String daily=uri.getQueryParameter("daily");
@@ -255,7 +268,15 @@ public final class AndroidWidgetsTest extends Instrumentation {
         String startTime=new java.text.SimpleDateFormat("h:mm a",Ui.locale()).format(new Date((now+1800)*1000));
         check(card("programme").getContentDescription().toString().contains(startTime+" · La 1"),"Next programme ignored the selected clock format");
         phase="order";clickRow("Widget order");View first=controls().get(0);ui(first::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);check(VelaWidgets.read(context).items.get(1).equals("clock"),"Widget ordering did not move the selected module");key(KeyEvent.KEYCODE_BACK);
-        ui(()->((VelaHub.Owner)activity).tools(VelaHub.WEATHER));await(()->hub()!=null&&hub().page()==VelaHub.WEATHER);EditText input=(EditText)field(hub(),"input");ui(()->input.setText("Bergen"));click(1);await(()->controls().size()==3&&field(hub(),"input")==null);click(0);await(()->AmbientWeather.name(context).contains("Bergen"));await(()->((TextView)field(strip(),"temperature")).getText().toString().equals("7 °C"));check(((View)field(strip(),"icon")).getVisibility()==View.GONE&&card("weather").getContentDescription().toString().endsWith(L10n.text("Local weather")),"Unknown weather kept the previous icon or description");
+        ui(()->((VelaHub.Owner)activity).tools(VelaHub.WEATHER));await(()->hub()!=null&&hub().page()==VelaHub.WEATHER);EditText input=(EditText)field(hub(),"input");
+        for(String query:new String[]{"B","missing","offline"}){
+            String expected=query.equals("B")?"Enter at least two characters.":query.equals("missing")
+                    ?"No results. Try a city name or add the country.":"Search failed. Check your connection and try again.";
+            ui(()->input.setText(query));click(1);
+            await(()->((TextView)field(hub(),"status")).getText().toString().equals(L10n.text(expected)));
+            check(input.hasFocus()&&query.contentEquals(input.getText()),"City search lost the query or remote focus");
+        }
+        ui(()->input.setText("Bergen"));click(1);await(()->controls().size()==3&&field(hub(),"input")==null);click(0);await(()->AmbientWeather.name(context).contains("Bergen"));await(()->((TextView)field(strip(),"temperature")).getText().toString().equals("7 °C"));check(((View)field(strip(),"icon")).getVisibility()==View.GONE&&card("weather").getContentDescription().toString().endsWith(L10n.text("Local weather")),"Unknown weather kept the previous icon or description");
         shot("location");
         phase="profiles-and-portability";VelaWidgets.State saved=VelaWidgets.read(context);ui(()->{VelaWidgets.State none=new VelaWidgets.State();VelaWidgets.save(context,none);});await(()->strip().getVisibility()==View.GONE&&field(strip(),"weather")==null);ui(()->VelaWidgets.save(context,saved));await(()->strip().getVisibility()==View.VISIBLE);String snapshot=VelaWorkspace.snapshot(context).toString();check(snapshot.contains("vela-widgets")&&!snapshot.contains("Bergen")&&!snapshot.contains("60.39")&&!snapshot.contains("ambient-weather"),"Widget choices were omitted or the private location entered a backup");JSONObject portable=VelaWorkspace.read(new ByteArrayInputStream(snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8)));VelaWidgets.prefs(context).edit().clear().commit();VelaWorkspace.apply(context,portable,false);check(VelaWidgets.read(context).items.equals(saved.items),"Widget choices did not survive backup validation and restore");phase="switching profiles while the header is active";
         String other=VelaWorkspace.create(context,"Other widgets");

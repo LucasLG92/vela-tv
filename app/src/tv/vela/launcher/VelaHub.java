@@ -499,12 +499,51 @@ final class VelaHub extends FrameLayout {
         if(focusList)controls.get(focus).requestFocus();
     }
     private void widgetOrder(){clear();widgetOrdering=true;widgetPage=WIDGETS;heading.setText(L10n.text("Widget order"));caption.setText(L10n.text("Choose a widget, then move it left or right"));for(String id:VelaWidgets.read(activity).items){row(VelaWidgets.label(id),L10n.text("Left / Right to move"),()->{});View control=controls.get(controls.size()-1);control.setOnKeyListener((v,key,e)->{if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){if(e.getAction()==KeyEvent.ACTION_DOWN){VelaWidgets.move(activity,id,key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);changed=true;widgetOrder();controls.get(VelaWidgets.read(activity).items.indexOf(id)).requestFocus();}return true;}return controlKey(v,key,e);});}row(L10n.text("Home widgets"),"",this::widgetSettings);first();}
-    private void widgetWeather(){
-        clear();widgetPage=WEATHER;heading.setText(L10n.text("Weather location"));caption.setText(L10n.text("Choose a city for the weather widget. No location permission is needed."));input=field(L10n.text("Search city"));input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);input.setOnEditorActionListener((v,action,e)->{searchWidgetCity();return true;});row(L10n.text("Search"),"",this::searchWidgetCity);row(L10n.text("Home widgets"),"",this::widgetSettings);first();
+    private void widgetWeather(){widgetWeather("");}
+    private void widgetWeather(String query){
+        clear();widgetPage=WEATHER;
+        heading.setText(L10n.text("Weather location"));
+        caption.setText(L10n.text("Choose a city for the weather widget. No location permission is needed."));
+        input=field(L10n.text("Search city"));
+        input.setText(query);
+        input.setSelection(query.length());
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        input.setOnEditorActionListener((v,action,e)->{searchWidgetCity();return true;});
+        row(L10n.text("Search"),"",this::searchWidgetCity);
+        row(L10n.text("Home widgets"),"",this::widgetSettings);
+        first();
     }
     private void searchWidgetCity(){
-        if(input==null)return;String q=input.getText().toString().trim();if(q.length()<2){status.setText(L10n.text("Enter a city name."));return;}InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(input.getWindowToken(),0);status.setText(L10n.text("Searching…"));
-        work(signal->AmbientWeather.search(q),value->{List<AmbientWeather.Place> places=(List<AmbientWeather.Place>)value;clear();widgetPage=WEATHER;heading.setText(L10n.text("Weather location"));caption.setText(q);for(AmbientWeather.Place place:places)row(place.name,place.label,()->{AmbientWeather.select(activity,place);changed=true;widgetSettings();first();});if(places.isEmpty())note(L10n.text("No results"));row(L10n.text("Search city"),"",this::widgetWeather);row(L10n.text("Home widgets"),"",this::widgetSettings);first();});
+        if(input==null)return;
+        String query=input.getText().toString().trim();
+        if(query.length()<2){
+            input.requestFocus();
+            status.setText(L10n.text("Enter at least two characters."));
+            return;
+        }
+        InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if(keyboard!=null)keyboard.hideSoftInputFromWindow(input.getWindowToken(),0);
+        status.setText(L10n.text("Searching…"));
+        work(signal->{
+            try{return AmbientWeather.search(query);}
+            catch(Exception unavailable){return null;}
+        },value->{
+            if(input==null || !query.equals(input.getText().toString().trim()))return;
+            List<AmbientWeather.Place> places=(List<AmbientWeather.Place>)value;
+            if(places==null || places.isEmpty()){
+                input.requestFocus();
+                status.setText(L10n.text(places==null?"Search failed. Check your connection and try again.":"No results. Try a city name or add the country."));
+                return;
+            }
+            clear();widgetPage=WEATHER;
+            heading.setText(L10n.text("Weather location"));caption.setText(query);
+            for(AmbientWeather.Place place:places)row(place.name,place.label,()->{
+                AmbientWeather.select(activity,place);changed=true;widgetSettings();first();
+            });
+            row(L10n.text("Search city"),"",()->widgetWeather(query));
+            row(L10n.text("Home widgets"),"",this::widgetSettings);
+            first();
+        });
     }
     interface Change {void run()throws Exception;}
     private void layoutChange(Change change,Runnable refresh){try{change.run();changed=true;clear();refresh.run();first();}catch(Exception bad){status.setText(L10n.text("Could not save the change."));}}
