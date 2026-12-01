@@ -107,10 +107,18 @@ final class InputsScreen extends VelaScreen {
             open.setOnClickListener(v->VelaHdmiPorts.manage(owner,source.read(),this::render));
         }else{
             heroEntry=null;
+            heroName.setSingleLine(false);
+            heroName.setMaxLines(2);
+            heroName.setAutoSizeTextTypeUniformWithConfiguration(36,52,2,android.util.TypedValue.COMPLEX_UNIT_PX);
             heroName.setText(L10n.text("No HDMI inputs reported by this TV."));
+            FrameLayout.LayoutParams title=(FrameLayout.LayoutParams)heroName.getLayoutParams();
+            title.topMargin=50;title.height=122;heroName.setLayoutParams(title);
+            heroPort.setSingleLine(false);
+            heroPort.setMaxLines(2);
+            heroPort.setAutoSizeTextTypeUniformWithConfiguration(20,25,1,android.util.TypedValue.COMPLEX_UNIT_PX);
             heroPort.setText(L10n.text("Try the Input or Source button on your TV remote."));
             FrameLayout.LayoutParams hint=(FrameLayout.LayoutParams)heroPort.getLayoutParams();
-            hint.topMargin=178;heroPort.setLayoutParams(hint);
+            hint.topMargin=172;hint.height=62;heroPort.setLayoutParams(hint);
             open.setText(t("Ajustes da televisão","TV settings","Ajustes de la televisión"));
             open.setOnClickListener(v->systemSettings());
         }

@@ -9,8 +9,8 @@
       "title": "Vela 2.7.39 Preview \u2014 Recuperar el tiempo y buscar con el mando",
       "file": "Vela-2.7.39-preview.apk",
       "size": 3234675,
-      "sha256": "8c2adb99dd300a5aa6f2589384d0aed5294ab16f0d678e7529c89259c18de9c3",
-      "blob_sha": "7fdbabf03f2f6fcb0e275fb83e2735d3cf1e1119",
+      "sha256": "581b82c9852d0073200d3f5020bcb7989514923d7bb1ef1f147c182edf39a14e",
+      "blob_sha": "a8ae0543b0d7428a6931baf33be6106338af0e5d",
       "chunks": [
         {
           "sha": "fed16333203b20495f2826cdbc0581637e5d6b33",
@@ -45,39 +45,39 @@
           "size": 196608
         },
         {
-          "sha": "f276b6aaba409b3de50797cfd07ea87258076992",
+          "sha": "273529bde4ddf1cf737bc3f58ff2ade4a786f549",
           "size": 196608
         },
         {
-          "sha": "dc85d581b5f28b2bb594e97fcb4102f786b6ae52",
+          "sha": "b04ceb6ae13c231b77ec40daacb993b1acf8e25b",
           "size": 196608
         },
         {
-          "sha": "5407d7cd256962bf3349820ca47545cb947e7369",
+          "sha": "66c3e8e99504ba1b6b44e2b5c2193d61b4202adb",
           "size": 196608
         },
         {
-          "sha": "92d742ac4fb1173ff258a9f57832a8df4cd2195f",
+          "sha": "c55f6b09f90c9b18bc4f9285b741b5c089fd4c40",
           "size": 196608
         },
         {
-          "sha": "6c0d4eb1e5165a26c26dd529be34777079c992c4",
+          "sha": "9c9c0f7f089f199eb8114d022b4b2a5c82545c60",
           "size": 196608
         },
         {
-          "sha": "965e03fde495651b991217b0399debd8e714c8fc",
+          "sha": "ee8d0c0c59a70c5c3dc1849e51a39ff46a3fd01d",
           "size": 196608
         },
         {
-          "sha": "b8edc2363488a2f2d16f4e031f60839401ff4f27",
+          "sha": "aa742683896d6dc307176c84f6736c55132b5fe8",
           "size": 196608
         },
         {
-          "sha": "e9e34363a6521d46a407c7352c414e5c16c9106f",
+          "sha": "bfc0ac0dc20e0a8bfd0ca811eebfe6b92d3f18e0",
           "size": 196608
         },
         {
-          "sha": "42870a01850f21a54e54414b14afc7125ef53812",
+          "sha": "7541e532635cb02f91819494044a6c263be9d262",
           "size": 88947
         }
       ],
