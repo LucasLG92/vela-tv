@@ -68,7 +68,7 @@ final class InputsScreen extends VelaScreen {
             place(root,action(L10n.text("TV settings"),this::systemSettings),64,806,420,58);
             place(root,text(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"),20,VelaTheme.MUTED),540,810,1180,40);
         }
-        setContentView(root);
+        addDrives(872);setContentView(root);
         if(!navFocus)hdmi.initial.requestFocus();
     }
     private void render(){
@@ -107,7 +107,12 @@ final class InputsScreen extends VelaScreen {
             TextView settings=action(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),this::systemSettings);place(root,settings,64,806,420,58);
             place(root,text(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"),20,VelaTheme.MUTED),540,810,1180,40);
         }
+        addDrives(entries.isEmpty()? (home?560:345):872);
         setContentView(root);if(!navFocus){if(restore!=null)restore.requestFocus();else if(!cards.isEmpty()){int preferred=0;for(int n=0;n<entries.size();n++)if(entries.get(n)==initial){preferred=n;break;}cards.get(preferred).requestFocus();}else if(appsStrip!=null)appsStrip.requestFocus();else open.requestFocus();}root.post(()->{if(active&&icons!=null)icons.refreshVisible();});
+    }
+    private void addDrives(int y){place(root,new VelaDrives(owner),64,y,760,56);}
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        if(request==VelaDrives.PICK_FILE)VelaDrives.fileResult(owner,result,data);
     }
     private void choose(TvInputs.Entry entry){
         closePreview();picking=true;if(icons!=null)icons.clearViews();root=new FrameLayout(this);cards.clear();place(root,text(entry.port+" · "+t("Escolha o dispositivo","Choose device","Elige el dispositivo"),38,VelaTheme.WHITE),64,24,1600,70);

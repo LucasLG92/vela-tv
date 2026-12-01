@@ -193,6 +193,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             put(content,text(t("Instale o Vela Lite na televisão, não no aparelho HDMI.","Install Vela Lite on the television, rather than the HDMI box.","Instala Vela Lite en la televisión, en lugar del dispositivo HDMI."),25,VelaTheme.SECONDARY),64,205,1560,60);
             TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,320,570,76);tiles.add(settings);
             View appsStrip=appsHome?inputApps(450):null;
+            addDrives(appsHome?552:423);
             rebuildingInputs=false;
             if(!keepOutsideFocus){
                 if(appsStrip!=null)appsStrip.requestFocus();else focusFirst();
@@ -217,7 +218,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,806,420,58);
         }
         FrameLayout.LayoutParams hint=(FrameLayout.LayoutParams)footer.getLayoutParams();hint.leftMargin=652;hint.topMargin=926;hint.width=1180;footer.setLayoutParams(hint);footer.setText(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"));
-        rebuildingInputs=false;
+        addDrives(872);rebuildingInputs=false;
         if(keepOutsideFocus)return;
         if(restored!=null)restored.requestFocus();else if(connected!=null)connected.requestFocus();else focusFirst();
     }
@@ -246,8 +247,9 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(appsHome)inputApps(790);
         else put(content,button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS)),64,806,420,58);
         footer.setText(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"));rebuildingInputs=false;
-        if(!keepOutsideFocus)hdmi.initial.requestFocus();
+        addDrives(872);if(!keepOutsideFocus)hdmi.initial.requestFocus();
     }
+    private void addDrives(int y){put(content,new VelaDrives(this),64,y,760,56);}
     private View recentCard(){org.json.JSONObject item=VelaRecentActivity.available(this);if(item.length()==0)return null;VelaRecentActivity.Card card=new VelaRecentActivity.Card(this,item,()->resumeActivity(item));put(content,card,1170,6,520,78);return card;}
     private void resumeActivity(org.json.JSONObject item){
         String profile=VelaWorkspace.active(this);if(!profile.equals(item.optString("profile")))return;
@@ -386,7 +388,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     @Override public boolean dispatchKeyEvent(KeyEvent event){if(channelMenu!=null){if(channelHeld&&TvRemotePress.select(event.getKeyCode())){if(event.getAction()==KeyEvent.ACTION_UP){channelHeld=false;return true;}if(event.getRepeatCount()>0)return true;channelHeld=false;}return channelMenu.remote(event)||super.dispatchKeyEvent(event);}if(hub!=null&&hub.testingRemote()){if(remote!=null)remote.cancel();return hub.remote(event)||super.dispatchKeyEvent(event);}if(remote==null)remote=new VelaRemote.Dispatcher(this,new VelaRemote.Dispatcher.Host(){public void activate(String action){remoteAction(action);}public void replay(KeyEvent original){dispatchKeyEvent(original);}});if(remote.dispatch(event))return true;if(voiceSearchUI!=null&&voiceSearchUI.remote(event))return true;if(VelaVoice.key(event.getKeyCode())){if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled())voiceSearch();return true;}if(hub!=null){if(hub.remote(event))return true;KeyEvent mapped=VelaRemote.gamepad(event);if(mapped!=event&&hub.remote(mapped))return true;return super.dispatchKeyEvent(mapped);}event=VelaRemote.gamepad(event);if(consumeOkUp&&(event.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||event.getKeyCode()==KeyEvent.KEYCODE_ENTER)){if(event.getAction()==KeyEvent.ACTION_UP)consumeOkUp=false;return true;}if(player!=null&&player.remote(event))return true;if(guide!=null&&guide.remote(event))return true;return super.dispatchKeyEvent(event);}
     @Override public void onBackPressed(){if(voiceSearchUI!=null&&voiceSearchUI.active()){voiceSearchUI.cancel();return;}if(guide!=null&&guide.back())return;if(sidebarOpen){returnContent();return;}if(hub!=null){hub.close();return;}if(player!=null){show(TV,false);return;}if(settingsView!=null&&settingsView.back())return;if(section==PROFILE)show(INPUTS,false);else if(section==LICENSES||section==TV_SETTINGS||section==UPDATES||section==APPEARANCE)show(SETTINGS,false);else if(!navigation[Math.min(section,3)].hasFocus())navigation[Math.min(section,3)].requestFocus();else if(section!=INPUTS)show(INPUTS,true);}
 
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==UpdateInstaller.REQUEST)UpdateInstaller.release(this,LiteUpdateManager.authority(this));if(request==VelaVoice.REQUEST){voice.result(this,result,data);deliverVoice();return;}if(request==VelaHub.EXPORT||request==VelaHub.IMPORT){if(hub==null)tools(1);hub.result(request,result,data);}}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==VelaDrives.PICK_FILE){VelaDrives.fileResult(this,result,data);return;}if(request==UpdateInstaller.REQUEST)UpdateInstaller.release(this,LiteUpdateManager.authority(this));if(request==VelaVoice.REQUEST){voice.result(this,result,data);deliverVoice();return;}if(request==VelaHub.EXPORT||request==VelaHub.IMPORT){if(hub==null)tools(1);hub.result(request,result,data);}}
     @Override public void widgetProgramme(){tools(3);if(hub!=null&&hub.page()==3)hub.upcoming();}
     @Override public void tools(int page){
         if(VelaSessions.blocked(this)&&page!=0&&page!=3&&page!=8)page=4;

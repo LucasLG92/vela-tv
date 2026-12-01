@@ -1,4 +1,8 @@
 {
+  "Removable storage": "Wechseldatenträger",
+  "Drive disconnected.": "Laufwerk getrennt.",
+  "This TV needs a compatible file manager to browse this drive.": "Zum Durchsuchen dieses Laufwerks benötigt der Fernseher einen kompatiblen Dateimanager.",
+  "No app could open this file.": "Keine App konnte diese Datei öffnen.",
   "Recent apps": "Zuletzt geöffnete Apps",
   "Clear recent apps": "App-Verlauf leeren",
   "Apps you open from Vela appear here.": "Hier erscheinen die Apps, die du über Vela öffnest.",

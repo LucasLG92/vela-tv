@@ -3,85 +3,85 @@
   "releases": [
     {
       "package": "tv.vela.launcher",
-      "version": "2.7.28-preview",
-      "code": 126,
-      "tag": "v2.7.28-preview",
-      "title": "Vela 2.7.28 Preview \u2014 Aplicaciones recientes",
-      "file": "Vela-2.7.28-preview.apk",
-      "size": 3189232,
-      "sha256": "f24191e3ccb0d03deed6b0f9725022de8be45adffa63f9f2158e286aae9ff5cc",
-      "blob_sha": "33b31f1adbcdf58a3b10d0c2cc9d74267b4be192",
+      "version": "2.7.29-preview",
+      "code": 127,
+      "tag": "v2.7.29-preview",
+      "title": "Vela 2.7.29 Preview \u2014 Unidades extra\u00edbles",
+      "file": "Vela-2.7.29-preview.apk",
+      "size": 3193328,
+      "sha256": "c52957d887e63cf39c7e1b58d0a22839bb695c910a64a64844fc37fe300158a7",
+      "blob_sha": "c919541cba951491e0a8804f0a597972ae15445e",
       "chunks": [
         {
-          "sha": "f128581dbe84f35b0d16a187cc49a25f98e05579",
+          "sha": "d4cba3458059b6b0de01809b07312d6a234279a7",
           "size": 196608
         },
         {
-          "sha": "722d957404a430606c71ff5ea357e5c91c80e1cd",
+          "sha": "7c6d7ac7a6a5be2219cb6ce3a4b8b185408739c0",
           "size": 196608
         },
         {
-          "sha": "53caa4bb9944ea34c1516e67b1ed827abdbcf98d",
+          "sha": "f4ac0407ff06a753f04d62f7339b427ec49a08d1",
           "size": 196608
         },
         {
-          "sha": "7df1292580aa915d6a8699f79e937956e776685d",
+          "sha": "86c6882f08406d0b3f93280c2011e42863d33ddc",
           "size": 196608
         },
         {
-          "sha": "989902413e4e2316bd6db212ebe9a8ddbb59f133",
+          "sha": "88e5ac30e8dd01580d91a9c055063c2f92c78a8c",
           "size": 196608
         },
         {
-          "sha": "1bcb4dd18695afb1c2a8f6f9286ab6171b24821c",
+          "sha": "1f03aef5c8a52e9f1df5349f35484b3a749b5feb",
           "size": 196608
         },
         {
-          "sha": "4ce9753d39c3ea9256090781aebcabb2b2a62364",
+          "sha": "2147adfa51b043373f0ac6369d54a09a97a413cc",
           "size": 196608
         },
         {
-          "sha": "b5b7008c1a1f420c414e9a6375f664d4a0e78a93",
+          "sha": "d0bd206187c60b2f3a2ba1ea24a038acff59bf75",
           "size": 196608
         },
         {
-          "sha": "5bce5e87a56b1c8fc9f9ca76f657d861dc3a6492",
+          "sha": "8598ec2d44a13be890a276ccab06d771d2cc644f",
           "size": 196608
         },
         {
-          "sha": "16a5ef9bac8193fe3fbf3dda7378428588c150e1",
+          "sha": "9a2391f84f57f0d5933cb3ddf1abd7e2be0d53c1",
           "size": 196608
         },
         {
-          "sha": "bae3bf600e1675acbd25fb7146c78606bde0d479",
+          "sha": "84d23833d69a0c0ba21eddd4e52e373e8bd9e2a9",
           "size": 196608
         },
         {
-          "sha": "a992fdebd19554f5db1252949a08a38313697a39",
+          "sha": "1913529036be66fdb4c1b8ef3072f3fb4840baf8",
           "size": 196608
         },
         {
-          "sha": "24167d438f62edcf2796c606c83c05dc898b4fa6",
+          "sha": "fcd91e6c498c6e4397d6bb7884b8076da3cff212",
           "size": 196608
         },
         {
-          "sha": "0c06d635bd3e087a142feffcd0522a922a14f0e2",
+          "sha": "39e9614667f8e18b7390611ad02681b41e1bf946",
           "size": 196608
         },
         {
-          "sha": "3a581655c78624664b340c7649aeb771bc17ca1d",
+          "sha": "ac71c97488f7e91ba3b890f5b0bc0d3aaf523c99",
           "size": 196608
         },
         {
-          "sha": "9f2d7e69986c7784e47db25a4865bcfcf6a59c64",
+          "sha": "8d2ffc777f7c8d21ebcfade4daf8b7b504a8efeb",
           "size": 196608
         },
         {
-          "sha": "6b92d63d4b9527fc99c1de4aa3fedf493483615c",
-          "size": 43504
+          "sha": "b2506d50518af5f8eaf40c29fe56997ca1189535",
+          "size": 47600
         }
       ],
-      "notes": "guide/releases/2.7.28-preview.md"
+      "notes": "guide/releases/2.7.29-preview.md"
     }
   ]
 }

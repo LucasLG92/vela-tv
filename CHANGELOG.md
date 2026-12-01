@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.29-preview
+
+- Both editions show mounted USB drives and SD cards in Inputs. Select a drive with the remote to browse or open a file with the apps on the TV.
+- [Release notes](guide/releases/2.7.29-preview.md).
+
 ## 2.7.28-preview
 
 - In Full and Lite, open **Apps → Recent apps** to return to any of the last 12 apps opened from Vela. Each profile has its own history and can clear it from the list.

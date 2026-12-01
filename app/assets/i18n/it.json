@@ -1,4 +1,8 @@
 {
+  "Removable storage": "Unità rimovibili",
+  "Drive disconnected.": "Unità scollegata.",
+  "This TV needs a compatible file manager to browse this drive.": "Per esplorare questa unità serve un gestore di file compatibile con il televisore.",
+  "No app could open this file.": "Nessuna app è riuscita ad aprire questo file.",
   "Recent apps": "App recenti",
   "Clear recent apps": "Cancella cronologia app",
   "Apps you open from Vela appear here.": "Qui compaiono le app che apri da Vela.",
