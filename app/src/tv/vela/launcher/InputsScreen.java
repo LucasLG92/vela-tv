@@ -66,7 +66,7 @@ final class InputsScreen extends VelaScreen {
             place(root,appsStrip,64,790,1654,70);
         }else{
             place(root,action(L10n.text("TV settings"),this::systemSettings),64,806,420,58);
-            place(root,text(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"),20,VelaTheme.MUTED),540,810,1180,40);
+            place(root,text(L10n.text("OK · Open     Hold OK · Input options"),20,VelaTheme.MUTED),540,810,1180,40);
         }
         addDrives(872);setContentView(root);
         if(!navFocus)hdmi.initial.requestFocus();
@@ -75,11 +75,13 @@ final class InputsScreen extends VelaScreen {
         picking=false;boolean navFocus=navigation.navigationTarget(this)!=null&&navigation.navigationTarget(this).hasFocus();
         closePreview();if(icons!=null)icons.clearViews();else icons=new DeviceIcons(this);root=new FrameLayout(this);cards.clear();
         List<TvInputs.Entry> available=source.read();
-        List<TvInputs.Entry> entries=available.subList(0,Math.min(32,available.size()));
+        List<TvInputs.Entry> visible=TvInputs.visible(this,available);
+        List<TvInputs.Entry> entries=visible.subList(0,Math.min(32,visible.size()));
+        boolean allHidden=!available.isEmpty()&&entries.isEmpty();
         TvInputs.Layout layout=TvInputs.Layout.selected(this);
         if(!entries.isEmpty()&&layout!=TvInputs.Layout.CARDS){liveLayout(entries,layout,navFocus);return;}
         inputLight=new VelaSpotlight(this);inputLight.tint(0xff849792);place(root,inputLight,0,0,1790,490);heroName=text("",82,VelaTheme.WHITE);heroName.setSingleLine();heroName.setAutoSizeTextTypeUniformWithConfiguration(42,82,2,android.util.TypedValue.COMPLEX_UNIT_PX);heroName.setTypeface(Ui.displayMedium);place(root,heroName,82,85,940,116);heroPort=text("",24,VelaTheme.SECONDARY);place(root,heroPort,86,40,900,43);
-        open=action("",()->launch(heroEntry));place(root,open,86,238,270,60);open.setOnLongClickListener(v->{if(heroEntry!=null){consumeConfirmUp=true;choose(heroEntry);}return true;});
+        open=action("",()->launch(heroEntry));place(root,open,86,238,allHidden?570:270,60);open.setOnLongClickListener(v->{if(heroEntry!=null){consumeConfirmUp=true;choose(heroEntry);}return true;});
         open.setOnFocusChangeListener((v,f)->{open.setBackground(rounded(f?VelaTheme.pearl(Appearance.accent(this)):VelaTheme.CARD,30));open.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);VelaFocus.card(open,f);});open.setBackground(rounded(VelaTheme.CARD,30));
         heroWell=new FrameLayout(this);place(root,heroWell,1050,10,520,360);heroIcon=new DeviceIcons.Artwork(this,"other");place(heroWell,heroIcon,70,16,380,328);
         if(!entries.isEmpty())place(root,text(t("Suas conexões","Your connections","Tus conexiones"),29,VelaTheme.WHITE),64,386,1000,54);
@@ -97,7 +99,13 @@ final class InputsScreen extends VelaScreen {
             card.setOnFocusChangeListener((v,f)->{if(!active||icons==null)return;style.accept(f);if(f){selected=entry.key;column=index;feature(entry);}});card.setOnClickListener(v->launch(entry));card.setOnLongClickListener(v->{consumeConfirmUp=true;choose(entry);return true;});
             if(entry.key.equals(selected)){restore=card;initial=entry;}
         }
-        if(initial!=null)feature(initial);else{heroEntry=null;heroName.setText(t("Suas entradas HDMI","Your HDMI inputs","Tus entradas HDMI"));heroPort.setText(t("Disponíveis quando a TV as compartilha","Available when shared by your TV","Disponibles cuando la TV las comparte"));open.setText(t("Ajustes da televisão","TV settings","Ajustes de la televisión"));open.setOnClickListener(v->systemSettings());}
+        if(initial!=null)feature(initial);
+        else if(allHidden){
+            heroEntry=null;heroName.setText(L10n.text("All HDMI inputs are hidden"));
+            heroPort.setText(L10n.text("Choose which ports to show for this profile."));
+            open.setText(L10n.text("Manage HDMI inputs"));
+            open.setOnClickListener(v->VelaHdmiPorts.manage(owner,source.read(),this::render));
+        }else{heroEntry=null;heroName.setText(t("Suas entradas HDMI","Your HDMI inputs","Tus entradas HDMI"));heroPort.setText(t("Disponíveis quando a TV as compartilha","Available when shared by your TV","Disponibles cuando la TV las comparte"));open.setText(t("Ajustes da televisão","TV settings","Ajustes de la televisión"));open.setOnClickListener(v->systemSettings());}
         appsStrip=null;
         if(home){
             if(apps==null)apps=VelaStartApps.read(this);
@@ -105,21 +113,22 @@ final class InputsScreen extends VelaScreen {
             place(root,appsStrip,64,entries.isEmpty()?470:790,1654,70);
         }else if(!entries.isEmpty()){
             TextView settings=action(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),this::systemSettings);place(root,settings,64,806,420,58);
-            place(root,text(t("OK · Abrir     Manter OK · Identificar dispositivo","OK · Open     Hold OK · Identify device","OK · Abrir     Mantener OK · Identificar dispositivo"),20,VelaTheme.MUTED),540,810,1180,40);
+            place(root,text(L10n.text("OK · Open     Hold OK · Input options"),20,VelaTheme.MUTED),540,810,1180,40);
         }
         addDrives(entries.isEmpty()? (home?560:345):872);
-        setContentView(root);if(!navFocus){if(restore!=null)restore.requestFocus();else if(!cards.isEmpty()){int preferred=0;for(int n=0;n<entries.size();n++)if(entries.get(n)==initial){preferred=n;break;}cards.get(preferred).requestFocus();}else if(appsStrip!=null)appsStrip.requestFocus();else open.requestFocus();}root.post(()->{if(active&&icons!=null)icons.refreshVisible();});
+        setContentView(root);if(!navFocus){if(restore!=null)restore.requestFocus();else if(!cards.isEmpty()){int preferred=0;for(int n=0;n<entries.size();n++)if(entries.get(n)==initial){preferred=n;break;}cards.get(preferred).requestFocus();}else if(appsStrip!=null&&!allHidden)appsStrip.requestFocus();else open.requestFocus();}root.post(()->{if(active&&icons!=null)icons.refreshVisible();});
     }
     private void addDrives(int y){place(root,new VelaDrives(owner),64,y,760,56);}
     @Override protected void onActivityResult(int request,int result,Intent data){
         if(request==VelaDrives.PICK_FILE)VelaDrives.fileResult(owner,result,data);
     }
     private void choose(TvInputs.Entry entry){
-        closePreview();picking=true;if(icons!=null)icons.clearViews();root=new FrameLayout(this);cards.clear();place(root,text(entry.port+" · "+t("Escolha o dispositivo","Choose device","Elige el dispositivo"),38,VelaTheme.WHITE),64,24,1600,70);
+        closePreview();picking=true;if(icons!=null)icons.clearViews();root=new FrameLayout(this);cards.clear();place(root,text(entry.port+" · "+L10n.text("Input options"),38,VelaTheme.WHITE),64,24,1600,70);
         place(root,text(t("Automático usa o nome que a TV compartilha.","Automatic uses the name shared by the TV.","Automático usa el nombre que comparte la televisión."),23,VelaTheme.SECONDARY),64,104,1600,48);
-        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);place(root,scroll,64,180,1640,710);String current=TvInputs.preset(this,entry.key);View focus=null;
-        String previous="";for(String model:TvInputs.PRESETS){String group=DeviceProfiles.group(model);if(!group.isEmpty()&&!group.equals(previous)){TextView section=text(group,22,VelaTheme.MUTED);section.setPadding(20,0,0,0);list.addView(section,new LinearLayout.LayoutParams(-1,56));previous=group;}TextView choice=action(TvInputs.name(model)+(model.equals(current)?"  ✓":""),()->{TvInputs.assign(this,entry.key,model);selected=entry.key;render();});choice.setGravity(Gravity.CENTER_VERTICAL);choice.setPadding(28,0,28,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,76);p.bottomMargin=12;list.addView(choice,p);if(model.equals(current))focus=choice;}
-        setContentView(root);if(focus!=null)focus.requestFocus();
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);place(root,scroll,64,180,1640,710);String current=TvInputs.preset(this,entry.key);
+        VelaHdmiPorts.actions(owner,list,entry,()->{selected=entry.key;render();});
+        String previous="";for(String model:TvInputs.PRESETS){String group=DeviceProfiles.group(model);if(!group.isEmpty()&&!group.equals(previous)){TextView section=text(group,22,VelaTheme.MUTED);section.setPadding(20,0,0,0);list.addView(section,new LinearLayout.LayoutParams(-1,56));previous=group;}TextView choice=action(TvInputs.name(model)+(model.equals(current)?"  ✓":""),()->{TvInputs.assign(this,entry.key,model);selected=entry.key;render();});choice.setGravity(Gravity.CENTER_VERTICAL);choice.setPadding(28,0,28,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,76);p.bottomMargin=12;list.addView(choice,p);}
+        setContentView(root);list.getChildAt(0).requestFocus();
     }
     @Override boolean standaloneChrome(){return false;}
     @Override boolean navigationLeft(){return !picking&&(!cards.contains(getCurrentFocus())||column==0);}

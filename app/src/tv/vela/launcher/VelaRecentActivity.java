@@ -64,7 +64,20 @@ final class VelaRecentActivity {
         }
     }
 
-    static JSONObject available(Context c){JSONObject item=read(c);String kind=item.optString("kind");return kind.equals("channel")||intent(c,item)!=null?item:new JSONObject();}
+    static JSONObject available(Context c){
+        JSONObject item=read(c);String kind=item.optString("kind");
+        if(kind.equals("hdmi")){
+            TvInputs.Entry entry=recentInput(c,item.optString("key"));
+            if(entry==null)return new JSONObject();
+            try{item.put("title",entry.title);}catch(JSONException invalid){return new JSONObject();}
+            return item;
+        }
+        return kind.equals("channel")||intent(c,item)!=null?item:new JSONObject();
+    }
+    private static TvInputs.Entry recentInput(Context c,String key){
+        for(TvInputs.Entry entry:TvInputs.list(c))if(entry.key.equals(key)&&entry.state==TvInputs.CONNECTED)return entry;
+        return null;
+    }
     static void channel(Context c,String key,String name,String scope){save(c,"channel",key,name,scope);}
 
     static void save(Context c,String kind,String key,String title,String scope) {
@@ -135,8 +148,9 @@ final class VelaRecentActivity {
     static Intent intent(Context c,JSONObject item) {
         String kind=item.optString("kind"), key=item.optString("key");
         if (kind.equals("app")) return appIntent(c,key);
-        if (kind.equals("hdmi")) for (TvInputs.Entry entry : TvInputs.list(c)) {
-            if (entry.key.equals(key) && entry.state==TvInputs.CONNECTED)
+        if (kind.equals("hdmi")) {
+            TvInputs.Entry entry=recentInput(c,key);
+            if (entry!=null)
                 return new Intent(Intent.ACTION_VIEW,android.media.tv.TvContract.buildChannelUriForPassthroughInput(entry.inputId));
         }
         return null;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.30-preview
+
+- Hold OK on an HDMI port in Full or Lite to rename it or hide it for the current profile. Restore hidden ports from the HDMI layout settings or directly from Inputs if all ports are hidden.
+- A port keeps its chosen name in standby and after a device is replaced. Search and recent HDMI shortcuts respect port visibility.
+- [Release notes](guide/releases/2.7.30-preview.md).
+
 ## 2.7.29-preview
 
 - Both editions show mounted USB drives and SD cards in Inputs. Select a drive with the remote to browse or open a file with the apps on the TV.

@@ -3,8 +3,14 @@
 Inputs shares Vela's sidebar, header, graphite palette and remote navigation. Choose **Device cards**, **Preview window** or **Cinema backdrop** in **Settings → Appearance → HDMI layout**. The window places the signal beside a vertical list. The cinema view places the port selector over the image. Both preview only the highlighted connection, muted, when the TV shares its HDMI signal with apps. Press **OK** to open the input even when its preview is unavailable.
 
 - **OK:** open the input through Android.
-- **Hold OK:** choose a device family/model or return to Automatic.
+- **Hold OK:** rename or hide the port, choose a device model, or restore automatic identification.
 - **Left from the first input:** return to the sidebar.
+
+## HDMI names and visibility
+
+Hold OK on a port to rename or hide it for the current profile. A name such as **Living room console** stays with that port when the connected device changes or goes into standby. Choose **Automatic** in the rename dialog to use the normal label again. Connection status and preview still come from the television.
+
+Use **Settings → Appearance → HDMI layout → Manage HDMI inputs** to select visible ports. If all ports are hidden, **Manage HDMI inputs** also appears directly in Inputs. **Show all inputs** restores hidden ports, including ones Android is not currently reporting. These choices are stored on this TV.
 
 ## Removable storage
 
@@ -14,7 +20,7 @@ With a USB drive or SD card mounted by Android, **Removable storage** appears in
 
 Vela reads ports, labels and logical HDMI-CEC inputs published by `TvInputManager`. It groups a device with its physical port and listens for system changes while the screen is visible. It does not scan the network or identify devices by IP address.
 
-A model name and icon appear only when Android reports an active connection. Disconnected, standby, unknown or unidentified inputs keep their HDMI port name. A saved manual profile never turns an inactive port into a connected console.
+A model name and icon appear only when Android reports an active connection. Without a custom name, disconnected, standby and unidentified inputs use their HDMI port number. A connected port can also show a custom label supplied by the TV. A saved manual profile never turns an inactive port into a connected console.
 
 Explicit labels cover Nintendo Switch/OLED/2, Wii/Wii U, GameCube, N64, NES/SNES; PlayStation/PS1–PS5; Xbox/360/One/Series families; Sega; Steam Deck and gaming PCs; PC/Mac; Apple TV, Fire TV, Chromecast, Google TV, Shield, Roku, Android TV; Blu-ray/DVD, set-top boxes, AV receivers and soundbars. Other connections remain generic HDMI devices.
 

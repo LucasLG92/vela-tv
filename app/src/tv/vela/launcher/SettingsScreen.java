@@ -214,6 +214,8 @@ class SettingsScreen extends VelaScreen {
                         layout.save(activity);returnToAppearance();
                     });
                 }
+                row(L10n.text("Manage HDMI inputs"),"›",0,L10n.text("Manage HDMI inputs"),L10n.text("Choose which ports to show for this profile."),
+                        ()->VelaHdmiPorts.manage(activity.owner,TvInputs.all(activity),()->{}));
             }else if(page==18||page==19||page==20){
                 String key=page==18?"color":page==19?"size":"backdrop";int current=page==18?Appearance.colorIndex(activity):page==19?Appearance.sizeIndex(activity):Appearance.backdropIndex(activity),count=page==18?6:3;
                 section(page==18?Ui.tr("COR DE DESTAQUE","ACCENT COLOR","COLOR DE ACENTO"):page==19?Ui.tr("CARTAZES","POSTERS","CARTELES"):Ui.tr("FUNDO","BACKGROUND","FONDO"),0);
