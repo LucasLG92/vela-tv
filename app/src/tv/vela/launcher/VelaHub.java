@@ -426,6 +426,11 @@ final class VelaHub extends FrameLayout {
         row(L10n.text("Clock format"),VelaWidgets.format(state.format),()->{state.format=(state.format+1)%3;VelaWidgets.save(activity,state);changed=true;widgetSettings();controls.get(5).requestFocus();});
         row(L10n.text("Weather location"),AmbientWeather.name(activity),this::widgetWeather);
         row(L10n.text("Quick access action"),VelaWidgets.target(state.shortcut),()->{List<String> targets=Arrays.asList("apps","inputs","tv");state.shortcut=targets.get((targets.indexOf(state.shortcut)+1)%targets.size());VelaWidgets.save(activity,state);changed=true;widgetSettings();controls.get(7).requestFocus();});
+        row(L10n.text("Temperature unit"),AmbientWeather.fahrenheit(activity)?"°F":"°C",()->{
+            if(VelaSessions.blocked(activity))return;
+            AmbientWeather.setFahrenheit(activity,!AmbientWeather.fahrenheit(activity));
+            widgetSettings();controls.get(8).requestFocus();
+        });
         if(state.items.size()>1)row(L10n.text("Widget order"),L10n.text("Choose a widget, then move it left or right"),this::widgetOrder);
         row(L10n.text("Reset widgets"),"",()->{VelaWidgets.prefs(activity).edit().remove("document").commit();changed=true;widgetSettings();first();});row(L10n.text("Back to layout"),"",this::render);first();
     }

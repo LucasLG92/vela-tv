@@ -114,7 +114,7 @@ Remote & diagnostics → Compatibility assistant explains Home selection, HDMI s
 
 ## Header widgets
 
-Open Settings → Appearance → Home widgets in either edition. Choose up to four modules, rearrange them in Widget order with Left/Right, choose the clock format and search for a weather city. Clock and weather use the same native cards as the optional date, next followed programme and quick access to Live TV, HDMI inputs or Apps. Clock and weather remain the Full defaults; Lite preserves its existing clock visibility until you choose widgets.
+Open Settings → Appearance → Home widgets in either edition. Choose up to four modules, rearrange them in Widget order with Left/Right, choose the clock format and search for a weather city. Clock and weather use the same native cards as the optional date, next followed programme and quick access to Live TV, HDMI inputs or Apps. Press OK on the weather widget for today and the next two days in the chosen city. Switch between °C and °F there or in Home widgets. Clock and weather remain the Full defaults; Lite preserves its existing clock visibility until you choose widgets.
 
 On cinematic Home, press Up from the playback actions to reach the widgets. Press Down to return to the action you came from. Weather opens its city picker, the next programme opens its existing programme details, and the shortcut opens its chosen destination. The programme widget reads followed programmes already in the cached guide; it does not refresh a playlist or manufacture recommendations. With no upcoming programme it offers the Programmes page.
 

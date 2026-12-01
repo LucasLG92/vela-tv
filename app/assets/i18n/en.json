@@ -1,4 +1,12 @@
 {
+  "Weather forecast": "Weather forecast",
+  "Temperature unit": "Temperature unit",
+  "Today": "Today",
+  "Tomorrow": "Tomorrow",
+  "Low temp.": "Low temp.",
+  "High temp.": "High temp.",
+  "Precipitation chance": "Precipitation chance",
+  "Daily forecast unavailable.": "Daily forecast unavailable.",
   "Recently installed": "Recently installed",
   "Apps you install on this TV appear here.": "Apps you install on this TV appear here.",
   "Could not load apps.": "Could not load apps.",

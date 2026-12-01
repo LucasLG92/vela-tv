@@ -9,6 +9,11 @@ import org.json.*;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.*;
 
 /** Weather only, approximate location, bounded HTTP and a private thirty-minute cache. */
@@ -21,13 +26,52 @@ final class AmbientWeather {
         Place(String name,String label,double lat,double lon,String zone){this.name=name;this.label=label;this.lat=round(lat);this.lon=round(lon);this.zone=zone;}
         String key(){return lat+","+lon;}
     }
+    private static final class Day {
+        final double low,high,rain;
+        final int code;
+        Day(double low,double high,double rain,int code){
+            this.low=low;this.high=high;this.rain=rain;this.code=code;
+        }
+    }
     static final class Snapshot {
         final String city,zone;final double temperature;final int code;final boolean day;final long at;
-        Snapshot(String city,String zone,double t,int code,boolean day,long at){this.city=city;this.zone=zone;temperature=t;this.code=code;this.day=day;this.at=at;}
+        private final Map<LocalDate,Day> days;
+        Snapshot(String city,String zone,double t,int code,boolean day,long at){
+            this(city,zone,t,code,day,at,Collections.emptyMap());
+        }
+        private Snapshot(String city,String zone,double t,int code,boolean day,long at,Map<LocalDate,Day> days){
+            this.city=city;this.zone=zone;temperature=t;this.code=code;this.day=day;this.at=at;this.days=days;
+        }
         boolean usable(long now){return now>=at&&now-at<=MAX_AGE;}
         boolean fresh(long now){return now>=at&&now-at<FRESH;}
-        String degrees(){return Math.round(temperature)+" °C";}
+        String degrees(){return degrees(false);}
+        String degrees(boolean fahrenheit){return formatTemperature(temperature,fahrenheit);}
+        String forecast(long now,boolean fahrenheit){
+            if(!usable(now)||days.isEmpty())return "";
+            LocalDate today;
+            try{today=Instant.ofEpochMilli(now).atZone(ZoneId.of(zone)).toLocalDate();}
+            catch(DateTimeException invalid){return "";}
+            DateTimeFormatter weekday=DateTimeFormatter.ofPattern(
+                    android.text.format.DateFormat.getBestDateTimePattern(L10n.locale(),"EEEMMMd"),L10n.locale());
+            StringBuilder result=new StringBuilder();
+            for(int offset=0;offset<3;offset++){
+                LocalDate date=today.plusDays(offset);
+                Day value=days.get(date);if(value==null)continue;
+                if(result.length()>0)result.append("\n\n");
+                result.append(offset==0?L10n.text("Today"):offset==1?L10n.text("Tomorrow"):weekday.format(date));
+                if(Condition.from(value.code)!=Condition.UNKNOWN)result.append(" · ").append(condition(value.code));
+                result.append("\n").append(L10n.text("Low temp.")).append(' ').append(formatTemperature(value.low,fahrenheit))
+                        .append(" · ").append(L10n.text("High temp.")).append(' ').append(formatTemperature(value.high,fahrenheit));
+                if(value.rain>=0&&value.rain<=100)result.append(" · ").append(L10n.text("Precipitation chance")).append(' ').append(Math.round(value.rain)).append('%');
+            }
+            return result.toString();
+        }
     }
+    private static String formatTemperature(double celsius,boolean fahrenheit){
+        return Math.round(fahrenheit?celsius*9/5+32:celsius)+(fahrenheit?" °F":" °C");
+    }
+    static boolean fahrenheit(Context c){return prefs(c).getBoolean("fahrenheit",false);}
+    static void setFahrenheit(Context c,boolean value){prefs(c).edit().putBoolean("fahrenheit",value).apply();}
     private final Context context;
     private final Listener listener;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -69,7 +113,24 @@ final class AmbientWeather {
         JSONObject root=new JSONObject(body),current=root.getJSONObject("current");
         if(current.isNull("temperature_2m"))throw new IOException("Sin temperatura.");
         double t=current.getDouble("temperature_2m");if(!Double.isFinite(t)||t < -100||t > 100)throw new IOException("Temperatura no válida.");
-        return new Snapshot(city,root.optString("timezone",""),t,current.getInt("weather_code"),current.optInt("is_day",1)==1,at);
+        return new Snapshot(city,root.optString("timezone",""),t,current.getInt("weather_code"),
+                current.optInt("is_day",1)==1,at,parseDays(root.optJSONObject("daily")));
+    }
+    private static Map<LocalDate,Day> parseDays(JSONObject daily){
+        if(daily==null)return Collections.emptyMap();
+        JSONArray dates=daily.optJSONArray("time"),lows=daily.optJSONArray("temperature_2m_min"),highs=daily.optJSONArray("temperature_2m_max");
+        if(dates==null||lows==null||highs==null)return Collections.emptyMap();
+        JSONArray rain=daily.optJSONArray("precipitation_probability_max"),codes=daily.optJSONArray("weather_code");
+        Map<LocalDate,Day> result=new HashMap<>();
+        for(int i=0;i<Math.min(7,dates.length());i++){
+            double low=lows.optDouble(i),high=highs.optDouble(i);
+            if(!Double.isFinite(low)||!Double.isFinite(high)||low < -100||high > 100||low>high)continue;
+            try{
+                LocalDate date=LocalDate.parse(dates.optString(i));
+                result.putIfAbsent(date,new Day(low,high,rain==null?Double.NaN:rain.optDouble(i),codes==null?-1:codes.optInt(i,-1)));
+            }catch(DateTimeException invalid){/* A malformed daily entry does not invalidate current conditions. */}
+        }
+        return result;
     }
     private enum Condition {
         CLEAR("Clear","sunny","clear_night"),
@@ -152,7 +213,7 @@ final class AmbientWeather {
     private void refresh(){
         if(closed||selected==null)return;Place place=selected;
         io.execute(()->{try{
-            String body=get("https://api.open-meteo.com/v1/forecast?latitude="+place.lat+"&longitude="+place.lon+"&current=temperature_2m,weather_code,is_day&timezone=auto");Snapshot snapshot=parse(body,place.name,System.currentTimeMillis());
+            String body=get("https://api.open-meteo.com/v1/forecast?latitude="+place.lat+"&longitude="+place.lon+"&current=temperature_2m,weather_code,is_day&daily=temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max&forecast_days=3&temperature_unit=celsius&timezone=auto");Snapshot snapshot=parse(body,place.name,System.currentTimeMillis());
             main.post(()->{if(closed)return;last=snapshot;prefs(context).edit().putString("cache",body).putString("cacheKey",place.key()).putLong("cacheAt",snapshot.at).apply();listener.update(snapshot,"");main.postDelayed(refresh,FRESH);});
         }catch(Exception ignored){main.post(()->{if(closed)return;listener.update(last!=null&&last.usable(System.currentTimeMillis())?last:null,L10n.text("Weather unavailable"));main.postDelayed(refresh,15*60_000L);});}});
     }

@@ -1,5 +1,6 @@
 package tv.vela.launcher;
 
+import android.app.AlertDialog;
 import android.content.*;
 import android.graphics.drawable.*;
 import android.os.*;
@@ -48,14 +49,15 @@ final class VelaWidgets {
         private final Map<String,ImageView> icons=new HashMap<>();
         private State state;private TextView clock,temperature,city;private ImageView icon;
         private AmbientWeather weather;private AmbientWeather.Snapshot snapshot;private String symbol="",message="",signature="";
+        private AlertDialog forecastDialog;
         private boolean active,ambient;private SharedPreferences selectedPrefs,showsPrefs;
         private final Handler main=new Handler(Looper.getMainLooper());
         private final Runnable redraw=()->{if(active)refresh();};
         private void queueRefresh(){main.removeCallbacks(redraw);main.post(redraw);}
         private final SharedPreferences.OnSharedPreferenceChangeListener selectionChanged=(p,k)->queueRefresh();
-        private final SharedPreferences.OnSharedPreferenceChangeListener profileChanged=(p,k)->{if("active".equals(k))queueRefresh();};
+        private final SharedPreferences.OnSharedPreferenceChangeListener profileChanged=(p,k)->{if("active".equals(k)){closeForecast();queueRefresh();}};
         private final Runnable weatherRestart=()->{if(active&&state.has("weather")){stopWeather();startWeather();}};
-        private final SharedPreferences.OnSharedPreferenceChangeListener weatherChanged=(p,k)->{if(Arrays.asList("mode","city","lat","lon","zone").contains(k)){main.removeCallbacks(weatherRestart);main.postDelayed(weatherRestart,60);}};
+        private final SharedPreferences.OnSharedPreferenceChangeListener weatherChanged=(p,k)->{if("fahrenheit".equals(k)){if(active)updateClock();return;}if(Arrays.asList("mode","city","lat","lon","zone").contains(k)){closeForecast();main.removeCallbacks(weatherRestart);main.postDelayed(weatherRestart,60);}};
         private final SharedPreferences.OnSharedPreferenceChangeListener showsChanged=(p,k)->{if(active&&state.has("programme"))updateClock();};
         Strip(Context c){super(c);setFocusable(false);setClipChildren(false);line=new LinearLayout(c);line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);addView(line,new LayoutParams(-2,72,Gravity.RIGHT));refresh();}
         void ambient(boolean enabled){
@@ -90,7 +92,11 @@ final class VelaWidgets {
                     TextView value=text(id.equals("clock")?30:weatherCard?26:20,VelaTheme.WHITE),detail=text(14,VelaTheme.SECONDARY);put(card,value,inset,10,width-inset-16,32);put(card,detail,detailInset,44,width-detailInset-(weatherCard?16:18),20);values.put(id,value);details.put(id,detail);
                     if(withIcon){ImageView image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setColorFilter(VelaTheme.WHITE);put(card,image,18,weatherCard?18:16,weatherCard?36:24,weatherCard?36:24);icons.put(id,image);if(id.equals("programme"))icon(image,"bell");else if(id.equals("shortcut"))icon(image,state.shortcut.equals("inputs")?"hdmi":state.shortcut.equals("tv")?"live_tv":"apps");}
                     if(id.equals("clock")){clock=value;clock.setFontFeatureSettings("tnum");clock.setGravity(Gravity.CENTER);clock.setHorizontallyScrolling(false);clock.setAutoSizeTextTypeUniformWithConfiguration(20,Math.round(30*VelaReading.scale(getContext())),1,TypedValue.COMPLEX_UNIT_PX);FrameLayout.LayoutParams clockBounds=(FrameLayout.LayoutParams)clock.getLayoutParams();clockBounds.topMargin=0;clockBounds.height=72;clock.setLayoutParams(clockBounds);detail.setVisibility(GONE);}if(id.equals("weather")){temperature=value;city=detail;icon=icons.get(id);}
-                    card.setOnClickListener(v->{if(host!=null)host.activate(id.equals("shortcut")?state.shortcut:id);});
+                    card.setOnClickListener(v->{
+                        if(host==null)return;
+                        if(id.equals("weather")&&weather!=null&&weather.place()!=null)openForecast();
+                        else host.activate(id.equals("shortcut")?state.shortcut:id);
+                    });
                     card.setOnFocusChangeListener((v,f)->{card.setBackground(background(id,f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null)icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
                     card.setOnKeyListener((v,k,e)->{if(k==KeyEvent.KEYCODE_DPAD_UP)return true;if(k==KeyEvent.KEYCODE_DPAD_DOWN){if(e.getAction()==KeyEvent.ACTION_DOWN&&(down==null||!down.isShown()||!down.requestFocus())&&host!=null)host.navigation();return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT&&cards.values().iterator().next()==v&&host!=null){if(e.getAction()==KeyEvent.ACTION_DOWN)host.navigation();return true;}return false;});
                 }
@@ -131,7 +137,7 @@ final class VelaWidgets {
             weather.start();
             if(snapshot==null&&message.isEmpty())updateClock();
         }
-        private void stopWeather(){if(weather!=null){weather.close();weather=null;}snapshot=null;symbol="";if(icon!=null)icon.setImageDrawable(null);}
+        private void stopWeather(){closeForecast();if(weather!=null){weather.close();weather=null;}snapshot=null;symbol="";if(icon!=null)icon.setImageDrawable(null);}
         void updateClock(){
             if(state==null)return;
             Date now=new Date();
@@ -145,12 +151,12 @@ final class VelaWidgets {
                 details.get("programme").setText(next==null?L10n.text("Follow programmes in the guide"):time.format(new Date(next.start*1000))+" · "+next.channel);
             }
             if(state.has("shortcut")){values.get("shortcut").setText(target(state.shortcut));details.get("shortcut").setText(L10n.text("Quick access"));}
-            updateWeather();for(String id:cards.keySet())cards.get(id).setContentDescription(label(id)+", "+values.get(id).getText()+", "+details.get(id).getText());if(cards.containsKey("weather")&&snapshot!=null&&snapshot.usable(System.currentTimeMillis()))cards.get("weather").setContentDescription(cards.get("weather").getContentDescription()+", "+AmbientWeather.condition(snapshot.code));
+            updateWeather();updateForecast();for(String id:cards.keySet())cards.get(id).setContentDescription(label(id)+", "+values.get(id).getText()+", "+details.get(id).getText());if(cards.containsKey("weather")&&snapshot!=null&&snapshot.usable(System.currentTimeMillis()))cards.get("weather").setContentDescription(cards.get("weather").getContentDescription()+", "+AmbientWeather.condition(snapshot.code));
         }
         private void updateWeather(){
             if(temperature==null)return;long now=System.currentTimeMillis();
             if(snapshot!=null&&snapshot.usable(now)){
-                temperature.setText(snapshot.degrees());
+                temperature.setText(snapshot.degrees(AmbientWeather.fahrenheit(getContext())));
                 city.setText(snapshot.city+(snapshot.fresh(now)?"":" · "+L10n.text("Last update")));
                 String name=AmbientWeather.icon(snapshot.code,snapshot.day);
                 if(!name.isEmpty()&&!name.equals(symbol)){icon(icon,name);symbol=name;}
@@ -163,6 +169,46 @@ final class VelaWidgets {
                 if(place==null)city.setText(weather!=null&&message.isEmpty()?loading:L10n.text("Choose your city"));
                 else city.setText((message.startsWith(L10n.text("Loading weather for "))?loading:L10n.text("Weather unavailable"))+" · "+place.name);
                 icon(icon,"cloud");symbol="";icon.setVisibility(VISIBLE);
+            }
+        }
+        private void openForecast(){
+            if(forecastDialog!=null)return;
+            Context context=getContext();
+            AlertDialog.Builder builder=new AlertDialog.Builder(context).setTitle(L10n.text("Weather forecast"))
+                    .setMessage(L10n.text("Loading weather…")).setPositiveButton(L10n.text("Close"),null)
+                    .setNeutralButton(L10n.text("Weather location"),(d,which)->host.activate("weather"));
+            boolean editable=!VelaSessions.blocked(context);
+            if(editable)builder.setNegativeButton(AmbientWeather.fahrenheit(context)?"°C":"°F",null);
+            AlertDialog dialog=builder.create();
+            forecastDialog=dialog;
+            dialog.setOnDismissListener(d->{if(forecastDialog==dialog)forecastDialog=null;});
+            dialog.show();
+            if(editable)dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{
+                if(!VelaSessions.blocked(context))AmbientWeather.setFahrenheit(context,!AmbientWeather.fahrenheit(context));
+            });
+            updateForecast();
+        }
+        private void closeForecast(){
+            if(forecastDialog!=null){forecastDialog.dismiss();forecastDialog=null;}
+        }
+        private void updateForecast(){
+            if(forecastDialog==null||!forecastDialog.isShowing()||weather==null||weather.place()==null)return;
+            long now=System.currentTimeMillis();
+            boolean fahrenheit=AmbientWeather.fahrenheit(getContext());
+            StringBuilder description=new StringBuilder(weather.place().name);
+            if(snapshot!=null&&snapshot.usable(now)){
+                description.append(" · ").append(snapshot.degrees(fahrenheit)).append(" · ").append(AmbientWeather.condition(snapshot.code));
+                if(!snapshot.fresh(now))description.append(L10n.text(" · Latest saved data"));
+                String days=snapshot.forecast(now,fahrenheit);
+                description.append("\n\n").append(days.isEmpty()?L10n.text("Daily forecast unavailable."):days);
+            }else{
+                description.append("\n\n").append(message.isEmpty()?L10n.text("Weather unavailable"):message);
+            }
+            forecastDialog.setMessage(description.toString());
+            Button unit=forecastDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if(unit!=null&&unit.getVisibility()==VISIBLE){
+                String next=fahrenheit?"°C":"°F";
+                unit.setText(next);unit.setContentDescription(L10n.text("Temperature unit")+" · "+next);
             }
         }
         void stop(){

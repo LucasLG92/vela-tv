@@ -111,7 +111,7 @@ class SetupScreen extends VelaScreen {
     }
     private void startWeather(){
         if(!active||page!=3||weather!=null)return;
-        weather=new AmbientWeather(this,(snapshot,message)->{if(active&&page==3){weatherMessage=snapshot==null?message:snapshot.city+" · "+snapshot.degrees();footnote.setText(weatherMessage);}});weather.start();
+        weather=new AmbientWeather(this,(snapshot,message)->{if(active&&page==3){weatherMessage=snapshot==null?message:snapshot.city+" · "+snapshot.degrees(AmbientWeather.fahrenheit(this));footnote.setText(weatherMessage);}});weather.start();
     }
     private void stopWeather(){if(weather!=null){weather.close();weather=null;}}
     @Override protected void onResume(){super.onResume();active=true;render();}
