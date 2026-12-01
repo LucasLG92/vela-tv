@@ -100,6 +100,8 @@ public final class AndroidNextTest extends Instrumentation {
         check(VelaWorkspace.active(context).equals(other),"Leaving guest returned to the previous guest session's owner");
         tools(4);
         click("Remove settings PIN");
+        check(VelaSessions.configured(context),"Opening the confirmation removed the PIN");
+        click("Remove settings PIN");
         check(!VelaSessions.prefs(context).contains("guest")&&!VelaSessions.prefs(context).contains("return"),
                 "Removing the PIN retained the protected guest session");
         click(guestName);

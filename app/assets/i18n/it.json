@@ -1,4 +1,11 @@
 {
+  "Active profile": "Profilo attivo",
+  "Profile created. Select it to switch.": "Profilo creato. Selezionalo per cambiare profilo.",
+  "Vela settings on this TV will open without a PIN.": "Le impostazioni di Vela su questa TV si apriranno senza PIN.",
+  "Enter a PIN with 4 to 8 digits.": "Inserisci un PIN da 4 a 8 cifre.",
+  "The PINs differ. Enter the second PIN again.": "I PIN non coincidono. Inserisci di nuovo il secondo.",
+  "PIN saved.": "PIN salvato.",
+  "Your recent apps are no longer available on this TV.": "Le app recenti non sono più disponibili su questa TV.",
   "This TV does not report Bluetooth support.": "Questo televisore non segnala il supporto Bluetooth.",
   "Bluetooth accessories": "Accessori Bluetooth",
   "Wi-Fi settings": "Impostazioni Wi-Fi",

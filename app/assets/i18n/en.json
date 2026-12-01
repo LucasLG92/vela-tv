@@ -1,4 +1,11 @@
 {
+  "Active profile": "Active profile",
+  "Profile created. Select it to switch.": "Profile created. Select it to switch.",
+  "Vela settings on this TV will open without a PIN.": "Vela settings on this TV will open without a PIN.",
+  "Enter a PIN with 4 to 8 digits.": "Enter a PIN with 4 to 8 digits.",
+  "The PINs differ. Enter the second PIN again.": "The PINs differ. Enter the second PIN again.",
+  "PIN saved.": "PIN saved.",
+  "Your recent apps are no longer available on this TV.": "Your recent apps are no longer available on this TV.",
   "This TV does not report Bluetooth support.": "This TV does not report Bluetooth support.",
   "Bluetooth accessories": "Bluetooth accessories",
   "Wi-Fi settings": "Wi-Fi settings",

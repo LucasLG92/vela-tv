@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.42-preview
+
+- Profiles keeps the remote on the new profile after creation. If a name is taken, the field keeps the typed name and receives focus for correction. The active profile is identified for accessibility.
+- Deleting a profile or removing the settings PIN opens with Cancel selected. Back returns to the original action. If the second PIN differs, repeat only that field.
+- In Recent apps, pressing Down from the last app takes you to Close. The dialog also explains when none of the previously opened apps are available on this TV. Full keeps focus on a header action selected while the app grid loads.
+- [Release notes](guide/releases/2.7.42-preview.md).
+
 ## 2.7.41-preview
 
 - In Reading, changing an option keeps the remote on that row. The heading, labels and screen margins reflect the new settings while the panel is open.

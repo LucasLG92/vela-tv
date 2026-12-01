@@ -126,7 +126,8 @@ final class VelaAppActions {
         }
         AlertDialog.Builder chooser=new AlertDialog.Builder(owner)
                 .setTitle(L10n.text("Recent apps")).setNegativeButton(L10n.text("Close"),null);
-        if(rows.length==0)chooser.setMessage(L10n.text("Apps you open from Vela appear here."));
+        if(rows.length==0)chooser.setMessage(L10n.text(history.isEmpty()
+                ?"Apps you open from Vela appear here.":"Your recent apps are no longer available on this TV."));
         else chooser.setItems(rows,(dialog,which)->{
             if(profile.equals(VelaWorkspace.active(owner)))
                 launch(owner,VelaRecentActivity.appIntent(owner,packages.get(which)),open);
@@ -137,7 +138,16 @@ final class VelaAppActions {
                 cleared.run();
             }
         });
-        chooser.show();
+        AlertDialog dialog=chooser.show();
+        Button close=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if(rows.length==0){
+            close.setFocusedByDefault(true);
+            close.post(()->{if(dialog.isShowing())close.requestFocus();});
+        }else{
+            ListView list=dialog.getListView();
+            list.setNextFocusDownId(close.getId());
+            close.setNextFocusUpId(list.getId());
+        }
     }
 
     static final class Installed {

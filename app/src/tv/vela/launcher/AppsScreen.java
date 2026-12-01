@@ -18,6 +18,9 @@ final class AppsScreen extends VelaScreen {
     protected void onResume(){
         root=new FrameLayout(this);
         TextView status=label(Ui.tr("Carregando aplicativos…","Loading apps…","Cargando aplicaciones…"),24);
+        status.setFocusable(true);
+        status.setFocusableInTouchMode(true);
+        status.setDefaultFocusHighlightEnabled(false);
         TextView count=label("",22);
         count.setGravity(Gravity.CENTER_VERTICAL);
         place(count,28,16,142,62);
@@ -66,6 +69,7 @@ final class AppsScreen extends VelaScreen {
         place(grid,26,128,1738,770);
         grid.initialSelection(selection);
         setContentView(root);
+        status.requestFocus();
     }
     private void updateRecent(View installed){
         if(recent!=null){root.removeView(recent);recent=null;}
@@ -96,7 +100,7 @@ final class AppsScreen extends VelaScreen {
     private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(VelaTheme.SECONDARY);v.setTypeface(Ui.medium);return v;}
     private void place(View v,int x,int y,int w,int h){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;root.addView(v,p);}
     void packagesChanged(String pkg){if(grid!=null)grid.packagesChanged(pkg);}
-    void focusGrid(){if(grid!=null)grid.requestFocus();}
+    void focusGrid(){if(grid!=null&&!root.hasFocus())grid.requestFocus();}
     @Override boolean standaloneChrome(){return false;}
     @Override boolean navigationLeft(){View focus=owner.getCurrentFocus();
         return grid==null||((focus==grid)?grid.getSelectedItemPosition()%InstalledAppsGrid.COLUMNS==0:
