@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.39-preview
+
+- When a weather update fails, Home shows how old the saved forecast is. Select **Try again** to refresh in place. If no temperature is available, the card identifies the missing data. The screensaver also shows the age of saved conditions.
+- In Search, choosing a category before typing keeps the instructions visible and applies the filter to the first results. An unavailable source retains its error message. The remote can move from an empty results area to its actions and back to the selected filter.
+- When the TV shares no HDMI ports, both editions point to the Input or Source button on the TV remote.
+- [Release notes](guide/releases/2.7.39-preview.md).
+
 ## 2.7.38-preview
 
 - Read current conditions and compare the next three days in the Home weather detail in Full and Lite. Temperature units, saved data and days with missing values remain explicit. City searches keep what you typed when you retry.

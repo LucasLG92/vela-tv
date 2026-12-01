@@ -79,6 +79,26 @@ public final class AndroidInputsTest extends Instrumentation {
             TvInputs.rename(c,"port3","");
         }
     }
+    void checkEmptyInputs(Context context,InputsScreen screen,Source source)throws Exception{
+        String previous=L10n.choice();
+        try{
+            ui(source.raw::clear);
+            for(String language:L10n.CODES){
+                if(language.equals("auto"))continue;
+                ui(()->{L10n.choose(context,language);source.change();});
+                Thread.sleep(250);waitForIdleSync();
+                for(String label:new String[]{"No HDMI inputs reported by this TV.","Try the Input or Source button on your TV remote."}){
+                    TextView text=(TextView)text(screen.content,L10n.text(label));
+                    check(text!=null && text.isShown(),"Missing HDMI explanation in "+language);
+                    android.text.Layout layout=text.getLayout();
+                    int last=layout.getLineCount()-1;
+                    check(last>=0 && layout.getLineEnd(last)==text.length() && layout.getEllipsisCount(last)==0
+                            && layout.getLineBottom(last)<=text.getHeight(),"Clipped HDMI explanation in "+language);
+                }
+                if(language.equals("es"))shot("inputs-05-empty");
+            }
+        }finally{ui(()->L10n.choose(context,previous));}
+    }
     void hold(View view)throws Exception{
         ui(view::requestFocus);
         long down=SystemClock.uptimeMillis();
@@ -142,6 +162,7 @@ public final class AndroidInputsTest extends Instrumentation {
         ui(()->{TvInputs.assign(c,"port6","auto");xboxSource.raw.add(new TvInputs.Raw("xboxseriesx","port6","Xbox Series X","",TvInputs.CONNECTED));xboxSource.change();});Thread.sleep(250);waitForIdleSync();ui(()->{try{((List<View>)field(xboxScreen,"cards")).get(5).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});Thread.sleep(500);waitForIdleSync();check(((TextView)field(xboxScreen,"heroName")).getText().toString().equals("Xbox Series X"),"Showcase did not follow Xbox focus");check(((ImageView)field(xboxScreen,"heroIcon")).getDrawable()!=null,"Xbox brand vector missing");shot("inputs-04-xbox-featured");
         check(((ImageView)field(xboxScreen,"heroIcon")).getDrawable() instanceof android.graphics.drawable.VectorDrawable,"Xbox icon unexpectedly allocates a photo bitmap");
 
-        result.putString("result","PASS six deduplicated ports with Switch/PS2/PS3/PS4/PS5/unknown metadata, profile-isolated reversible port names and visibility, hidden-card focus, all-hidden recovery control, replacement CEC launch target, stale child disconnected, standby honesty, explicit model detection, missing parent, real remote grid/long OK/assignment, refresh preserves focus, native passthrough request intercepted, callback release/reopen, Xbox showcase and native brand vectors without photo workers or caches. Four native 4K screenshots use simulated input metadata; no physical console detection or TV setting changes claimed.");
+        phase="empty-inputs";checkEmptyInputs(c,xboxScreen,xboxSource);
+        result.putString("result","PASS six deduplicated ports with Switch/PS2/PS3/PS4/PS5/unknown metadata, profile-isolated reversible port names and visibility, hidden-card focus, all-hidden recovery control, replacement CEC launch target, stale child disconnected, standby honesty, explicit model detection, missing parent, real remote grid/long OK/assignment, refresh preserves focus, native passthrough request intercepted, callback release/reopen, Xbox showcase and native brand vectors without photo workers or caches. Unclipped empty HDMI instructions in all six languages. Five native 4K screenshots use simulated input metadata; no physical console detection or TV setting changes claimed.");
     }catch(Throwable error){result.putString("phase",phase);result.putString("error",android.util.Log.getStackTraceString(error));}finally{if(monitor!=null)removeMonitor(monitor);if(activity!=null)ui(activity::finish);for(Map.Entry<SharedPreferences,Map<String,?>> entry:saved.entrySet())restore(entry.getKey(),entry.getValue());}finish(result.containsKey("error")?1:-1,result);}
 }

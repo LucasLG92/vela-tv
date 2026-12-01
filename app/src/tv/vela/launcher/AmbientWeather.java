@@ -54,6 +54,12 @@ final class AmbientWeather {
         }
         boolean usable(long now){return now>=at&&now-at<=MAX_AGE;}
         boolean fresh(long now){return now>=at&&now-at<FRESH;}
+        String savedAge(long now){
+            return String.format(L10n.locale(),L10n.text("Saved %d min ago"),(now-at)/60_000L);
+        }
+        String compactAge(long now){
+            return String.format(L10n.locale(),L10n.text("%d min ago"),(now-at)/60_000L);
+        }
         String degrees(){return degrees(false);}
         String degrees(boolean fahrenheit){return formatTemperature(temperature,fahrenheit);}
         List<ForecastDay> forecast(long now){
@@ -85,7 +91,7 @@ final class AmbientWeather {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService io=new ThreadPoolExecutor(0,1,5,TimeUnit.SECONDS,new ArrayBlockingQueue<>(2),r->{Thread t=new Thread(r,"vela-weather");t.setPriority(Thread.MIN_PRIORITY);return t;});
     private CancellationSignal location;
-    private boolean closed,resolved;
+    private boolean closed,resolved,failed,recovering;
     private Place selected;
     private Snapshot last;
     private final Runnable refresh=this::refresh;
@@ -218,12 +224,24 @@ final class AmbientWeather {
         if(last!=null&&last.fresh(now)){main.postDelayed(refresh,Math.max(1000,FRESH-(now-last.at)));return;}
         refresh();
     }
+    boolean canRetry(){return !closed && failed;}
+    boolean recovering(){return recovering;}
+
+    void retry(){
+        if(!canRetry())return;
+        main.removeCallbacks(refresh);
+        refresh();
+    }
     private void refresh(){
-        if(closed||selected==null)return;Place place=selected;
+        if(closed||selected==null)return;
+        Place place=selected;
+        recovering=failed;
+        failed=false;
+        if(recovering)listener.update(last!=null && last.usable(System.currentTimeMillis())?last:null,L10n.text("Refreshing…"));
         io.execute(()->{try{
             String body=get("https://api.open-meteo.com/v1/forecast?latitude="+place.lat+"&longitude="+place.lon+"&current=temperature_2m,weather_code,is_day&daily=temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max&forecast_days=3&temperature_unit=celsius&timezone=auto");Snapshot snapshot=parse(body,place.name,System.currentTimeMillis());
-            main.post(()->{if(closed)return;last=snapshot;prefs(context).edit().putString("cache",body).putString("cacheKey",place.key()).putLong("cacheAt",snapshot.at).apply();listener.update(snapshot,"");main.postDelayed(refresh,FRESH);});
-        }catch(Exception ignored){main.post(()->{if(closed)return;listener.update(last!=null&&last.usable(System.currentTimeMillis())?last:null,L10n.text("Weather unavailable"));main.postDelayed(refresh,15*60_000L);});}});
+            main.post(()->{if(closed)return;recovering=false;last=snapshot;prefs(context).edit().putString("cache",body).putString("cacheKey",place.key()).putLong("cacheAt",snapshot.at).apply();listener.update(snapshot,"");main.postDelayed(refresh,FRESH);});
+        }catch(Exception ignored){main.post(()->{if(closed)return;recovering=false;failed=true;listener.update(last!=null&&last.usable(System.currentTimeMillis())?last:null,L10n.text("Weather unavailable"));main.postDelayed(refresh,15*60_000L);});}});
     }
     void close(){closed=true;if(location!=null)location.cancel();main.removeCallbacksAndMessages(null);io.shutdownNow();last=null;selected=null;}
 }

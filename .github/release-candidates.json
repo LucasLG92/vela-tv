@@ -3,17 +3,17 @@
   "releases": [
     {
       "package": "tv.vela.launcher",
-      "version": "2.7.38-preview",
-      "code": 136,
-      "tag": "v2.7.38-preview",
-      "title": "Vela 2.7.38 Preview \u2014 Previsi\u00f3n del tiempo y navegaci\u00f3n con el mando",
-      "file": "Vela-2.7.38-preview.apk",
-      "size": 3230579,
-      "sha256": "41b206ddadc186cd6fef0f251ef0703d91bb8a682f39f8d3634a32922daa2ee0",
-      "blob_sha": "e2014574b58a097153e99fd59bf563dcb9e52701",
+      "version": "2.7.39-preview",
+      "code": 137,
+      "tag": "v2.7.39-preview",
+      "title": "Vela 2.7.39 Preview \u2014 Recuperar el tiempo y buscar con el mando",
+      "file": "Vela-2.7.39-preview.apk",
+      "size": 3234675,
+      "sha256": "581b82c9852d0073200d3f5020bcb7989514923d7bb1ef1f147c182edf39a14e",
+      "blob_sha": "a8ae0543b0d7428a6931baf33be6106338af0e5d",
       "chunks": [
         {
-          "sha": "496947443ca33c21b5b61e2682d4284f8089d66b",
+          "sha": "fed16333203b20495f2826cdbc0581637e5d6b33",
           "size": 196608
         },
         {
@@ -37,51 +37,51 @@
           "size": 196608
         },
         {
-          "sha": "099ed68f7159c73af6c96b362f47048113c9b255",
+          "sha": "584e6d4d60c63f2756eb85157e943db665a9b298",
           "size": 196608
         },
         {
-          "sha": "024d5ee2abc9ef60c387cc580ce74d65c257c087",
+          "sha": "dd7e173ebf7db84e36492e87487bc98a7e2952b3",
           "size": 196608
         },
         {
-          "sha": "0b334705b32328cfff0308ae575190ed7348dfe2",
+          "sha": "273529bde4ddf1cf737bc3f58ff2ade4a786f549",
           "size": 196608
         },
         {
-          "sha": "0cce06d14b87d5e6f831d947afd11150563a87b2",
+          "sha": "b04ceb6ae13c231b77ec40daacb993b1acf8e25b",
           "size": 196608
         },
         {
-          "sha": "93bef8883392599c6fb69981996fa3688ec2ea40",
+          "sha": "66c3e8e99504ba1b6b44e2b5c2193d61b4202adb",
           "size": 196608
         },
         {
-          "sha": "026c55cf7e4a8111023cf73c040781843e73c4e5",
+          "sha": "c55f6b09f90c9b18bc4f9285b741b5c089fd4c40",
           "size": 196608
         },
         {
-          "sha": "4a416dedb1ea2ea71bddeea54c84be2eae1b8e46",
+          "sha": "9c9c0f7f089f199eb8114d022b4b2a5c82545c60",
           "size": 196608
         },
         {
-          "sha": "f45557405146318a1993e48558261bd02a2e3ebe",
+          "sha": "ee8d0c0c59a70c5c3dc1849e51a39ff46a3fd01d",
           "size": 196608
         },
         {
-          "sha": "0207ada3f7d51ae7406ab49a4c9b9abb7c6e513b",
+          "sha": "aa742683896d6dc307176c84f6736c55132b5fe8",
           "size": 196608
         },
         {
-          "sha": "fdef63661dd50666fb2a0bb7ce23bd0b4e59483e",
+          "sha": "bfc0ac0dc20e0a8bfd0ca811eebfe6b92d3f18e0",
           "size": 196608
         },
         {
-          "sha": "836d9ae332421740dd9a98cdec37276bccbba4d1",
-          "size": 84851
+          "sha": "7541e532635cb02f91819494044a6c263be9d262",
+          "size": 88947
         }
       ],
-      "notes": "guide/releases/2.7.38-preview.md"
+      "notes": "guide/releases/2.7.39-preview.md"
     }
   ]
 }
