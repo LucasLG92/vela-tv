@@ -426,6 +426,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         stopSync();
         if(hub!=null){hub.close();if(destroying)return;}if(programmes!=null)programmes.pause();toolsReturnFocus=getCurrentFocus();toolsStart=VelaLayout.start(this);closeTelevision();inputSource.stop();releaseImages();setSidebar(false);content.setVisibility(View.INVISIBLE);pager.setVisibility(View.INVISIBLE);footer.setVisibility(View.INVISIBLE);heading.setText(L10n.text(page==8?"Live TV":"Personalisation"));
         hub=new VelaHub(this,new LiteToolsData(this){
+            public void readingChanged(){stage.requestLayout();}
             public void activate(VelaHub.Hit hit){if(hit.value instanceof Intent)launch((Intent)hit.value);else if(hit.value instanceof TvInputs.Entry){TvInputs.Entry e=(TvInputs.Entry)hit.value;launch(new Intent(Intent.ACTION_VIEW,TvContract.buildChannelUriForPassthroughInput(e.inputId)));}else if(hit.value instanceof LiveTvData.Channel){section=TV;LiveTvData.Channel c=(LiveTvData.Channel)hit.value;playAntenna(c,Collections.singletonList(c));}}
             public boolean navigation(){navigation[hub!=null&&hub.page()==8?TV:SETTINGS].requestFocus();return true;}
             public boolean header(View from){return focusHeader(from);}

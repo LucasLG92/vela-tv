@@ -20,7 +20,7 @@ public final class AndroidWorkspaceTest extends Instrumentation {
     private Object get(Object o,String name)throws Exception{for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException next){}throw new NoSuchFieldException(name);}
     private View localRestoreAction()throws Exception{
         for(View control:(List<View>)get(hub,"controls"))
-            if(((TextView)control).getText().toString().equals(L10n.text("Restore this TV's backup")))return control;
+            if(((TextView)control).getText().toString().split("\n",2)[0].equals(L10n.text("Restore this TV's backup")))return control;
         throw new AssertionError("The local backup cannot be restored without leaving the backup screen");
     }
 
@@ -38,9 +38,10 @@ public final class AndroidWorkspaceTest extends Instrumentation {
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             await(()->get(hub,"pending")!=null);
             List<View> preview=(List<View>)get(hub,"controls");
-            check(preview.get(0).hasFocus(),"Restore confirmation sent the remote focus outside the panel");
+            check(preview.get(1).hasFocus(),"Restore confirmation did not focus Cancel");
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            check(preview.get(0).hasFocus(),"Cannot reach Restore with the remote");
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            check(preview.get(1).hasFocus(),"Cannot reach Cancel with the remote");
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             await(()->get(hub,"pending")==null);
             check(hub.hasFocus(),"Cancelling the preview sent focus outside the backup panel");
@@ -48,6 +49,7 @@ public final class AndroidWorkspaceTest extends Instrumentation {
             ui(localRestoreAction()::requestFocus);
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             await(()->get(hub,"pending")!=null);
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             await(()->((TextView)get(hub,"status")).getText().toString().equals(
                     VelaWorkspace.t("Settings restored. Close this panel to apply them.","Ajustes restaurados. Cierra este panel para aplicarlos.")));

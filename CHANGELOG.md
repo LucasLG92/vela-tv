@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.41-preview
+
+- In Reading, changing an option keeps the remote on that row. The heading, labels and screen margins reflect the new settings while the panel is open.
+- In Backups, the local copy shows when it was saved. Before restoring, review the destination profile and the creation date when available. The remote starts on Cancel and returns to the action you opened.
+- Audio and subtitle track names can use two lines. Larger text gets wider choices, and the position indicator follows the remote as you move between tracks.
+- [Release notes](guide/releases/2.7.41-preview.md).
+
 ## 2.7.40-preview
 
 - When organising apps in a folder, the remote stays on the shortcut you add or remove. Back returns to the folder and then to its row in Home design. Empty folders explain the next step, and cancelling a deletion keeps the folder selected.
