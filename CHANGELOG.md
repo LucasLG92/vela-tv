@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.45-preview
+
+- Back from a saved broadcast returns to the same entry in Watch later. After removing an entry, the remote moves to the next available one or the previous one at the end of the list.
+- Watch later displays the hold-OK shortcut for removal and confirms when an item has been removed. Back from an empty list returns to its row in Programmes.
+- [Release notes](guide/releases/2.7.45-preview.md).
+
 ## 2.7.44-preview
 
 - Resetting remote shortcuts starts on Cancel. Back returns to the reset row, and the reset action only appears when the profile has shortcuts to clear.

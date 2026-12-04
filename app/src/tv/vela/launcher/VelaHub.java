@@ -361,14 +361,20 @@ final class VelaHub extends FrameLayout {
     }
     private void backFromSwitches(){render();first(true);}
     private String when(VelaShows.Airing p){return new SimpleDateFormat("EEE d · HH:mm",Ui.locale()).format(new Date(p.start*1000))+" · "+p.channel;}
-    private void airing(VelaShows.Airing p){airing(p,false);}
-    private void airing(VelaShows.Airing p,boolean saved){
+    private void airing(VelaShows.Airing p){airing(p,null,0);}
+    private void airing(VelaShows.Airing p,Runnable returnToList,int focus){
         if(page==8&&discovery!=null){discovery.show(p);return;}
-        clear();heading.setText(p.title);caption.setText(when(p));programmeHeader(p);
+        boolean saved=returnToList!=null;
+        clear();detailBack=returnToList;heading.setText(p.title);caption.setText(when(p));programmeHeader(p);
         String airingId=VelaWatchlist.airingId(p);
         row(VelaWatchlist.contains(activity,airingId)?L10n.text("Remove from Watch later"):L10n.text("Save for later"),
                 L10n.text("Saves this broadcast, not a recording"),()->{
-            try{VelaWatchlist.toggle(activity,VelaWatchlist.airing(p));airing(p,saved);}
+            try{
+                boolean wasSaved=VelaWatchlist.contains(activity,airingId);
+                VelaWatchlist.toggle(activity,VelaWatchlist.airing(p));
+                airing(p,returnToList,0);
+                status.setText(L10n.text(wasSaved?"Removed from Watch later":"Watch later updated"));
+            }
             catch(Exception bad){status.setText(L10n.text("Could not save this item."));}
         });
         boolean identified=!p.source.isEmpty()&&!p.channelKey.isEmpty();
@@ -385,8 +391,13 @@ final class VelaHub extends FrameLayout {
             close();host.activate((Hit)value);
         }));
         row(VelaShows.follows(activity,p.title)?t("Stop following","Dejar de seguir"):t("Follow programme","Seguir programa"),
-                t("Match future broadcasts by title","Encontrar próximas emisiones por título"),()->{VelaShows.toggle(activity,p.title);changed=true;render();});
-        row(t("Back","Volver"),"",this::render);first();
+                t("Match future broadcasts by title","Encontrar próximas emisiones por título"),()->{
+                    int selected=controls.indexOf(activity.getCurrentFocus());
+                    VelaShows.toggle(activity,p.title);changed=true;
+                    if(saved)airing(p,returnToList,selected);else render();
+                });
+        row(L10n.text("Back"),"",saved?returnToList:this::render);
+        if(focus>=0)focusProgrammeRow(focus);
         if(saved&&!identified||identified&&!p.source.equals(host.broadcastSource()))return;
         if((p.description.isEmpty()||p.image.isEmpty())&&!airingId.equals(detailLookup)){
             detailLookup=airingId;
@@ -396,7 +407,7 @@ final class VelaHub extends FrameLayout {
                             &&(!more.description.isEmpty()&&p.description.isEmpty()||!more.image.isEmpty()&&p.image.isEmpty())){
                         airing(new VelaShows.Airing(p.title,p.channel,p.start,p.end,p.eventId,
                                 more.description.isEmpty()?p.description:more.description,more.image.isEmpty()?p.image:more.image,
-                                p.logo.isEmpty()?more.logo:p.logo,p.source,p.channelKey),saved);
+                                p.logo.isEmpty()?more.logo:p.logo,p.source,p.channelKey),returnToList,controls.indexOf(activity.getCurrentFocus()));
                         break;
                     }
                 }
@@ -405,18 +416,26 @@ final class VelaHub extends FrameLayout {
     }
     private void refreshShows(boolean feedback){if(feedback)status.setText(t("Reading the cached programme guide…","Leyendo la programación guardada…"));work(signal->VelaProgrammeRefresh.matching(VelaShows.rules(activity),host,signal),v->{VelaShows.replace(activity,(List<VelaShows.Airing>)v);if(feedback){clear();heading.setText(t("Upcoming broadcasts","Próximas emisiones"));caption.setText(t("From the guide currently stored on this TV.","De la guía guardada actualmente en esta TV."));for(VelaShows.Airing p:VelaShows.cached(activity))row(p.title,when(p),()->airing(p));row(t("Back","Volver"),"",this::render);status.setText(VelaShows.cached(activity).isEmpty()?t("No matching future broadcasts yet.","Aún no hay próximas emisiones coincidentes."):t("Upcoming broadcasts updated.","Próximas emisiones actualizadas."));first();}});}
 
-    private void watchlist(){
-        clear();
+    private void watchlist(){watchlist(null,0);}
+    private void watchlist(String selectedId,int fallback){
+        Runnable back=()->{render();focusProgrammeRow(0);};
+        clear();detailBack=back;
         heading.setText(L10n.text("Watch later"));
         caption.setText(L10n.text("Saved on this profile. Broadcasts are references, not recordings."));
         List<JSONObject> items=VelaWatchlist.read(activity);
-        for(JSONObject item:items){
+        if(!items.isEmpty())caption.setText(L10n.text("Hold OK to remove a saved item from this profile."));
+        int selected=fallback;
+        for(int i=0;i<items.size();i++){
+            int position=i;
+            JSONObject item=items.get(i);
+            String id=item.optString("id");
+            if(id.equals(selectedId))selected=i;
             boolean broadcast=item.optString("kind").equals("tv");
             String detail=broadcast?when(VelaWatchlist.asAiring(item)):item.optString("provider");
             String episode=item.optString("episode");
             if(!episode.isEmpty()&&!broadcast)detail=episode+" · "+detail;
             row(item.optString("title"),detail,()->{
-                if(broadcast){airing(VelaWatchlist.asAiring(item),true);return;}
+                if(broadcast){airing(VelaWatchlist.asAiring(item),()->watchlist(id,position),0);return;}
                 work(signal->host.resolve(item,signal),value->{
                     if(value==null){status.setText(L10n.text("This item is unavailable in the current account."));return;}
                     close();
@@ -424,14 +443,22 @@ final class VelaHub extends FrameLayout {
                 });
             });
             controls.get(controls.size()-1).setOnLongClickListener(v->{
-                try{VelaWatchlist.toggle(activity,item);watchlist();}
+                try{
+                    VelaWatchlist.toggle(activity,item);
+                    watchlist(null,position);
+                    status.setText(L10n.text("Removed from Watch later"));
+                }
                 catch(Exception bad){status.setText(L10n.text("Could not save this item."));}
                 return true;
             });
         }
         if(items.isEmpty())note(VelaEdition.lite(activity)?L10n.text("Save a broadcast from its programme details."):L10n.text("Hold OK on a library item, or save a broadcast from its programme details."));
-        row(L10n.text("Back"),"",this::render);
-        first();
+        row(L10n.text("Back"),"",back);
+        focusProgrammeRow(items.isEmpty()?0:Math.min(selected,items.size()-1));
+    }
+    private void focusProgrammeRow(int index){
+        if(!controls.isEmpty()&&(!isAttachedToWindow()||hasFocus()))
+            controls.get(Math.min(index,controls.size()-1)).requestFocus();
     }
     private void profiles(){
         if(VelaSessions.blocked(activity)){unlockPage();return;}
