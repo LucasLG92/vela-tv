@@ -217,7 +217,7 @@ public final class AndroidAppVisibilityTest extends Instrumentation {
         VelaToolsData tools = new VelaToolsData(activity) {
             List<VelaShows.Airing> airings(VelaGuideSearch.Titles titles, CancellationSignal signal) { throw new AssertionError(); }
             List<VelaHub.Hit> channels(String query, int page, CancellationSignal signal) { throw new AssertionError(); }
-            public String diagnosis(CancellationSignal signal) { throw new AssertionError(); }
+            public VelaToolsData.Report diagnosis(CancellationSignal signal) { throw new AssertionError(); }
             public void repair() { throw new AssertionError(); }
             public void activate(VelaHub.Hit hit) { throw new AssertionError(); }
             public void closed(boolean changed) {}

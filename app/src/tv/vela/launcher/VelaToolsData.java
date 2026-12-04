@@ -73,7 +73,75 @@ abstract class VelaToolsData implements VelaHub.Host {
     static List<VelaShows.Airing> merge(List<VelaShows.Airing> a,List<VelaShows.Airing> b){return merge(a,b,64);}
     static List<VelaShows.Airing> merge(List<VelaShows.Airing> a,List<VelaShows.Airing> b,int limit){Map<String,VelaShows.Airing> seen=new LinkedHashMap<>();for(List<VelaShows.Airing> list:Arrays.asList(a,b))for(VelaShows.Airing p:list){String key=VelaWorkspace.normal(p.channel)+"|"+p.start+"|"+VelaWorkspace.normal(p.title);VelaShows.Airing old=seen.get(key);if(old==null)seen.put(key,p);else seen.put(key,new VelaShows.Airing(old.title,old.channel,old.start,old.end,old.eventId.isEmpty()?p.eventId:old.eventId,p.description.isEmpty()?old.description:p.description,p.image.isEmpty()?old.image:p.image,old.logo.isEmpty()?p.logo:old.logo));}List<VelaShows.Airing> out=new ArrayList<>(seen.values());out.sort(Comparator.comparingLong(p->p.start));return out.size()>limit?new ArrayList<>(out.subList(0,limit)):out;}
 
-    @Override public String diagnosis(CancellationSignal cancel)throws Exception{
-        StringBuilder report=new StringBuilder();PackageInfo pkg=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);report.append("Vela · ").append(pkg.versionName).append('\n').append(Build.MANUFACTURER).append(" · ").append(Build.MODEL).append("\nAndroid ").append(Build.VERSION.RELEASE).append(" · API ").append(Build.VERSION.SDK_INT).append('\n');ActivityManager manager=(ActivityManager)activity.getSystemService(Context.ACTIVITY_SERVICE);if(manager!=null)report.append(t("Low RAM device: ","Dispositivo de RAM reducida: ")).append(manager.isLowRamDevice()?t("yes","sí"):"no").append('\n');report.append(String.format(Locale.ROOT,t("Vela process (PSS): %.1f MB\n","Proceso de Vela (PSS): %.1f MB\n"),Debug.getPss()/1024f));String build=LiveTvData.hash(Build.FINGERPRINT);SharedPreferences health=activity.getSharedPreferences("vela-device-health",0);String previous=health.getString("build",build);boolean changed=!build.equals(previous);if(changed||!health.contains("build"))health.edit().putString("build",build).putBoolean("system-changed",changed).apply();report.append(t("System update since last check: ","Cambio del sistema desde la última revisión: ")).append(health.getBoolean("system-changed",false)?t("yes","sí"):"no").append('\n');ResolveInfo home=activity.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),PackageManager.MATCH_DEFAULT_ONLY);report.append(t("Default home: ","Inicio predeterminado: ")).append(home!=null&&home.activityInfo!=null?home.activityInfo.packageName:t("not reported","no publicado")).append('\n');report.append(t("Update installation permission: ","Permiso de instalación de actualizaciones: ")).append(activity.getPackageManager().canRequestPackageInstalls()?t("granted","concedido"):t("not granted","sin conceder")).append('\n');report.append(t("TV listings permission: ","Permiso de guía: ")).append(activity.checkSelfPermission("android.permission.READ_TV_LISTINGS")==PackageManager.PERMISSION_GRANTED?t("granted","concedido"):t("not granted","sin conceder")).append('\n');cancel.throwIfCanceled();try{android.net.ConnectivityManager connectivity=(android.net.ConnectivityManager)activity.getSystemService(Context.CONNECTIVITY_SERVICE);android.net.NetworkCapabilities caps=connectivity==null?null:connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());report.append(t("Network: ","Red: ")).append(caps==null?t("offline","sin conexión"):caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)?"Ethernet":caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":t("connected","conectada")).append('\n');}catch(SecurityException unavailable){report.append(t("Network status unavailable\n","Estado de red no disponible\n"));}int active=0,total=0;for(TvInputs.Entry e:TvInputs.all(activity)){total++;if(e.state==TvInputs.CONNECTED)active++;}report.append(t("HDMI ports reported: ","Puertos HDMI publicados: ")).append(total).append(" · ").append(active).append(t(" connected"," conectados")).append('\n');TvInputManager tv=(TvInputManager)activity.getSystemService(Context.TV_INPUT_SERVICE);int tuners=0;if(tv!=null)for(TvInputInfo input:tv.getTvInputList())if(input.getType()==TvInputInfo.TYPE_TUNER)tuners++;report.append(t("Tuner inputs: ","Entradas de sintonizador: ")).append(tuners).append('\n');File guide=new File(activity.getCacheDir(),VelaEdition.lite(activity)?"antenna-epg/programmes.db":"tv-guide/xmltv.db");report.append(t("Saved guide: ","Guía guardada: ")).append(guide.isFile()?String.format(Locale.ROOT,"%.1f MB",guide.length()/1048576f):t("not loaded","sin cargar")).append('\n').append(t("Firmware controls signal, HDMI-CEC and native tuning. This report does not test physical picture or sound.","El firmware controla la señal, HDMI-CEC y la sintonización. Este informe no comprueba físicamente la imagen ni el sonido."));return report.toString();
+    static final class Report {
+        final String identity;
+        final Map<String,String> sections=new LinkedHashMap<>();
+        Report(String identity){this.identity=identity;}
+    }
+
+    private static synchronized String firmwareChange(Context context){
+        String build=LiveTvData.hash(Build.FINGERPRINT);
+        SharedPreferences health=context.getSharedPreferences("vela-device-health",0);
+        String previous=health.getString("build",null);
+        if(!build.equals(previous)||health.contains("system-changed")){
+            health.edit().putString("build",build).remove("system-changed").apply();
+        }
+        return L10n.text(previous==null?"First check":build.equals(previous)?"No":"Yes");
+    }
+    @Override public Report diagnosis(CancellationSignal cancel)throws Exception{
+        cancel.throwIfCanceled();
+        PackageManager pm=activity.getPackageManager();
+        PackageInfo pkg=pm.getPackageInfo(activity.getPackageName(),0);
+        Report report=new Report("Vela · "+pkg.versionName+"  ·  Android "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\n"+
+                Build.MANUFACTURER+" · "+Build.MODEL);
+        List<String> system=new ArrayList<>();
+        system.add(String.format(L10n.locale(),L10n.text("Vela process memory (PSS): %.1f MiB"),Debug.getPss()/1024f));
+        ActivityManager manager=(ActivityManager)activity.getSystemService(Context.ACTIVITY_SERVICE);
+        if(manager!=null)system.add(L10n.text("Low RAM device: ")+L10n.text(manager.isLowRamDevice()?"Yes":"No"));
+
+        ResolveInfo home=pm.resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),PackageManager.MATCH_DEFAULT_ONLY);
+        String defaultHome=L10n.text("not reported");
+        if(home!=null && home.activityInfo!=null){
+            String name=home.activityInfo.packageName;
+            if(!"android".equals(name)){
+                CharSequence label=home.activityInfo.applicationInfo.loadLabel(pm);
+                defaultHome=label==null||name.contentEquals(label)?name:label+" ("+name+")";
+            }
+        }
+        String permissions=L10n.text("Default home: ")+defaultHome+"\n"+
+                L10n.text("Update installation permission: ")+L10n.text(pm.canRequestPackageInstalls()?"granted":"not granted")+"\n"+
+                L10n.text("TV listings permission: ")+L10n.text(activity.checkSelfPermission("android.permission.READ_TV_LISTINGS")==PackageManager.PERMISSION_GRANTED?"granted":"not granted");
+
+        List<String> connections=new ArrayList<>();
+        try{
+            android.net.ConnectivityManager connectivity=(android.net.ConnectivityManager)activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities caps=connectivity==null?null:connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());
+            String transport=caps==null?L10n.text("offline"):caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)?"Ethernet":
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":L10n.text("connected");
+            connections.add(L10n.text("Network: ")+transport);
+        }catch(SecurityException unavailable){connections.add(L10n.text("Network status unavailable\n").trim());}
+        List<TvInputs.Entry> ports=TvInputs.all(activity);
+        int active=0;
+        for(TvInputs.Entry port:ports)if(port.state==TvInputs.CONNECTED)active++;
+        connections.add(L10n.text("HDMI ports reported: ")+ports.size()+" · "+connectedInputs(active));
+        TvInputManager tv=(TvInputManager)activity.getSystemService(Context.TV_INPUT_SERVICE);
+        String tuners=L10n.text("not reported");
+        if(tv!=null)try{
+            int count=0;
+            for(TvInputInfo input:tv.getTvInputList())if(input.getType()==TvInputInfo.TYPE_TUNER)count++;
+            tuners=String.valueOf(count);
+        }catch(SecurityException unavailable){}
+        connections.add(L10n.text("Tuner inputs: ")+tuners);
+        File guide=new File(activity.getCacheDir(),VelaEdition.lite(activity)?"antenna-epg/programmes.db":"tv-guide/xmltv.db");
+        connections.add(L10n.text("Saved guide: ")+(guide.isFile()?String.format(L10n.locale(),"%.1f MiB",guide.length()/1048576f):L10n.text("not loaded")));
+        cancel.throwIfCanceled();
+        system.add(L10n.text("System update since last check: ")+firmwareChange(activity));
+        report.sections.put("System and memory",android.text.TextUtils.join("\n",system));
+        report.sections.put("Home and permissions",permissions);
+        report.sections.put("Connections and guide",android.text.TextUtils.join("\n",connections));
+        return report;
+    }
+    static String connectedInputs(int count){
+        return String.format(L10n.locale(),L10n.text(count==1?"%d connected input":"%d connected inputs"),count);
     }
 }
