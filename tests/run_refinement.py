@@ -5,14 +5,14 @@ import argparse,os,subprocess,shutil,re,time
 
 p=argparse.ArgumentParser()
 p.add_argument('--serial',required=True);p.add_argument('--adb-port',default='5038')
-p.add_argument('--lite',action='store_true');p.add_argument('--test',choices=['shared','library','uiux','navigation','tv-fixes','identity','recent-channel','voice','home-composition','widgets','remote','hls-redirect','auto-tune','scheduled-switches','discovery','catalog','home-personalization','home-editor','unified','migration','migration-seed','search-ux','efficiency','stream-playback','guide-focus','guide-titles','xmltv-schedule','app-replacement','favorite-widget','navigation-cost','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow'],default='shared')
+p.add_argument('--lite',action='store_true');p.add_argument('--test',choices=['shared','library','uiux','navigation','tv-fixes','identity','recent-channel','voice','home-composition','widgets','remote','hls-redirect','auto-tune','scheduled-switches','discovery','catalog','home-personalization','home-editor','unified','migration','migration-seed','search-ux','efficiency','stream-playback','guide-focus','guide-titles','xmltv-schedule','app-replacement','favorite-widget','navigation-cost','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow','multiview'],default='shared')
 p.add_argument('--art',type=Path,required=True);p.add_argument('--fixture',default='');p.add_argument('--language',default='es')
-p.add_argument('--capture-panel',action='store_true',help='Save the Now playing dialog in its test results')
-a=p.parse_args();assert not(a.lite and a.test in ('library','home-composition','catalog','home-personalization','efficiency','stream-playback','xmltv-schedule','app-replacement'))
+p.add_argument('--capture-panel',action='store_true',help='Save screenshots in the test results')
+a=p.parse_args();assert not(a.lite and a.test in ('library','home-composition','catalog','home-personalization','efficiency','stream-playback','multiview','xmltv-schedule','app-replacement'))
 if a.test in ('now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow') and (a.lite or a.fixture not in ('unified-full','unified-lite')):
  p.error(a.test+' requires --fixture unified-full or unified-lite on the unified APK')
-if a.capture_panel and a.test!='now-playing':
- p.error('--capture-panel is available for now-playing')
+if a.capture_panel and a.test not in ('now-playing','multiview'):
+ p.error('--capture-panel is available for now-playing and multiview')
 repo=Path(__file__).resolve().parents[1];root=repo/'lite' if a.lite else repo
 sdk=Path(os.environ['ANDROID_HOME']);jdk=Path(os.environ['JAVA_HOME'])
 android=compile_jar(sdk, a.lite)
@@ -21,7 +21,7 @@ exe='.exe' if os.name=='nt' else '';bat='.bat' if os.name=='nt' else ''
 adb=[sdk/('platform-tools/adb'+exe),'-P',a.adb_port,'-s',a.serial]
 def run(args):return subprocess.run(list(map(str,args)),check=True)
 assert subprocess.check_output(list(map(str,adb+['shell','getprop','ro.kernel.qemu']))).strip()==b'1','Owned emulator required'
-cls={'shared':'AndroidRefinementTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','scheduled-switches':'AndroidScheduledSwitchesTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','favorite-widget':'AndroidFavoriteWidgetTest','navigation-cost':'AndroidNavigationCostTest','app-visibility':'AndroidAppVisibilityTest','now-playing':'AndroidNowPlayingTest','connection-shortcuts':'AndroidConnectionShortcutsTest','folders':'AndroidFolderNavigationTest','reading-backup':'AndroidReadingBackupTest','playback-tracks':'AndroidPlaybackTracksTest','profile-forms':'AndroidProfileFormsTest','app-menus':'AndroidAppMenusTest','diagnostics':'AndroidDiagnosticsFlowTest','home-editor-flow':'AndroidHomeEditorFlowTest','remote-flow':'AndroidRemoteFlowTest','watch-later-flow':'AndroidWatchLaterFlowTest'}[a.test]
+cls={'shared':'AndroidRefinementTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','scheduled-switches':'AndroidScheduledSwitchesTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','favorite-widget':'AndroidFavoriteWidgetTest','navigation-cost':'AndroidNavigationCostTest','app-visibility':'AndroidAppVisibilityTest','now-playing':'AndroidNowPlayingTest','connection-shortcuts':'AndroidConnectionShortcutsTest','folders':'AndroidFolderNavigationTest','reading-backup':'AndroidReadingBackupTest','playback-tracks':'AndroidPlaybackTracksTest','profile-forms':'AndroidProfileFormsTest','app-menus':'AndroidAppMenusTest','diagnostics':'AndroidDiagnosticsFlowTest','home-editor-flow':'AndroidHomeEditorFlowTest','remote-flow':'AndroidRemoteFlowTest','watch-later-flow':'AndroidWatchLaterFlowTest','multiview':'AndroidMultiviewTest'}[a.test]
 if a.lite and a.test=='discovery':cls='LiteDiscoveryUiTest'
 if a.lite and a.test=='auto-tune':cls='LiteAutoTuneTest'
 if a.lite and a.test=='tv-fixes':cls='LiteTvRegressionTest'
@@ -91,7 +91,9 @@ try:
  (out/'result.txt').write_text(result,encoding='utf8');print(result.encode('ascii','backslashreplace').decode())
  assert 'INSTRUMENTATION_CODE: -1' in result,'Native optimization check failed'
  if a.capture_panel:
-  run(adb+['pull','/data/local/tmp/vela-now-playing-panel.png',out/'panel.png'])
+  captures=('vela-multiview-two','vela-multiview-three','vela-multiview-four') if a.test=='multiview' else ('vela-now-playing-panel',)
+  for capture in captures:
+   run(adb+['pull',f'/data/local/tmp/{capture}.png',out/(capture+'.png')])
  if a.test=='app-visibility':
   for state in ('editor','empty'):
    capture=f'/sdcard/Android/data/{pkg}/files/app-visibility-{state}.png'
@@ -103,7 +105,9 @@ finally:
  run(adb+['shell','am','force-stop',pkg])
  run(adb+['uninstall',testpkg])
  if a.capture_panel:
-  run(adb+['shell','rm','-f','/data/local/tmp/vela-now-playing-panel.png'])
+  files=['/data/local/tmp/vela-now-playing-panel.png']
+  if a.test=='multiview':files=[f'/data/local/tmp/vela-multiview-{n}.png' for n in ('two','three','four')]
+  run(adb+['shell','rm','-f',*files])
  if a.test in ('app-replacement','favorite-widget','app-visibility'):
   subprocess.run(list(map(str,adb+['uninstall',app_replacement_fixture.PACKAGE])),stdout=subprocess.DEVNULL)
   run(adb+['shell','rm','-r',app_replacement_fixture.DEVICE_DIR])
