@@ -181,6 +181,13 @@ public final class AndroidMultiviewTest extends Instrumentation {
             for(View tile:tiles(mosaic()))if(stream(tile).volume()!=0f)return false;
             return true;
         }),"A peer kept playing audio while the failed tile was selected");
+        VelaMultiviewStream beforeRetry=ui(()->stream(tile("Failure")));
+        VelaMultiviewStream playing=ui(()->stream(tile("Bravo")));
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        click("Try again");
+        await(()->stream(tile("Failure"))!=null&&stream(tile("Failure"))!=beforeRetry
+                &&(Boolean)field(tile("Failure"),"failed"));
+        check(ui(()->stream(tile("Bravo"))==playing&&playing.ready()),"Retry interrupted another tile");
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         click("Remove channel");
         ready(3);
@@ -270,7 +277,7 @@ public final class AndroidMultiviewTest extends Instrumentation {
             });
             phase="decode initial IPTV channel";await(()->player!=null&&player.rendered);
             startupQueue();exercise();
-            result.putString("result","PASS serialized startup, real HLS in four tiles, one audio, isolated failure, remote removal and return to normal TV");
+            result.putString("result","PASS serialized startup, real HLS in four tiles, one audio, isolated failure and retry, remote removal and return to normal TV");
         }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}
         finally{
             try{

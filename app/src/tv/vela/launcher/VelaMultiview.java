@@ -242,7 +242,10 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
         if(menu!=null||selected==null)return;
         Tile tile=selected;
         menu=new VelaPlaybackPanel(getContext(),LiveTvActivity.displayName(tile.channel.name),()->{
-            List<VelaPlaybackPanel.Item> items=new ArrayList<>(3);
+            List<VelaPlaybackPanel.Item> items=new ArrayList<>(4);
+            if(tile.failed&&!tile.channel.antenna())items.add(new VelaPlaybackPanel.Item(L10n.text("Try again"),"",()->{
+                menu.close();tile.retry();
+            }));
             if(!full())items.add(new VelaPlaybackPanel.Item(L10n.text("Add channel"),"",()->{
                 menu.close();host.pickChannel();
             }));
@@ -312,6 +315,16 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
                 public void failed(){settled(Tile.this,true);}
             });
             addView(stream,0,new LayoutParams(-1,-1));
+        }
+
+        void retry(){
+            stream.close();
+            removeView(stream);
+            stream=null;
+            failed=false;
+            settled=false;
+            openNext();
+            updateChrome();
         }
 
         void scale(){
