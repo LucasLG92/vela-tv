@@ -55,8 +55,7 @@ final class VelaDvrPlayer {
         });
         // Respect the source's advertised live position; a tiny forced offset can fall outside its HLS window.
         MediaItem item=new MediaItem.Builder().setUri(loopback).setLiveConfiguration(new MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build();
-        Map<String,String> requestHeaders=VelaStreamHeaders.transport(headers);
-        DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent(requestHeaders.get("User-Agent")).setConnectTimeoutMs(5000).setReadTimeoutMs(6000).setDefaultRequestProperties(requestHeaders);
+        DefaultHttpDataSource.Factory http=VelaIptvHttp.factory(headers);
         DefaultLoadErrorHandlingPolicy errors=new DefaultLoadErrorHandlingPolicy(1){@Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){VelaPlaybackRecovery.Failure type=classify(info.exception);return info.errorCount>1||type==VelaPlaybackRecovery.Failure.ACCESS||type==VelaPlaybackRecovery.Failure.MISSING?C.TIME_UNSET:Math.min(1000,250L*info.errorCount);}};
         engine.setMediaSource(new DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(errors).createMediaSource(item));engine.prepare();engine.play();
         }catch(RuntimeException failure){close();throw failure;}

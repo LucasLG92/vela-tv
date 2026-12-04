@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.48-preview
+
+- IPTV playback and Multiview follow redirects between HTTP and HTTPS for the stream and its media resources. This fixes channels that stopped at an HTTP 302 response.
+- [Release notes](guide/releases/2.7.48-preview.md).
+
 ## 2.7.47-preview
 
 - Antenna Multiview is available in Full and Lite when the TV reports at least two tuners for the current input. Choose channels from that input. If the tuner interrupts the first channel, Vela returns to it in the regular player.

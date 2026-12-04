@@ -11,8 +11,14 @@ import android.view.View;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
+import java.security.cert.Certificate;
+import javax.net.ssl.HttpsURLConnection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -203,6 +209,31 @@ public final class AndroidMultiviewTest extends Instrumentation {
         await(()->mosaic()==null&&player.selected.name.equals("Alpha")&&player.rendered);
     }
 
+    /** Simulate a provider returning HTTPS-to-HTTP 302 without any external traffic. */
+    private static void redirectBravoToLoopback(String base){
+        URL.setURLStreamHandlerFactory(protocol->{
+            if(!protocol.equals("https"))return null;
+            return new URLStreamHandler(){
+                @Override protected URLConnection openConnection(URL url)throws IOException{
+                    if(!url.getHost().equals("vela-multiview.invalid")||!url.getPath().equals("/Bravo/live.m3u8"))
+                        throw new IOException("Unexpected test URL");
+                    return new HttpsURLConnection(url){
+                        public void connect(){}
+                        public void disconnect(){}
+                        public boolean usingProxy(){return false;}
+                        public String getCipherSuite(){return "fixture";}
+                        public Certificate[] getLocalCertificates(){return null;}
+                        public Certificate[] getServerCertificates(){return null;}
+                        public int getResponseCode(){return HTTP_MOVED_TEMP;}
+                        public String getHeaderField(String name){
+                            return "Location".equalsIgnoreCase(name)?base+url.getPath():null;
+                        }
+                    };
+                }
+            };
+        });
+    }
+
     @Override public void onStart(){
         Context context=getTargetContext();Bundle result=new Bundle();
         String previous=null,profile=null,oldMode=null;
@@ -221,6 +252,7 @@ public final class AndroidMultiviewTest extends Instrumentation {
                 client.save(client.login("http://127.0.0.1:"+uri.getPort(),"demo","fixture",true));
             }else{
                 check(uri.getQuery()==null,"Unexpected fixture type");
+                redirectBravoToLoopback(base);
                 new M3uClient(context).configure(base+"/channels.m3u","",true);
                 LiveTvData.select(context,"m3u");
             }

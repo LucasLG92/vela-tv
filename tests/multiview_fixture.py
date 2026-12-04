@@ -78,7 +78,8 @@ for name in [*(entry[0] for entry in channels), "Failure"]:
     playlist += f'#EXTINF:-1 tvg-id="{name}",{name}\n'
     if name == "Bravo":
         playlist += "#EXTVLCOPT:http-user-agent=Vela-Multiview-Fixture\n"
-    playlist += f"{url}/{name}/live.m3u8\n"
+    origin = "https://vela-multiview.invalid" if name == "Bravo" else url
+    playlist += f"{origin}/{name}/live.m3u8\n"
 (args.media_dir / "channels.m3u").write_text(playlist, encoding="utf-8")
 args.port_file.write_text(str(port), encoding="utf-8")
 server.serve_forever()
