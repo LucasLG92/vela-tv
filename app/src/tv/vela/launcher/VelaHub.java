@@ -622,31 +622,101 @@ final class VelaHub extends FrameLayout {
         if(selected!=null&&(!isAttachedToWindow()||hasFocus()))selected.requestFocus();
     }
     private void systemSettings(String action){try{Intent i=new Intent(action);if(action.equals(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))i.setData(android.net.Uri.parse("package:"+activity.getPackageName()));activity.startActivity(i);}catch(ActivityNotFoundException|SecurityException unavailable){status.setText(L10n.text("This firmware does not expose that settings page. Open the TV’s own settings."));}}
-    private void remoteShortcuts(){
-        clear();remoteLevel=1;heading.setText(L10n.text("Remote shortcuts"));caption.setText(L10n.text("Remote and keyboard shortcuts work while Vela is on screen."));
+    private static String remoteBinding(int key,int scan){return key+":"+scan;}
+    private void remoteShortcuts(){remoteShortcuts(null);}
+    private void remoteShortcuts(String focus){
+        clear();remoteLevel=1;heading.setText(L10n.text("Remote shortcuts"));
+        caption.setText(L10n.text("Remote and keyboard shortcuts work while Vela is on screen."));
         row(L10n.text("Add a button"),L10n.text("Press a remote or keyboard button to identify it"),this::remoteCapture);
-        Set<String> seen=new HashSet<>();for(VelaRemote.Binding b:VelaRemote.read(activity))if(seen.add(b.key+":"+b.scan))row(VelaRemote.button(b.key,b.scan),VelaRemote.summary(activity,b.key,b.scan),()->{remoteKey=b.key;remoteScan=b.scan;remoteButton();});
+        List<VelaRemote.Binding> bindings=VelaRemote.read(activity);
+        Set<String> seen=new HashSet<>();
+        for(VelaRemote.Binding binding:bindings){
+            String id=remoteBinding(binding.key,binding.scan);
+            if(seen.add(id))row(VelaRemote.button(binding.key,binding.scan),VelaRemote.summary(activity,binding.key,binding.scan),()->{
+                remoteKey=binding.key;remoteScan=binding.scan;remoteButton();
+            }).setTag(id);
+        }
         if(seen.isEmpty())note(L10n.text("Your shortcuts will appear here."));
-        row(L10n.text("Reset shortcuts"),L10n.text("Restore all buttons to their original actions"),()->{clear();remoteLevel=2;heading.setText(L10n.text("Reset shortcuts"));row(L10n.text("Confirm reset"),"",()->{VelaRemote.prefs(activity).edit().clear().commit();changed=true;remoteShortcuts();remoteFirst();});row(L10n.text("Cancel"),"",()->{remoteShortcuts();remoteFirst();});remoteFirst();});
-        row(L10n.text("Back"),"",()->{render();first();});remoteFirst();
+        else row(L10n.text("Reset shortcuts"),L10n.text("Restore all buttons to their original actions"),this::confirmRemoteReset).setTag("reset-shortcuts");
+        row(L10n.text("Back"),"",()->backToDiagnostics("Remote shortcuts"));
+        focusRemoteRow(focus);
     }
-    private void remoteCapture(){clear();remoteLevel=5;heading.setText(L10n.text("Press a button"));caption.setText(L10n.text("Use the button you want to customise. Back cancels. Navigation, volume and power keep their normal functions."));note(L10n.text("Some brand and assistant buttons are intercepted by Android and may not reach Vela."));row(L10n.text("Cancel"),"",()->{remoteShortcuts();remoteFirst();});testing=true;capture="binding";main.postDelayed(remoteTimeout,15000);remoteFirst();}
-    private void remoteButton(){
-        clear();remoteLevel=2;heading.setText(VelaRemote.button(remoteKey,remoteScan));caption.setText(L10n.text("Choose what this button does. The setting also applies to other remotes that send the same button code."));
-        List<VelaRemote.Binding> list=VelaRemote.read(activity);for(int i=0;i<2;i++){final int gesture=i;VelaRemote.Binding b=VelaRemote.find(list,remoteKey,remoteScan,i);row(VelaRemote.gesture(i),b==null?L10n.text(i==0?"Original action":"Same as short press"):VelaRemote.label(activity,b.action),()->{remoteGesture=gesture;remoteActions();});}
-        row(L10n.text("Remove this button"),L10n.text("Restore its original behaviour"),()->{VelaRemote.remove(activity,remoteKey,remoteScan);changed=true;remoteShortcuts();remoteFirst();});row(L10n.text("Back"),"",()->{remoteShortcuts();remoteFirst();});remoteFirst();
+    private void confirmRemoteReset(){
+        clear();remoteLevel=2;detailBack=()->remoteShortcuts("reset-shortcuts");
+        heading.setText(L10n.text("Reset shortcuts"));
+        caption.setText(L10n.text("Restore all buttons to their original actions"));
+        row(L10n.text("Confirm reset"),"",()->{
+            if(!VelaRemote.prefs(activity).edit().clear().commit()){
+                status.setText(L10n.text("Could not save the change."));return;
+            }
+            changed=true;remoteShortcuts();
+        });
+        row(L10n.text("Cancel"),"",detailBack).requestFocus();
     }
-    private void remoteActions(){
-        clear();remoteLevel=3;heading.setText(VelaRemote.gesture(remoteGesture));caption.setText(VelaRemote.button(remoteKey,remoteScan));
-        row(L10n.text(remoteGesture==0?"Original action":"Same as short press"),"",()->remoteSave(""));for(String action:VelaRemote.ACTIONS)row(VelaRemote.label(activity,action),action.equals("voice")?L10n.text("Search inside Vela, without replacing Google's button"):"",()->remoteSave(action));row(L10n.text("Open an app"),L10n.text("Choose an installed application"),()->remoteApps(0));row(L10n.text("Back"),"",this::remoteButton);remoteFirst();
+    private void remoteCapture(){
+        clear();remoteLevel=5;detailBack=this::remoteShortcuts;
+        heading.setText(L10n.text("Press a button"));
+        caption.setText(L10n.text("Use the button you want to customise. Back cancels. Navigation, volume and power keep their normal functions."));
+        note(L10n.text("Some brand and assistant buttons are intercepted by Android and may not reach Vela."));
+        row(L10n.text("Cancel"),"",detailBack);
+        testing=true;capture="binding";main.postDelayed(remoteTimeout,15000);remoteFirst();
     }
-    private void remoteSave(String action){try{VelaRemote.set(activity,remoteKey,remoteScan,remoteGesture,action);changed=true;remoteButton();status.setText(L10n.text("Shortcut saved."));}catch(IllegalArgumentException|IllegalStateException full){status.setText(L10n.text("Up to 24 shortcut actions. Remove one before adding another."));}}
+    private void remoteButton(){remoteButton(null);}
+    private void remoteButton(String focus){
+        clear();remoteLevel=2;detailBack=()->remoteShortcuts(remoteBinding(remoteKey,remoteScan));
+        heading.setText(VelaRemote.button(remoteKey,remoteScan));
+        caption.setText(L10n.text("Choose what this button does. The setting also applies to other remotes that send the same button code."));
+        List<VelaRemote.Binding> list=VelaRemote.read(activity);
+        for(int i=0;i<2;i++){
+            final int gesture=i;
+            VelaRemote.Binding binding=VelaRemote.find(list,remoteKey,remoteScan,i);
+            row(VelaRemote.gesture(i),binding==null?L10n.text(i==0?"Original action":"Same as short press"):VelaRemote.label(activity,binding.action),()->{
+                remoteGesture=gesture;remoteActions();
+            }).setTag(i==0?"short":"long");
+        }
+        row(L10n.text("Remove this button"),L10n.text("Restore its original behaviour"),()->{
+            VelaRemote.remove(activity,remoteKey,remoteScan);changed=true;remoteShortcuts("reset-shortcuts");
+        });
+        row(L10n.text("Back"),"",detailBack);
+        focusRemoteRow(focus);
+    }
+    private void remoteActions(){remoteActions(null);}
+    private void remoteActions(String focus){
+        clear();remoteLevel=3;detailBack=()->remoteButton(remoteGesture==0?"short":"long");
+        heading.setText(VelaRemote.gesture(remoteGesture));caption.setText(VelaRemote.button(remoteKey,remoteScan));
+        VelaRemote.Binding binding=VelaRemote.find(VelaRemote.read(activity),remoteKey,remoteScan,remoteGesture);
+        String action=binding==null?"":binding.action;
+        remoteAction("",L10n.text(remoteGesture==0?"Original action":"Same as short press"),"",action.isEmpty());
+        for(String choice:VelaRemote.ACTIONS)remoteAction(choice,VelaRemote.label(activity,choice),
+                choice.equals("voice")?L10n.text("Search inside Vela, without replacing Google's button"):"",choice.equals(action));
+        TextView apps=row(L10n.text("Open an app"),action.startsWith("app:")?"✓  "+VelaRemote.label(activity,action):L10n.text("Choose an installed application"),()->remoteApps(0));
+        apps.setTag("open-app");apps.setSelected(action.startsWith("app:"));
+        row(L10n.text("Back"),"",detailBack);
+        focusRemoteRow(focus!=null?focus:action.startsWith("app:")?"open-app":"action:"+action);
+    }
+    private void remoteAction(String action,String title,String description,boolean selected){
+        TextView control=row(title,selected?"✓  "+L10n.text("Current action"):description,()->remoteSave(action));
+        control.setTag("action:"+action);control.setSelected(selected);
+    }
+    private void focusRemoteRow(String tag){
+        if(closed||isAttachedToWindow()&&!hasFocus())return;
+        View target=tag==null?null:options.findViewWithTag(tag);
+        if(target!=null)target.requestFocus();else remoteFirst();
+    }
+    private void remoteSave(String action){
+        try{
+            VelaRemote.set(activity,remoteKey,remoteScan,remoteGesture,action);changed=true;
+            remoteButton(remoteGesture==0?"short":"long");status.setText(L10n.text("Shortcut saved."));
+        }catch(IllegalArgumentException|IllegalStateException full){
+            status.setText(L10n.text("Up to 24 shortcut actions. Remove one before adding another."));
+        }
+    }
     private void remoteApps(int page){
-        clear();remoteLevel=4;heading.setText(L10n.text("Open an app"));caption.setText(VelaRemote.button(remoteKey,remoteScan)+" · "+VelaRemote.gesture(remoteGesture));row(L10n.text("Back"),"",this::remoteActions);remoteFirst();
-        work(signal->host.mobileState(page),v->{boolean focus=hasFocus()&&!categories[5].hasFocus();options.removeAllViews();controls.clear();JSONArray apps=((JSONObject)v).optJSONArray("apps");for(int i=0;apps!=null&&i<Math.min(12,apps.length());i++){JSONObject app=apps.optJSONObject(i);if(app==null)continue;String pkg=app.optString("pkg");if(!pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"))continue;appRow(pkg,app.optString("name"),()->remoteSave("app:"+pkg));}if(apps==null||apps.length()==0)note(L10n.text("No apps available"));if(page>0)row(L10n.text("‹ Previous"),"",()->remoteApps(page-1));if(apps!=null&&apps.length()==12)row(L10n.text("Next ›"),"",()->remoteApps(page+1));row(L10n.text("Back"),"",this::remoteActions);if(focus)remoteFirst();});
+        clear();remoteLevel=4;detailBack=()->remoteActions("open-app");heading.setText(L10n.text("Open an app"));caption.setText(VelaRemote.button(remoteKey,remoteScan)+" · "+VelaRemote.gesture(remoteGesture));row(L10n.text("Back"),"",detailBack);remoteFirst();
+        work(signal->host.mobileState(page),v->{boolean focus=hasFocus()&&!categories[5].hasFocus();options.removeAllViews();controls.clear();JSONArray apps=((JSONObject)v).optJSONArray("apps");for(int i=0;apps!=null&&i<Math.min(12,apps.length());i++){JSONObject app=apps.optJSONObject(i);if(app==null)continue;String pkg=app.optString("pkg");if(!pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"))continue;appRow(pkg,app.optString("name"),()->remoteSave("app:"+pkg));}if(apps==null||apps.length()==0)note(L10n.text("No apps available"));if(page>0)row(L10n.text("‹ Previous"),"",()->remoteApps(page-1));if(apps!=null&&apps.length()==12)row(L10n.text("Next ›"),"",()->remoteApps(page+1));row(L10n.text("Back"),"",detailBack);if(focus)remoteFirst();});
     }
     private void remoteFirst(){if(!closed&&!controls.isEmpty())controls.get(0).requestFocus();}
-    private void remoteBack(){if(remoteLevel==1){render();remoteFirst();}else if(remoteLevel==3)remoteButton();else if(remoteLevel==4)remoteActions();else{remoteShortcuts();remoteFirst();}}
+    private void remoteBack(){backToDiagnostics("Remote shortcuts");}
     private void design(){row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),this::styles);row(L10n.text("Home widgets"),L10n.text("Clock, weather and useful shortcuts"),this::widgetSettings);if(host.hasCollections())row(L10n.text("Home collections"),L10n.text("Pin up to six collections from your server"),()->openCollections(""));caption.setText(t("Edit your home without leaving Vela. Folders work in both editions.","Organiza tu inicio sin salir de Vela. Las carpetas funcionan en ambas versiones."));row(L10n.text("Edit home sections"),L10n.text("Hold OK to move · Arrows to arrange · Save or cancel"),()->{layoutDraft=VelaLayout.read(activity);editLayout("");});JSONArray folders=VelaLayout.folders(activity);
         for(int i=0;i<folders.length();i++){
             JSONObject f=folders.optJSONObject(i);

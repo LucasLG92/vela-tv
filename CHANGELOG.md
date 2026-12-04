@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.44-preview
+
+- Resetting remote shortcuts starts on Cancel. Back returns to the reset row, and the reset action only appears when the profile has shortcuts to clear.
+- The shortcut editor highlights the current action for each press. Saving or going back returns to the press you were editing, and leaving a button returns to its row.
+- [Release notes](guide/releases/2.7.44-preview.md).
+
 ## 2.7.43-preview
 
 - The device report keeps the Vela and Android versions at the top. Expand system and memory, Home and permissions, or connections and guide with the remote. Back returns to the action that opened the report.
