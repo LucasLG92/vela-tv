@@ -24,7 +24,6 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import java.util.List;
-import java.util.Map;
 
 /** One multiview tile. The board owns audio focus and calls the view on the main thread. */
 final class VelaMultiviewStream extends VelaMultiview.Source {
@@ -133,10 +132,7 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
                     } else fail();
                 }
             });
-            Map<String, String> headers = VelaStreamHeaders.transport(VelaStreamHeaders.forSignal(signal.channel, signal.url));
-            DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                    .setUserAgent(headers.get("User-Agent")).setDefaultRequestProperties(headers)
-                    .setConnectTimeoutMs(5000).setReadTimeoutMs(6000);
+            DefaultHttpDataSource.Factory http=VelaIptvHttp.factory(VelaStreamHeaders.forSignal(signal.channel,signal.url));
             DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(LOAD_ERRORS);
             current.setMediaSource(sources.createMediaSource(MediaItem.fromUri(signal.url)));
             current.prepare();

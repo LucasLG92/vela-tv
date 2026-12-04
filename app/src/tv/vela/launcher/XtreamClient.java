@@ -131,6 +131,13 @@ final class XtreamClient {
         }return out;
     }
     static String title(String value){if(value.length()>4096)return "";try{if(value.length()%4==0&&value.matches("[A-Za-z0-9+/]+={0,2}")){String decoded=new String(Base64.decode(value,Base64.DEFAULT),StandardCharsets.UTF_8);if(decoded.indexOf('\uFFFD')<0&&!decoded.matches("(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f].*"))return limited(decoded,512);}}catch(Exception ignored){}return limited(value,512);}
+    /** A positive value is the current account's advertised simultaneous stream limit. */
+    int multiviewLimit(String accountId)throws Exception{
+        Account a=account();
+        if(!a.id.equals(accountId))return 0;
+        JSONObject status=json(a,"","",128*1024).optJSONObject("user_info");
+        return status==null?0:Math.max(0,status.optInt("max_connections"));
+    }
     private JSONObject json(Account a,String action,String suffix,int limit)throws Exception{try(Response response=new Response(endpoint(a,action,suffix),limit);ByteArrayOutputStream out=new ByteArrayOutputStream()){LiveTvData.copy(response.in,out,limit);return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}}
     private List<LiveTvData.Channel> favorites()throws Exception{synchronized(VelaWorkspace.class){
         Account a=account();String key=favoriteKey(),detailKey="items-"+LiveTvData.hash(source());SharedPreferences local=VelaWorkspace.prefs(context,"live-tv"),details=VelaWorkspace.prefs(context,"xtream-favorites");String stored=details.getString(detailKey,"");if(stored.isEmpty()&&VelaWorkspace.active(context).equals(VelaWorkspace.DEFAULT))stored=prefs.getString("favorites","");
