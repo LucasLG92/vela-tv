@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.46-preview
+
+- Full adds IPTV Multiview for two, three or four live channels. The remote arrows select which picture plays audio. Open the selected tile's options to add a channel, remove it or return to full screen.
+- Each tile can report a stream failure while other channels continue. Leaving Multiview releases its connections and decoders.
+- [Release notes](guide/releases/2.7.46-preview.md).
+
 ## 2.7.45-preview
 
 - Back from a saved broadcast returns to the same entry in Watch later. After removing an entry, the remote moves to the next available one or the previous one at the end of the list.

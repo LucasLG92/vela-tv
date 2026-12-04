@@ -1,0 +1,216 @@
+package tv.vela.launcher;
+
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import java.lang.reflect.Field;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+
+/** Exercises the native player with four owned HLS videos on loopback. */
+public final class AndroidMultiviewTest extends Instrumentation {
+    private Bundle args;
+    private LiveTvActivity activity;
+    private LiveTvPlayer player;
+    private String phase;
+
+    @Override public void onCreate(Bundle args){super.onCreate(args);this.args=args;start();}
+
+    private static void check(boolean value,String detail){
+        if(!value)throw new AssertionError(detail);
+    }
+    private static Object field(Object target,String name)throws Exception{
+        Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);
+    }
+    private <T> T ui(Callable<T> work)throws Exception{
+        FutureTask<T> call=new FutureTask<>(work);runOnMainSync(call);return call.get();
+    }
+    private void await(Callable<Boolean> work)throws Exception{
+        long end=SystemClock.uptimeMillis()+27000;
+        do{
+            if(ui(work))return;
+            SystemClock.sleep(70);
+        }while(SystemClock.uptimeMillis()<end);
+        throw new AssertionError("Timed out: "+phase);
+    }
+    private void key(int code){sendKeyDownUpSync(code);waitForIdleSync();}
+    private VelaMultiview mosaic()throws Exception{return (VelaMultiview)field(player,"multiview");}
+    @SuppressWarnings("unchecked")
+    private List<View> tiles(VelaMultiview mosaic)throws Exception{return (List<View>)field(mosaic,"tiles");}
+    private VelaMultiviewStream stream(View tile)throws Exception{return (VelaMultiviewStream)field(tile,"stream");}
+    private View tile(String name)throws Exception{
+        for(View tile:tiles(mosaic()))if(((LiveTvData.Channel)field(tile,"channel")).name.equals(name))return tile;
+        throw new AssertionError("No tile for "+name);
+    }
+    private void click(String label)throws Exception{
+        String expected=L10n.text(label);
+        View target=ui(()->{
+            ArrayList<View> found=new ArrayList<>();
+            activity.getWindow().getDecorView().findViewsWithText(found,expected,View.FIND_VIEWS_WITH_TEXT);
+            for(View view:found)if(view instanceof TextView&&view.isShown()&&view.isFocusable()&&view.isClickable()
+                    &&((TextView)view).getText().toString().split("\\n",2)[0].equals(expected))return view;
+            return null;
+        });
+        check(target!=null,"Missing action "+label);
+        ui(target::requestFocus);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
+    private void pick(String channel)throws Exception{
+        await(()->{
+            ListView list=(ListView)field(player,"quickList");
+            if(!list.isShown()||list.getAdapter()==null)return false;
+            for(int i=0;i<list.getCount();i++){
+                if(((LiveTvData.Channel)list.getItemAtPosition(i)).name.equals(channel)){
+                    list.requestFocus();list.setSelection(i);return true;
+                }
+            }
+            return false;
+        });
+        waitForIdleSync();
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
+    private void add(String channel)throws Exception{
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        click("Add channel");
+        pick(channel);
+    }
+    private void ready(int count)throws Exception{
+        await(()->{
+            if(mosaic()==null||tiles(mosaic()).size()!=count)return false;
+            for(View tile:tiles(mosaic()))if(!stream(tile).ready())return false;
+            return true;
+        });
+    }
+    private void audible(String name)throws Exception{
+        await(()->{
+            if(tile(name)!=field(mosaic(),"selected"))return false;
+            for(View tile:tiles(mosaic())){
+                float volume=stream(tile).volume();
+                if(volume!=(tile==tile(name)?1f:0f))return false;
+            }
+            return true;
+        });
+    }
+    private void shot(String name)throws Exception{
+        if(!"true".equals(args.getString("capturePanel")))return;
+        try(ParcelFileDescriptor.AutoCloseInputStream capture=new ParcelFileDescriptor.AutoCloseInputStream(
+                getUiAutomation().executeShellCommand("screencap -p /data/local/tmp/vela-multiview-"+name+".png"))){
+            while(capture.read()!=-1){}
+        }
+    }
+    private long[] tokens(List<View> tiles)throws Exception{
+        long[] counters=new long[tiles.size()];
+        for(int i=0;i<counters.length;i++)counters[i]=stream(tiles.get(i)).progressToken();
+        return counters;
+    }
+    private void exercise()throws Exception{
+        phase="enter from the player controls";
+        key(KeyEvent.KEYCODE_MENU);
+        for(int i=0;i<3;i++)key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        click("Multiview");
+        pick("Alpha");
+        check(ui(()->mosaic()==null),"Accepted a duplicate of the playing channel");
+        pick("Bravo");
+        ready(2);
+        audible("Alpha");shot("two");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        audible("Bravo");
+        phase="three videos and a failed fourth channel";
+        add("Charlie");ready(3);
+        audible("Bravo");shot("three");
+        add("Failure");
+        await(()->(Boolean)field(tile("Failure"),"failed"));
+        audible("Bravo");
+        View failed=ui(()->tile("Failure"));
+        ui(failed::requestFocus);
+        check(ui(()->{
+            for(View tile:tiles(mosaic()))if(stream(tile).volume()!=0f)return false;
+            return true;
+        }),"A peer kept playing audio while the failed tile was selected");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        click("Remove channel");
+        ready(3);
+        phase="four videos, switch audio and remove selected tile";
+        add("Delta");ready(4);shot("four");
+        View alpha=ui(()->tile("Alpha"));ui(alpha::requestFocus);
+        audible("Alpha");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);audible("Bravo");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);audible("Delta");
+        List<View> beforeRemoval=ui(()->new ArrayList<>(tiles(mosaic())));
+        long[] counters=ui(()->tokens(beforeRemoval));
+        await(()->{
+            long[] now=tokens(beforeRemoval);
+            for(int i=0;i<now.length;i++)if(now[i]<=counters[i])return false;
+            return true;
+        });
+        VelaMultiviewStream removed=ui(()->stream(tile("Delta")));
+        key(KeyEvent.KEYCODE_DPAD_CENTER);click("Remove channel");ready(3);
+        check(ui(()->!removed.ready()&&removed.volume()==0f),"Removed stream kept playing");
+        check(ui(()->tiles(mosaic()).containsAll(beforeRemoval.subList(0,3))),"Removing one tile restarted other players");
+        audible("Charlie");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);click("Remove channel");ready(2);
+        audible("Bravo");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);click("Remove channel");
+        phase="return to the remaining channel";
+        await(()->mosaic()==null&&player.selected.name.equals("Alpha")&&player.rendered);
+    }
+
+    @Override public void onStart(){
+        Context context=getTargetContext();Bundle result=new Bundle();
+        String previous=null,profile=null,oldMode=null;
+        try{
+            check(TestEmulator.running(this),"Owned emulator required");
+            String base=args.getString("fixture","");
+            URI uri=new URI(base);
+            check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getPath().isEmpty(),"Owned loopback fixture required");
+            previous=VelaWorkspace.active(context);
+            oldMode=VelaEdition.prefs(context).getString("mode",null);
+            profile=VelaWorkspace.create(context,"Multiview fixture");
+            VelaWorkspace.select(context,profile);
+            VelaEdition.select(context,"full");
+            if("xtream".equals(uri.getQuery())){
+                XtreamClient client=new XtreamClient(context);
+                client.save(client.login("http://127.0.0.1:"+uri.getPort(),"demo","fixture",true));
+            }else{
+                check(uri.getQuery()==null,"Unexpected fixture type");
+                new M3uClient(context).configure(base+"/channels.m3u","",true);
+                LiveTvData.select(context,"m3u");
+            }
+            LiveTvData.guideView(context,false);
+            Ui.init(context);
+            activity=(LiveTvActivity)startActivitySync(new Intent(context,LiveTvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            phase="load the IPTV source";
+            await(()->!((Boolean)field(activity,"loading"))&&((List<?>)field(activity,"pageChannels")).size()==5);
+            ui(()->{
+                for(Object object:(List<?>)field(activity,"pageChannels")){
+                    LiveTvData.Channel channel=(LiveTvData.Channel)object;
+                    if(channel.name.equals("Alpha"))activity.play(channel);
+                }
+                player=(LiveTvPlayer)field(activity,"playback");return null;
+            });
+            phase="decode initial IPTV channel";await(()->player!=null&&player.rendered);
+            exercise();
+            result.putString("result","PASS real HLS videos in 2, 3 and 4 tiles, only selected audio, failed tile isolation, remote removal and return to normal TV");
+        }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}
+        finally{
+            try{
+                if(activity!=null)runOnMainSync(activity::finish);
+                if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}
+                if(previous!=null)VelaEdition.prefs(context).edit().putString("mode",oldMode).commit();
+            }catch(Exception failure){result.putString("cleanup",android.util.Log.getStackTraceString(failure));}
+        }
+        finish(result.containsKey("error")||result.containsKey("cleanup")?1:-1,result);
+    }
+}
