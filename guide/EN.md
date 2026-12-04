@@ -2,6 +2,7 @@
 
 The main documentation and public galleries are now in English.
 
+- [Feature reference in Spanish](FEATURES.es.md)
 - [Full Vela](../README.md)
 - [Vela Lite](../lite/README.md)
 - [Installation and updates](INSTALL.md)
@@ -10,4 +11,4 @@ The main documentation and public galleries are now in English.
 - [Compatibility](COMPATIBILITY.md)
 - [Privacy](PRIVACY.md)
 
-Both apps offer English, Spanish, Portuguese, French, German and Italian menus, with manual or system-language selection. Provider titles and user-created names keep their original text.
+Both modes offer English, Spanish, Portuguese, French, German and Italian menus, with manual or system-language selection. Provider titles and user-created names keep their original text.

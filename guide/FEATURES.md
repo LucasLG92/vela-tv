@@ -1,5 +1,7 @@
 # Explore Vela
 
+[Español](FEATURES.es.md) · [Install and update](INSTALL.md) · [Full and Lite](UNIFIED.md) · [Gallery](../gallery/README.md)
+
 ## Library
 
 - Plex/Jellyfin original posters and backgrounds, with independent profile accounts and an optional combined library.
@@ -14,7 +16,9 @@
 - Horizontal guide by default; channel-card view from Settings.
 - Original logos, current/next programmes, hours/minutes remaining and progress.
 - Hold-OK channel actions and favourites, custom order, hidden channels/categories, recent and previous channel.
-- Full conservative quality grouping and automatic same-channel failure fallback.
+- Full groups compatible channel variants and can try another signal for the same channel.
+- Full IPTV Multiview supports two to four windows with audio on the selected window. Add or remove channels with the remote and retry a failed IPTV window independently. Xtream can prefer HLS or MPEG-TS where available.
+- Full and Lite offer antenna Multiview when Android reports at least two tuners for that input. [Setup and controls](IPTV.md#multiview).
 - Channel drawer over the current video, shared now/next information, Left/MENU controls, sleep timer and timed badges.
 - Manual EPG identity/time correction and genre-based Now/Tonight/48-hour discovery.
 - Optional compatible clear-HLS pause/rewind and advertised provider archives in Full; OEM-supported antenna time shifting in both.
@@ -23,7 +27,9 @@
 
 - Original app icons, an expandable sidebar, hold-OK reorder/unpin and app folders.
 - Full sidebar OK launches the app; Right on YouTube opens available shared rows.
-- HDMI/CEC connection state, original brand symbols and manual device profiles without inventing a signal.
+- HDMI/CEC connection state, original brand symbols and manual device profiles.
+- Inputs also lists mounted USB and SD storage. Browse folders and open a file with an installed app.
+- Per-profile visible apps, recent apps and recently installed apps. Compatible apps can pin shortcuts when Vela is the default Home.
 - Integrated settings, accounts, source forms, updates, apps and inputs in the same Home host.
 
 ## Personalisation
@@ -35,7 +41,8 @@
 - Settings PIN and guest space, own Watch later list, voice search through Android and a compatibility assistant.
 - Validated backups, restore preview and Undo.
 - Temporary local HTTPS phone configuration and explicit foreground peer preference sync without credentials.
-- Programme follow/optional cached alerts, allowed remote shortcuts and local diagnostics.
+- Programme follow/optional cached alerts, scheduled channel switches, Watch later, remote shortcuts and local diagnostics.
+- Up to four Home widgets, including a three-day forecast with °C/°F, Now playing with supported controls, and Quick access to Bluetooth or Wi-Fi.
 - English, Spanish, Portuguese, French, German and Italian, manually selected or following Android; neutral English fallback.
 
 ## Screensaver and updates
@@ -46,6 +53,6 @@ Both modes check the unified GitHub release feed. The separate Lite feed ends at
 
 ## Resource care
 
-Paged catalogues, indexed EPG, bounded image caches, one player/tuner session and disposable screen workers. Home has no background video. Only one language catalogue is retained. Optional HLS history uses bounded disk storage. Lite mode leaves Full library/IPTV/Media3 paths inactive and has no resident service; only the separate legacy Lite binary excludes those clients entirely.
+Paged catalogues, indexed EPG, bounded image caches, one session for ordinary playback, separate sessions for active Multiview tiles and disposable screen workers. Home has no background video. Only one language catalogue is retained. Optional HLS history uses bounded disk storage. Lite mode leaves Full library/IPTV/Media3 paths inactive and has no resident service; only the separate legacy Lite binary excludes those clients entirely.
 
 [Full gallery](../gallery/README.md) · [Lite gallery](../lite/gallery/README.md) · [Tools and limits](YOUR-VELA.md) · [Compatibility](COMPATIBILITY.md)

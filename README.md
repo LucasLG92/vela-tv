@@ -6,7 +6,7 @@
 
 Your films, live channels, apps and HDMI devices — together in a home screen you control.
 
-**[Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview)** · **[See it in action](gallery/README.md)** · [Get started](guide/INSTALL.md)
+**[Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview)** · **[See it in action](gallery/README.md)** · [Get started](guide/INSTALL.md) · [Funciones en español](guide/FEATURES.es.md)
 
 **Free & open source · Android TV / Google TV · One APK, Full or Lite · Six languages**
 
@@ -76,6 +76,12 @@ Hold OK to manage favourites, put channels in your order or hide what you do not
 
 Full mode can fall back to another confidently matched signal if a channel fails. Correct a channel's EPG match or time offset yourself. Supported clear HLS streams can use optional local pause and rewind; archives require a source that provides them. Antenna playback and pause depend on the television's tuner. [Set up live TV](guide/IPTV.md) · [Player controls](guide/PLAYER.md).
 
+**Multiview.** In Full, watch two, three or four IPTV channels. On compatible televisions, both modes can show multiple antenna channels from the same input. Start with **More → Multiview** while watching. The remote arrows choose which window plays audio, and **OK** opens the selected window’s actions. Live IPTV availability depends on the provider; antenna availability depends on the tuners Android exposes. [Multiview controls and format choices](guide/IPTV.md#multiview).
+
+| IPTV Multiview in Full | Updates on a Mecool |
+| --- | --- |
+| [![Four IPTV windows from demonstration signals](gallery/previews/164-multiview-four.webp)](gallery/164-multiview-four.webp) | [![Vela 2.7.49 Preview updates screen on a Mecool](gallery/previews/167-mecool-updates.webp)](gallery/167-mecool-updates.webp) |
+
 ## Make it your Home
 
 Arrange, rename, resize or hide your Home shelves. Pick the source for each library row and choose Continue watching services independently. Keep a cinema backdrop, use a compact layout or give the whole screen to your rows. Each local profile remembers its own choices.
@@ -100,13 +106,15 @@ Recognise films by their posters and channels by their logos. Search Plex, Jelly
 
 ## Apps and devices, instantly familiar
 
-Your apps share one compact grid, with folders under **Organize**. Choose **Recently installed** to find the last 12 apps installed on this TV, newest first, including apps you have never opened. Hold OK on a result for Android App info. Choose **Recent apps** to return to one of the last 12 apps opened from your Vela profile. Hold OK on an app in the grid for its Android App info screen. In Full, a star beside the name marks each sidebar favorite. Press OK on a pinned app to open it or hold OK on the sidebar to move it.
+Your apps share one compact grid, with folders under **Organize**. Choose **Recently installed** to find the last 12 apps installed on this TV, newest first, including apps you have never opened. Hold OK on a result for Android App info. Choose **Recent apps** to return to one of the last 12 apps opened from your Vela profile. Hold OK on an app in the grid for its Android App info screen. Use **Visible apps** to choose which apps appear for the current profile, including in search and suggestions. In Full, a star beside the name marks each sidebar favorite. Press OK on a pinned app to open it or hold OK on the sidebar to move it.
 
 | Your apps | Your connected devices |
 | --- | --- |
 | [![Original app icons in Vela's app drawer](gallery/previews/117-apps.webp)](gallery/117-apps.webp) | [![HDMI devices with brand icons and connection information](gallery/previews/122-inputs.webp)](gallery/122-inputs.webp) |
 
 Consoles, TV boxes, PCs and Macs get recognisable brand icons when Android supplies their identity. Unknown or inactive devices retain their HDMI port label. Choose device cards, a preview window or a cinema backdrop in **Settings → Appearance → HDMI layout**. Live HDMI previews depend on the television. Hold OK on a port to give it a name, hide it for your profile, or choose its device model. You can restore ports in **Manage HDMI inputs**. Connection state comes from the TV. [HDMI detection explained](guide/HDMI.md).
+
+Mounted USB drives and SD cards appear in **Inputs** in both modes. Open a drive to browse its files and launch them with an app available on the television. [Storage and HDMI](guide/HDMI.md).
 
 ## One download. Two ways to use it.
 
@@ -118,6 +126,7 @@ Choose your mode when Vela first opens. You can switch later from **Settings →
 | Android version | 11 or newer | 8.0 or newer |
 | Home | Plex/Jellyfin shelves, apps and devices | HDMI, antenna TV and apps |
 | Live sources | M3U, Xtream and antenna | The television's own antenna |
+| Multiview | IPTV and compatible antenna | Compatible antenna |
 | Shared essentials | Guide, favourites, apps, folders, HDMI, profiles, phone setup, reading options, remote shortcuts, backups and updates | The same essentials |
 | Screensaver | Aerial video or your library artwork | Your television's screensaver |
 
@@ -135,13 +144,13 @@ Lite leaves Full's multimedia Home, library clients and IPTV player inactive. Bo
 
 For a manual install of the latest tested changes from `main`, open the direct download on your TV. This build uses a separate signing key and can update earlier manual builds signed with that key. Keep using official releases for an existing official installation. [Download the test APK](https://github.com/LucasLG92/vela-tv/raw/refs/heads/descargas-tv/Vela.apk)
 
-**[Installation and recovery guide](guide/INSTALL.md)** · [Compatibility](guide/COMPATIBILITY.md) · [Troubleshooting and bug reports](https://github.com/LucasLG92/vela-tv/issues)
+**[All features](guide/FEATURES.md) · [Installation and recovery guide](guide/INSTALL.md)** · [Compatibility](guide/COMPATIBILITY.md) · [Troubleshooting and bug reports](https://github.com/LucasLG92/vela-tv/issues)
 
 All menus support **English, Español, Português, Français, Deutsch and Italiano**, or follow the system language. Library titles and channel names keep their original text.
 
 ## Thoughtful about resources. Clear about your data.
 
-Vela uses bounded artwork caches, paged libraries and guides, cancelled stale requests and a single active player or tuner session. Home has no background video. Lite starts only its essentials. [How resource limits work](guide/COMPATIBILITY.md#memory-and-lifecycle).
+Vela uses bounded artwork caches, paged libraries and guides, cancelled stale requests and a separate player or tuner session for each active Multiview tile. Ordinary viewing uses one session. Home has no background video. Lite starts only its essentials. [How resource limits work](guide/COMPATIBILITY.md#memory-and-lifecycle).
 
 No Vela account is required. Each install starts without personal accounts, IPTV credentials or a saved location. Backups and preference sync exclude account tokens, provider URLs, location and viewing history. Optional services contact their own hosts when you use them. [Privacy details](guide/PRIVACY.md).
 

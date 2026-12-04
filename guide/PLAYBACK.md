@@ -1,6 +1,6 @@
 # M3U and Xtream playback
 
-Available in Full mode from **Vela 2.3.0 Preview**. Open **Settings → Television** or hold OK while watching and open playback controls. The guide and player keep Vela's existing design.
+IPTV playback is available in Full mode. Open **Settings → Television** or hold OK while watching and open playback controls. The guide and player keep Vela's existing design.
 
 ## Start automatically, adjust when needed
 
@@ -10,7 +10,7 @@ Available in Full mode from **Vela 2.3.0 Preview**. Open **Settings → Televisi
 | Media3 | Use Media3 with the selected buffering profile and optional frame-rate matching. |
 | System player | Use Android's player for device-specific compatibility. Android controls its buffering. |
 
-Compatible local HLS pause requires Media3 even when System is selected. Only one playback engine is active. No second decoder, parallel channel probe, preloaded stream or new background service is added.
+Compatible local HLS pause requires Media3 even when System is selected. Ordinary playback uses one active engine. Multiview uses its own Media3 players and opens the tiles in sequence.
 
 ## Buffer profiles
 
@@ -33,6 +33,12 @@ The preference does not pin a lower-quality variant above the normal channel-qua
 A transient network failure or stopped progress gets one application-level retry before the next existing signal. Media3 may also retry a failed HTTP load once. Missing resources skip to another signal; access refusals only try the current variant's remaining formats and then stop. Automatic mode can try the compatibility engine for codec/format failures. Recovery has a ten-start and 90-second incident budget. Stable advancing playback starts a fresh incident budget for a later interruption.
 
 Vela respects an HLS source's advertised live position. A behind-window failure gets one seek back to the live window before normal recovery. A closed live stream is a network interruption; an ended archive stays ended. Quality alternatives, archives, codecs and audio tracks depend on the provider and device.
+
+## Multiview format and buffers
+
+Open **More → Multiview format** while watching an Xtream channel. **Automatic** uses the usual signal order. **HLS** and **MPEG-TS** prefer that format when the account offers it. Single-channel engine and buffer preferences are independent of this choice.
+
+Each tile targets 1.2–4 seconds of buffered video, with an encoded-data target of 4 MiB for the first tile and 2 MiB for the others. If the time buffer is too short, a tile keeps loading when Android has enough memory available. Network or decoder failures affect the window that received the error. Use **OK → Try again** on a failed IPTV tile to reopen it. [Multiview controls](IPTV.md#multiview).
 
 ## Playlist compatibility and privacy
 

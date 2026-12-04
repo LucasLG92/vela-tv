@@ -22,6 +22,8 @@ Antenna depends on the manufacturer's TV input service, shared channel database,
 
 Same-channel fallback does not assume that different countries, regions or +1 channels are interchangeable. Past programmes require an explicitly advertised compatible archive; unsupported templates are refused. [Live TV guide](IPTV.md).
 
+IPTV Multiview needs a provider that serves the selected channels concurrently and a device with enough video decoders. Antenna Multiview requires at least two tuners reported by Android for the same input, in Full or Lite. A box connected by HDMI cannot use the television’s internal tuner through HDMI. [Setup and controls](IPTV.md#multiview).
+
 ## HDMI and Home
 
 HDMI/CEC detection is limited to what Android publishes. Inactive/unknown ports retain their HDMI label. Adapters may hide the actual console model. A manual profile changes a label/icon, not connection state or signal routing.
@@ -32,7 +34,7 @@ Default Home selection, dedicated remote buttons, wake and native settings vary 
 
 Home artwork cache is bounded at 6 MiB, or 3 MiB in light mode. App icons use bounded local caches and scaled images; visible views also retain their own references. These figures are not total process RAM. Closing a panel releases its grid, loader and cached/visible images.
 
-The guide draws programmes in a single canvas and reads a bounded visible block from disk. Large text/density settings can reduce the normal six visible rows. Playback uses one decoder or tuner session and releases it on exit.
+The guide draws programmes in a single canvas and reads a bounded visible block from disk. Large text/density settings can reduce the normal six visible rows. Single-channel playback uses one decoder or tuner session. Multiview opens one session per tile, starts the tiles in sequence and releases their resources as each closes.
 
 Optional HLS history is stored on disk, capped at 15 minutes, 256 MiB and 240 segments. Media3's 2/4/8 MiB encoded-buffer targets (clamped to 4 MiB in light/low-RAM mode) does not cap codecs, graphics or total process memory. In the unified APK, Lite does not construct Full’s library Home or start its IPTV/Media3 playback path. The separate legacy Lite migration build excludes those clients from its binary. Lite has no resident background service.
 

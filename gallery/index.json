@@ -1935,5 +1935,93 @@
     "height": 1080,
     "version": "2.6.1-preview",
     "sha256": "255b69f9836e041bba74efd4c7ef2d036239ff5155c5b370e555c4076c7eafb4"
+  },
+  {
+    "file": "162-multiview-two.webp",
+    "title": "Two IPTV windows with selected audio",
+    "source": "Native Full Vela on an Android TV emulator using two synthetic HLS streams.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "8532684d1d1b9a7950daaf2245dbe2092b501c3188aee41279a3e729e44c5924"
+  },
+  {
+    "file": "163-multiview-three.webp",
+    "title": "Three IPTV windows with selected audio",
+    "source": "Native Full Vela on an Android TV emulator using three synthetic HLS streams.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "afb7153283b20f0f08a66e36ea4370969f7c34d257ebf5567715a2ddc0ef09e1"
+  },
+  {
+    "file": "164-multiview-four.webp",
+    "title": "Four IPTV windows with selected audio",
+    "source": "Native Full Vela on an Android TV emulator using four synthetic HLS streams.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "baeaf65094a04f16f9f56d95c06aa88c94bb57711f34a3b00d5e0c1baae5b8ba"
+  },
+  {
+    "file": "165-multiview-format.webp",
+    "title": "MPEG-TS preference in the Multiview menu",
+    "source": "Native Full Vela on an Android TV emulator using a local Xtream demonstration account and synthetic video.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "19b7cab65092cb0b772a598eeb1e4a48654967ed077805865665c41d10465029"
+  },
+  {
+    "file": "166-lite-antenna-multiview.webp",
+    "title": "Two antenna windows in Lite",
+    "source": "Native Lite Vela on an Android TV emulator with a synthetic Android TV Input Framework two-tuner service.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "2.7.49-preview",
+    "sha256": "8f675073433833b8f50573097f0ef4e171be53de3127ded8ffef5b179945c9a1"
+  },
+  {
+    "file": "167-mecool-updates.webp",
+    "title": "Updates on a Mecool Android TV box",
+    "source": "Native Full Vela on a physical Mecool Android TV box. Public updates screen.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "f9708a093c7a50787d33b93f9e725824a0f4fd7ed030fca9d7d70b9bbbafb97b"
+  },
+  {
+    "file": "168-mecool-system.webp",
+    "title": "System settings and accessory shortcuts on a Mecool",
+    "source": "Native Full Vela on a physical Mecool Android TV box. System settings screen.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "814a8edc2e251e3be3387c81d0fc3498bfc1cc2db24d72e611edc6e897eee3c9"
+  },
+  {
+    "file": "169-mecool-about.webp",
+    "title": "Vela version and Android information on a Mecool",
+    "source": "Native Full Vela on a physical Mecool Android TV box. Version and hardware model information.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.49-preview",
+    "sha256": "736f5de3f7feec162ed54176b0d96e88f4ed801dafe5846b191c90ac6bf9bb20"
   }
 ]
