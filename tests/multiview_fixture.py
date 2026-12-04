@@ -36,6 +36,9 @@ class Handler(SimpleHTTPRequestHandler):
             if not action:
                 result = {"user_info": {"auth": 1, "status": "Active", "allowed_output_formats": ["m3u8"]},
                           "server_info": {"timezone": "UTC"}}
+                username = parse_qs(url.query).get("username", [""])[0]
+                if username in {"single", "dual"}:
+                    result["user_info"]["max_connections"] = "1" if username == "single" else "2"
             elif action == "get_live_categories":
                 result = [{"category_id": "1", "category_name": "Fixture"}]
             elif action == "get_live_streams":
@@ -50,7 +53,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(encoded)
             return
-        if url.path.startswith("/live/demo/fixture/"):
+        if url.path.startswith(("/live/demo/fixture/", "/live/single/fixture/", "/live/dual/fixture/")):
             stream = url.path.rsplit("/", 1)[-1]
             for number, channel in enumerate(channels, start=101):
                 if stream == f"{number}.m3u8":

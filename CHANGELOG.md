@@ -3,6 +3,7 @@
 ## 2.7.48-preview
 
 - Failed IPTV tiles can be retried from the Multiview menu while the other tiles continue playing.
+- Xtream Multiview respects the simultaneous stream limit reported by the provider.
 - IPTV playback and Multiview follow redirects between HTTP and HTTPS for the stream and its media resources. This fixes channels that stopped at an HTTP 302 response.
 - [Release notes](guide/releases/2.7.48-preview.md).
 

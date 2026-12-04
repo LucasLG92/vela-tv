@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -156,7 +157,7 @@ public final class AndroidMultiviewTest extends Instrumentation {
             return null;
         });
     }
-    private void exercise()throws Exception{
+    private void openTwo()throws Exception{
         phase="enter from the player controls";
         key(KeyEvent.KEYCODE_MENU);
         for(int i=0;i<3;i++)key(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -165,6 +166,9 @@ public final class AndroidMultiviewTest extends Instrumentation {
         pick("Alpha");
         check(ui(()->mosaic()==null),"Accepted a duplicate of the playing channel");
         pick("Bravo");
+    }
+    private void exercise()throws Exception{
+        openTwo();
         ready(2);
         audible("Alpha");shot("two");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -254,11 +258,14 @@ public final class AndroidMultiviewTest extends Instrumentation {
             profile=VelaWorkspace.create(context,"Multiview fixture");
             VelaWorkspace.select(context,profile);
             VelaEdition.select(context,"full");
-            if("xtream".equals(uri.getQuery())){
+            String fixtureType=uri.getQuery();
+            boolean single="xtream-single".equals(fixtureType), dual="xtream-dual".equals(fixtureType);
+            if(single||dual||"xtream".equals(fixtureType)){
                 XtreamClient client=new XtreamClient(context);
-                client.save(client.login("http://127.0.0.1:"+uri.getPort(),"demo","fixture",true));
+                String username=single?"single":dual?"dual":"demo";
+                client.save(client.login("http://127.0.0.1:"+uri.getPort(),username,"fixture",true));
             }else{
-                check(uri.getQuery()==null,"Unexpected fixture type");
+                check(fixtureType==null,"Unexpected fixture type");
                 redirectBravoToLoopback(base);
                 new M3uClient(context).configure(base+"/channels.m3u","",true);
                 LiveTvData.select(context,"m3u");
@@ -276,8 +283,34 @@ public final class AndroidMultiviewTest extends Instrumentation {
                 player=(LiveTvPlayer)field(activity,"playback");return null;
             });
             phase="decode initial IPTV channel";await(()->player!=null&&player.rendered);
-            startupQueue();exercise();
-            result.putString("result","PASS serialized startup, real HLS in four tiles, one audio, isolated failure and retry, remote removal and return to normal TV");
+            if(single){
+                openTwo();
+                await(()->field(player,"multiviewCheck")==null);
+                String notice=L10n.text("This IPTV account allows only one stream at a time.");
+                boolean shown=false;
+                for(int attempt=0;attempt<24&&!shown;attempt++){
+                    AccessibilityNodeInfo window=getUiAutomation().getRootInActiveWindow();
+                    shown=window!=null&&!window.findAccessibilityNodeInfosByText(notice).isEmpty();
+                    if(!shown)SystemClock.sleep(120);
+                }
+                check(shown,"The provider limit was not explained");
+                key(KeyEvent.KEYCODE_BACK);
+                check(ui(()->mosaic()==null&&player.rendered),"A second stream interrupted a one-stream account");
+                result.putString("result","PASS the provider limit of one keeps single-channel playback active");
+            }else if(dual){
+                openTwo();
+                ready(2);audible("Alpha");
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);audible("Bravo");
+                long alpha=ui(()->stream(tile("Alpha")).progressToken());
+                long bravo=ui(()->stream(tile("Bravo")).progressToken());
+                await(()->stream(tile("Alpha")).progressToken()>alpha
+                        &&stream(tile("Bravo")).progressToken()>bravo);
+                check(ui(()->mosaic().full()),"A two-stream account offered a third tile");
+                result.putString("result","PASS two simultaneous streams and one selected audio at the provider limit");
+            }else{
+                startupQueue();exercise();
+                result.putString("result","PASS serialized startup, real HLS in four tiles, one audio, isolated failure and retry, remote removal and return to normal TV");
+            }
         }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}
         finally{
             try{

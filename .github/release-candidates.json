@@ -9,8 +9,8 @@
       "title": "Vela 2.7.48 Preview \u2014 Correcci\u00f3n de redirecciones IPTV",
       "file": "Vela-2.7.48-preview.apk",
       "size": 3259251,
-      "sha256": "bcf6f05fdef2bd201d555920b6b3ca1c403e805c2904b6cda366050a2860782f",
-      "blob_sha": "3581ae1234c62516ea555f9676c147c0115fe349",
+      "sha256": "0bcefef6c5cc1f89dfa4efc39916e936a6b3ac5e89b1f216e2e8a6e7b20bfe6b",
+      "blob_sha": "cdd39b0e5bae7c16028e56e027c31c5e8d739b4c",
       "chunks": [
         {
           "sha": "c5a302d69356e68ad36a5954c17bff95f9041562",
@@ -37,47 +37,47 @@
           "size": 196608
         },
         {
-          "sha": "e210b916ce891dc0e0a3d3792dedada2d1c496a4",
+          "sha": "ea11253a71f5d7aa5a2498838e1b0ee6c6671ff3",
           "size": 196608
         },
         {
-          "sha": "b5fbab5fa6206f5bc256f567a17e3f14de52d211",
+          "sha": "f035bb5af64eaff1188a53b6e1c99754b694e553",
           "size": 196608
         },
         {
-          "sha": "e80c96a3d4de4323a8eb697e1c924db73cf54a00",
+          "sha": "76057cae6ef873ea9e4a7fa98c37ce2092de84b3",
           "size": 196608
         },
         {
-          "sha": "f8b7cdad2552178c4952ec64a54f92d2b76306dd",
+          "sha": "d8c809743b138af402339382f1dd66a2d284b736",
           "size": 196608
         },
         {
-          "sha": "23d04da5df6b245bb9e103b6a8da8877300ca293",
+          "sha": "ace663dc802b2279eff2f5200aa3985f41cc7a62",
           "size": 196608
         },
         {
-          "sha": "0245a64fff1e894ba021cd001951b2c74198d05d",
+          "sha": "bc9c9e5ece4a8675b9c4d15dd47eaad52481b416",
           "size": 196608
         },
         {
-          "sha": "b1c39ebea719093a6d753ac448a76039391762af",
+          "sha": "b6f61337adf1f358cd51da3610b433c4479b3797",
           "size": 196608
         },
         {
-          "sha": "95b3e356582f95a55566efcc215b7281edcb7dd9",
+          "sha": "4fe0601599789a31975a335fc88520fd0d5b76c6",
           "size": 196608
         },
         {
-          "sha": "4dbc9fb97cce9fb85adc3e35a236c745bb7c61d2",
+          "sha": "aae8d98667e84b1f2cb5977de320bba925d880bc",
           "size": 196608
         },
         {
-          "sha": "174cb43704ba9ef5c5c6b3ed0d78d024139aba01",
+          "sha": "6c002b941d354cc7601ad1f4eeb9e2c433c9b163",
           "size": 196608
         },
         {
-          "sha": "ff56632490f8afa33115fdd3811b30ff8d9fa2ab",
+          "sha": "146ae63e0e0750e4a0416e513228dda2760e6a82",
           "size": 113523
         }
       ],
