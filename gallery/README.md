@@ -1,10 +1,10 @@
 # See Vela in action
 
-Native 4K captures across Vela Full, Lite and shared tools. Open an image for its full 3840 × 2160 view.
+Native captures across Vela Full, Lite and shared tools. Open an image to see it at its original resolution.
 
-**[Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.6.1-preview)** · [Home](#your-own-home) · [Library](#your-library) · [Television](#television-in-the-same-home) · [Personalisation](#the-details-that-make-it-yours) · **[Lite gallery](../lite/gallery/README.md)**
+**[Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview)** · [Home](#your-own-home) · [Library](#your-library) · [Television](#television-in-the-same-home) · [Multiview](#multiview) · [Personalisation](#the-details-that-make-it-yours) · **[Lite gallery](../lite/gallery/README.md)**
 
-These are real production Android views captured in an owned emulator, with original artwork and demonstration profiles, progress, schedules, HDMI/tuner connections and weather. Menus are in English; original artwork and service-supplied titles keep their own language. No private account, provider credential or personal location is shown. [Credits](CREDITS.md) · [Capture manifest](index.json).
+The gallery includes real screens from Android TV emulators and a physical Mecool box. The emulator showcases use demonstration profiles, progress, schedules, devices and sources. The manifest records the language, version and dimensions of each capture. No private account, provider credential or personal location is shown. [Credits](CREDITS.md) · [Capture manifest](index.json).
 
 <a id="make-home-yours"></a>
 
@@ -82,6 +82,20 @@ Select a future programme to schedule a switch while Vela remains open, follow i
 
 Full accepts your M3U, Xtream and antenna sources. Lite uses the TV's own tuned channels. [Live TV setup](../guide/IPTV.md) · [Playback and remote controls](../guide/PLAYER.md).
 
+## Multiview
+
+In Full, open two, three or four IPTV channels. The remote chooses which tile plays audio. The captures use synthetic video on Android TV.
+
+| Two IPTV channels | Three IPTV channels | Four IPTV channels |
+| --- | --- | --- |
+| [![Two IPTV windows with audio on the first](previews/162-multiview-two.webp)](162-multiview-two.webp) | [![Three IPTV windows with audio on the second](previews/163-multiview-three.webp)](163-multiview-three.webp) | [![Four IPTV windows with one audio selection](previews/164-multiview-four.webp)](164-multiview-four.webp) |
+
+| Xtream format preference in Full | Antenna Multiview in Lite |
+| --- | --- |
+| [![MPEG-TS selected in the More menu](previews/165-multiview-format.webp)](165-multiview-format.webp) | [![Two antenna tiles using a demonstration tuner](previews/166-lite-antenna-multiview.webp)](166-lite-antenna-multiview.webp) |
+
+The Lite screenshot uses a demonstration input with two tuners. On a television, Android must report compatible tuners for the current antenna input. [Controls and compatibility](../guide/IPTV.md#multiview).
+
 ## Apps and HDMI
 
 The app drawer keeps each original icon with its name. In Full, a star marks your sidebar favorites and a fine outline follows the remote. The unified Lite mode uses the same compact layout. [See the Lite app drawer](130-lite-apps.webp).
@@ -120,6 +134,14 @@ The voice capture uses a simulated recognition callback: no physical microphone 
 
 Vela checks and can download its signed GitHub update; Android confirms installation. Accounts shown in this tour are unlinked or synthetic. [Installation](../guide/INSTALL.md) · [Privacy](../guide/PRIVACY.md).
 
+### On a Mecool Android TV box
+
+These settings captures show the installed **2.7.49-preview** with Spanish menus.
+
+| Updates | System and shortcuts | Version and device |
+| --- | --- | --- |
+| [![Updates on a Mecool Android TV box](previews/167-mecool-updates.webp)](167-mecool-updates.webp) | [![System settings and Bluetooth and Wi-Fi shortcuts](previews/168-mecool-system.webp)](168-mecool-system.webp) | [![Vela version and Android information](previews/169-mecool-about.webp)](169-mecool-about.webp) |
+
 ## When you step away
 
 Choose aerial scenes or artwork from your library, with optional time and weather. This capture uses real library artwork and a demonstration weather location.
@@ -138,6 +160,6 @@ Full needs Android 11+; Lite needs Android 8.0+. Both modes share the same APK a
 
 ---
 
-[Previous gallery](ARCHIVE.md) preserves earlier published captures and their version records. [Real TCL video walkthrough](../media/tcl/README.md) shows an earlier release on physical hardware. Neither is presented as a recording of the current 2.2 interface.
+[Previous gallery](ARCHIVE.md) preserves earlier published captures and their version records. [Real TCL video walkthrough](../media/tcl/README.md) shows an earlier release on physical hardware. Neither is presented as a recording of the updated gallery.
 
 [Back to Vela](../README.md) · [All features](../guide/FEATURES.md) · [Image credits](CREDITS.md)

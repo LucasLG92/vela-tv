@@ -59,6 +59,16 @@ Guide corrections lets you explicitly choose an identity and adjust its time off
 
 The introductory live/quality badges disappear after three seconds once playback is ready; programme information hides after five seconds. Up next shows the next valid airing. Drawer rows include logo, current programme, progress and remaining time, using hours and minutes above an hour. Browsing reuses the current decoder. [Full and Lite remote reference](PLAYER.md).
 
+## Multiview
+
+1. While watching, open **MENU → More → Multiview** and choose another channel.
+2. Use the remote arrows to select the window you want to hear. Press **OK** to add another channel, return to full screen or remove the selected window. Press **Back** to return to a single channel.
+3. If an IPTV window fails, select it and press **OK → Try again** to reopen that window while the other tiles continue.
+
+**Full IPTV** supports two to four M3U or Xtream channels. When using Xtream, set **More → Multiview format** before opening the board to prefer **HLS** or **MPEG-TS**. **Automatic** is available, and Vela uses formats supplied by the account. Simultaneous playback varies by provider and device. [Format and buffer details](PLAYBACK.md#multiview-format-and-buffers).
+
+**Antenna in Full and Lite** requires at least two tuners reported by the TV for the current antenna input. Choose channels from that input. The number of available tiles depends on the tuner capacity. If the TV interrupts the main antenna channel, Vela returns to single-channel playback.
+
 ## Pause, rewind and past programmes
 
 Optional local HLS pause buffers only the selected clear compatible stream on private disk. It is off by default, bounded to 15 minutes/256 MiB/240 segments and cleared on exit. One Media3 decoder is created only for this path, replacing the framework decoder. Unsupported/protected HLS continues direct playback without claiming local rewind.

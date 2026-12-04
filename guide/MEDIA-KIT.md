@@ -2,7 +2,7 @@
 
 **A personal home for Android TV and Google TV.** Vela brings Plex/Jellyfin libraries, live television, apps and HDMI devices into one remote-first interface. One APK offers Full and Lite modes.
 
-[Project](https://github.com/LucasLG92/vela-tv) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.2.0-preview) · [Current screenshots](../gallery/README.md) · [Lite screenshots](../lite/gallery/README.md) · [Real TCL walkthrough](../media/tcl/README.md)
+[Project](https://github.com/LucasLG92/vela-tv) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview) · [Current screenshots](../gallery/README.md) · [Lite screenshots](../lite/gallery/README.md) · [Real TCL walkthrough](../media/tcl/README.md)
 
 ## Short description
 
@@ -12,7 +12,8 @@ Vela is a free, open-source Android TV launcher for your own entertainment. Brin
 
 1. **Your collection on Home.** Original artwork, Continue watching with remaining time, recently added films/series, and an editor for row order, names, sizes and sources.
 2. **Live TV inside the launcher.** A horizontal guide, favourites, programme discovery and channel browsing without leaving playback. Full accepts M3U, Xtream and antenna; Lite uses the television's antenna.
-3. **One app, two useful modes.** Full for a personal entertainment home; Lite for HDMI, antenna and apps. Both keep the sidebar, integrated settings and custom remote actions.
+3. **Multiview.** Two to four IPTV windows in Full. Full and Lite also support antenna Multiview when Android reports compatible tuners.
+4. **One app, two useful modes.** Full for a personal entertainment home; Lite for HDMI, antenna and apps. Both keep the sidebar, integrated settings and custom remote actions.
 
 ## A ready-to-use introduction
 
@@ -39,7 +40,7 @@ Vela is a free, open-source Android TV launcher for your own entertainment. Brin
 
 ## Images and accuracy
 
-Use the [current gallery](../gallery/README.md) for an accurate product tour. Captures show real production Android views with demonstration data; they are not generated mockups. The [manifest](../gallery/index.json) records version, dimensions and file digests. An emulator HDMI/tuner fixture illustrates the interface, not physical reception or universal hardware support.
+Use the [current gallery](../gallery/README.md) for an accurate product tour. Captures show native Vela screens, including demonstration streams from Android TV emulators and settings from a physical Mecool. The [manifest](../gallery/index.json) records version, dimensions and file digests. An emulator HDMI/tuner fixture illustrates the interface, not physical reception or universal hardware support.
 
 Film posters, programme artwork and app/channel/device marks remain the property of their owners. The code licence does not grant rights to reuse those assets independently; preserve the context and consult the [image credits](../gallery/CREDITS.md) and [notices](../NOTICE.md). The physical-TV walkthrough was recorded on an earlier release and is labelled separately.
 

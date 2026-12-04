@@ -1,8 +1,12 @@
 # Images and credits
 
-## Current 2.2 showcase
+## Vela 2.7.49 showcase
 
-Two additional native 4K captures from **Vela 2.2.1-preview**, taken on **9 November 2026**, show search artwork and the compact voice indicator with navigation hidden. The gallery now includes 38 current showcase captures. The new screenshots use original authorised Superman/Oppenheimer artwork and a public Antena 3 logo with demonstration metadata. They do not show real account sessions or certify a broadcast schedule. Voice callbacks are simulated; no microphone audio is recorded.
+The Multiview captures use generated test patterns and tones produced by Vela’s test fixture. The Lite antenna capture uses a simulated two-tuner Android TV input. The Spanish Updates, System and Information images are native 1920 × 1080 screenshots from a physical Mecool running Vela 2.7.49-preview. The [manifest](index.json) records the source, language, resolution and checksum of each image.
+
+## November 2026 showcase
+
+Two additional native 4K captures from **Vela 2.2.1-preview**, taken on **9 November 2026**, show search artwork and the compact voice indicator with navigation hidden. That refresh contained 38 showcase captures. The new screenshots use original authorised Superman/Oppenheimer artwork and a public Antena 3 logo with demonstration metadata. They do not show real account sessions or certify a broadcast schedule. Voice callbacks are simulated; no microphone audio is recorded.
 
 
 The 1 November presentation refresh contains 36 captures from unified Vela **2.2.0-preview**, taken on **1 November 2026**. All are native 3840×2160 screenshots, re-encoded as lossless WebP without EXIF/XMP. Separate 1600×900 WebP previews keep the documentation light; every preview links to its native 4K original. The production APK and its Android views are unchanged for this documentation refresh. Current Lite captures live in the main manifest; the separate Lite PNG manifest is retained with its previous gallery.
@@ -11,7 +15,7 @@ Account sessions, viewing progress, schedules, channel favourites, HDMI connecti
 
 ## Previous gallery and artwork sources
 
-The English gallery contains native Vela and Vela Lite views captured at 3840×2160 on an owned emulator. The latest Home focus, editor, service and presentation captures show Vela 2.2.0-preview, including its Lite mode. Earlier unified mode selector, Lite, Home editor and voice captures show Vela 2.0.0-preview; the explicit old-Lite import prompt shows 0.18.0-preview. Voice recognition, speech levels and connected HDMI states are synthetic test fixtures; each image records its version in the gallery manifest. Movie posters and backdrops were retrieved from Plex with the user's permission to publish interface screenshots. Profiles, library names, progress, pagination, connected-device states and Lite tuner programmes are demonstrations. The weather city is Reykjavík, explicitly labelled Demo.
+The English gallery contains native Vela and Vela Lite views captured at 3840×2160 on an owned emulator. The 2.2 Home focus, editor, service and presentation captures show Vela 2.2.0-preview, including its Lite mode. Earlier unified mode selector, Lite, Home editor and voice captures show Vela 2.0.0-preview; the explicit old-Lite import prompt shows 0.18.0-preview. Voice recognition, speech levels and connected HDMI states are synthetic test fixtures; each image records its version in the gallery manifest. Movie posters and backdrops were retrieved from Plex with the user's permission to publish interface screenshots. Profiles, library names, progress, pagination, connected-device states and Lite tuner programmes are demonstrations. The weather city is Reykjavík, explicitly labelled Demo.
 
 Movie artwork and trademarks belong to their respective owners. Their appearance illustrates Vela and does not imply sponsorship or affiliation. The code's MIT licence **does not apply to that artwork**. Original Plex assets, private paths, credentials and library video files are not redistributed in this repository or the production APKs. Some original posters retain Spanish lettering; the main interface gallery and demonstration metadata are English. Additional language previews show French, German and Italian.
 

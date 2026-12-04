@@ -1,8 +1,8 @@
 # Vela Lite, in pictures
 
-**Eight new native 4K captures from Lite mode in Vela 2.2.0 Preview.** The same APK and design as Full, focused on HDMI, antenna television and apps.
+**Native captures from the unified app, including antenna Multiview in Vela 2.7.49 Preview.** The same APK and design as Full, focused on HDMI, antenna television and apps.
 
-**[Download Vela — choose Lite](https://github.com/LucasLG92/vela-tv/releases/tag/v2.4.0-preview)** · [About Lite](../README.md) · [Install](../INSTALL.md) · [Full gallery](../../gallery/README.md)
+**[Download Vela — choose Lite](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview)** · [About Lite](../README.md) · [Install](../INSTALL.md) · [Full gallery](../../gallery/README.md)
 
 These are production Android views in an owned emulator. HDMI connections, tuner channels and programmes are demonstration fixtures, with original device and channel symbols. They illustrate the interface, not a physical signal or a broadcaster's actual schedule. All menus are in English. [Credits](../../gallery/CREDITS.md) · [Current capture records](../../gallery/index.json).
 
@@ -25,6 +25,12 @@ Channel logos, programmes, remaining time, progress and upcoming broadcasts in o
 Select a future programme to follow it, save it or ask Vela to switch when it starts while Vela is open.
 
 [![Future programme actions in Lite](../../gallery/previews/133-lite-programme.webp)](../../gallery/133-lite-programme.webp)
+
+### Antenna Multiview
+
+[![Lite with two antenna windows and the selected audio](../../gallery/previews/166-lite-antenna-multiview.webp)](../../gallery/166-lite-antenna-multiview.webp)
+
+This Vela 2.7.49-preview screenshot uses a demonstration two-tuner input. Availability on a physical television depends on the tuner capacity that Android reports for the selected input. [Multiview controls](../../guide/IPTV.md#multiview).
 
 ## Keep Home personal
 
