@@ -40,10 +40,15 @@ final class LiveTvData {
         List<Channel> variants=Collections.emptyList();
         Channel(String id,String name,String group,String logo,List<String> streams){this(id,name,group,logo,streams,"","","","",id);}
         Channel(String id,String name,String group,String logo,List<String> streams,String xc,String account){this(id,name,group,logo,streams,xc,account,"","",id);}
-        Channel(String id,String name,String group,String logo,List<String> streams,String xc,String account,String input,String number,String epg){this.id=id.isEmpty()?hash(name+"|"+group):id;this.name=name;this.group=group;this.logo=logo;this.streams=Collections.unmodifiableList(new ArrayList<>(streams));xtreamId=xc;xtreamAccount=account;inputId=input;this.number=number;epgId=epg;}
+        Channel(String id,String name,String group,String logo,List<String> streams,String xc,String account,String input,String number,String epg){
+            this.id=id.isEmpty()?hash(name+"|"+group):id;this.name=name;this.group=group;this.logo=logo;
+            this.streams=Collections.unmodifiableList(new ArrayList<>(streams));
+            xtreamId=xc;xtreamAccount=account;inputId=input;this.number=number;epgId=epg;
+            if(antenna())try{providerId=Long.parseLong(epg);}catch(NumberFormatException invalid){providerId=0;}
+        }
         Channel(long providerId,String inputId,String number,String name,boolean radio,boolean hd,boolean locked){this(providerId,inputId,number,name,radio,hd,locked,"");}
         Channel(long providerId,String inputId,String number,String name,boolean radio,boolean hd,boolean locked,String service){
-            this("ant-"+providerId,name,"Antenna",android.media.tv.TvContract.buildChannelLogoUri(providerId).toString(),Collections.emptyList(),"","",inputId,number,"");
+            this("ant-"+providerId,name,"Antenna",android.media.tv.TvContract.buildChannelLogoUri(providerId).toString(),Collections.emptyList(),"","",inputId,number,Long.toString(providerId));
             this.providerId=providerId;this.radio=radio;this.hd=hd;this.locked=locked;
             alias="name:"+hash((radio?"r:":"t:")+java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").trim());
             identity=service.isEmpty()?"local:"+hash(inputId+":"+providerId+":"+alias):"dvb:"+hash((radio?"r:":"t:")+service);

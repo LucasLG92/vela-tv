@@ -18,17 +18,39 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
-/** A foreground IPTV session. Tile focus and Android's audio focus are independent. */
+/** A foreground television session. Tile focus and Android's audio focus are independent. */
 final class VelaMultiview extends FrameLayout implements AutoCloseable {
     interface Host {
         void pickChannel();
         void singleChannel(LiveTvData.Channel channel);
+        default void antennaInterrupted(LiveTvData.Channel channel){singleChannel(channel);}
+    }
+
+    interface Listener {
+        void ready();
+        void failed();
+    }
+
+    interface Factory {Source open(LiveTvData.Channel channel,boolean primary,Listener listener);}
+
+    abstract static class Source extends FrameLayout implements AutoCloseable {
+        Source(Context context){super(context);}
+        abstract void audible(boolean enabled);
+        abstract boolean ready();
+        @Override public abstract void close();
     }
 
     private static final int MAX_CHANNELS=4;
     private static final int GAP=16;
     private final Host host;
+    private final Factory factory;
+    private final Function<LiveTvData.Channel,String> channelKey;
+    private final int limit;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private boolean tunerSettling;
+    private final Runnable startNext=()->{tunerSettling=false;openNext();};
     private final List<Tile> tiles=new ArrayList<>(MAX_CHANNELS);
     private final TextView title,hint;
     private final AudioManager audio;
@@ -39,9 +61,10 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
     private int width,height;
     private float scale=1;
 
-    VelaMultiview(Context context,Host host){
+    VelaMultiview(Context context,Host host,int capacity,Factory factory,Function<LiveTvData.Channel,String> channelKey){
         super(context);
-        this.host=host;
+        this.host=host;this.factory=factory;this.channelKey=channelKey;
+        this.limit=Math.max(2,Math.min(capacity,MAX_CHANNELS));
         setBackgroundColor(VelaTheme.CARD);
         setKeepScreenOn(true);
         title=text(34,VelaTheme.WHITE);
@@ -74,18 +97,44 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
     }
 
     boolean contains(LiveTvData.Channel channel){
-        for(Tile tile:tiles)if(TvChannelLibrary.key(tile.channel).equals(TvChannelLibrary.key(channel)))return true;
+        for(Tile tile:tiles)if(channelKey.apply(tile.channel).equals(channelKey.apply(channel)))return true;
         return false;
     }
 
-    boolean full(){return tiles.size()==MAX_CHANNELS;}
+    boolean full(){return tiles.size()==limit;}
 
-    void add(LiveTvData.Channel channel,TvSignalFallback.Signal preferred){
+    void add(LiveTvData.Channel channel){
         if(closed||full()||contains(channel))return;
-        Tile tile=new Tile(channel,preferred,tiles.isEmpty());
+        Tile tile=new Tile(channel,tiles.isEmpty());
         tiles.add(tile);addView(tile,new LayoutParams(0,0));
         if(selected==null)selected=tile;
-        arrange();updateChrome();
+        arrange();openNext();updateChrome();
+    }
+
+    private void openNext(){
+        if(closed||tunerSettling)return;
+        for(Tile tile:tiles){
+            if(tile.stream!=null&&!tile.failed&&(!tile.settled||tile.channel.antenna()&&!tile.stream.ready()))return;
+        }
+        for(Tile tile:tiles){
+            if(tile.stream!=null||tile.failed)continue;
+            tile.open();
+            return;
+        }
+    }
+
+    private void settled(Tile tile,boolean failed){
+        if(closed||!tiles.contains(tile))return;
+        tile.settled=true;tile.failed=failed;
+        if(failed&&tile.channel.antenna()&&tile==tiles.get(0)){
+            host.antennaInterrupted(tile.channel);
+            return;
+        }
+        applyAudio();updateChrome();
+        if(tile.channel.antenna()){
+            // Give the existing signal time to report any resource loss before opening another tuner.
+            tunerSettling=true;main.removeCallbacks(startNext);main.postDelayed(startNext,1000);
+        }else openNext();
     }
 
     void focusChannel(){
@@ -100,14 +149,18 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
 
     private void applyAudio(){
         // Mute peers before enabling the newly selected stream.
-        for(Tile tile:tiles)if(tile!=selected)tile.stream.audible(false);
-        if(selected!=null)selected.stream.audible(hasAudioFocus&&selected.stream.ready());
+        for(Tile tile:tiles)if(tile!=selected&&tile.stream!=null)tile.stream.audible(false);
+        if(selected!=null&&selected.stream!=null)selected.stream.audible(hasAudioFocus&&selected.stream.ready());
     }
 
     private void updateChrome(){
-        title.setText(L10n.text("Multiview")+"  ·  "+tiles.size()+" / "+MAX_CHANNELS);
-        hint.setText(L10n.text(waitingForAudio?"Waiting for audio · OK for options":"Arrows · Switch audio     OK · Options     Back · Single channel"));
+        updateText(title,L10n.text("Multiview")+"  ·  "+tiles.size()+" / "+limit);
+        updateText(hint,L10n.text(waitingForAudio?"Waiting for audio · OK for options":"Arrows · Switch audio     OK · Options     Back · Single channel"));
         for(Tile tile:tiles)tile.decorate();
+    }
+
+    private static void updateText(TextView view,String text){
+        if(!TextUtils.equals(view.getText(),text))view.setText(text);
     }
 
     private TextView text(int size,int color){
@@ -206,19 +259,20 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
         int index=tiles.indexOf(tile);
         if(index<0)return;
         tiles.remove(index);
-        tile.stream.close();
+        if(tile.stream!=null)tile.stream.close();
         if(tile==selected)selected=tiles.get(Math.min(index,tiles.size()-1));
         focusChannel();
         removeView(tile);
         if(tiles.size()==1){host.singleChannel(tiles.get(0).channel);return;}
-        arrange();applyAudio();updateChrome();focusChannel();
+        arrange();applyAudio();openNext();updateChrome();focusChannel();
     }
 
     @Override public void close(){
         if(closed)return;
         closed=true;
         if(menu!=null)menu.close();
-        for(Tile tile:tiles)tile.stream.close();
+        main.removeCallbacks(startNext);
+        for(Tile tile:tiles)if(tile.stream!=null)tile.stream.close();
         tiles.clear();selected=null;
         if(audio!=null&&requestedAudio)audio.abandonAudioFocusRequest(focusRequest);
         removeAllViews();setKeepScreenOn(false);
@@ -226,21 +280,19 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
 
     private final class Tile extends FrameLayout {
         final LiveTvData.Channel channel;
-        final VelaMultiviewStream stream;
+        final boolean primary;
+        Source stream;
         final TextView label,state;
         final View border;
-        private boolean failed;
+        private final GradientDrawable outline=new GradientDrawable();
+        private boolean failed,settled;
+        private int strokeWidth,strokeColor;
 
-        Tile(LiveTvData.Channel channel,TvSignalFallback.Signal preferred,boolean primary){
+        Tile(LiveTvData.Channel channel,boolean primary){
             super(VelaMultiview.this.getContext());
-            this.channel=channel;
+            this.channel=channel;this.primary=primary;
             setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);
             setBackgroundColor(Color.BLACK);
-            stream=new VelaMultiviewStream(getContext(),channel,preferred,primary,new VelaMultiviewStream.Listener(){
-                public void ready(){if(!closed){applyAudio();updateChrome();}}
-                public void failed(){if(!closed){failed=true;applyAudio();updateChrome();}}
-            });
-            addView(stream,new LayoutParams(-1,-1));
             state=text(23,VelaTheme.WHITE);state.setGravity(Gravity.CENTER);
             state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(state,new LayoutParams(-1,-1));
@@ -248,9 +300,18 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
             label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(label,new LayoutParams(-1,0,Gravity.BOTTOM));
             border=new View(getContext());border.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            outline.setColor(Color.TRANSPARENT);border.setBackground(outline);
             addView(border,new LayoutParams(-1,-1));
             setOnFocusChangeListener((view,focused)->{if(focused)select(this);});
             setOnClickListener(view->{select(this);openMenu();});
+        }
+
+        void open(){
+            stream=factory.open(channel,primary,new Listener(){
+                public void ready(){settled(Tile.this,false);}
+                public void failed(){settled(Tile.this,true);}
+            });
+            addView(stream,0,new LayoutParams(-1,-1));
         }
 
         void scale(){
@@ -264,16 +325,17 @@ final class VelaMultiview extends FrameLayout implements AutoCloseable {
         void decorate(){
             boolean current=this==selected;
             String name=LiveTvActivity.displayName(channel.name);
-            boolean ready=stream.ready()&&!failed;
+            boolean ready=stream!=null&&stream.ready()&&!failed;
             String message=failed?L10n.text("This channel could not be opened"):ready?"":L10n.text("Connecting…");
             String audible=current&&ready&&hasAudioFocus?L10n.text("Audio"):"";
-            label.setText(audible.isEmpty()?name:name+"  ·  "+audible);
+            updateText(label,audible.isEmpty()?name:name+"  ·  "+audible);
             label.setBackgroundColor(current?VelaReading.accent(getContext()):0xE612141A);
             label.setTextColor(current?VelaTheme.INK:VelaTheme.WHITE);
-            state.setText(message);state.setVisibility(ready?INVISIBLE:VISIBLE);
-            GradientDrawable outline=new GradientDrawable();
-            outline.setColor(Color.TRANSPARENT);outline.setStroke(Math.max(1,px(4)),current?VelaReading.accent(getContext()):VelaTheme.LINE);
-            border.setBackground(outline);
+            updateText(state,message);state.setVisibility(ready?INVISIBLE:VISIBLE);
+            int stroke=Math.max(1,px(4)),color=current?VelaReading.accent(getContext()):VelaTheme.LINE;
+            if(strokeWidth!=stroke||strokeColor!=color){
+                strokeWidth=stroke;strokeColor=color;outline.setStroke(stroke,color);
+            }
             setSelected(current);
             setContentDescription(name+(audible.isEmpty()?"":", "+audible)+(message.isEmpty()?"":", "+message));
         }

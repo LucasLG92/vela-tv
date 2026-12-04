@@ -3,17 +3,17 @@
   "releases": [
     {
       "package": "tv.vela.launcher",
-      "version": "2.7.46-preview",
-      "code": 144,
-      "tag": "v2.7.46-preview",
-      "title": "Vela 2.7.46 Preview \u2014 Multivista IPTV",
-      "file": "Vela-2.7.46-preview.apk",
-      "size": 3251060,
-      "sha256": "1f449c297dcb5d06f59fea2a57b460fda7f44fa62412a59739a41390e81e079a",
-      "blob_sha": "777144400400378ee209d633d4f24cafd757cf36",
+      "version": "2.7.47-preview",
+      "code": 145,
+      "tag": "v2.7.47-preview",
+      "title": "Vela 2.7.47 Preview \u2014 Multivista de antena y rendimiento IPTV",
+      "file": "Vela-2.7.47-preview.apk",
+      "size": 3259252,
+      "sha256": "c503a619e1c2c29e4b3dcef45a38469262e2ba0d051d4d8776e28123596460aa",
+      "blob_sha": "12f7f174923b023d76203ba6f21568b6b49fe2f4",
       "chunks": [
         {
-          "sha": "b173deded828b037828feb7fe8657b170f6d1420",
+          "sha": "181aa5ffbcdc86d62407a1e18297f09889dfb203",
           "size": 196608
         },
         {
@@ -37,51 +37,51 @@
           "size": 196608
         },
         {
-          "sha": "9e0d65d9ba5f68cefc18aaeb3b751d1909aaa13f",
+          "sha": "e210b916ce891dc0e0a3d3792dedada2d1c496a4",
           "size": 196608
         },
         {
-          "sha": "0812669aafe79a80a75660c7b68c2aea9c29438d",
+          "sha": "b5fbab5fa6206f5bc256f567a17e3f14de52d211",
           "size": 196608
         },
         {
-          "sha": "363eb56cbb7607c985d6a26bb1905e04c8b842e9",
+          "sha": "ad0c6bbeae537c1ae320fbfec01135b44ae0c614",
           "size": 196608
         },
         {
-          "sha": "392c8397f8a990445a5288f996c72cfce46b5bcd",
+          "sha": "21d0023c6e197b4934421abbcff211fe41029aa5",
           "size": 196608
         },
         {
-          "sha": "cdca3387095c253819a74461b679d1e969a708af",
+          "sha": "48cd28f07861cbdd027dae202f40a131b67d9e43",
           "size": 196608
         },
         {
-          "sha": "8f6c704d16428c0ba35eb0c69d1fa6e87de378a9",
+          "sha": "56d5027435971e268645b6fdfa21a102b39c20e9",
           "size": 196608
         },
         {
-          "sha": "5aeceead751720f78d8cbd5d022332f6401daf38",
+          "sha": "7340834c8f24e4e23f0f452702138be0fffecc56",
           "size": 196608
         },
         {
-          "sha": "fb37626058268c7af95be3a446de72f983a6362b",
+          "sha": "5cbb964615f3b918395f08c9aec5b6347d950e4d",
           "size": 196608
         },
         {
-          "sha": "9bb64643f94d79adf4beb70462f46423cf938890",
+          "sha": "87d0ee38dbb52ca316ede0b50ae1b768b53048b1",
           "size": 196608
         },
         {
-          "sha": "2a5c8d8885019df2f2e7f33ee8c07da14aa31558",
+          "sha": "6ac8691c9c386a317215cabc188034440f2bae13",
           "size": 196608
         },
         {
-          "sha": "00d440cb64e5937dd09403e78bf9a597f1bd9751",
-          "size": 105332
+          "sha": "94d53d4e42fb868c2926a95d3d1f0ce39904b978",
+          "size": 113524
         }
       ],
-      "notes": "guide/releases/2.7.46-preview.md"
+      "notes": "guide/releases/2.7.47-preview.md"
     }
   ]
 }

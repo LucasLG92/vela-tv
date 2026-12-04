@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="tv.vela.fixture.antenna">
+    <application android:label="Vela TIF fixture">
+        <service android:name=".FixtureInput" android:permission="android.permission.BIND_TV_INPUT" android:exported="true">
+            <intent-filter><action android:name="android.media.tv.TvInputService" /></intent-filter>
+            <meta-data android:name="android.media.tv.input" android:resource="@xml/dual" />
+        </service>
+        <service android:name=".FixtureInput$Single" android:permission="android.permission.BIND_TV_INPUT" android:exported="true">
+            <intent-filter><action android:name="android.media.tv.TvInputService" /></intent-filter>
+            <meta-data android:name="android.media.tv.input" android:resource="@xml/single" />
+        </service>
+    </application>
+    <instrumentation android:name="tv.vela.launcher.AntennaMultiviewTest" android:targetPackage="tv.vela.launcher" android:targetProcesses="tv.vela.launcher:home" />
+</manifest>
