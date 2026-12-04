@@ -4,7 +4,9 @@ import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import shutil
 import subprocess
+import threading
 from urllib.parse import parse_qs, urlsplit
 
 parser = argparse.ArgumentParser()
@@ -27,18 +29,35 @@ for name, color, frequency in channels:
         "-g", "30", "-sc_threshold", "0", "-c:a", "aac", "-b:a", "48k",
         "-hls_time", "2", "-hls_playlist_type", "vod", str(directory / "live.m3u8")
     ], check=True)
+    with (directory / "live.ts").open("wb") as stream:
+        for line in (directory / "live.m3u8").read_text().splitlines():
+            if line.endswith(".ts"):
+                with (directory / line).open("rb") as segment:
+                    shutil.copyfileobj(segment, stream)
+
+ts_requests = {}
+request_lock = threading.Lock()
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path == "/fixture-ts-requests":
+            user = parse_qs(url.query).get("user", [""])[0]
+            with request_lock:
+                replied = ",".join(sorted(ts_requests.get(user, ()))).encode("ascii")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(replied)))
+            self.end_headers()
+            self.wfile.write(replied)
+            return
         if url.path == "/player_api.php":
             action = parse_qs(url.query).get("action", [""])[0]
             if not action:
                 result = {"user_info": {"auth": 1, "status": "Active", "allowed_output_formats": ["m3u8"]},
                           "server_info": {"timezone": "UTC"}}
                 username = parse_qs(url.query).get("username", [""])[0]
-                if username in {"single", "dual"}:
-                    result["user_info"]["max_connections"] = "1" if username == "single" else "2"
+                if username == "single":
+                    result["user_info"].update(max_connections="1", allowed_output_formats=["m3u8", "ts"])
             elif action == "get_live_categories":
                 result = [{"category_id": "1", "category_name": "Fixture"}]
             elif action == "get_live_streams":
@@ -53,9 +72,22 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(encoded)
             return
-        if url.path.startswith(("/live/demo/fixture/", "/live/single/fixture/", "/live/dual/fixture/")):
+        if url.path.startswith(("/live/demo/fixture/", "/live/single/fixture/")):
+            user = url.path.split("/")[2]
             stream = url.path.rsplit("/", 1)[-1]
             for number, channel in enumerate(channels, start=101):
+                if stream == f"{number}.ts":
+                    with request_lock:
+                        ts_requests.setdefault(user, set()).add(channel[0])
+                    self.send_response(200)
+                    self.send_header("Content-Type", "video/mp2t")
+                    self.end_headers()
+                    with (args.media_dir / channel[0] / "live.ts").open("rb") as media:
+                        try:
+                            shutil.copyfileobj(media, self.wfile)
+                        except (BrokenPipeError, ConnectionResetError):
+                            pass
+                    return
                 if stream == f"{number}.m3u8":
                     self.send_response(302)
                     self.send_header("Location", f"/xtream/{channel[0]}/live.m3u8")

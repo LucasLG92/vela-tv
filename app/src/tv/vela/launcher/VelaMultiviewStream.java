@@ -32,6 +32,7 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
     private final SurfaceView surface;
     private final LiveTvData.Channel selected;
     private final boolean main;
+    private final VelaMultiviewFormat format;
     private final VelaMultiview.Listener listener;
     private final Runnable timeout = this::fail;
     private final TvSignalFallback.Progress progress = new TvSignalFallback.Progress();
@@ -42,10 +43,11 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
     private double aspect;
 
     VelaMultiviewStream(Context context, LiveTvData.Channel channel, TvSignalFallback.Signal preferred,
-                        boolean main, VelaMultiview.Listener listener) {
+                        VelaMultiviewFormat format, boolean main, VelaMultiview.Listener listener) {
         super(context);
         this.selected = channel;
         this.main = main;
+        this.format = format;
         this.listener = listener;
         setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(context);
@@ -56,7 +58,7 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
             if (closed) return;
             ui.postDelayed(timeout, TvSignalFallback.START_TIMEOUT_MS);
             if (selected == null || selected.antenna()) fail();
-            else if (preferred != null && LiveTvData.httpUrl(preferred.url)) start(preferred);
+            else if (format.useSignal(selected, preferred)) start(preferred);
             else resolve(selected, null);
         });
     }
@@ -67,7 +69,7 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
             TvSignalFallback signals = new TvSignalFallback(variant);
             TvSignalFallback.Resolver source = ch -> {
                 List<String> urls = ch.xtreamId.isEmpty() ? ch.streams : new XtreamClient(context).streams(ch);
-                return VelaPlaybackPolicy.order(context, selected, ch, urls);
+                return format.order(context, selected, ch, urls);
             };
             TvSignalFallback.Signal next = signals.next(source, true);
             if (next != null && next.url.equals(skip)) next = signals.next(source, true);
@@ -90,7 +92,9 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
             int bufferBytes = (main ? 4 : 2) * 1024 * 1024;
             DefaultLoadControl buffers = new DefaultLoadControl.Builder()
                     .setBufferDurationsMs(1200, 4000, 350, 800)
-                    .setTargetBufferBytes(bufferBytes).setPrioritizeTimeOverSizeThresholds(false).build();
+                    .setTargetBufferBytes(bufferBytes)
+                    // Keep loading when a fast stream fills the byte target before the time minimum.
+                    .setPrioritizeTimeOverSizeThresholds(true).build();
             AudioAttributes audio = new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build();
             DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setEnableDecoderFallback(false);
