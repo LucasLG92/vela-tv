@@ -33,7 +33,7 @@ final class VelaHub extends FrameLayout {
         List<VelaShows.Airing> airings(String query,int page,CancellationSignal cancel)throws Exception;
         default List<VelaShows.Airing> followedAirings(Set<String> series,CancellationSignal cancel)throws Exception{throw new IOException("Programme reminders unavailable");}
         void activate(Hit hit);
-        String diagnosis(CancellationSignal cancel)throws Exception;
+        VelaToolsData.Report diagnosis(CancellationSignal cancel)throws Exception;
         void repair();
         default JSONObject reference(Hit hit)throws Exception{return null;}
         default Hit resolve(JSONObject item,CancellationSignal signal)throws Exception{return null;}
@@ -532,9 +532,95 @@ final class VelaHub extends FrameLayout {
         row(L10n.text("Cancel"),"",detailBack);
         first();
     }
-    private void diagnostics(){row(L10n.text("Performance lab"),L10n.text("Temporary measurements and a local comparison"),this::performance);row(L10n.text("Compatibility assistant"),L10n.text("HDMI, antenna, Home and permissions"),this::compatibility);caption.setText(t("Check this television and its remote, without exposing account data.","Comprueba esta televisión y su mando sin mostrar datos de cuentas."));row(t("Test remote buttons","Probar botones del mando"),t("Back · Finish test","Atrás · Terminar prueba"),()->{testing=true;capture="";status.setText(t("Press a button. Back ends the test.","Pulsa un botón. Atrás termina la prueba."));});row(L10n.text("Remote shortcuts"),L10n.text("Teach Vela a button and choose its short and long press actions"),()->{remoteShortcuts();first();});row(t("Refresh programme guide","Actualizar guía de programas"),t("Keep accounts and channel organisation","Conservar cuentas y organización de canales"),()->{host.repair();status.setText(t("Refresh requested. Open Television to download the guide.","Actualización solicitada. Abre Televisión para descargar la guía."));});row(t("Show device report","Ver informe del dispositivo"),t("Local · No addresses, accounts or credentials","Local · Sin direcciones, cuentas ni credenciales"),()->work(signal->host.diagnosis(signal),v->{clear();heading.setText(t("Device report","Informe del dispositivo"));caption.setText(t("Only shown on this TV.","Solo se muestra en esta TV."));note((String)v);row(t("Back","Volver"),"",this::render);first();}));}
-
-    private void compatibility(){clear();heading.setText(L10n.text("Compatibility assistant"));caption.setText(L10n.text("Check one area at a time. Hardware controls remain with your television."));int connected=0;for(TvInputs.Entry e:TvInputs.all(activity))if(e.state==TvInputs.CONNECTED)connected++;row(L10n.text("HDMI connections"),String.format(Ui.locale(),L10n.text("%d connected inputs reported by Android"),connected),()->{clear();heading.setText(L10n.text("HDMI connections"));note(L10n.text("Check the cable and the source device. Enable HDMI-CEC in the television and source settings for power and remote control."));for(TvInputs.Entry e:TvInputs.list(activity))row(e.title,e.port+" · "+TvInputs.status(e.state),()->{close();host.activate(new Hit("HDMI",e.title,e.port,e));});row(L10n.text("Back"),"",this::compatibility);first();});row(L10n.text("Antenna and guide"),L10n.text("Tuning, listings permission and EPG matching"),()->{clear();heading.setText(L10n.text("Antenna and guide"));note(L10n.text("Connect an antenna cable and tune channels in the original TV app. Refresh Vela afterwards. If names or times differ, correct the guide from the channel’s menu."));row(L10n.text("Correct programme guide"),"",()->select(9));row(L10n.text("Open television settings"),"",()->systemSettings(android.provider.Settings.ACTION_SETTINGS));row(L10n.text("Back"),"",this::compatibility);first();});row(L10n.text("Default Home"),L10n.text("Choose Vela in Android’s Home settings"),()->systemSettings(android.provider.Settings.ACTION_HOME_SETTINGS));row(L10n.text("Installation permission"),L10n.text("Allow updates from Vela"),()->systemSettings(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES));row(L10n.text("Run device checks"),L10n.text("No accounts or network addresses are shown"),()->work(signal->host.diagnosis(signal),v->{clear();heading.setText(L10n.text("Device report"));note((String)v);row(L10n.text("Back"),"",this::compatibility);first();}));row(L10n.text("Back"),"",this::render);first();}
+    private void diagnostics(){
+        caption.setText(L10n.text("Check this television and its remote, without exposing account data."));
+        row(L10n.text("Performance lab"),L10n.text("Temporary measurements and a local comparison"),this::performance);
+        row(L10n.text("Compatibility assistant"),L10n.text("HDMI, antenna, Home and permissions"),()->compatibility(null));
+        row(L10n.text("Test remote buttons"),L10n.text("Back · Finish test"),()->{
+            testing=true;capture="";status.setText(L10n.text("Press a button. Back ends the test."));
+        });
+        row(L10n.text("Remote shortcuts"),L10n.text("Teach Vela a button and choose its short and long press actions"),()->{remoteShortcuts();first();});
+        row(L10n.text("Refresh programme guide"),L10n.text("Keep accounts and channel organisation"),()->{
+            host.repair();status.setText(L10n.text("Refresh requested. Open Television to download the guide."));
+        });
+        row(L10n.text("Show device report"),L10n.text("Local · No addresses, accounts or credentials"),
+                ()->loadReport(()->backToDiagnostics("Show device report")));
+    }
+    private void backToDiagnostics(String origin){
+        render();focusDiagnosticRow(origin);
+    }
+    private void focusDiagnosticRow(String key){
+        if(isAttachedToWindow()&&!hasFocus())return;
+        if(key!=null){
+            String title=L10n.text(key);
+            for(View control:controls)if(title.equals(rowTitle(control))){control.requestFocus();return;}
+        }
+        first();
+    }
+    private void compatibility(String focus){
+        clear();detailBack=()->backToDiagnostics("Compatibility assistant");
+        heading.setText(L10n.text("Compatibility assistant"));
+        caption.setText(L10n.text("Check one area at a time. Hardware controls remain with your television."));
+        List<TvInputs.Entry> ports=TvInputs.all(activity);
+        int connected=0;
+        for(TvInputs.Entry e:ports)if(e.state==TvInputs.CONNECTED)connected++;
+        row(L10n.text("HDMI connections"),ports.isEmpty()?L10n.text("No HDMI inputs reported by this TV."):VelaToolsData.connectedInputs(connected),this::compatibilityHdmi);
+        row(L10n.text("Antenna and guide"),L10n.text("Tuning, listings permission and EPG matching"),this::compatibilityAntenna);
+        row(L10n.text("Default Home"),L10n.text("Choose Vela in Android’s Home settings"),()->systemSettings(android.provider.Settings.ACTION_HOME_SETTINGS));
+        row(L10n.text("Installation permission"),L10n.text("Allow updates from Vela"),()->systemSettings(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES));
+        row(L10n.text("Run device checks"),L10n.text("No accounts or network addresses are shown"),()->loadReport(()->compatibility("Run device checks")));
+        row(L10n.text("Back"),"",detailBack);
+        focusDiagnosticRow(focus);
+    }
+    private void compatibilityHdmi(){
+        clear();detailBack=()->compatibility("HDMI connections");
+        heading.setText(L10n.text("HDMI connections"));
+        List<TvInputs.Entry> ports=TvInputs.all(activity),visible=TvInputs.visible(activity,ports);
+        if(ports.isEmpty()){
+            caption.setText(L10n.text("No HDMI inputs reported by this TV."));
+            note(L10n.text("Try the Input or Source button on your TV remote."));
+        }else if(visible.isEmpty()){
+            caption.setText(L10n.text("All HDMI inputs are hidden"));
+            note(L10n.text("Choose which ports to show for this profile."));
+            row(L10n.text("Manage HDMI inputs"),"",()->VelaHdmiPorts.manage(activity,TvInputs.all(activity),()->{changed=true;compatibilityHdmi();}));
+        }else{
+            caption.setText(L10n.text("Check the cable and the source device. Enable HDMI-CEC in the television and source settings for power and remote control."));
+            for(TvInputs.Entry e:visible)row(e.title,e.port+" · "+TvInputs.status(e.state),()->{
+                close();host.activate(new Hit("HDMI",e.title,e.port,e));
+            });
+        }
+        row(L10n.text("Back"),"",detailBack);first();
+    }
+    private void compatibilityAntenna(){
+        clear();detailBack=()->compatibility("Antenna and guide");
+        heading.setText(L10n.text("Antenna and guide"));
+        caption.setText(L10n.text("Tuning, listings permission and EPG matching"));
+        note(L10n.text("Connect an antenna cable and tune channels in the original TV app. Refresh Vela afterwards. If names or times differ, correct the guide from the channel’s menu."));
+        row(L10n.text("Correct programme guide"),"",()->select(9));
+        row(L10n.text("Open television settings"),"",()->systemSettings(android.provider.Settings.ACTION_SETTINGS));
+        row(L10n.text("Back"),"",detailBack);first();
+    }
+    private void loadReport(Runnable back){
+        status.setText(L10n.text("Checking…"));
+        work(host::diagnosis,v->showReport((VelaToolsData.Report)v,back,"System and memory","System and memory"));
+    }
+    private void showReport(VelaToolsData.Report report,Runnable back,String expanded,String focus){
+        clear();detailBack=back;
+        heading.setText(L10n.text("Device report"));caption.setText(report.identity);
+        TextView selected=null;
+        for(Map.Entry<String,String> section:report.sections.entrySet()){
+            String key=section.getKey(),value=section.getValue();
+            boolean open=key.equals(expanded);
+            String summary=open?value:value.split("\n",2)[0];
+            TextView control=row((open?"▾  ":"›  ")+L10n.text(key),summary,
+                    ()->showReport(report,back,open?null:key,key));
+            control.setContentDescription(L10n.text(key)+", "+L10n.text(open?"Expanded":"Collapsed")+", "+summary);
+            if(key.equals(focus))selected=control;
+        }
+        note(L10n.text("Firmware controls signal, HDMI-CEC and native tuning. This report does not test physical picture or sound."));
+        row(L10n.text("Back"),"",back);
+        if(selected!=null&&(!isAttachedToWindow()||hasFocus()))selected.requestFocus();
+    }
     private void systemSettings(String action){try{Intent i=new Intent(action);if(action.equals(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))i.setData(android.net.Uri.parse("package:"+activity.getPackageName()));activity.startActivity(i);}catch(ActivityNotFoundException|SecurityException unavailable){status.setText(L10n.text("This firmware does not expose that settings page. Open the TV’s own settings."));}}
     private void remoteShortcuts(){
         clear();remoteLevel=1;heading.setText(L10n.text("Remote shortcuts"));caption.setText(L10n.text("Remote and keyboard shortcuts work while Vela is on screen."));

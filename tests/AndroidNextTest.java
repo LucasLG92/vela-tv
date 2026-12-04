@@ -67,7 +67,7 @@ public final class AndroidNextTest extends Instrumentation {
                     public List<VelaHub.Hit> search(String q,int page,CancellationSignal signal){return Collections.emptyList();}
                     public List<VelaShows.Airing> airings(String q,int page,CancellationSignal signal){return Arrays.asList(tenth,refreshed);}
                     public String broadcastSource(){return first.source;}
-                    public void activate(VelaHub.Hit hit){} public String diagnosis(CancellationSignal signal){return "";}
+                    public void activate(VelaHub.Hit hit){} public VelaToolsData.Report diagnosis(CancellationSignal signal){return new VelaToolsData.Report("");}
                     public void repair(){} public void closed(boolean changed){}
                 },3,true);
                 activity.addContentView(fixture[0],new FrameLayout.LayoutParams(-1,-1));

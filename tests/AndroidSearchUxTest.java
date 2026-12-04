@@ -43,7 +43,7 @@ public final class AndroidSearchUxTest extends Instrumentation {
         VelaHub.Host anchorHost=(VelaHub.Host)field(anchor,"host");ui(()->{hub=new VelaHub(activity,new VelaHub.Host(){
             public java.util.List<VelaHub.Hit> search(String q,int page,CancellationSignal signal)throws Exception{requestedQuery=q;requestedPage=page;requests.incrementAndGet();CountDownLatch hold=gate;if(hold!=null)hold.await(10,TimeUnit.SECONDS);signal.throwIfCanceled();if(failSearch)throw new IOException("Provider unavailable");return page==0?values:page==1?secondPage:Collections.emptyList();}
             public java.util.List<VelaShows.Airing> airings(String q,int p,CancellationSignal s){return Collections.emptyList();}
-            public void activate(VelaHub.Hit h){selected=h;opened.incrementAndGet();}public String diagnosis(CancellationSignal s){return "";}public void repair(){}public void closed(boolean changed){}public String scope(){return scope;}
+            public void activate(VelaHub.Hit h){selected=h;opened.incrementAndGet();}public VelaToolsData.Report diagnosis(CancellationSignal s){return new VelaToolsData.Report("");}public void repair(){}public void closed(boolean changed){}public String scope(){return scope;}
             public boolean navigation(){return anchorHost.navigation();}public void title(String label){anchorHost.title(label);}public void contentFocused(){anchorHost.contentFocused();}
             public Runnable artwork(VelaHub.Hit hit,ImageView target,int width,int height){return anchorHost.artwork(hit,target,width,height);}
         },0,true);ViewGroup parent=(ViewGroup)anchor.getParent();parent.addView(hub,anchor.getLayoutParams());hub.focusNavigation();});

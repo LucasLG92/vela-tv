@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.43-preview
+
+- The device report keeps the Vela and Android versions at the top. Expand system and memory, Home and permissions, or connections and guide with the remote. Back returns to the action that opened the report.
+- The compatibility assistant identifies an unavailable or hidden HDMI list and shows the available next step. Back returns to the selected check.
+- While moving a Home section, Back restores its original position and keeps it selected. Earlier edits in the same draft stay in place.
+
+- [Release notes](guide/releases/2.7.43-preview.md).
+
 ## 2.7.42-preview
 
 - Profiles keeps the remote on the new profile after creation. If a name is taken, the field keeps the typed name and receives focus for correction. The active profile is identified for accessibility.

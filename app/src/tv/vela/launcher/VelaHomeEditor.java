@@ -46,9 +46,31 @@ final class VelaHomeEditor extends FrameLayout {
             }
         };list.setAdapter(adapter);for(TextView tab:tabs)tab.setNextFocusDownId(list.getId());
         list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int position,long id){index=position;paintRows();details();}public void onNothingSelected(AdapterView<?> p){}});
-        list.setOnFocusChangeListener((v,f)->{paintRows();if(f)host.focused();});list.setOnItemClickListener((p,v,position,id)->{index=position;if(!grabbed.isEmpty()){grabbed="";state();adapter.notifyDataSetChanged();}else if(tab==1){toggleService(keys.get(index));}else{details();if(firstDetail!=null)firstDetail.requestFocus();}});
-        list.setOnItemLongClickListener((p,v,position,id)->{if(tab!=0||ADD_SECTION.equals(keys.get(position)))return false;index=position;grabbed=keys.get(index);beforeMove=new JSONArray(order());state();adapter.notifyDataSetChanged();return true;});
-        list.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.navigation();return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT){if(firstDetail!=null)firstDetail.requestFocus();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP&&index==0&&grabbed.isEmpty()){tabs[tab].requestFocus();return true;}if(!grabbed.isEmpty()&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)){move(key==KeyEvent.KEYCODE_DPAD_UP?-1:1);return true;}return false;});
+        list.setOnFocusChangeListener((v,f)->{paintRows();if(f)host.focused();});list.setOnItemClickListener((p,v,position,id)->{index=position;if(!grabbed.isEmpty()){grabbed="";beforeMove=null;state();adapter.notifyDataSetChanged();}else if(tab==1){toggleService(keys.get(index));}else{details();if(firstDetail!=null)firstDetail.requestFocus();}});
+        list.setOnItemLongClickListener((p,v,position,id)->{
+            if(tab!=0||ADD_SECTION.equals(keys.get(position)))return false;
+            if(grabbed.isEmpty()){
+                index=position;
+                grabbed=keys.get(index);
+                // move() replaces the array, so this retains even a partial or absent order.
+                beforeMove=draft.optJSONArray("order");
+                state();adapter.notifyDataSetChanged();
+            }
+            return true;
+        });
+        list.setOnKeyListener((v,key,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            if(!grabbed.isEmpty()){
+                if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){
+                    move(key==KeyEvent.KEYCODE_DPAD_UP?-1:1);return true;
+                }
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)return true;
+            }
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.navigation();return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_RIGHT){if(firstDetail!=null)firstDetail.requestFocus();return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_UP&&index==0){tabs[tab].requestFocus();return true;}
+            return false;
+        });
         state=text("",18,VelaTheme.SECONDARY);put(this,state,50,780,1650,40);save=button(L10n.text("Save layout"),()->{try{VelaLayout.validate(draft);host.save(draft,remember);}catch(Exception invalid){state.setText(L10n.text("Could not save the change."));}});cancel=button(L10n.text("Cancel"),h::cancel);put(this,save,50,840,1080,60);put(this,cancel,1150,840,590,60);list.setNextFocusDownId(save.getId());save.setNextFocusUpId(list.getId());cancel.setNextFocusUpId(list.getId());tab(0);
         tabs[0].setNextFocusUpId(presets.getId());presets.setNextFocusDownId(tabs[0].getId());if(!VelaEdition.lite(a))tabs[2].setNextFocusUpId(presets.getId());
     }
@@ -154,6 +176,17 @@ final class VelaHomeEditor extends FrameLayout {
         for(int i=0;i<getChildCount();i++)if(getChildAt(i).getVisibility()==INVISIBLE)getChildAt(i).setVisibility(VISIBLE);
         presets.requestFocus();
     }
-    boolean back(){if(picker!=null){closePicker();return true;}if(grabbed.isEmpty())return false;set("order",beforeMove);grabbed="";tab(0);focusFirst();return true;}
+    boolean back(){
+        if(picker!=null){closePicker();return true;}
+        if(grabbed.isEmpty())return false;
+        set("order",beforeMove);
+        sectionKeys();
+        index=Math.max(0,keys.indexOf(grabbed));
+        grabbed="";
+        beforeMove=null;
+        adapter.notifyDataSetChanged();
+        focusFirst();details();state();
+        return true;
+    }
     void close(){for(int i=0;i<list.getChildCount();i++)if(list.getChildAt(i) instanceof TextView)((TextView)list.getChildAt(i)).setCompoundDrawables(null,null,null,null);}
 }
