@@ -88,7 +88,7 @@ public final class AndroidMultiviewTest extends Instrumentation {
     private void ready(int count)throws Exception{
         await(()->{
             if(mosaic()==null||tiles(mosaic()).size()!=count)return false;
-            for(View tile:tiles(mosaic()))if(!stream(tile).ready())return false;
+            for(View tile:tiles(mosaic()))if(stream(tile)==null||!stream(tile).ready())return false;
             return true;
         });
     }
@@ -113,6 +113,42 @@ public final class AndroidMultiviewTest extends Instrumentation {
         long[] counters=new long[tiles.size()];
         for(int i=0;i<counters.length;i++)counters[i]=stream(tiles.get(i)).progressToken();
         return counters;
+    }
+    private static final class QueuedSource extends VelaMultiview.Source {
+        final VelaMultiview.Listener listener;
+        boolean ready,closed;
+        QueuedSource(Context context,VelaMultiview.Listener listener){super(context);this.listener=listener;}
+        void complete(){ready=true;listener.ready();}
+        void fail(){listener.failed();}
+        @Override boolean ready(){return ready;}
+        @Override void audible(boolean enabled){}
+        @Override public void close(){closed=true;}
+    }
+    private void startupQueue()throws Exception{
+        phase="serialized decoder startup";
+        ui(()->{
+            List<QueuedSource> started=new ArrayList<>();
+            VelaMultiview board=new VelaMultiview(activity,new VelaMultiview.Host(){
+                public void pickChannel(){}
+                public void singleChannel(LiveTvData.Channel channel){}
+            },4,(channel,primary,listener)->{
+                QueuedSource stream=new QueuedSource(activity,listener);
+                started.add(stream);return stream;
+            },channel->channel.id);
+            List<?> channels=(List<?>)field(activity,"pageChannels");
+            try{
+                for(int i=0;i<4;i++)board.add((LiveTvData.Channel)channels.get(i));
+                check(started.size()==1,"Opened multiple decoders before the first window was ready");
+                started.get(0).complete();
+                check(started.size()==2,"First frame did not release the second window");
+                started.get(1).fail();
+                check(started.size()==3,"A failed window blocked the queue");
+                started.get(2).complete();
+                check(started.size()==4,"Queue did not reach the fourth window");
+            }finally{board.close();}
+            for(QueuedSource stream:started)check(stream.closed,"Queue left a decoder attached after close");
+            return null;
+        });
     }
     private void exercise()throws Exception{
         phase="enter from the player controls";
@@ -201,8 +237,8 @@ public final class AndroidMultiviewTest extends Instrumentation {
                 player=(LiveTvPlayer)field(activity,"playback");return null;
             });
             phase="decode initial IPTV channel";await(()->player!=null&&player.rendered);
-            exercise();
-            result.putString("result","PASS real HLS videos in 2, 3 and 4 tiles, only selected audio, failed tile isolation, remote removal and return to normal TV");
+            startupQueue();exercise();
+            result.putString("result","PASS serialized startup, real HLS in four tiles, one audio, isolated failure, remote removal and return to normal TV");
         }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}
         finally{
             try{

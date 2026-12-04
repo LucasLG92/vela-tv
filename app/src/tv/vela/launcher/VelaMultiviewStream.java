@@ -7,7 +7,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.SurfaceView;
-import android.widget.FrameLayout;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -28,17 +27,13 @@ import java.util.List;
 import java.util.Map;
 
 /** One multiview tile. The board owns audio focus and calls the view on the main thread. */
-final class VelaMultiviewStream extends FrameLayout implements AutoCloseable {
-    interface Listener {
-        void ready();
-        void failed();
-    }
+final class VelaMultiviewStream extends VelaMultiview.Source {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final SurfaceView surface;
     private final LiveTvData.Channel selected;
     private final boolean main;
-    private final Listener listener;
+    private final VelaMultiview.Listener listener;
     private final Runnable timeout = this::fail;
     private final TvSignalFallback.Progress progress = new TvSignalFallback.Progress();
     private ExoPlayer player;
@@ -48,7 +43,7 @@ final class VelaMultiviewStream extends FrameLayout implements AutoCloseable {
     private double aspect;
 
     VelaMultiviewStream(Context context, LiveTvData.Channel channel, TvSignalFallback.Signal preferred,
-                        boolean main, Listener listener) {
+                        boolean main, VelaMultiview.Listener listener) {
         super(context);
         this.selected = channel;
         this.main = main;

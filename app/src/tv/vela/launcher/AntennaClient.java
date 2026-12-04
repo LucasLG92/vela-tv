@@ -32,17 +32,23 @@ final class AntennaClient {
             Arrays.sort(order,0,total);int page=Math.max(0,Math.min(requested,Math.max(0,(total-1)/LiveTvData.PAGE_SIZE)));List<LiveTvData.Channel> out=new ArrayList<>();
             for(int i=page*LiveTvData.PAGE_SIZE;i<Math.min(total,(page+1)*LiveTvData.PAGE_SIZE);i++){
                 c.moveToPosition((int)(order[i]&65535));long id=c.getLong(0);String number=c.getString(1)==null?"":c.getString(1);
-                out.add(new LiveTvData.Channel("ant-"+id,c.getString(2),Ui.tr("Antena","Antenna","Antena"),TvContract.buildChannelLogoUri(id).toString(),Collections.emptyList(),"","",input,number,Long.toString(id)));
+                out.add(channel(id,input,number,c.getString(2),c.getString(5)));
             }return new TvCatalogCache.Page(out,page,total);
         }
     }
     boolean matchesHistory(LiveTvData.Channel saved){try(Cursor c=context.getContentResolver().query(TvContract.buildChannelUri(Long.parseLong(saved.epgId)),new String[]{"input_id","display_name","browsable","locked"},null,null,null)){return c!=null&&c.moveToFirst()&&saved.inputId.equals(c.getString(0))&&TvCatalogCache.normalize(saved.name).equals(TvCatalogCache.normalize(c.getString(1)))&&c.getInt(2)==1&&c.getInt(3)==0;}catch(RuntimeException invalid){return false;}}
     LiveTvData.Channel resolveHistory(String key){
         if(!key.matches("ant-[0-9]{1,18}"))return null;String input=HomeApps.tunerInput(context);if(input==null)return null;
-        try{long id=Long.parseLong(key.substring(4));try(Cursor c=context.getContentResolver().query(TvContract.buildChannelUri(id),new String[]{"input_id","display_name","display_number","browsable","locked","type"},null,null,null)){
+        try{long id=Long.parseLong(key.substring(4));try(Cursor c=context.getContentResolver().query(TvContract.buildChannelUri(id),new String[]{"input_id","display_name","display_number","browsable","locked","type","service_type"},null,null,null)){
             if(c==null||!c.moveToFirst()||!input.equals(c.getString(0))||c.getString(1)==null||c.getInt(3)!=1||c.getInt(4)!=0||TvContract.Channels.TYPE_PREVIEW.equals(c.getString(5)))return null;
-            return new LiveTvData.Channel(key,c.getString(1),Ui.tr("Antena","Antenna","Antena"),TvContract.buildChannelLogoUri(id).toString(),Collections.emptyList(),"","",input,c.getString(2)==null?"":c.getString(2),Long.toString(id));
+            return channel(id,input,c.getString(2)==null?"":c.getString(2),c.getString(1),c.getString(6));
         }}catch(RuntimeException unavailable){return null;}
+    }
+    private static LiveTvData.Channel channel(long id,String input,String number,String name,String serviceType){
+        LiveTvData.Channel channel=new LiveTvData.Channel("ant-"+id,name,Ui.tr("Antena","Antenna","Antena"),
+                TvContract.buildChannelLogoUri(id).toString(),Collections.emptyList(),"","",input,number,Long.toString(id));
+        channel.radio=TvContract.Channels.SERVICE_TYPE_AUDIO.equals(serviceType);
+        return channel;
     }
     static boolean localLogo(String value){try{Uri uri=Uri.parse(value);return "content".equals(uri.getScheme())&&"android.media.tv".equals(uri.getAuthority())&&uri.getPath()!=null&&uri.getPath().matches("/channel/[0-9]+/logo")&&uri.getQuery()==null;}catch(Exception bad){return false;}}
     Map<String,LiveTvData.Guide> guide(List<LiveTvData.Channel> channels){

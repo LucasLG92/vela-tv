@@ -21,6 +21,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     private final VelaPlayerUi.Signal liveBadge;private final TextView message,quickGroup,quickStatus,quickPrevious,quickNext,quickClose,quickHeading,quickLast,quickHint;
     private VelaMultiview multiview;
     private boolean pickingMultiview;
+    private String failedMultiviewInput="";
     private final LiveTvLogos.LogoView channelLogo;
     private final ListView quickList;private final BaseAdapter quickAdapter;
     private final TextView quickAll,quickFavorites,quickRecent;private final TvRemotePress selectPress,pickerPress;
@@ -296,13 +297,15 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     void channelGuide(Map<String,LiveTvData.Guide> programmes){pickerGuide=new HashMap<>(programmes);if(quickDrawer.getVisibility()==VISIBLE)quickAdapter.notifyDataSetChanged();}
     private void choosePickerRow(LiveTvData.Channel item){
         if(pickingMultiview){
-            if(!multiviewChannel(item)||alreadyInMultiview(item)){
-                quickStatus.setText(L10n.text(!multiviewChannel(item)?"Choose an IPTV video channel":"This channel is already in multiview"));
+            boolean qualified=multiviewCandidate(item);
+            if(!qualified||alreadyInMultiview(item)){
+                quickStatus.setText(L10n.text(qualified?"This channel is already in multiview":
+                        selected.antenna()?"Choose a TV channel from the same antenna input":"Choose an IPTV video channel"));
                 return;
             }
             closeChannels(false);
             if(multiview==null)startMultiview(item);
-            else{multiview.add(item,null);multiview.focusChannel();}
+            else{multiview.add(item);multiview.focusChannel();}
             return;
         }
         closeChannels(true);
@@ -443,8 +446,9 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     }
     private List<VelaPlaybackPanel.Item> playbackItems(){
         List<VelaPlaybackPanel.Item> items=new ArrayList<>();
-        if(multiviewChannel(selected)&&replayUrl.isEmpty()){
-            items.add(new VelaPlaybackPanel.Item(L10n.text("Multiview"),L10n.text("Watch up to four IPTV channels"),()->{
+        if(canStartMultiview()){
+            items.add(new VelaPlaybackPanel.Item(L10n.text("Multiview"),
+                    L10n.text(selected.antenna()?"Watch channels from this antenna input":"Watch up to four IPTV channels"),()->{
                 if(controls!=null)controls.close();
                 pickMultiviewChannel();
             }));
@@ -466,25 +470,41 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     private static boolean multiviewChannel(LiveTvData.Channel channel){
         return channel!=null&&!channel.antenna()&&!channel.radio&&!channel.locked&&channel.playable();
     }
+    private boolean canStartMultiview(){
+        if(selected==null||!replayUrl.isEmpty())return false;
+        return selected.antenna()?rendered&&!failedMultiviewInput.equals(selected.inputId)&&VelaMultiviewAntenna.capacity(activity,selected)>1:multiviewChannel(selected);
+    }
+    private boolean multiviewCandidate(LiveTvData.Channel channel){
+        return selected!=null&&selected.antenna()?VelaMultiviewAntenna.compatible(selected,channel):multiviewChannel(channel);
+    }
     private boolean alreadyInMultiview(LiveTvData.Channel channel){
         return multiview==null?TvChannelLibrary.key(selected).equals(TvChannelLibrary.key(channel)):multiview.contains(channel);
     }
     private void pickMultiviewChannel(){
-        if(!active||!multiviewChannel(selected)||multiview!=null&&multiview.full())return;
+        if(!active||(multiview==null?!canStartMultiview():multiview.full()))return;
         pickingMultiview=true;openChannels();
     }
     private void startMultiview(LiveTvData.Channel second){
         TvSignalFallback.Signal preferred=signal;
+        boolean antenna=selected.antenna();
+        int limit=antenna?VelaMultiviewAntenna.capacity(activity,selected):4;
+        if(limit<2)return;
         sleep.close();
         multiview=new VelaMultiview(activity,new VelaMultiview.Host(){
             public void pickChannel(){pickMultiviewChannel();}
             public void singleChannel(LiveTvData.Channel channel){actions.multiviewSingle(channel);}
-        });
+            public void antennaInterrupted(LiveTvData.Channel channel){
+                failedMultiviewInput=channel.inputId;
+                Toast.makeText(activity,L10n.text("Antenna multiview was interrupted. Returning to one channel."),Toast.LENGTH_LONG).show();
+                singleChannel(channel);
+            }
+        },limit,(channel,primary,listener)->antenna?new VelaMultiviewAntenna(activity,channel,listener):
+                new VelaMultiviewStream(activity,channel,primary?preferred:null,primary,listener),TvChannelLibrary::key);
         release();video.setVisibility(INVISIBLE);
         intro.setVisibility(GONE);message.setVisibility(GONE);panel.setVisibility(GONE);
         addView(multiview,1,new LayoutParams(-1,-1));
         multiview.startAudio();
-        multiview.add(selected,preferred);multiview.add(second,null);multiview.focusChannel();
+        multiview.add(selected);multiview.add(second);multiview.focusChannel();
     }
     private void closeMultiview(){
         if(multiview==null)return;

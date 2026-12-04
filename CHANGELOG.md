@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.47-preview
+
+- Antenna Multiview is available in Full and Lite when the TV reports at least two tuners for the current input. Choose channels from that input. If the tuner interrupts the first channel, Vela returns to it in the regular player.
+- Multiview opens one new decoder at a time. A failed tile releases its resources and the remaining windows continue to play. Changing the selected window updates the audio and focus without rebuilding the tile borders.
+- [Release notes](guide/releases/2.7.47-preview.md).
+
 ## 2.7.46-preview
 
 - Full adds IPTV Multiview for two, three or four live channels. The remote arrows select which picture plays audio. Open the selected tile's options to add a channel, remove it or return to full screen.
