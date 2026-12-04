@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.49-preview
+
+- Xtream Multiview can prefer MPEG-TS or HLS when the account offers those formats.
+- Multiview keeps loading when a window reaches its byte target before enough playback time is buffered.
+- Multiview bases playback on the streams the provider serves. An error is isolated to its own window.
+- [Release notes](guide/releases/2.7.49-preview.md).
+
 ## 2.7.48-preview
 
 - Failed IPTV tiles can be retried from the Multiview menu while the other tiles continue playing.

@@ -31,7 +31,6 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     private final Runnable hideIntro=this::concealIntro;
     TvView tuner;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private Thread multiviewCheck;
     private final List<Placement> placements=new ArrayList<>();
     private float uiScale=1;private int controlsWidth,controlsHeight;
     private static final class Placement {
@@ -111,7 +110,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         return new VelaPlaybackPanel.ChannelChoices(activity,VelaWorkspace.channelSource(activity,source),ch);
     }
     void select(LiveTvData.Channel ch){selectReplay(ch,null,"");}
-    void selectReplay(LiveTvData.Channel ch,LiveTvData.Programme recording,String url){cancelMultiviewCheck();closeMultiview();replayUrl=url;replayProgramme=recording;liveBadge.reset(recording!=null);frameworkSignal="";if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;timeShiftStart=timeShiftCurrent=0;closeChannels(false);selected=ch;choices=channelChoices(ch);historyNotified=false;panel.artAvailable(false);panel.rail.color(0);metadata(null,null);channelLogo.label(ch.antenna()&&!ch.number.isEmpty()?ch.number:LiveTvActivity.displayName(ch.name));channelLogo.setImageDrawable(null);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.page();artwork.load(ch,channelLogo);intro.setVisibility(VISIBLE);resetNetworkSession();signals=new TvSignalFallback(ch);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(ch,replayUrl);paused=false;panel.channelName((ch.antenna()&&!ch.number.isEmpty()?ch.number+" · ":"")+LiveTvActivity.displayName(ch.name));showControls();if(active)startSignal();}
+    void selectReplay(LiveTvData.Channel ch,LiveTvData.Programme recording,String url){closeMultiview();replayUrl=url;replayProgramme=recording;liveBadge.reset(recording!=null);frameworkSignal="";if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;timeShiftStart=timeShiftCurrent=0;closeChannels(false);selected=ch;choices=channelChoices(ch);historyNotified=false;panel.artAvailable(false);panel.rail.color(0);metadata(null,null);channelLogo.label(ch.antenna()&&!ch.number.isEmpty()?ch.number:LiveTvActivity.displayName(ch.name));channelLogo.setImageDrawable(null);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.page();artwork.load(ch,channelLogo);intro.setVisibility(VISIBLE);resetNetworkSession();signals=new TvSignalFallback(ch);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(ch,replayUrl);paused=false;panel.channelName((ch.antenna()&&!ch.number.isEmpty()?ch.number+" · ":"")+LiveTvActivity.displayName(ch.name));showControls();if(active)startSignal();}
     void metadata(LiveTvData.Programme current,LiveTvData.Programme next){
         long now=System.currentTimeMillis()/1000;
         boolean live=selected!=null&&replayProgramme==null;
@@ -121,7 +120,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         if(quickDrawer.getVisibility()==VISIBLE)quickAdapter.notifyDataSetChanged();
     }
     void resume(){if(active)return;active=true;if(artwork==null)artwork=new LiveTvLogos(activity);if(selected!=null)artwork.load(selected,channelLogo);signals=new TvSignalFallback(selected);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(selected,replayUrl);resetNetworkSession();setKeepScreenOn(true);if(selected!=null&&(selected.antenna()||video.getHolder().getSurface().isValid()))startSignal();}
-    void pause(){sleep.close();if(controls!=null)controls.close();selectPress.cancel();pickerPress.cancel();active=false;cancelMultiviewCheck();main.removeCallbacksAndMessages(null);closeChannels(false);closeMultiview();if(pickerLoading)channelError();release();intro.setVisibility(GONE);channelLogo.setImageDrawable(null);if(artwork!=null){artwork.close();artwork=null;}setKeepScreenOn(false);}
+    void pause(){sleep.close();if(controls!=null)controls.close();selectPress.cancel();pickerPress.cancel();active=false;main.removeCallbacksAndMessages(null);closeChannels(false);closeMultiview();if(pickerLoading)channelError();release();intro.setVisibility(GONE);channelLogo.setImageDrawable(null);if(artwork!=null){artwork.close();artwork=null;}setKeepScreenOn(false);}
     private void resetNetworkSession(){directOnlySignal="";recovery=new VelaPlaybackRecovery();forcedEngine=0;limits=VelaPlaybackPolicy.buffer(activity);lastFailure=VelaPlaybackRecovery.Failure.UNKNOWN;}
     private void restartNetwork(){signals=new TvSignalFallback(selected);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(selected,replayUrl);resetNetworkSession();startSignal();}
     private void startSignal(){
@@ -343,7 +342,6 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     }
     private void selectClick(){if(!rendered&&player==null&&dvr==null&&selected!=null){restartNetwork();}else if(panel.getVisibility()==VISIBLE&&rendered)dismissInfo();else showControls();}
     private void openChannels(){
-        cancelMultiviewCheck();
         quickHeading.setText(L10n.text(pickingMultiview?"Add channel":"Channels"));
         quickLast.setVisibility(pickingMultiview?GONE:VISIBLE);
         quickHint.setText(L10n.text(pickingMultiview?"OK · Add channel     Back · Cancel":"↑ ↓ Browse · OK Watch · Hold OK ★ · Back Close"));
@@ -443,7 +441,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
 
     private void channelOptions(LiveTvData.Channel ch){LiveTvData.Guide g=pickerGuide.get(ch.id);LiveTvData.Programme p=g==null?null:g.current(System.currentTimeMillis()/1000);if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).channelOptions(ch.name,()->actions.favorite(ch),p==null?null:new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,channelSource,TvChannelLibrary.key(ch)));else actions.favorite(ch);}
     private void openPlaybackControls(){
-        if(selected==null||multiview!=null)return;cancelMultiviewCheck();main.removeCallbacks(hide);closeChannels(false);panel.setVisibility(GONE);intro.setVisibility(GONE);
+        if(selected==null||multiview!=null)return;main.removeCallbacks(hide);closeChannels(false);panel.setVisibility(GONE);intro.setVisibility(GONE);
         controls=new VelaPlaybackTray(activity,LiveTvActivity.displayName(selected.name),panel.title.getText(),channelLogo.getDrawable(),this::playbackItems,()->{controls=null;controlsKey=-1;requestFocus();if(active)delayHide();});addView(controls,new LayoutParams(-1,-1));
     }
     private List<VelaPlaybackPanel.Item> playbackItems(){
@@ -483,51 +481,14 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         return multiview==null?TvChannelLibrary.key(selected).equals(TvChannelLibrary.key(channel)):multiview.contains(channel);
     }
     private void pickMultiviewChannel(){
-        if(!active||multiviewCheck!=null||(multiview==null?!canStartMultiview():multiview.full()))return;
+        if(!active||(multiview==null?!canStartMultiview():multiview.full()))return;
         pickingMultiview=true;openChannels();
     }
     private void startMultiview(LiveTvData.Channel second){
-        LiveTvData.Channel current=selected;
-        if(current.xtreamAccount.isEmpty()){
-            openMultiview(second,current.antenna()?VelaMultiviewAntenna.capacity(activity,current):4);
-            return;
-        }
-        // Check the account before releasing the channel already playing.
-        requestFocus();
-        Context context=activity.getApplicationContext();
-        multiviewCheck=new Thread(()->{
-            int allowed=0;
-            try{allowed=new XtreamClient(context).multiviewLimit(current.xtreamAccount);}
-            catch(Exception unavailable){/* Some providers omit account limits. */ }
-            int limit=allowed;
-            Thread request=Thread.currentThread();
-            main.post(()->{
-                if(request!=multiviewCheck)return;
-                multiviewCheck=null;
-                if(!active||selected!=current||!canStartMultiview())return;
-                if(limit==1){
-                    new android.app.AlertDialog.Builder(activity)
-                            .setTitle(L10n.text("Multiview"))
-                            .setMessage(L10n.text("This IPTV account allows only one stream at a time."))
-                            .setPositiveButton(android.R.string.ok,null).show();
-                    return;
-                }
-                openMultiview(second,limit>0?Math.min(limit,4):4);
-            });
-        },"Vela-Multiview-Account");
-        multiviewCheck.start();
-        Toast.makeText(activity,L10n.text("Checking…"),Toast.LENGTH_SHORT).show();
-    }
-
-    private void cancelMultiviewCheck(){
-        if(multiviewCheck==null)return;
-        multiviewCheck.interrupt();
-        multiviewCheck=null;
-    }
-
-    private void openMultiview(LiveTvData.Channel second,int limit){
         TvSignalFallback.Signal preferred=signal;
         boolean antenna=selected.antenna();
+        int limit=antenna?VelaMultiviewAntenna.capacity(activity,selected):4;
+        VelaMultiviewFormat format=VelaMultiviewFormat.preference(activity);
         if(limit<2)return;
         sleep.close();
         multiview=new VelaMultiview(activity,new VelaMultiview.Host(){
@@ -539,7 +500,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
                 singleChannel(channel);
             }
         },limit,(channel,primary,listener)->antenna?new VelaMultiviewAntenna(activity,channel,listener):
-                new VelaMultiviewStream(activity,channel,primary?preferred:null,primary,listener),TvChannelLibrary::key);
+                new VelaMultiviewStream(activity,channel,primary?preferred:null,format,primary,listener),TvChannelLibrary::key);
         release();video.setVisibility(INVISIBLE);
         intro.setVisibility(GONE);message.setVisibility(GONE);panel.setVisibility(GONE);
         addView(multiview,1,new LayoutParams(-1,-1));
@@ -582,6 +543,10 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         if(matching!=VelaFrameRate.OFF)detail+=" · "+(dvr==null?L10n.text("Unavailable for this signal"):dvr.frameRateDetail());
         items.add(new VelaPlaybackPanel.Item(L10n.text("Match content frame rate"),detail,()->{VelaFrameRate.mode(activity,(matching+1)%3);frameworkSignal="";restartNetwork();}));
         if(replayUrl.isEmpty()){
+            if(selected!=null&&!selected.xtreamAccount.isEmpty()&&canStartMultiview()){
+                VelaMultiviewFormat format=VelaMultiviewFormat.preference(activity);
+                items.add(new VelaPlaybackPanel.Item(L10n.text("Multiview format"),format.label(),()->format.selectNext(activity)));
+            }
             SharedPreferences saved=VelaPlaybackPanel.prefs(activity);boolean enabled=saved.getBoolean("timeshift",false);
             items.add(new VelaPlaybackPanel.Item(L10n.text("Local live pause"),enabled?L10n.text("On for supported HLS · Up to 15 min and 256 MiB on disk"):L10n.text("Off · Only buffers the channel you are watching"),()->{saved.edit().putBoolean("timeshift",!enabled).apply();restartNetwork();}));
         }

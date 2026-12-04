@@ -8,11 +8,13 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.URL;
@@ -259,10 +261,10 @@ public final class AndroidMultiviewTest extends Instrumentation {
             VelaWorkspace.select(context,profile);
             VelaEdition.select(context,"full");
             String fixtureType=uri.getQuery();
-            boolean single="xtream-single".equals(fixtureType), dual="xtream-dual".equals(fixtureType);
-            if(single||dual||"xtream".equals(fixtureType)){
+            boolean mpegTs="xtream-mpegts".equals(fixtureType);
+            String username=mpegTs?"single":"demo";
+            if(mpegTs||"xtream".equals(fixtureType)){
                 XtreamClient client=new XtreamClient(context);
-                String username=single?"single":dual?"dual":"demo";
                 client.save(client.login("http://127.0.0.1:"+uri.getPort(),username,"fixture",true));
             }else{
                 check(fixtureType==null,"Unexpected fixture type");
@@ -283,21 +285,18 @@ public final class AndroidMultiviewTest extends Instrumentation {
                 player=(LiveTvPlayer)field(activity,"playback");return null;
             });
             phase="decode initial IPTV channel";await(()->player!=null&&player.rendered);
-            if(single){
-                openTwo();
-                await(()->field(player,"multiviewCheck")==null);
-                String notice=L10n.text("This IPTV account allows only one stream at a time.");
-                boolean shown=false;
-                for(int attempt=0;attempt<24&&!shown;attempt++){
-                    AccessibilityNodeInfo window=getUiAutomation().getRootInActiveWindow();
-                    shown=window!=null&&!window.findAccessibilityNodeInfosByText(notice).isEmpty();
-                    if(!shown)SystemClock.sleep(120);
-                }
-                check(shown,"The provider limit was not explained");
+            if(mpegTs){
+                phase="select MPEG-TS in the advanced playback menu";
+                key(KeyEvent.KEYCODE_MENU);
+                for(int i=0;i<3;i++)key(KeyEvent.KEYCODE_DPAD_RIGHT);
+                key(KeyEvent.KEYCODE_DPAD_CENTER);
+                click("Multiview format");
+                click("Multiview format");
+                check(ui(()->VelaMultiviewFormat.preference(context)==VelaMultiviewFormat.MPEG_TS),
+                        "The remote did not select MPEG-TS");
                 key(KeyEvent.KEYCODE_BACK);
-                check(ui(()->mosaic()==null&&player.rendered),"A second stream interrupted a one-stream account");
-                result.putString("result","PASS the provider limit of one keeps single-channel playback active");
-            }else if(dual){
+                key(KeyEvent.KEYCODE_BACK);
+                phase="play two advertised signals despite conflicting account metadata";
                 openTwo();
                 ready(2);audible("Alpha");
                 key(KeyEvent.KEYCODE_DPAD_RIGHT);audible("Bravo");
@@ -305,8 +304,18 @@ public final class AndroidMultiviewTest extends Instrumentation {
                 long bravo=ui(()->stream(tile("Bravo")).progressToken());
                 await(()->stream(tile("Alpha")).progressToken()>alpha
                         &&stream(tile("Bravo")).progressToken()>bravo);
-                check(ui(()->mosaic().full()),"A two-stream account offered a third tile");
-                result.putString("result","PASS two simultaneous streams and one selected audio at the provider limit");
+                check(!ui(()->mosaic().full()),"A metadata limit stopped Multiview");
+                URLConnection requests=new URL("http://127.0.0.1:"+uri.getPort()+"/fixture-ts-requests?user="+username).openConnection();
+                requests.setConnectTimeout(2000);
+                requests.setReadTimeout(2000);
+                try(InputStream reply=requests.getInputStream();ByteArrayOutputStream output=new ByteArrayOutputStream()){
+                    byte[] data=new byte[128];
+                    for(int size;(size=reply.read(data))!=-1;)output.write(data,0,size);
+                    String expected="Alpha,Bravo";
+                    check(expected.equals(new String(output.toByteArray(),StandardCharsets.US_ASCII)),
+                            "The selected format must be used for each channel, including the original HLS channel");
+                }
+                result.putString("result","PASS two MPEG-TS streams and one selected audio despite the provider metadata");
             }else{
                 startupQueue();exercise();
                 result.putString("result","PASS serialized startup, real HLS in four tiles, one audio, isolated failure and retry, remote removal and return to normal TV");
