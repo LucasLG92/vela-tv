@@ -20,14 +20,22 @@ final class VelaShows {
             "\\s+(?:[ts]\\s*\\d+\\s*e\\s*\\d+|(?:temporada|episodio|cap[ií]tulo)\\s+\\d+)(?:$|[\\s\\p{P}].*$)",
             Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
     static final class Airing {
-        final String title,channel,eventId,description,image,logo,source,channelKey;final long start,end;
+        final String title,channel,eventId,description,image,logo,source,channelKey,titleHash;final long start,end;
         Airing onChannel(String source,String key){
-            return new Airing(title,channel,start,end,eventId,description,image,logo,source,key);
+            return new Airing(this,source,key,logo);
+        }
+        Airing withLogo(String logo){return new Airing(this,source,channelKey,logo);}
+        private Airing(Airing p,String source,String key,String logo){
+            this.source=source;channelKey=key;this.logo=logo;title=p.title;titleHash=p.titleHash;
+            channel=p.channel;eventId=p.eventId;description=p.description;image=p.image;start=p.start;end=p.end;
         }
         Airing(String title,String channel,long start,long end){this(title,channel,start,end,"");}
         Airing(String title,String channel,long start,long end,String id){this(title,channel,start,end,id,"","","");}
         Airing(String title,String channel,long start,long end,String id,String description,String image,String logo){this(title,channel,start,end,id,description,image,logo,"","");}
-        Airing(String title,String channel,long start,long end,String id,String description,String image,String logo,String source,String channelKey){this.source=source;this.channelKey=channelKey;this.description=VelaWorkspace.clean(description==null?"":description,1600);this.image=VelaProgrammeArt.url(image);this.logo=VelaProgrammeArt.url(logo);eventId=id==null?"":id;this.title=VelaWorkspace.clean(title,MAX_TITLE);this.channel=VelaWorkspace.clean(channel,120);this.start=start;this.end=end;}
+        Airing(String title,String channel,long start,long end,String id,String description,String image,String logo,String source,String channelKey){this.source=source;this.channelKey=channelKey;this.description=VelaWorkspace.clean(description==null?"":description,1600);this.image=VelaProgrammeArt.url(image);this.logo=VelaProgrammeArt.url(logo);eventId=id==null?"":id;this.title=VelaWorkspace.clean(title,MAX_TITLE);
+            // The guide stores a short display title plus an identity for unusually long listings.
+            titleHash=title!=null&&title.length()>MAX_TITLE?VelaAutoTune.Plan.longTitleHash(title):"";
+            this.channel=VelaWorkspace.clean(channel,120);this.start=start;this.end=end;}
     }
     static SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"vela-programmes");}
     private static String seriesTitle(String title){
@@ -63,7 +71,7 @@ final class VelaShows {
         if(manager!=null)for(int id=FIRST_NOTIFICATION;id<FIRST_NOTIFICATION+NOTIFICATION_SLOTS;id++)manager.cancel(id);
     }
     private static Set<String> ruleKeys(Context c){Set<String> out=new HashSet<>();for(String title:rules(c))out.add(identity(title));return out;}
-    static List<Airing> cached(Context c){Set<String> keys=ruleKeys(c);List<Airing> result=new ArrayList<>();try{JSONArray a=new JSONArray(prefs(c).getString("airings","[]"));for(int i=0;i<Math.min(a.length(),MAX_AIRINGS);i++){JSONObject j=a.getJSONObject(i);Airing p=VelaWatchlist.asAiring(j);if(p.end>System.currentTimeMillis()/1000&&keys.contains(identity(p.title)))result.add(p);}}catch(JSONException invalid){}return result;}
+    static List<Airing> cached(Context c){Set<String> keys=ruleKeys(c);List<Airing> result=new ArrayList<>();if(keys.isEmpty())return result;try{JSONArray a=new JSONArray(prefs(c).getString("airings","[]"));for(int i=0;i<Math.min(a.length(),MAX_AIRINGS);i++){JSONObject j=a.getJSONObject(i);Airing p=VelaWatchlist.asAiring(j);if(p.end>System.currentTimeMillis()/1000&&keys.contains(identity(p.title)))result.add(p);}}catch(JSONException invalid){}return result;}
     private static List<String> namedSlot(Airing p,String source){
         return Arrays.asList(source,p.channel,Long.toString(p.start),p.title);
     }

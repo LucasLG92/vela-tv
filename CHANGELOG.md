@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.51-preview
+
+- Schedule and cancel a channel switch directly from What to watch. Pick a station for a shared broadcast. Live details show the end time, remaining minutes and progress.
+- Keep the selected programme when the schedule refreshes. The remote can reach the last result in short rows, and an empty next batch keeps the current page visible.
+- Find titles across different word separators in the guide. Search retains the partial results notice when filtering.
+- Keep the last usable schedule if an XMLTV download only contains past programmes. Read guide corrections once per batch.
+- Build the initial Home rows once and skip redundant updates to the clock and programme widget.
+
+[Release notes](guide/releases/2.7.51-preview.md)
+
 ## 2.7.50-preview
 
 - Full and Lite settings use a clearer category selection, aligned values and consistent focus states. Reading options stay reachable with the remote.

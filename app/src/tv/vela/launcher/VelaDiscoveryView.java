@@ -15,6 +15,8 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
     interface Host {
         void load(int mode,int genre,int page);
         void open(VelaShows.Airing programme);
+        void prepare(VelaShows.Airing programme,java.util.function.Consumer<VelaAutoTune.Plan> done);
+        void cancel();
         void exit();void navigation();void focused();boolean header(View from);
     }
     private final int cue;
@@ -24,7 +26,28 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
     private final List<List<VelaShows.Airing>> groups=new ArrayList<>();
     private VelaProgrammeArt art;private VelaContentDetails sheet;private List<VelaShows.Airing> selected;
     private int mode,genre,batch,slice,ordinal,focused;private boolean loading,more,lastSlice,focusResults,closed,paused;
-    private final Runnable minute=new Runnable(){public void run(){if(closed||paused)return;postDelayed(this,60000-System.currentTimeMillis()%60000);boolean ended=false;long now=System.currentTimeMillis()/1000;for(Card card:cards){card.time();ended|=card.programme.end<=now;}if(ended&&mode==0&&!loading&&sheet==null)request(false);}};
+    private boolean advancing,refreshing;
+    private final Runnable minute=new Runnable(){
+        public void run(){
+            if(closed||paused)return;
+            postDelayed(this,60000-System.currentTimeMillis()%60000);
+            if(sheet!=null){if(!choosing)refreshDetail();return;}
+            tickCards();
+        }
+    };
+    private void tickCards(){
+        for(Card card:cards)card.time();
+        if(loading)return;
+        long now=System.currentTimeMillis()/1000;
+        // A later page of the local batch may have expired while the first six cards are still live.
+        boolean stale=mode==0&&groups.isEmpty();
+        for(List<VelaShows.Airing> group:groups)if(group.get(0).end<=now){stale=true;break;}
+        if(stale){
+            // Keep the grid interactive during a guide refresh. Sample focus when the answer arrives.
+            refreshing=loading=true;
+            host.load(mode,genre,batch);
+        }
+    }
     VelaDiscoveryView(Context c,Host host,int mode,int genre,int batch){
         super(c);cue=VelaTheme.cue(VelaReading.accent(c));this.host=host;this.mode=mode;this.genre=genre;this.batch=batch;setClipChildren(false);
         if(android.os.Build.VERSION.SDK_INT>=28)setAccessibilityPaneTitle(L10n.text("What to watch"));
@@ -59,8 +82,8 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
     private void put(FrameLayout root,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;root.addView(v,p);}
     private TextView button(String label,Runnable action){TextView v=text(label,21,VelaTheme.WHITE);v.setId(View.generateViewId());v.setGravity(Gravity.CENTER);v.setPadding(12,6,12,6);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setFocusable(true);v.setFocusableInTouchMode(true);v.setDefaultFocusHighlightEnabled(false);v.setOnFocusChangeListener((w,f)->{if(f)host.focused();VelaPlayerUi.control(v,v.isSelected(),true);});v.setOnClickListener(w->action.run());return v;}
     private boolean arrow(int k){return k>=KeyEvent.KEYCODE_DPAD_UP&&k<=KeyEvent.KEYCODE_DPAD_RIGHT;}
-    private boolean filterKey(boolean type,int at,int key,KeyEvent event){if(!arrow(key))return false;if(event.getAction()==KeyEvent.ACTION_DOWN){TextView[] row=type?genres:periods;if(key==KeyEvent.KEYCODE_DPAD_LEFT){if(at==0)host.navigation();else row[at-1].requestFocus();}else if(key==KeyEvent.KEYCODE_DPAD_RIGHT){if(at+1<row.length)row[at+1].requestFocus();else if(!type)back.requestFocus();}else if(key==KeyEvent.KEYCODE_DPAD_UP){if(type)periods[mode].requestFocus();else back.requestFocus();}else if(type){if(!cards.isEmpty())focusCard(0);else if(next.isEnabled())next.requestFocus();}else genres[genre].requestFocus();}return true;}
-    private void filter(int mode,int genre){if(this.mode==mode&&this.genre==genre&&!loading)return;this.mode=mode;this.genre=genre;batch=slice=ordinal=focused=0;request(false);}
+    private boolean filterKey(boolean type,int at,int key,KeyEvent event){if(!arrow(key))return false;if(event.getAction()==KeyEvent.ACTION_DOWN){TextView[] row=type?genres:periods;if(key==KeyEvent.KEYCODE_DPAD_LEFT){if(at==0)host.navigation();else row[at-1].requestFocus();}else if(key==KeyEvent.KEYCODE_DPAD_RIGHT){if(at+1<row.length)row[at+1].requestFocus();else if(!type)back.requestFocus();}else if(key==KeyEvent.KEYCODE_DPAD_UP){if(type)periods[mode].requestFocus();else back.requestFocus();}else if(type){if(!cards.isEmpty())focusCard(0);else if(next.isEnabled())next.requestFocus();else if(previous.isEnabled())previous.requestFocus();}else genres[genre].requestFocus();}return true;}
+    private void filter(int mode,int genre){if(this.mode==mode&&this.genre==genre&&(loading||!cards.isEmpty()))return;this.mode=mode;this.genre=genre;batch=slice=ordinal=focused=0;lastSlice=advancing=refreshing=false;request(false);}
     private void skin(){
         for(int row=0;row<2;row++){
             TextView[] all=row==0?periods:genres;
@@ -76,8 +99,64 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
     }
     void focusFirst(){periods[mode].requestFocus();}
     private void request(boolean focus){if(closed||paused)return;focusResults=focus;loading=true;groups.clear();more=false;if(art!=null)art.clear();grid.removeAllViews();cards.clear();message.setText(L10n.text("Loading programmes…"));message.setVisibility(VISIBLE);pager();skin();host.load(mode,genre,batch);}
-    void accept(List<VelaShows.Airing> raw){if(closed||paused)return;loading=false;more=raw.size()>=24;Map<String,List<VelaShows.Airing>> grouped=new LinkedHashMap<>();for(int i=0;i<Math.min(24,raw.size());i++){VelaShows.Airing p=raw.get(i);String key=p.start+"|"+p.end+"|"+(p.eventId.isEmpty()?VelaWorkspace.normal(p.title)+"|"+TvChannelNames.match(p.channel):p.eventId);grouped.computeIfAbsent(key,k->new ArrayList<>()).add(p);}groups.clear();groups.addAll(grouped.values());if(lastSlice){slice=Math.max(0,(groups.size()-1)/6);lastSlice=false;}slice=Math.max(0,Math.min(slice,Math.max(0,(groups.size()-1)/6)));if(sheet==null)render();else pager();}
-    void error(String text){if(closed)return;loading=false;message.setText(text);message.setVisibility(VISIBLE);pager();if(sheet!=null)sheet.hint(text);}
+    void accept(List<VelaShows.Airing> raw){
+        if(closed||paused)return;
+        loading=false;
+        VelaShows.Airing anchor=null;
+        if(refreshing){
+            focusResults=grid.hasFocus();
+            if(focusResults)anchor=cards.get(focused).programme;
+        }
+        boolean probing=advancing;
+        advancing=refreshing=false;
+        // A full batch isn't proof there is another one. Keep the current cards on an empty probe.
+        if(probing&&raw.isEmpty()){
+            boolean restore=next.hasFocus();
+            more=false;pager();if(restore)focusCard(focused);return;
+        }
+        if(probing){batch++;ordinal++;slice=focused=0;focusResults=next.hasFocus()||grid.hasFocus();}
+        more=raw.size()>=24;
+        Map<String,List<VelaShows.Airing>> grouped=new LinkedHashMap<>();
+        for(int i=0;i<Math.min(24,raw.size());i++){
+            VelaShows.Airing p=raw.get(i);
+            String key=p.start+"|"+p.end+"|"+(p.eventId.isEmpty()?VelaWorkspace.normal(p.title)+"|"+TvChannelNames.match(p.channel):p.eventId);
+            grouped.computeIfAbsent(key,k->new ArrayList<>()).add(p);
+        }
+        groups.clear();groups.addAll(grouped.values());
+        if(lastSlice){slice=Math.max(0,(groups.size()-1)/6);lastSlice=false;}
+        int oldSlice=slice;
+        slice=Math.max(0,Math.min(slice,Math.max(0,(groups.size()-1)/6)));
+        if(anchor!=null){
+            for(int i=0;i<groups.size();i++){
+                VelaShows.Airing p=groups.get(i).get(0);
+                if(p.start==anchor.start&&p.channel.equals(anchor.channel)&&p.title.equals(anchor.title)
+                        &&p.channelKey.equals(anchor.channelKey)){
+                    slice=i/6;focused=i%6;break;
+                }
+            }
+        }
+        ordinal=Math.max(0,ordinal+slice-oldSlice);
+        if(sheet==null)render();else pager();
+    }
+    void error(String text){
+        if(closed)return;
+        if(sheet!=null){
+            boolean interrupted=opening&&switchButton!=null&&resolved==null;
+            opening=false;
+            sheet.hint(text);
+            if(interrupted)prepareSwitch(sheet,switchButton,detail);
+            return;
+        }
+        loading=false;lastSlice=false;
+        if(refreshing){refreshing=false;return;}
+        if(advancing){
+            advancing=false;pager();
+            Toast.makeText(getContext(),text,Toast.LENGTH_SHORT).show();return;
+        }
+        message.setText(text);message.setVisibility(VISIBLE);pager();
+        if(focusResults)genres[genre].requestFocus();
+        focusResults=false;
+    }
     private VelaProgrammeArt art(){if(art==null)art=new VelaProgrammeArt(getContext(),this);return art;}
     private int columns;
     private static final int GRID_WIDTH=1646,GRID_HEIGHT=616,GUTTER=22;
@@ -107,13 +186,26 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
             cards.add(card);card.bind();
         }
         pager();
-        if(focusResults&&!cards.isEmpty())focusCard(Math.min(focused,cards.size()-1));
+        if(focusResults)focusCard(focused);
         focusResults=false;
     }
     private void pager(){boolean before=!loading&&(batch>0||slice>0),after=!loading&&(slice*6+6<groups.size()||more);previous.setEnabled(before);previous.setFocusable(before);previous.setAlpha(before?1:.3f);next.setEnabled(after);next.setFocusable(after);next.setAlpha(after?1:.3f);previous.setVisibility(before?VISIBLE:INVISIBLE);next.setVisibility(after?VISIBLE:INVISIBLE);
         count.setText(before||after?L10n.text("Page")+" "+(ordinal+1):"");
     }
-    private void page(int direction){if(loading)return;ordinal=Math.max(0,ordinal+direction);focused=0;if(direction>0&&slice*6+6<groups.size()){slice++;focusResults=true;render();}else if(direction<0&&slice>0){slice--;focusResults=true;render();}else if(direction>0&&more){batch++;slice=0;request(true);}else if(direction<0&&batch>0){batch--;lastSlice=true;request(true);}}
+    private void page(int direction){
+        if(loading)return;
+        if(direction>0&&slice*6+6>=groups.size()){
+            if(!more)return;
+            advancing=loading=true;
+            count.setText(L10n.text("Loading programmes…"));
+            host.load(mode,genre,batch+1);
+            return;
+        }
+        if(direction<0&&slice==0&&batch==0)return;
+        ordinal=Math.max(0,ordinal+direction);focused=0;
+        if(direction<0&&slice==0){batch--;lastSlice=true;request(true);}
+        else{slice+=direction;focusResults=true;render();}
+    }
     private void focusCard(int index){if(cards.isEmpty()){genres[genre].requestFocus();return;}cards.get(Math.max(0,Math.min(index,cards.size()-1))).requestFocus();}
     /** Simulcasts share the programme, never the channel's identity. */
     private static String picture(List<VelaShows.Airing> variants){
@@ -242,7 +334,7 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
                 if(f){focused=index;host.focused();}
                 setForeground(f?VelaTheme.artworkFocus(VelaReading.accent(getContext()),26):null);
             });
-            setOnClickListener(v->show(variants));setOnKeyListener((v,k,e)->{if(!arrow(k))return false;if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_DPAD_LEFT){if(index%columns==0)host.navigation();else focusCard(index-1);}else if(k==KeyEvent.KEYCODE_DPAD_RIGHT)focusCard(index%columns<columns-1&&index+1<cards.size()?index+1:index);else if(k==KeyEvent.KEYCODE_DPAD_UP){if(index<columns)genres[genre].requestFocus();else focusCard(index-columns);}else if(index+columns<cards.size())focusCard(index+columns);else if(next.isEnabled())next.requestFocus();else if(previous.isEnabled())previous.requestFocus();}return true;});}
+            setOnClickListener(v->show(variants));setOnKeyListener((v,k,e)->{if(!arrow(k))return false;if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_DPAD_LEFT){if(index%columns==0)host.navigation();else focusCard(index-1);}else if(k==KeyEvent.KEYCODE_DPAD_RIGHT)focusCard(index%columns<columns-1&&index+1<cards.size()?index+1:index);else if(k==KeyEvent.KEYCODE_DPAD_UP){if(index<columns)genres[genre].requestFocus();else focusCard(index-columns);}else if((index/columns+1)*columns<cards.size())focusCard(index+columns);else if(next.isEnabled())next.requestFocus();else if(previous.isEnabled())previous.requestFocus();}return true;});}
         void bind(){
             if(!programme.logo.isEmpty())art().bind(image,programme.logo,192,112);
             if(backdrop!=null)art().bind(backdrop,photo,512,288);
@@ -263,14 +355,139 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
         }
     }
     void show(VelaShows.Airing p){show(Collections.singletonList(p));}
-    private static String remaining(long minutes){return L10n.text("Remaining ")+(minutes>60?minutes/60+" h"+(minutes%60==0?"":" "+minutes%60+" min"):minutes+" min");}
-    private void show(List<VelaShows.Airing> variants){if(closed)return;choosing=false;selected=new ArrayList<>(variants);if(art!=null)art.clear();overlay.removeAllViews();overlay.setVisibility(VISIBLE);VelaShows.Airing p=variants.get(0);String time=new SimpleDateFormat("EEE d HH:mm",Ui.locale()).format(new Date(p.start*1000));sheet=new VelaContentDetails(getContext(),p.title,p.channel+" · "+time,p.description,-1);String picture=picture(variants);String image=picture.isEmpty()?p.logo:picture;sheet.broadcast(!image.isEmpty());if(picture.isEmpty())sheet.image.setPadding(34,24,34,24);sheet.heading.setTypeface(Ui.displaySemibold);put(overlay,sheet,200,120,1390,660);if(!image.isEmpty())art().bind(sheet.image,image);long now=System.currentTimeMillis()/1000;sheet.notice(L10n.text(p.start<=now&&p.end>now?"On now":p.end<=now?"Ended":"Upcoming"));TextView open=sheet.action(L10n.text(variants.size()>1?"Choose a channel":"Watch channel live"),"",()->{if(variants.size()>1)channels(variants);else host.open(p);});TextView[] save={null},follow={null};save[0]=sheet.action(L10n.text(VelaWatchlist.contains(getContext(),VelaWatchlist.airingId(p))?"Remove from Watch later":"Save for later"),"",()->{try{VelaWatchlist.toggle(getContext(),VelaWatchlist.airing(p));sheet.updateAction(save[0],L10n.text(VelaWatchlist.contains(getContext(),VelaWatchlist.airingId(p))?"Remove from Watch later":"Save for later"));sheet.hint(L10n.text("Watch later updated"));}catch(Exception unavailable){sheet.hint(L10n.text("Could not save this item."));}});follow[0]=sheet.action(L10n.text(VelaShows.follows(getContext(),p.title)?"Stop following":"Follow programme"),"",()->{VelaShows.toggle(getContext(),p.title);VelaShows.remember(getContext(),variants);sheet.updateAction(follow[0],L10n.text(VelaShows.follows(getContext(),p.title)?"Stop following":"Follow programme"));});sheet.action(L10n.text("Back"),"",this::dismiss);open.requestFocus();listings.setVisibility(INVISIBLE);}
-    private boolean choosing;
-    private void channels(List<VelaShows.Airing> group){choosing=true;if(art!=null)art.clear();overlay.removeAllViews();VelaShows.Airing p=group.get(0);sheet=new VelaContentDetails(getContext(),p.title,L10n.text("Choose a channel"),p.description,-1);sheet.broadcast(false);sheet.listActions();put(overlay,sheet,200,120,1390,660);for(VelaShows.Airing station:group)sheet.action(station.channel,"",()->host.open(station));sheet.actions.getChildAt(0).requestFocus();}
-    private void dismiss(){choosing=false;selected=null;sheet=null;overlay.setVisibility(GONE);overlay.removeAllViews();listings.setVisibility(VISIBLE);render();focusCard(focused);}
-    boolean back(){if(sheet==null)return false;if(choosing){choosing=false;show(selected);}else dismiss();return true;}
+    private static String remaining(long minutes){return L10n.text("Remaining ")+(minutes>=60?minutes/60+" h"+(minutes%60==0?"":" "+minutes%60+" min"):minutes+" min");}
+    private boolean choosing,opening;
+    private int station=-1;
+    private TextView switchButton;
+    private VelaAutoTune.Plan resolved;
+    private VelaShows.Airing detail;
+    private void show(List<VelaShows.Airing> variants){show(variants,-1);}
+    private void beginSheet(){
+        if(advancing||refreshing){advancing=refreshing=loading=false;pager();}
+        host.cancel();
+        if(art!=null)art.clear();
+        switchButton=null;resolved=null;opening=false;
+        overlay.removeAllViews();overlay.setVisibility(VISIBLE);
+    }
+    private void show(List<VelaShows.Airing> variants,int choice){
+        if(closed)return;
+        beginSheet();
+        choosing=false;selected=variants;station=choice;
+        boolean group=choice<0&&variants.size()>1;
+        VelaShows.Airing p=detail=variants.get(Math.max(0,choice));
+        String time=stamp(day,p.start)+"  ·  "+stamp(hour,p.start)+"–"+stamp(hour,p.end);
+        String photo=picture(variants);
+        String image=photo.isEmpty()?p.logo:photo;
+        VelaContentDetails card=sheet=new VelaContentDetails(getContext(),p.title,p.channel+"  ·  "+time,p.description,0);
+        card.broadcast(!image.isEmpty());
+        if(photo.isEmpty())card.image.setPadding(34,24,34,24);
+        card.heading.setTypeface(Ui.displaySemibold);
+        put(overlay,card,200,120,1390,660);
+        if(!image.isEmpty())art().bind(card.image,image);
+        TextView open=card.action(L10n.text(group?"Choose a channel":"Watch channel live"),"",()->{
+            if(group)channels(variants);else if(!opening){opening=true;host.open(p);}
+        });
+        long now=System.currentTimeMillis()/1000;
+        if(!group&&!p.source.isEmpty()&&!p.channelKey.isEmpty()&&p.start>now&&p.start-now<=VelaAutoTune.HORIZON){
+            TextView control=switchButton=card.action(L10n.text("Switch when it starts"),"",()->{});
+            control.setEnabled(false);control.setFocusable(false);control.setAlpha(.46f);
+            prepareSwitch(card,control,p);
+        }
+        refreshDetail();
+        TextView[] save={null},follow={null};
+        save[0]=card.action(saveTitle(p),"",()->{
+            try{
+                VelaWatchlist.toggle(getContext(),VelaWatchlist.airing(p));
+                card.updateAction(save[0],saveTitle(p));
+                card.hint(L10n.text("Watch later updated"));
+            }catch(Exception unavailable){card.hint(L10n.text("Could not save this item."));}
+        });
+        follow[0]=card.action(followTitle(p),"",()->{
+            VelaShows.toggle(getContext(),p.title);VelaShows.remember(getContext(),variants);
+            card.updateAction(follow[0],followTitle(p));
+        });
+        card.action(L10n.text("Back"),"",this::back);
+        open.requestFocus();listings.setVisibility(INVISIBLE);back.setVisibility(INVISIBLE);
+    }
+    private void prepareSwitch(VelaContentDetails card,TextView control,VelaShows.Airing p){
+        host.prepare(p,plan->{
+            if(closed||paused||sheet!=card||switchButton!=control)return;
+            if(plan==null){card.hint(L10n.text("This channel is no longer available."));return;}
+            if(p.start<=System.currentTimeMillis()/1000){refreshDetail();return;}
+            resolved=plan;
+            control.setEnabled(true);control.setFocusableInTouchMode(true);control.setAlpha(1);
+            VelaAutoTune.bind(card,control,plan,()->TvTimelineView.startsIn(p.start-System.currentTimeMillis()/1000));
+        });
+    }
+    private String saveTitle(VelaShows.Airing p){
+        return L10n.text(VelaWatchlist.contains(getContext(),VelaWatchlist.airingId(p))?"Remove from Watch later":"Save for later");
+    }
+    private String followTitle(VelaShows.Airing p){
+        return L10n.text(VelaShows.follows(getContext(),p.title)?"Stop following":"Follow programme");
+    }
+    private void refreshDetail(){
+        VelaShows.Airing p=detail;
+        long now=System.currentTimeMillis()/1000;
+        boolean live=p.start<=now&&now<p.end;
+        sheet.broadcastProgress(live?(float)(now-p.start)/(p.end-p.start):-1);
+        if(now<p.start){
+            if(resolved==null||VelaAutoTune.choice(getContext(),resolved)==null)
+                sheet.notice(TvTimelineView.startsIn(p.start-now));
+            return;
+        }
+        if(switchButton!=null){
+            if(switchButton.hasFocus())sheet.actions.getChildAt(0).requestFocus();
+            sheet.actions.removeView(switchButton);switchButton=null;resolved=null;
+            sheet.hint("");
+        }
+        sheet.notice(live?L10n.text("On now")+"  ·  "+remaining((p.end-now+59)/60):L10n.text("Ended"));
+    }
+    private void channels(List<VelaShows.Airing> group){
+        beginSheet();choosing=true;
+        VelaShows.Airing p=group.get(0);
+        sheet=new VelaContentDetails(getContext(),p.title,L10n.text("Choose a channel"),p.description,-1);
+        sheet.broadcast(false);sheet.listActions();put(overlay,sheet,200,120,1390,660);
+        for(int i=0;i<group.size();i++){
+            int index=i;
+            VelaShows.Airing row=group.get(i);
+            sheet.action(row.channel,"",()->{
+                if(row.start>System.currentTimeMillis()/1000)show(group,index);
+                else host.open(row);
+            });
+        }
+        sheet.actions.getChildAt(Math.max(0,station)).requestFocus();
+    }
+    private void dismiss(){
+        host.cancel();choosing=false;selected=null;detail=null;switchButton=null;resolved=null;sheet=null;station=-1;
+        overlay.setVisibility(GONE);overlay.removeAllViews();listings.setVisibility(VISIBLE);back.setVisibility(VISIBLE);
+        if(loading){request(true);return;}
+        restoreGrid(true);
+    }
+    private void restoreGrid(boolean focus){
+        // Detail owns the only active artwork requests. Reuse the six views once it closes.
+        if(art!=null)art.clear();
+        for(Card card:cards)card.bind();
+        if(focus)focusCard(focused);
+        tickCards();
+    }
+    boolean back(){
+        if(sheet==null)return false;
+        if(choosing)show(selected);
+        else if(station>=0)channels(selected);
+        else dismiss();
+        return true;
+    }
     void pause(){paused=true;removeCallbacks(minute);if(art!=null){art.close();art=null;}}
-    void resume(){if(closed)return;paused=false;if(selected!=null){show(selected);if(loading)host.load(mode,genre,batch);}else if(loading)request(false);else render();removeCallbacks(minute);postDelayed(minute,60000-System.currentTimeMillis()%60000);}
+    void resume(){
+        if(closed)return;
+        paused=false;
+        if(choosing)channels(selected);
+        else if(selected!=null)show(selected,station);
+        else if(advancing||refreshing){advancing=refreshing=loading=false;pager();restoreGrid(false);}
+        else if(loading)request(focusResults);
+        else restoreGrid(false);
+        removeCallbacks(minute);postDelayed(minute,60000-System.currentTimeMillis()%60000);
+    }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();removeCallbacks(minute);postDelayed(minute,60000-System.currentTimeMillis()%60000);}
     @Override protected void onDetachedFromWindow(){removeCallbacks(minute);super.onDetachedFromWindow();}
     @Override public void close(){if(closed)return;closed=true;pause();groups.clear();cards.clear();selected=null;overlay.removeAllViews();grid.removeAllViews();}

@@ -299,6 +299,25 @@ public final class AndroidWidgetsTest extends Instrumentation {
         long now=System.currentTimeMillis()/1000;VelaShows.prefs(context).edit().putString("rules","[\"Cine de noche\"]").putString("airings",new JSONArray().put(new JSONObject().put("title","Cine de noche").put("channel","La 1").put("start",now+1800).put("end",now+7200)).toString()).commit();
         String cls="tv.vela.launcher."+(lite?"LiteHomeActivity":"HomeActivity");activity=startActivitySync(new Intent().setClassName(context,cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));await(()->strip()!=null&&field(strip(),"snapshot")!=null);
         phase="native-header";await(()->{Object refresh=field(activity,"programmes");return refresh==null||field(refresh,"job")==null||((java.util.concurrent.Future<?>)field(refresh,"job")).isDone();});ui(()->{VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing("Cine de noche","La 1",now+1800,now+7200)));});check(((Map<?,?>)field(strip(),"cards")).size()==4,"Header did not render the selected widgets");check(((TextView)field(strip(),"temperature")).getText().toString().equals("4 °C"),"Cached weather did not reach the header");check(!((View)((Map<?,?>)field(strip(),"details")).get("clock")).isShown(),"Clock still shows a subtitle");TextView clockOnly=(TextView)field(strip(),"clock");check(clockOnly.getTop()==0&&clockOnly.getHeight()==72,"Clock is not centred in its existing card");View parent=(View)strip().getParent();check(strip().getRight()<=parent.getWidth(),"Widget strip leaves its canvas");List<View> cards=new ArrayList<>((Collection<View>)((Map<?,?>)field(strip(),"cards")).values());for(int i=1;i<cards.size();i++)check(cards.get(i-1).getRight()<cards.get(i).getLeft(),"Widget cards overlap");
+        phase="programme widget invalidation";
+        SharedPreferences.OnSharedPreferenceChangeListener observer=(SharedPreferences.OnSharedPreferenceChangeListener)field(strip(),"showsChanged");
+        TextView headerClock=(TextView)field(strip(),"clock");
+        AtomicInteger edits=new AtomicInteger();
+        android.text.TextWatcher changes=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){edits.incrementAndGet();}
+            public void afterTextChanged(android.text.Editable text){}
+        };
+        ui(()->{
+            headerClock.addTextChangedListener(changes);
+            try{
+                for(String key:Arrays.asList("posted-airings","scan","guide"))observer.onSharedPreferenceChanged(null,key);
+                check(edits.get()==0,"Guide housekeeping triggered redundant widget work");
+                observer.onSharedPreferenceChanged(null,"rules");
+                observer.onSharedPreferenceChanged(null,"airings");
+                check(edits.get()==2,"Changing followed programmes or the schedule did not refresh the clock");
+            }finally{headerClock.removeTextChangedListener(changes);}
+        });
         phase="reselecting the current city while offline";
         AmbientWeather.Place sameCity=AmbientWeather.manual(context);
         ui(()->{

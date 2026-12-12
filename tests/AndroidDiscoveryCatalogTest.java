@@ -87,6 +87,12 @@ public final class AndroidDiscoveryCatalogTest extends Instrumentation {
     private static void savedChannelSources(Context c,TvCatalogCache cache,VelaHub.Host guide)throws Exception{
         CancellationSignal signal=new CancellationSignal();
         VelaShows.Airing original=guide.airings("Programme 0",0,signal).get(0);
+        String longTitle=String.join("",Collections.nCopies(64,"Very long programme "));
+        VelaShows.Airing bounded=new VelaShows.Airing(longTitle,original.channel,original.start,original.end)
+                .onChannel(original.source,original.channelKey).withLogo("");
+        VelaAutoTune.Plan fromCard=guide.switchPlan(bounded,signal);
+        check(bounded.title.length()<=240&&fromCard!=null&&fromCard.titled(longTitle)
+                &&!fromCard.titled(longTitle+"2"),"Long programme changed identity between discovery and the guide");
         JSONObject first=saveBroadcast(c,guide,original);
         new M3uClient(c).configure("https://vela-fixture.invalid/second-playlist.m3u","",false);
         try(TvCatalogCache.Writer writer=cache.writer(LiveTvData.source(c))){
@@ -116,11 +122,20 @@ public final class AndroidDiscoveryCatalogTest extends Instrumentation {
             JSONObject saved=saveBroadcast(c,guide,airing);
             VelaHub.Hit hit=guide.resolve(saved,signal);
             check(hit!=null&&hit.value instanceof LiveTvData.Channel,"Saved channel did not reopen in its source");
+            VelaAutoTune.Plan plan=guide.switchPlan(airing,signal);
+            check(plan!=null&&plan.key.equals(((LiveTvData.Channel)hit.value).id)&&plan.scope.equals(airing.source),
+                    "Switch cannot use the family key or a channel with the same name from another region");
+            VelaAutoTune.Plan fromRawName=guide.switchPlan(new VelaShows.Airing(airing.title,
+                    ((LiveTvData.Channel)hit.value).name,airing.start,airing.end).onChannel(airing.source,airing.channelKey),signal);
+            check(fromRawName!=null&&"Canal 0".equals(fromRawName.channel)
+                    &&TvChannelLibrary.resolveActivity(c,fromRawName.scope,fromRawName.key,fromRawName.channel)!=null,
+                    "An HD suffix prevented a scheduled channel from reopening");
             resolved.add(((LiveTvData.Channel)hit.value).id);
         }
         check(resolved.equals(new HashSet<>(Arrays.asList("ES","MX")))&&VelaWatchlist.read(c).size()==3,
                 "Two regions or two playlists replaced the same saved broadcast");
         check(guide.resolve(first,signal)==null,"Saved broadcast tuned a namesake on the second playlist");
+        check(guide.switchPlan(original,signal)==null,"Scheduled a namesake on a different playlist");
         new M3uClient(c).configure("https://vela-fixture.invalid/discovery-query.m3u","",false);
         VelaHub.Hit again=guide.resolve(first,signal);
         check(again!=null&&((LiveTvData.Channel)again.value).id.equals("fixture-0"),"Returning to the first playlist lost the saved channel");

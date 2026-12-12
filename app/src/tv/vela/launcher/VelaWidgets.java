@@ -105,7 +105,9 @@ final class VelaWidgets {
         private final SharedPreferences.OnSharedPreferenceChangeListener profileChanged=(p,k)->{if("active".equals(k)){closeForecast();queueRefresh();}};
         private final Runnable weatherRestart=()->{if(active&&state.has("weather")){stopWeather();startWeather();}};
         private final SharedPreferences.OnSharedPreferenceChangeListener weatherChanged=(p,k)->{if("fahrenheit".equals(k)){if(active)updateClock();return;}if(Arrays.asList("mode","city","lat","lon","zone").contains(k)){closeForecast();main.removeCallbacks(weatherRestart);main.postDelayed(weatherRestart,60);}};
-        private final SharedPreferences.OnSharedPreferenceChangeListener showsChanged=(p,k)->{if(active&&state.has("programme"))updateClock();};
+        private final SharedPreferences.OnSharedPreferenceChangeListener showsChanged=(p,k)->{
+            if(active&&state.has("programme")&&(k==null||"airings".equals(k)||"rules".equals(k)))updateClock();
+        };
         Strip(Context c){super(c);setFocusable(false);setClipChildren(false);line=new LinearLayout(c);line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);addView(line,new LayoutParams(-2,72,Gravity.RIGHT));refresh();}
         private void pairDivider(){
             // The common clock/weather pair reads as one unit. Preserve the width of custom strips.

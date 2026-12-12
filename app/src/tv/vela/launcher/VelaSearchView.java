@@ -27,7 +27,7 @@ final class VelaSearchView extends FrameLayout {
     private final ArrayList<View> tiles=new ArrayList<>();
     private final ArrayList<Runnable> imageRequests=new ArrayList<>();
     private VelaProgrammeArt programmeArt;
-    private final int pageSize;private String lastQuery="";private int filter,localPage,backendPage;private boolean more,loading,closed;
+    private final int pageSize;private String lastQuery="";private int filter,localPage,backendPage;private boolean more,loading,closed,partial;
     private final String[] kinds={"All results","Library","Television","Apps","HDMI"};
     VelaSearchView(Activity a,Host host,String query){
         super(a);activity=a;this.host=host;pageSize=VelaReading.scale(a)>1.12f?4:6;
@@ -162,6 +162,7 @@ final class VelaSearchView extends FrameLayout {
     void results(java.util.List<VelaHub.Hit> values,int page,boolean hasMore,boolean returningToPreviousPage){
         if(closed)return;
         loading=false;
+        partial=false;
         all.clear();
         all.addAll(values.subList(0,Math.min(96,values.size())));
         backendPage=page;
@@ -182,7 +183,16 @@ final class VelaSearchView extends FrameLayout {
         releaseCards();int start=localPage*pageSize;
         for(int i=start;i<Math.min(start+pageSize,visible.size());i++)addCard(visible.get(i),i-start);
         empty.setVisibility(tiles.isEmpty()?VISIBLE:GONE);empty.setText(all.isEmpty()?L10n.text("No matches. Try another name."):L10n.text("No matches in this category."));
-        count.setText(visible.isEmpty()?L10n.text("No results"):L10n.text("Results")+" "+(start+1)+"–"+Math.min(start+pageSize,visible.size())+" / "+visible.size()+(backendPage>0||more?"  ·  "+L10n.text("Page ")+(backendPage+1):""));pager();if(focus&&!tiles.isEmpty()&&isShown())tiles.get(0).requestFocus();
+        updateCount();
+        pager();
+        if(focus&&!tiles.isEmpty()&&isShown())tiles.get(0).requestFocus();
+    }
+    private void updateCount(){
+        int start=localPage*pageSize;
+        String text=visible.isEmpty()?L10n.text("No results"):L10n.text("Results")+" "+(start+1)+"–"+Math.min(start+pageSize,visible.size())+" / "+visible.size();
+        if(backendPage>0||more)text+="  ·  "+L10n.text("Page ")+(backendPage+1);
+        if(partial)text+="  ·  "+L10n.text("Some sources are unavailable. Try again.");
+        count.setText(text);
     }
     private void addCard(VelaHub.Hit hit,int i){
         FrameLayout tile=new FrameLayout(activity);tile.setFocusable(true);tile.setFocusableInTouchMode(true);
@@ -225,7 +235,12 @@ final class VelaSearchView extends FrameLayout {
             detail.setTextColor(f?0xFF424242:secondary(VelaTheme.SECONDARY));
         });
         final int index=i;tile.setOnKeyListener((v,key,event)->{if(key<KeyEvent.KEYCODE_DPAD_UP||key>KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()!=KeyEvent.ACTION_DOWN)return true;
-            if(key==KeyEvent.KEYCODE_DPAD_DOWN){if(index+2<tiles.size())tiles.get(index+2).requestFocus();else focusFooter();return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_DOWN){
+                int nextRow=(index/2+1)*2;
+                if(nextRow<tiles.size())tiles.get(Math.min(index+2,tiles.size()-1)).requestFocus();
+                else focusFooter();
+                return true;
+            }
             if(key==KeyEvent.KEYCODE_DPAD_UP){if(index>=2)tiles.get(index-2).requestFocus();else filters[filter].requestFocus();return true;}
             if(key==KeyEvent.KEYCODE_DPAD_RIGHT){if(index%2==0&&index+1<tiles.size()){tiles.get(index+1).requestFocus();return true;}return true;}
             if(index%2==1){tiles.get(index-1).requestFocus();return true;}host.navigation();return true;
@@ -245,7 +260,7 @@ final class VelaSearchView extends FrameLayout {
         else back.requestFocus();
     }
     void focusFirst(){if(!tiles.isEmpty())tiles.get(0).requestFocus();else input.requestFocus();}
-    void partial(boolean value){if(value)count.append(" · "+L10n.text("Some sources are unavailable. Try again."));}
+    void partial(boolean value){if(partial!=value){partial=value;updateCount();}}
     void message(String text){count.setText(text);}
     void close(){closed=true;releaseCards();all.clear();visible.clear();}
     private static final class ResultArt extends ImageView {

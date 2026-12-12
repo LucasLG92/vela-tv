@@ -140,6 +140,7 @@ final class XmlTvGuide {
                 parser.setInput(schedule,null);
                 Set<String> stations=new HashSet<>();boolean complete=false;
                 class Store implements XmlTvIntervals.Sink {
+                    boolean hasUpcoming;
                     int inserted, descriptionBudget=2*1024*1024, imageBudget=4*1024*1024;
                     public void add(String channel,long start,long end,String title,String description,String image,
                                     String category,String eventId)throws Exception {
@@ -147,7 +148,9 @@ final class XmlTvGuide {
                         indexStation(stations,alias,channel);
                         if(++inserted>100000)throw new IOException("Programme storage limit");
                         if(!window.overlaps(channel,start,end,now,now+24*3600)||description.length()*3>descriptionBudget)description="";
-                        if(!window.overlaps(channel,start,end,now,now+48*3600)||image.length()*3>imageBudget)image="";
+                        boolean upcoming=window.overlaps(channel,start,end,now,now+48*3600);
+                        if(upcoming)hasUpcoming=true;
+                        if(!upcoming||image.length()*3>imageBudget)image="";
                         descriptionBudget-=description.length()*3;
                         imageBudget-=image.length()*3;
                         programme.bindString(1,channel);programme.bindLong(2,start);programme.bindLong(3,end);
@@ -184,7 +187,9 @@ final class XmlTvGuide {
                         }
                     }
                     intervals.resolve(store);
-                    if(!complete||store.inserted==0)throw new IOException("No current XMLTV schedule");ContentValues value=new ContentValues();value.put("id",1);value.put("source",source);value.put("coverage",window.key);value.put("updated",System.currentTimeMillis());db.insertWithOnConflict("meta",null,value,SQLiteDatabase.CONFLICT_REPLACE);db.setTransactionSuccessful();
+                    // A stale but well-formed response must not replace the live schedule with archive rows.
+                    if(!complete||!store.hasUpcoming)throw new IOException("No current XMLTV schedule");
+                    ContentValues value=new ContentValues();value.put("id",1);value.put("source",source);value.put("coverage",window.key);value.put("updated",System.currentTimeMillis());db.insertWithOnConflict("meta",null,value,SQLiteDatabase.CONFLICT_REPLACE);db.setTransactionSuccessful();
                 }finally{db.endTransaction();}
             }
         }
@@ -220,15 +225,17 @@ final class XmlTvGuide {
             if(source!=null)try(Cursor row=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){
                 if(!row.moveToFirst()||!source.equals(row.getString(0)))return result;
             }
+            VelaGuideFix.Corrections fixes=new VelaGuideFix.Corrections(context);
             int count=0;
             for(LiveTvData.Channel ch:visible){
                 if(++count>LiveTvData.PAGE_SIZE||Thread.currentThread().isInterrupted())break;
-                String id=VelaGuideFix.alias(context,ch.name);
+                VelaGuideFix.Correction fix=fixes.get(ch.name);
+                String id=fix.alias;
                 if(id.isEmpty())id=resolve(db,exact(ch.epgId));
                 String country=TvChannelNames.country(ch);
                 if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));
                 if(id.isEmpty())continue;
-                long offset=VelaGuideFix.offset(context,ch.name);
+                long offset=fix.offset;
                 String time=Long.toString(now-offset);
                 LiveTvData.Guide guide=new LiveTvData.Guide();
                 // XMLTV can list multiple programmes in one slot. Select current and next independently.
@@ -248,9 +255,11 @@ final class XmlTvGuide {
         Map<String,List<LiveTvData.Programme>> result=new HashMap<>();String address=url();if(address.isEmpty())return result;
         try(SQLiteDatabase db=open();Cursor meta=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){
             if(!meta.moveToFirst()||!meta.getString(0).equals(LiveTvData.hash(address)))return result;
+            VelaGuideFix.Corrections fixes=new VelaGuideFix.Corrections(context);
             int count=0;for(LiveTvData.Channel ch:visible){if(++count>TvTimelineView.ROWS||Thread.currentThread().isInterrupted())break;
-                String id=VelaGuideFix.alias(context,ch.name);if(id.isEmpty())id=resolve(db,exact(ch.epgId));String country=TvChannelNames.country(ch);if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));if(id.isEmpty())continue;
-                long offset=VelaGuideFix.offset(context,ch.name);List<LiveTvData.Programme> list=new ArrayList<>();try(Cursor rows=db.rawQuery("SELECT start,end,title,description,image FROM programmes WHERE channel=? AND end>? AND start<? ORDER BY start LIMIT "+TvTimelineView.MAX_PROGRAMMES,new String[]{id,Long.toString(start-offset),Long.toString(start+TvTimelineView.SECONDS-offset)})){
+                VelaGuideFix.Correction fix=fixes.get(ch.name);
+                String id=fix.alias;if(id.isEmpty())id=resolve(db,exact(ch.epgId));String country=TvChannelNames.country(ch);if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));if(id.isEmpty())continue;
+                long offset=fix.offset;List<LiveTvData.Programme> list=new ArrayList<>();try(Cursor rows=db.rawQuery("SELECT start,end,title,description,image FROM programmes WHERE channel=? AND end>? AND start<? ORDER BY start LIMIT "+TvTimelineView.MAX_PROGRAMMES,new String[]{id,Long.toString(start-offset),Long.toString(start+TvTimelineView.SECONDS-offset)})){
                     while(rows.moveToNext())list.add(new LiveTvData.Programme(rows.getLong(0)+offset,rows.getLong(1)+offset,rows.getString(2),rows.getString(3),rows.getString(4)));
                 }if(!list.isEmpty())result.put(ch.id,list);
             }

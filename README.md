@@ -7,7 +7,7 @@
 Pick up an episode, see what’s on live or switch to your console.<br>
 You choose the first thing you see. No sponsored rows. No Vela account.
 
-**[Download the APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.50-preview/Vela-2.7.50-preview.apk)** &nbsp; · &nbsp; [2.7.50 preview notes](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.50-preview) &nbsp; · &nbsp; [Install](#get-started) &nbsp; · &nbsp; [Screenshot tour](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download the APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.51-preview/Vela-2.7.51-preview.apk)** &nbsp; · &nbsp; [2.7.51 preview notes](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.51-preview) &nbsp; · &nbsp; [Install](#get-started) &nbsp; · &nbsp; [Screenshot tour](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 [![Vela Home with a title in focus, Continue watching and Recently added](gallery/previews/170-home.webp)](gallery/170-home.webp)
 
@@ -40,7 +40,7 @@ On Android 11 or later, switch in **Settings → System → Launcher mode**. You
 
 [![What to watch with programme photos, channel logos, time remaining and live progress](gallery/previews/178-discover.webp)](gallery/178-discover.webp)
 
-In the **programme guide**, move across the timeline to see what’s next. Select a future broadcast and Vela can switch channels when it starts, as long as Vela stays on screen.
+Found something for later? Open a future broadcast in **What to watch** or the **programme guide** and choose **Switch when it starts**. If several channels carry the same event, pick your station first. Keep Vela on screen for the switch.
 
 [![Programme guide with channel logos, a timeline and artwork for the selected broadcast](gallery/previews/176-guide.webp)](gallery/176-guide.webp)
 
@@ -102,7 +102,7 @@ Hold <kbd>OK</kbd> on **Home** in Full or **HDMI** in Lite to edit the layout. A
 
 ## Get started
 
-1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.50-preview/Vela-2.7.50-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.51-preview/Vela-2.7.51-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 
