@@ -10,15 +10,39 @@ import java.util.*;
 
 /** Explicit channel-name corrections survive quality variants and tuner renumbering. */
 final class VelaGuideFix {
-    static String key(String name){String n=TvChannelNames.match(name);return LiveTvData.hash(n.isEmpty()?VelaWorkspace.normal(name):n);}
-
-    static String name(Context c,String value){return VelaEdition.lite(c)?LiteXmlTvGuide.match(value):TvChannelNames.match(value);}
-    static String key(Context c,String value){String n=name(c,value);return LiveTvData.hash(n.isEmpty()?VelaWorkspace.normal(value):n);}
+    private static String name(boolean lite,String value){return lite?LiteXmlTvGuide.match(value):TvChannelNames.match(value);}
+    private static String key(boolean lite,String value){String n=name(lite,value);return LiveTvData.hash(n.isEmpty()?VelaWorkspace.normal(value):n);}
+    static String key(String name){return key(false,name);}
+    static String name(Context c,String value){return name(VelaEdition.lite(c),value);}
+    static String key(Context c,String value){return key(VelaEdition.lite(c),value);}
 
     static JSONObject all(Context c){try{return validate(new JSONObject(VelaWorkspace.prefs(c,"vela-epg-fixes").getString("entries","{}")));}catch(Exception bad){return new JSONObject();}}
     static JSONObject validate(JSONObject j)throws Exception{if(j.length()>256)throw new IOException("Correction limit");for(Iterator<String> it=j.keys();it.hasNext();){String k=it.next();JSONObject v=j.getJSONObject(k);if(!k.matches("[a-f0-9]{64}")||(v.length()<2||v.length()>3)||!(v.get("offset") instanceof Integer)||(v.getInt("offset")< -720||v.getInt("offset")>840))throw new IOException("Invalid correction");if(v.has("name")&&(!(v.get("name") instanceof String)||!v.getString("name").matches("[a-z0-9+]{0,256}")))throw new IOException("Invalid guide name");String a=v.getString("alias");if(a.length()>256||a.contains("://")||!a.equals(VelaWorkspace.clean(a,256)))throw new IOException("Invalid guide identity");}return j;}
-    static String alias(Context c,String name){JSONObject j=all(c).optJSONObject(key(c,name));return j==null?"":j.optString("alias","");}
-    static long offset(Context c,String name){JSONObject j=all(c).optJSONObject(key(c,name));return j==null?0:j.optInt("offset",0)*60L;}
+    static final class Correction {
+        static final Correction NONE = new Correction("", 0);
+        final String alias;
+        final long offset;
+        private Correction(String alias, long offset) { this.alias = alias; this.offset = offset; }
+    }
+
+    /** One validated snapshot per batch. A profile change applies on the next read. */
+    static final class Corrections {
+        private final JSONObject entries;
+        private final boolean lite;
+
+        Corrections(Context context) {
+            entries = all(context);
+            lite = entries.length() != 0 && VelaEdition.lite(context);
+        }
+
+        Correction get(String name) {
+            if (entries.length() == 0) return Correction.NONE;
+            JSONObject item = entries.optJSONObject(key(lite,name));
+            return item == null ? Correction.NONE : new Correction(item.optString("alias"), item.optInt("offset") * 60L);
+        }
+    }
+    static String alias(Context c,String name){return new Corrections(c).get(name).alias;}
+    static long offset(Context c,String name){return new Corrections(c).get(name).offset;}
     static void set(Context c,String name,String alias,int minutes)throws Exception{JSONObject j=all(c);j.put(key(c,name),new JSONObject().put("alias",alias).put("offset",minutes).put("name",name(c,name)));validate(j);if(!VelaWorkspace.prefs(c,"vela-epg-fixes").edit().putString("entries",j.toString()).commit())throw new IOException("Write failed");}
     static Map<String,Long> offsets(Context c){Map<String,Long> out=new HashMap<>();JSONObject all=all(c);for(Iterator<String> keys=all.keys();keys.hasNext();){JSONObject v=all.optJSONObject(keys.next());if(v!=null&&v.has("name"))out.put(v.optString("name"),v.optInt("offset")*60L);}return out;}
     /** Raw XMLTV slots needed to serve the displayed window after this profile's time corrections. */
@@ -27,8 +51,10 @@ final class VelaGuideFix {
         private final long[] automatic = new long[2];
         final String key;
 
-        ImportWindow(Context context) {
-            JSONObject fixes = all(context);
+        ImportWindow(Context context) { this(new Corrections(context)); }
+
+        ImportWindow(Corrections corrections) {
+            JSONObject fixes = corrections.entries;
             for (Iterator<String> keys = fixes.keys(); keys.hasNext();) {
                 JSONObject fix = fixes.optJSONObject(keys.next());
                 long seconds = fix.optInt("offset") * 60L;

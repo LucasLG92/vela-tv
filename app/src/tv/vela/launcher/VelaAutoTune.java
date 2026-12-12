@@ -23,7 +23,13 @@ final class VelaAutoTune {
             this.scope=scope;this.key=key;this.channel=VelaWorkspace.clean(channel,120);
             this.title=title;this.titleHash=titleHash;this.start=start;this.end=end;
         }
-        private static String longTitleHash(String value){
+        Plan(String scope,String key,VelaShows.Airing p){
+            this(scope,key,p.channel,p);
+        }
+        Plan(String scope,String key,String channel,VelaShows.Airing p){
+            this(scope,key,channel,p.title,p.titleHash,p.start,p.end);
+        }
+        static String longTitleHash(String value){
             String full=VelaWorkspace.clean(value,Integer.MAX_VALUE);
             return full.length()>240?LiveTvData.hash(full):"";
         }
@@ -31,8 +37,11 @@ final class VelaAutoTune {
             String full=VelaWorkspace.clean(value,Integer.MAX_VALUE);
             return titleHash.isEmpty()?title.equals(full):titleHash.equals(LiveTvData.hash(full));
         }
+        boolean sameBroadcast(Plan that){
+            return matches(that.scope,that.key,that.start)&&title.equals(that.title)&&titleHash.equals(that.titleHash);
+        }
         boolean sameChoice(Plan that){
-            return matches(that.scope,that.key,that.start)&&end==that.end&&title.equals(that.title)&&titleHash.equals(that.titleHash);
+            return end==that.end&&sameBroadcast(that);
         }
         JSONObject json()throws JSONException{
             JSONObject item=new JSONObject().put("scope",scope).put("key",key).put("channel",channel).put("title",title).put("start",start).put("end",end);
@@ -75,7 +84,7 @@ final class VelaAutoTune {
         return true;
     }
     static synchronized boolean toggle(Context c,Plan next,long now)throws IOException{
-        List<Plan> values=plans(c);boolean removed=values.removeIf(p->p.matches(next.scope,next.key,next.start)&&p.title.equals(next.title)&&p.titleHash.equals(next.titleHash));
+        List<Plan> values=plans(c);boolean removed=values.removeIf(next::sameBroadcast);
         // A guide click can run before the timer queued for the same second.
         values.removeIf(p->p.end<=now||p.start<now-GRACE);
         if(!removed){
@@ -141,9 +150,29 @@ final class VelaAutoTune {
     private static final class Limit extends IOException {}
     static void action(VelaContentDetails card,Context c,String scope,String key,String channel,LiveTvData.Programme p){
         if(p.start<=System.currentTimeMillis()/1000)return;
-        String profile=VelaWorkspace.active(c);Plan[] shown={null};TextView[] button={null};String hint=L10n.text("Keep Vela on screen for automatic switching.");
-        Runnable display=()->{shown[0]=choice(c,scope,key,p);boolean on=shown[0]!=null;card.updateAction(button[0],L10n.text(on?"Cancel switch":"Switch when it starts"));card.notice(on?L10n.text("Switch scheduled")+" · "+android.text.format.DateFormat.getTimeFormat(c).format(new Date(p.start*1000)):"");card.hint(hint);};
-        button[0]=card.action("","",()->{
+        TextView button=card.action("","",()->{});
+        card.clockAction(button);
+        bind(card,button,new Plan(scope,key,channel,p.title,p.start,p.end),()->"");
+    }
+    static Plan choice(Context c,Plan target){
+        for(Plan p:plans(c))if(target.sameBroadcast(p))return p;
+        return null;
+    }
+    static void bind(VelaContentDetails card,TextView button,Plan plan,java.util.function.Supplier<String> idle){
+        Context c=card.getContext();
+        String profile=VelaWorkspace.active(c);
+        Plan[] shown={null};
+        String hint=L10n.text("Keep Vela on screen for automatic switching.");
+        Runnable display=()->{
+            shown[0]=choice(c,plan);
+            boolean on=shown[0]!=null;
+            card.updateAction(button,L10n.text(on?"Cancel switch":"Switch when it starts"));
+            card.notice(on?L10n.text("Switch scheduled")+"  ·  "+
+                    new java.text.SimpleDateFormat("HH:mm",Ui.locale()).format(new Date(plan.start*1000)):idle.get());
+            card.hint(hint);
+        };
+        button.setOnClickListener(v->{
+            if(!card.ready.getAsBoolean())return;
             try{
                 if(!profile.equals(VelaWorkspace.active(c)))return;
                 if(shown[0]!=null){
@@ -153,14 +182,14 @@ final class VelaAutoTune {
                         return;
                     }
                 }
-                else if(!scheduled(c,scope,key,p))toggle(c,new Plan(scope,key,channel,p.title,p.start,p.end),System.currentTimeMillis()/1000);
+                else if(choice(c,plan)==null)toggle(c,plan,System.currentTimeMillis()/1000);
                 display.run();
             }
             catch(Conflict conflict){card.hint(L10n.text("Another channel is scheduled at this time. Cancel it first."));}
             catch(Limit limit){card.hint(L10n.text("You can schedule up to 16 channel switches."));}
             catch(IOException failed){card.hint(L10n.text("Could not schedule this programme. It may have already started."));}
         });
-        card.clockAction(button[0]);display.run();
+        display.run();
     }
     /** One bounded list and one main-loop callback, only while the owner is resumed. */
     static final class Session implements AutoCloseable {

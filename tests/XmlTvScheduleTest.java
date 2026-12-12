@@ -10,6 +10,7 @@ import android.os.CancellationSignal;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -182,6 +183,85 @@ public final class XmlTvScheduleTest extends Instrumentation {
         }
     }
 
+    private static void checkStaleRollback(Context context) throws Exception {
+        XmlTvGuide full = new XmlTvGuide(context);
+        String source = LiveTvData.hash(full.url());
+        LiteXmlTvGuide lite = new LiteXmlTvGuide(context);
+        CancellationSignal signal = new CancellationSignal();
+        byte[] current = document(programme("Airing", "202611282350", "202611290100", ""));
+        // A valid XML file that ends exactly now is entirely in the catch-up interval.
+        byte[] stale = document(programme("Ended", "202611282330", "202611290000", ""));
+        full.importGuide(new ByteArrayInputStream(current), source, MIDNIGHT);
+        lite.importGuide(new ByteArrayInputStream(current), CHANNELS, MIDNIGHT, signal);
+        try {
+            full.importGuide(new ByteArrayInputStream(stale), source, MIDNIGHT);
+            throw new AssertionError("Full accepted an archive-only schedule");
+        } catch (IOException expected) {}
+        try {
+            lite.importGuide(new ByteArrayInputStream(stale), CHANNELS, MIDNIGHT, signal);
+            throw new AssertionError("Lite accepted an archive-only schedule");
+        } catch (IOException expected) {}
+        check(full.read(CHANNELS, MIDNIGHT).get(STATION.id).now.title.equals("Airing"),
+                "Full lost the working guide");
+        check(lite.read(CHANNELS, MIDNIGHT, MIDNIGHT + 3600, signal).get(STATION.id).get(0).title.equals("Airing"),
+                "Lite lost the working guide");
+
+        // The same raw slot is still on air after applying a manual channel offset.
+        try {
+            VelaGuideFix.set(context, STATION.name, "clock", 15);
+            full.importGuide(new ByteArrayInputStream(stale), source, MIDNIGHT);
+            lite.importGuide(new ByteArrayInputStream(stale), CHANNELS, MIDNIGHT, signal);
+            check(full.read(CHANNELS, MIDNIGHT).get(STATION.id).now.end == MIDNIGHT + 900,
+                    "Full rejected corrected schedule");
+            check(lite.read(CHANNELS, MIDNIGHT, MIDNIGHT + 3600, signal).get(STATION.id).get(0).end == MIDNIGHT + 900,
+                    "Lite rejected corrected schedule");
+        } finally {
+            VelaGuideFix.reset(context, STATION.name);
+        }
+    }
+
+    private static void checkCorrectionReads(Context base) throws Exception {
+        int[] reads = {0};
+        Context context = new ContextWrapper(base) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                if (name.endsWith("vela-epg-fixes")) reads[0]++;
+                return super.getSharedPreferences(name, mode);
+            }
+        };
+        XmlTvGuide full = new XmlTvGuide(context);
+        LiteXmlTvGuide lite = new LiteXmlTvGuide(context);
+        CancellationSignal signal = new CancellationSignal();
+        byte[] xml = document(programme("Local edition", "202611282330", "202611290100", ""));
+        List<LiveTvData.Channel> channels = new java.util.ArrayList<>();
+        try {
+            for (int i = 0; i < 6; i++) {
+                String name = "Service " + i;
+                channels.add(new LiveTvData.Channel(30 + i, "test", "" + i, name, false, true, false));
+                VelaGuideFix.set(context, name, "clock", i);
+            }
+            full.importGuide(new ByteArrayInputStream(xml), LiveTvData.hash(full.url()), MIDNIGHT);
+            reads[0] = 0;
+            lite.importGuide(new ByteArrayInputStream(xml), channels, MIDNIGHT, signal);
+            check(reads[0] == 1, "Lite parsed profile settings repeatedly while matching the lineup");
+            reads[0] = 0;
+            check(full.read(channels, MIDNIGHT).size() == channels.size() && reads[0] == 1,
+                    "Full now/next should read corrections once for all channels");
+            String last = channels.get(5).id;
+            reads[0] = 0;
+            check(full.window(channels, MIDNIGHT).get(last).get(0).end == MIDNIGHT + 3900 && reads[0] == 1,
+                    "Full guide should apply distinct offsets in one read");
+            reads[0] = 0;
+            check(lite.read(channels, MIDNIGHT, MIDNIGHT + 3600, signal).get(last).get(0).end == MIDNIGHT + 3900
+                    && reads[0] == 1, "Lite guide should apply distinct offsets in one read");
+            VelaGuideFix.set(context, channels.get(5).name, "clock", 20);
+            check(full.read(channels, MIDNIGHT).get(last).now.end == MIDNIGHT + 4800,
+                    "A correction from the previous page leaked into the next read");
+        } finally {
+            for (LiveTvData.Channel channel : channels) VelaGuideFix.reset(context, channel.name);
+        }
+    }
+
     private static void checkExpiry(Context context) throws Exception {
         long now = Instant.now().getEpochSecond();
         DateTimeFormatter stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT).withZone(ZoneOffset.UTC);
@@ -261,6 +341,10 @@ public final class XmlTvScheduleTest extends Instrumentation {
         catch (Throwable e) { result.putString("Full clump", e.toString()); }
         try { checkOverlaps(context); result.putString("Overlaps and repeats", "PASS"); }
         catch (Throwable e) { result.putString("Overlaps and repeats", e.toString()); }
+        try { checkStaleRollback(context); result.putString("Expired XMLTV rollback", "PASS"); }
+        catch (Throwable e) { result.putString("Expired XMLTV rollback", e.toString()); }
+        try { checkCorrectionReads(context); result.putString("One correction read per batch", "PASS"); }
+        catch (Throwable e) { result.putString("One correction read per batch", e.toString()); }
         try { checkExpiry(context); result.putString("Cache expiry", "PASS"); }
         catch (Throwable e) { result.putString("Cache expiry", e.toString()); }
         boolean success = true;

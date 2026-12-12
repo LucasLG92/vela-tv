@@ -2,6 +2,7 @@ package tv.vela.launcher;
 
 import android.app.*;
 import android.content.*;
+import android.database.sqlite.SQLiteDatabase;
 import android.graphics.*;
 import android.os.*;
 import android.view.*;
@@ -187,6 +188,57 @@ public final class AndroidSearchUxTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         check(L10n.text("Enter a name to search.").contentEquals(count.getText()),"Changing category erased the empty query prompt");
     }
+    void guideWords(){
+        CancellationSignal signal=new CancellationSignal();
+        Map<String,String> channels=Collections.singletonMap("demo","Demo");
+        try(SQLiteDatabase db=SQLiteDatabase.create(null)){
+            db.execSQL("CREATE TABLE aliases(alias TEXT,channel TEXT)");
+            db.execSQL("CREATE TABLE programmes(channel TEXT,start INTEGER,end INTEGER,title TEXT)");
+            db.execSQL("INSERT INTO aliases VALUES ('demo','one')");
+            for(int i=0;i<25;i++){
+                db.execSQL("INSERT INTO programmes VALUES ('one',?,?,?)",new Object[]{2*i,2*i+1,"Unrelated"});
+                db.execSQL("INSERT INTO programmes VALUES ('one',?,?,?)",new Object[]{2*i+1,2*i+2,"Spider-Man T1 E"+i});
+            }
+            List<VelaShows.Airing> first=VelaGuideSearch.readWindow(db,channels,"alias","spider man",0,signal,0,50,0);
+            List<VelaShows.Airing> second=VelaGuideSearch.readWindow(db,channels,"alias","spider man",1,signal,0,50,0);
+            check(first.size()==24&&second.size()==1&&second.get(0).start==49,"Spoken XMLTV titles were filtered after paging or omitted");
+        }
+        check(VelaGuideSearch.Titles.page("informativo 24h",0).matches("Informativo · 24 h"),"Spacing in guide titles blocked a match");
+        check(!VelaGuideSearch.Titles.page("Canal+",0).matches("Canal de noticias"),"A literal symbol was discarded");
+        check(!VelaGuideSearch.Titles.page("%",0).matches("Canal"),"A symbol-only query matched every title");
+        check(!VelaGuideSearch.Titles.followed(Collections.singleton("spider man")).matches("Spider-Man T1 E1"),"Fuzzy search broadened series reminders");
+    }
+    void partialGrid()throws Exception{
+        VelaHub.Hits matches=new VelaHub.Hits();
+        for(int i=0;i<5;i++)matches.add(new VelaHub.Hit("Plex","Demo "+i,"",new Object()));
+        for(int i=0;i<2;i++)matches.add(new VelaHub.Hit("App","Demo "+i,"",new Intent(Intent.ACTION_MAIN)));
+        matches.partial=true;
+        values=matches;
+        fixture();
+        search("Demo");
+        await(()->tiles().size()==6);
+        TextView count=(TextView)field(view(),"count");
+        String warning=L10n.text("Some sources are unavailable. Try again.");
+        View next=(View)field(view(),"next");
+        ui(next::performClick);
+        check(tiles().size()==1&&count.getText().toString().contains(warning),"Local paging dropped the incomplete source warning");
+        View library=((View[])field(view(),"filters"))[1];
+        ui(library::requestFocus);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(tiles().size()==5&&count.getText().toString().contains(warning),"Filtering dropped the incomplete source warning");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(tiles().get(3).hasFocus(),"Down failed to preserve the second column");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(tiles().get(4).hasFocus(),"Down skipped the lone result in the final row");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(((View)field(view(),"back")).hasFocus()&&requests.get()==1,"The bottom result did not reach Back locally");
+        values=Collections.singletonList(matches.get(0));
+        search("Demo");
+        await(()->requests.get()==2&&tiles().size()==1);
+        check(!count.getText().toString().contains(warning),"A healthy search kept a stale source warning");
+    }
     void pendingQuery()throws Exception{
         VelaHub.Hits first=new VelaHub.Hits();
         first.add(new VelaHub.Hit("Plex","Alien","",new Object()));
@@ -248,6 +300,8 @@ public final class AndroidSearchUxTest extends Instrumentation {
         RefinementHttp.install(this::providerReply);previous=VelaWorkspace.active(context);language=L10n.choice();mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,Build.VERSION.SDK_INT<30||args.getString("fixture","").equals("unified-lite")?"lite":"full");profile=VelaWorkspace.create(context,"Search demo");VelaWorkspace.select(context,profile);L10n.choose(context,args.getString("language","en"));Ui.init(context);
         context.getSharedPreferences("updates",0).edit().putBoolean("automatic",false).commit();LiteUpdateManager.prefs(context).edit().putBoolean("automatic",false).commit();activity=startActivitySync(new Intent().setClassName(context.getPackageName(),VelaEdition.home(context)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->((VelaHub.Owner)activity).tools(0));anchor=(VelaHub)field(activity,"hub");ui(()->{anchor.pause();anchor.setVisibility(View.GONE);});
         phase="empty-search";emptySearch();
+        phase="guide-spoken-separators";guideWords();
+        phase="partial-grid";partialGrid();
         phase="pending-query";pendingQuery();
         phase="source-isolation-and-global-search";sources();
         artwork();voiceSurfaces();

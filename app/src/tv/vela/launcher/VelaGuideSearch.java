@@ -6,26 +6,36 @@ import android.database.sqlite.SQLiteDatabase;
 import android.os.CancellationSignal;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /** Query an existing EPG database. Only known local channels can appear in results. */
 final class VelaGuideSearch {
     /** Apply title matching before pagination so unrelated broadcasts never consume a result slot. */
     static final class Titles {
-        private final String text,voice;
+        // Spoken titles often omit the separators in XMLTV ("Spider-Man", "24 h").
+        private static final Pattern SEPARATORS=Pattern.compile("[^\\p{L}\\p{N}]+");
+        private final String text,compact;
         private final Set<String> series;
         final int skip,limit;
-        private Titles(String text,String voice,Set<String> series,int skip,int limit){
-            this.text=text;this.voice=voice;this.series=series;this.skip=skip;this.limit=limit;
+        private Titles(String text,String compact,Set<String> series,int skip,int limit){
+            this.text=text;this.compact=compact;this.series=series;this.skip=skip;this.limit=limit;
         }
         static Titles page(String query,int page){
-            return new Titles(VelaWorkspace.normal(query),VelaVoice.keyText(query),null,page*24,24);
+            String text=VelaWorkspace.normal(query);
+            // Keep explicit symbols literal, e.g. a search for "Canal+".
+            String compact=text.matches("[\\p{L}\\p{N}\\s\\p{Pd}'’]+")?SEPARATORS.matcher(text).replaceAll(""):"";
+            return new Titles(text,compact,null,page*24,24);
         }
         static Titles followed(Set<String> series){return new Titles("","",series,0,VelaShows.MAX_AIRINGS);}
         boolean matches(String title){
-            return series==null?VelaWorkspace.normal(title).contains(text):series.contains(VelaShows.identity(title));
+            if(series!=null)return series.contains(VelaShows.identity(title));
+            if(text.isEmpty())return true;
+            String normal=VelaWorkspace.normal(title);
+            if(normal.contains(text))return true;
+            return !compact.isEmpty()&&normal.length()>=compact.length()
+                    &&SEPARATORS.matcher(normal).replaceAll("").contains(compact);
         }
-        boolean matchesNative(String title){return matches(title)||!voice.isEmpty()&&VelaVoice.keyText(title).contains(voice);}
     }
     static String like(String q){return "%"+q.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";}
     static List<VelaShows.Airing> read(SQLiteDatabase db,Map<String,String> names,String aliasColumn,String query,int page,CancellationSignal signal){

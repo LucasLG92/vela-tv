@@ -14,6 +14,19 @@ import java.util.Map;
 /** Repeatable Home / TV route with a fixed local EPG, synthetic profile and bundled art. */
 public final class AndroidNavigationCostTest extends AndroidDiscoveryUiTest {
     private static final int SAMPLES=5, DRAWS=60;
+    private volatile int initialShelves=-1;
+    @Override public void callActivityOnResume(android.app.Activity activity){
+        super.callActivityOnResume(activity);
+        if(initialShelves<0&&activity instanceof HomeActivity){
+            try{
+                Object scene=field(activity,"home");
+                if(scene!=null){
+                    check(field(scene,"panels")==null&&!(Boolean)field(scene,"livePage"),"Expected library Home, not setup or TV");
+                    initialShelves=(Integer)field(scene,"posterGeneration");
+                }
+            }catch(Exception e){throw new AssertionError(e);}
+        }
+    }
 
     private long allocated(){return Long.parseLong(Debug.getRuntimeStat("art.gc.bytes-allocated"));}
 
@@ -66,7 +79,11 @@ public final class AndroidNavigationCostTest extends AndroidDiscoveryUiTest {
             }
             media.put("/discovery.m3u",RefinementHttp.text(playlist.toString()));
             RefinementHttp.install(url->media.get(url.getPath()));
+            // Completing setup before first-run migration can be undone by the migration itself.
+            Personalization.prepare(context);
             activity=launch();settled();
+            out.putInt("initial_shelf_builds",initialShelves);
+            check(initialShelves==1,"Expected one shelf build before the first frame, saw "+initialShelves);
             CinemaHomeView home=(CinemaHomeView)field(activity,"home");
             Method brand=CinemaHomeView.class.getDeclaredMethod("brand",int.class);brand.setAccessible(true);
             ui(()->{try{brand.invoke(home,1);brand.invoke(home,2);}catch(Exception e){throw new AssertionError(e);}});

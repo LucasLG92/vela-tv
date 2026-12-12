@@ -54,12 +54,12 @@ final class LiteXmlTvGuide {
         db.execSQL("CREATE INDEX IF NOT EXISTS schedule ON programmes(channel,start,end)");
     }
     static String match(String value){String n=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceFirst("\\.tv$","").replaceAll("\\b(uhd|fhd|hd|sd|4k|8k|720p?|1080p?)\\b","").replaceAll("[^a-z0-9+]","");switch(n){case "a3series":return "atreseries";case "bemadtv":return "bemad";case "realmadridtv":return "realmadrid";case "tdp":return "teledeporte";case "24horas":return "24h";case "hdcastillalamancha":case "cmm":return "castillalamancha";case "factoriadeficcion":return "fdf";case "13tv":case "trecetv":return "trece";default:return n;}}
-    private Set<String> wanted(List<LiveTvData.Channel> channels){
+    private Set<String> wanted(List<LiveTvData.Channel> channels,VelaGuideFix.Corrections fixes){
         Set<String> keys=new TreeSet<>();
         for(LiveTvData.Channel c:channels){
             String name=match(c.name);
             if(!name.isEmpty())keys.add(name);
-            String id=VelaGuideFix.alias(context,c.name);
+            String id=fixes.get(c.name).alias;
             if(!id.isEmpty())keys.add("id:"+id);
         }
         return keys;
@@ -69,7 +69,12 @@ final class LiteXmlTvGuide {
     boolean refresh(List<LiveTvData.Channel> channels,CancellationSignal signal)throws Exception {
         if(!enabled()||channels.isEmpty()||!IMPORT.tryLock())return false;
         android.content.SharedPreferences prefs=context.getSharedPreferences("lite_xmltv",0);HttpURLConnection connection=null;
-        try{check(signal);VelaGuideFix.ImportWindow window=new VelaGuideFix.ImportWindow(context);Set<String> targets=wanted(channels);long now=System.currentTimeMillis(),updated=0;String catalog="",key=signature(targets,window);try(SQLiteDatabase db=open();Cursor c=db.rawQuery("SELECT catalog,updated FROM meta WHERE id=1",null)){if(c.moveToFirst()){catalog=c.getString(0);updated=c.getLong(1);}}
+        try{
+            check(signal);
+            VelaGuideFix.Corrections fixes=new VelaGuideFix.Corrections(context);
+            VelaGuideFix.ImportWindow window=new VelaGuideFix.ImportWindow(fixes);
+            Set<String> targets=wanted(channels,fixes);
+            long now=System.currentTimeMillis(),updated=0;String catalog="",key=signature(targets,window);try(SQLiteDatabase db=open();Cursor c=db.rawQuery("SELECT catalog,updated FROM meta WHERE id=1",null)){if(c.moveToFirst()){catalog=c.getString(0);updated=c.getLong(1);}}
             if(!prefs.getBoolean("refresh",false)&&catalog.equals(key)&&now>=updated&&now-updated<4*3600_000L)return false;
             long attempt=prefs.getLong("attempt",0);if(key.equals(prefs.getString("attempt_catalog",""))&&now>=attempt&&now-attempt<15*60_000L)return false;prefs.edit().putLong("attempt",now).putString("attempt_catalog",key).apply();
             connection=(HttpURLConnection)new URL(URL).openConnection();connection.setConnectTimeout(12000);connection.setReadTimeout(15000);connection.setInstanceFollowRedirects(false);connection.setRequestProperty("Accept-Encoding","identity");connection.setRequestProperty("User-Agent","Vela-Lite-Guide/0.2");final HttpURLConnection active=connection;signal.setOnCancelListener(active::disconnect);
@@ -92,16 +97,19 @@ final class LiteXmlTvGuide {
         return found;
     }
     void importGuide(InputStream raw,List<LiveTvData.Channel> channels,long now,CancellationSignal signal)throws Exception {
-        importGuide(raw,wanted(channels),now,signal,new VelaGuideFix.ImportWindow(context));
+        VelaGuideFix.Corrections fixes=new VelaGuideFix.Corrections(context);
+        importGuide(raw,wanted(channels,fixes),now,signal,new VelaGuideFix.ImportWindow(fixes));
     }
     private void importGuide(InputStream raw,Set<String> wanted,long now,CancellationSignal signal,VelaGuideFix.ImportWindow window)throws Exception {
         Set<String> stations=new HashSet<>(),ids=new HashSet<>();XmlPullParser xml=Xml.newPullParser();xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,false);xml.setInput(new Limited(raw,MAX_XML,signal),null);
         try(XmlTvIntervals intervals=new XmlTvIntervals(file.getParentFile(),MAX_XML,signal);SQLiteDatabase db=open();SQLiteStatement alias=db.compileStatement("INSERT OR IGNORE INTO aliases(name,channel) VALUES (?,?)");SQLiteStatement programme=db.compileStatement("INSERT INTO programmes(channel,start,end,title,description,category,event_id,image) VALUES (?,?,?,?,?,?,?,?)")){
             class Store implements XmlTvIntervals.Sink {
                 int stored;
+                boolean hasUpcoming;
                 public void add(String id,long from,long to,String title,String description,String image,
                                 String category,String eventId)throws Exception {
                     if(!window.overlaps(id,from,to,now-3600,now+48*3600))return;
+                    if(!hasUpcoming&&window.overlaps(id,from,to,now,now+48*3600))hasUpcoming=true;
                     if(++stored>16000)throw new IOException("Storage limit");
                     programme.bindString(1,id);programme.bindLong(2,from);programme.bindLong(3,to);
                     programme.bindString(4,title);programme.bindString(5,description);programme.bindString(6,category);
@@ -142,7 +150,8 @@ final class LiteXmlTvGuide {
                     }
                 }
                 intervals.resolve(store);
-                if(!complete||store.stored==0)throw new IOException("No complete matching schedule");ContentValues meta=new ContentValues();meta.put("id",1);meta.put("catalog",signature(wanted,window));meta.put("updated",System.currentTimeMillis());db.insertWithOnConflict("meta",null,meta,SQLiteDatabase.CONFLICT_REPLACE);db.setTransactionSuccessful();
+                if(!complete||!store.hasUpcoming)throw new IOException("No complete matching schedule");
+                ContentValues meta=new ContentValues();meta.put("id",1);meta.put("catalog",signature(wanted,window));meta.put("updated",System.currentTimeMillis());db.insertWithOnConflict("meta",null,meta,SQLiteDatabase.CONFLICT_REPLACE);db.setTransactionSuccessful();
             }finally{db.endTransaction();}
         }
     }
@@ -151,7 +160,29 @@ final class LiteXmlTvGuide {
         return antennaWindow(tuned,VelaGuideSearch.Titles.page("",page),signal,window[0],window[1],genre);
     }
     private static String resolve(SQLiteDatabase db,String name){return VelaGuideSearch.uniqueChannel(db,"name",match(name));}
-    Map<String,List<LiveTvData.Programme>> read(List<LiveTvData.Channel> visible,long from,long to,CancellationSignal signal){Map<String,List<LiveTvData.Programme>> result=new HashMap<>();if(!enabled()||!file.exists())return result;try(SQLiteDatabase db=open()){int count=0;for(LiveTvData.Channel channel:visible){check(signal);if(++count>13)break;String id=VelaGuideFix.alias(context,channel.name);if(id.isEmpty())id=resolve(db,channel.name);if(id.isEmpty())continue;long offset=VelaGuideFix.offset(context,channel.name);List<LiveTvData.Programme> list=new ArrayList<>();try(Cursor c=db.rawQuery("SELECT start,end,title,description,image FROM programmes WHERE channel=? AND end>? AND start<? ORDER BY start LIMIT 32",new String[]{id,Long.toString(from-offset),Long.toString(to-offset)})){while(c.moveToNext())list.add(new LiveTvData.Programme(c.getLong(0)+offset,c.getLong(1)+offset,c.getString(2),c.getString(3),c.getString(4)));}if(!list.isEmpty())result.put(channel.id,list);}}catch(Exception unavailable){}return result;}
+    Map<String,List<LiveTvData.Programme>> read(List<LiveTvData.Channel> visible,long from,long to,CancellationSignal signal){
+        Map<String,List<LiveTvData.Programme>> result=new HashMap<>();
+        if(!enabled()||!file.exists()||visible.isEmpty())return result;
+        try(SQLiteDatabase db=open()){
+            VelaGuideFix.Corrections fixes=new VelaGuideFix.Corrections(context);
+            int count=0;
+            for(LiveTvData.Channel channel:visible){
+                check(signal);
+                if(++count>13)break;
+                VelaGuideFix.Correction fix=fixes.get(channel.name);
+                String id=fix.alias.isEmpty()?resolve(db,channel.name):fix.alias;
+                if(id.isEmpty())continue;
+                long offset=fix.offset;
+                List<LiveTvData.Programme> list=new ArrayList<>();
+                try(Cursor c=db.rawQuery("SELECT start,end,title,description,image FROM programmes WHERE channel=? AND end>? AND start<? ORDER BY start LIMIT 32",
+                        new String[]{id,Long.toString(from-offset),Long.toString(to-offset)})){
+                    while(c.moveToNext())list.add(new LiveTvData.Programme(c.getLong(0)+offset,c.getLong(1)+offset,c.getString(2),c.getString(3),c.getString(4)));
+                }
+                if(!list.isEmpty())result.put(channel.id,list);
+            }
+        }catch(Exception unavailable){}
+        return result;
+    }
     String logo(LiveTvData.Channel channel){return logo(channel,VelaGuideFix.alias(context,channel.name));}
     String logo(LiveTvData.Channel channel,String mapping){if(!enabled()||!file.exists())return "";try(SQLiteDatabase db=open()){String id=mapping;if(id.isEmpty())id=resolve(db,channel.name);try(Cursor c=db.rawQuery("SELECT image FROM logos WHERE channel=?",new String[]{id})){return c.moveToFirst()?c.getString(0):"";}}catch(RuntimeException unavailable){return "";}}
     File logoFile(LiveTvData.Channel channel)throws IOException{return logoFile(channel,VelaGuideFix.alias(context,channel.name));}

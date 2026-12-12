@@ -53,6 +53,13 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         }finally{home.data.catalogReady.countDown();}
     }
     protected void verifyGuideEntry()throws Exception{
+        VelaHub.Host provider=new LiteToolsData(home){public void activate(VelaHub.Hit hit){}public void closed(boolean changed){}};
+        LiveTvData.Channel ch=home.data.values.get(0);
+        VelaShows.Airing airing=new VelaShows.Airing("Movie",ch.name,12345,23456).onChannel("lite-antenna",ch.identity);
+        VelaAutoTune.Plan plan=provider.switchPlan(airing,new CancellationSignal());
+        check(plan!=null&&plan.scope.equals("antenna")&&plan.key.equals(ch.alias)
+                &&LiteChannelPersonal.resolveActivity(home,plan.key,home.data.values)==ch,
+                "Scheduled switch did not use the tuner's current station key");
         List<View> categories=(List<View>)field(field(home,"guide"),"categoryViews");
         boolean focused=false;for(View v:categories)if(v!=null&&v.hasFocus())focused=true;
         check(focused,"Loaded antenna guide stole focus from categories");

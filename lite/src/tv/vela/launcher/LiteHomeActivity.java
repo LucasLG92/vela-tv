@@ -31,6 +31,12 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private final List<ImageView> appImages=new ArrayList<>();
     private final List<Future<?>> jobs=new ArrayList<>();
     private final LruCache<String,Bitmap> appIcons=new LruCache<String,Bitmap>(512*1024){protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}};
+    private void startMinuteUpdates(){
+        // show() or the open hub just refreshed the strip, including its clock.
+        main.removeCallbacks(tick);
+        main.postDelayed(tick,60_000-System.currentTimeMillis()%60_000);
+        scanProgrammes();
+    }
     private final Runnable tick=new Runnable(){public void run(){if(!visible)return;main.postDelayed(this,60000-System.currentTimeMillis()%60000);scanProgrammes();if(headerWidgets!=null)headerWidgets.updateClock();}};
     private final Runnable inputsChanged=()->{if(this.visible&&this.section==INPUTS)renderInputs(true);};
     private BroadcastReceiver packageReceiver;
@@ -109,8 +115,11 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         buildShell();VelaPerformance.firstFrame(shell,homeCreated);int tools=state==null?getIntent().getIntExtra("velaTools",-1):state.getInt("velaTools",-1);getIntent().removeExtra("velaTools");if(tools>=0)tools(tools);
         receiveSearch(getIntent());
     }
-    @Override public void onResume(){super.onResume();if(isFinishing()||shell==null||VelaEdition.route(this,"lite"))return;visible=true;if(voiceSearchUI!=null)voiceSearchUI.resume();if(headerWidgets!=null)headerWidgets.start();hideSystemBars();packageReceiver=LiteCatalog.watchPackages(this,this::packagesChanged);
-        if(hub==null)show(section==PROFILE?INPUTS:section,false);else stage.setVisibility(View.VISIBLE);tick.run();VelaShows.schedule(this);startSync();updates.observe(updateListener);if(allowAutomaticChecks())updates.automaticCheck();if(hub==null&&updates.requested()&&getPackageManager().canRequestPackageInstalls()){show(UPDATES,false);updates.resumeInstall(this);}
+    @Override public void onResume(){super.onResume();if(isFinishing()||shell==null||VelaEdition.route(this,"lite"))return;visible=true;if(voiceSearchUI!=null)voiceSearchUI.resume();hideSystemBars();packageReceiver=LiteCatalog.watchPackages(this,this::packagesChanged);
+        if(hub==null)show(section==PROFILE?INPUTS:section,false);
+        else{stage.setVisibility(View.VISIBLE);if(headerWidgets!=null)headerWidgets.start();}
+        startMinuteUpdates();
+        VelaShows.schedule(this);startSync();updates.observe(updateListener);if(allowAutomaticChecks())updates.automaticCheck();if(hub==null&&updates.requested()&&getPackageManager().canRequestPackageInstalls()){show(UPDATES,false);updates.resumeInstall(this);}
         if(!deliverVoice()&&hub!=null)hub.resumeSearch();resumeAutoTune();
     }
     @Override public void onPause(){if(shell==null){super.onPause();return;}visible=false;inputApps=null;inputAppStrip=null;if(voiceSearchUI!=null)voiceSearchUI.pause();if(autoTune!=null)autoTune.pause();if(remote!=null)remote.cancel();if(headerWidgets!=null)headerWidgets.stop();stopSync();if(programmes!=null)programmes.pause();if(hub!=null)hub.pause();updates.forget(updateListener);main.removeCallbacksAndMessages(null);closeTelevision();inputSource.stop();releaseImages();content.removeAllViews();settingsView=null;tiles.clear();if(packageReceiver!=null){unregisterReceiver(packageReceiver);packageReceiver=null;}if(channelMenu!=null)channelMenu.close();super.onPause();}
@@ -129,7 +138,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(hub!=null)hub.close();
         else if(home&&visible)show(section,false);
     }
-    @Override public void onConfigurationChanged(Configuration configuration){super.onConfigurationChanged(configuration);if(voiceSearchUI!=null)voiceSearchUI.cancel();if(hub!=null){recreate();return;}buildShell();if(visible){show(section==PROFILE?INPUTS:section,false);main.removeCallbacks(tick);tick.run();}}
+    @Override public void onConfigurationChanged(Configuration configuration){super.onConfigurationChanged(configuration);if(voiceSearchUI!=null)voiceSearchUI.cancel();if(hub!=null){recreate();return;}buildShell();if(visible){show(section==PROFILE?INPUTS:section,false);startMinuteUpdates();}}
     private void hideSystemBars(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     private void releaseImages(){closePreview();generation++;for(Future<?> job:jobs)job.cancel(true);jobs.clear();if(worker!=null){worker.shutdownNow();worker=null;}for(ImageView image:appImages)image.setImageDrawable(null);appImages.clear();appIcons.evictAll();if(devices!=null){devices.close();devices=null;}apps=Collections.emptyList();}
     private void resetContent(){contentReturnFocus=null;settingsView=null;closeTelevision();releaseImages();content.removeAllViews();pager.removeAllViews();tiles.clear();footer.setText("");}
@@ -155,7 +164,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         for(int i=0;i<4;i++){navigation[i].setNextFocusUpId(navigation[Math.max(0,i-1)].getId());navigation[i].setNextFocusDownId(navigation[Math.min(3,i+1)].getId());}
         scene=new FrameLayout(this);scene.setClipChildren(false);put(shell,scene,0,0,1920,1080);
         heading=text("",41,VelaTheme.WHITE);heading.setTypeface(Ui.displaySemibold);heading.setLetterSpacing(-.018f);put(scene,heading,190,50,552,60);heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        headerWidgets=new VelaWidgets.Strip(this);headerWidgets.ambient(true);headerWidgets.host(new VelaWidgets.Strip.Host(){public void activate(String id){if(id.equals("apps"))show(APPS,false);else if(id.equals("inputs"))show(INPUTS,false);else if(id.equals("tv"))show(TV,false);else if(id.equals("widgetTarget"))tools(VelaHub.WIDGET_TARGET);else if(id.equals("chooseApp"))tools(VelaHub.WIDGET_APPS);else if(id.equals("programme"))widgetProgramme();else tools(id.equals("weather")?VelaHub.WEATHER:VelaHub.WIDGETS);}public void focused(){setSidebar(false);}public void navigation(){navigation[Math.min(section,3)].requestFocus();}});put(scene,headerWidgets,800,42,1040,72);if(visible)headerWidgets.start();
+        headerWidgets=new VelaWidgets.Strip(this);headerWidgets.ambient(true);headerWidgets.host(new VelaWidgets.Strip.Host(){public void activate(String id){if(id.equals("apps"))show(APPS,false);else if(id.equals("inputs"))show(INPUTS,false);else if(id.equals("tv"))show(TV,false);else if(id.equals("widgetTarget"))tools(VelaHub.WIDGET_TARGET);else if(id.equals("chooseApp"))tools(VelaHub.WIDGET_APPS);else if(id.equals("programme"))widgetProgramme();else tools(id.equals("weather")?VelaHub.WEATHER:VelaHub.WIDGETS);}public void focused(){setSidebar(false);}public void navigation(){navigation[Math.min(section,3)].requestFocus();}});put(scene,headerWidgets,800,42,1040,72);
         content=new FrameLayout(this);content.setClipChildren(false);content.setClipToPadding(false);put(scene,content,112,CONTENT_TOP,1790,940);
         pager=new FrameLayout(this);put(scene,pager,1448,978,392,62);
         footer=text("",20,VelaTheme.MUTED);put(scene,footer,188,988,1100,42);

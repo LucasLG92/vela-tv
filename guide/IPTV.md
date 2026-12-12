@@ -85,7 +85,9 @@ No accounts, passwords, playlist URLs or recordings are published with Vela. [Pr
 
 ## Switch to an upcoming programme
 
-Select a future programme in the guide and choose **Switch when it starts**. The same programme card offers **Cancel switch**. The choice is for that airing, not every episode of a series.
+Select a future programme in the guide or open **What to watch → Tonight** or **Next 48 hours**. If several channels carry the same event, select **Choose a channel** and pick the station first. Choose **Switch when it starts** to schedule that airing. The card confirms the start time. Reopen it and select **Cancel switch** to undo your choice.
+
+Vela needs a start time and a channel it can identify in the active source. **Watch channel live** opens the current broadcast immediately.
 
 Vela changes channel when the guide says the programme starts, while Vela is on screen (including during another live channel). Both Full and Lite support it. Full keeps the chosen M3U, Xtream or antenna source; Lite uses the tuner’s stable channel identity where available. Hidden, removed or unavailable channels are not opened.
 

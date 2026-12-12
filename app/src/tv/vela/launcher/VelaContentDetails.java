@@ -52,7 +52,10 @@ final class VelaContentDetails extends FrameLayout {
         move(image,942,4,346,200);move(synopsis,-12,222,1300,96);move(scroll,0,340,1320,196);
         if(eventState==null){eventState=text("",18,VelaTheme.WHITE);eventState.setPadding(12,0,16,0);eventState.setBackground(VelaTheme.shape(VelaTheme.SELECTED,12));eventState.setCompoundDrawablePadding(10);eventState.setCompoundDrawablesRelative(new ClockMark(VelaTheme.WHITE),null,null,null);eventState.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);eventState.setVisibility(INVISIBLE);addView(eventState);eventHint=text("",17,VelaTheme.SECONDARY);eventHint.setMaxLines(2);put(eventHint,0,550,1320,48);}
         positionArtwork();
-        if(progressBar!=null)move(progressBar,0,326,1320,4);
+        if(progressBar!=null){
+            move(progressBar,0,322,1320,4);
+            move(scroll,0,356,1320,186);
+        }
     }
     private void positionArtwork(){
         if(!broadcast)return;
@@ -122,6 +125,11 @@ final class VelaContentDetails extends FrameLayout {
     }
     void listActions(){((ActionLayout)actions).compact=false;actions.setPadding(2,4,2,22);scroll.setVerticalScrollBarEnabled(true);}
     void notice(String value){if(eventState!=null){eventState.setText(value);eventState.setVisibility(value.isEmpty()?INVISIBLE:VISIBLE);}}
+    void broadcastProgress(float value){
+        if(!broadcast||progressBar==null)return;
+        progressBar.setVisibility(value<0?INVISIBLE:VISIBLE);
+        if(value>=0)progressBar.setProgress(Math.round(value*1000));
+    }
     void hint(String value){if(eventHint!=null)eventHint.setText(value);}
     void updateAction(TextView view,String label){if(view instanceof Action){Action a=(Action)view;a.title=label;a.paintFocus(a.hasFocus());}}
     void clockAction(TextView view){if(view instanceof Action){((Action)view).clock=true;((Action)view).paintFocus(view.hasFocus());}}

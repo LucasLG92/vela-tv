@@ -47,15 +47,26 @@ abstract class LiteToolsData extends VelaToolsData {
         String key=item.optString("channelKey");
         if(!"tv".equals(item.optString("kind"))||!ANTENNA.equals(item.optString("source"))||key.isEmpty())return null;
         if(!tuner.permitted())return null;
+        LiveTvData.Channel found=visibleChannel(key,tuner.channels(signal),signal);
+        return found==null?null:new VelaHub.Hit(L10n.text("Channel"),found.name,L10n.text("Antenna"),found);
+    }
+    @Override public VelaAutoTune.Plan switchPlan(VelaShows.Airing p,CancellationSignal signal)throws Exception{
+        if(!ANTENNA.equals(p.source)||p.channelKey.isEmpty()||!tuner.permitted())return null;
+        List<LiveTvData.Channel> all=tuner.channels(signal);
+        LiveTvData.Channel ch=visibleChannel(p.channelKey,all,signal);
+        // Share the guide's stable DVB / alias key across rescans, not the watchlist key.
+        return ch==null?null:new VelaAutoTune.Plan("antenna",LiteChannelPersonal.key(ch,all),p);
+    }
+    private LiveTvData.Channel visibleChannel(String key,List<LiveTvData.Channel> all,CancellationSignal signal){
         LiveTvData.Channel found=null;
-        for(LiveTvData.Channel channel:LiteChannelPersonal.visible(activity,tuner.channels(signal))){
+        for(LiveTvData.Channel channel:LiteChannelPersonal.visible(activity,all)){
             signal.throwIfCanceled();
             if(!channel.locked&&key.equals(channel.identity)){
                 if(found!=null)return null;
                 found=channel;
             }
         }
-        return found==null?null:new VelaHub.Hit(L10n.text("Channel"),found.name,L10n.text("Antenna"),found);
+        return found;
     }
     void favorite(LiveTvData.Channel c)throws Exception{List<LiveTvData.Channel> all=tuner.channels(new CancellationSignal());new LiteTvUi.Favourites(activity).toggle(c,all);}
     public void repair(){new LiteXmlTvGuide(activity).invalidate();}

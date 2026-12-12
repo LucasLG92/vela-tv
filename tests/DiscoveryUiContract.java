@@ -66,9 +66,87 @@ public abstract class DiscoveryUiContract extends Instrumentation {
         phase="programme-sheet-and-channel-choice";ui(()->((View)cardsUnchecked().get(0)).requestFocus());key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->field(view,"sheet")!=null);VelaContentDetails detail=(VelaContentDetails)field(view,"sheet");check(detail.actions.getChildCount()==4,"Discovery detail did not use the shared programme controls");await(()->((VelaContentDetails)field(view,"sheet")).image.getDrawable() instanceof BitmapDrawable);Bitmap detailBitmap=((BitmapDrawable)((VelaContentDetails)field(view,"sheet")).image.getDrawable()).getBitmap();check(detailBitmap.getWidth()>256,"Detail reused the small thumbnail instead of loading its own resolution");check(!((View)cards().get(0)).isShown(),"Listing still visible behind the programme detail");
         shot("details");key(KeyEvent.KEYCODE_DPAD_CENTER);check((Boolean)field(view,"choosing")&&((VelaContentDetails)field(view,"sheet")).actions.getChildCount()==2,"Grouped programme did not offer its channels");key(KeyEvent.KEYCODE_BACK);check(!(Boolean)field(view,"choosing")&&field(view,"sheet")!=null,"Back lost the programme detail");key(KeyEvent.KEYCODE_BACK);check(field(view,"sheet")==null&&fixture.page()==8&&((View)cards().get(0)).isShown()&&((View)cards().get(0)).hasFocus(),"Back did not restore the selected programme card");
         phase="direct-filters-and-thumbnail-bound";TextView[] periods=(TextView[])field(view,"periods"),genres=(TextView[])field(view,"genres");ui(periods[0]::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!loading()&&(Integer)field(view,"mode")==1);key(KeyEvent.KEYCODE_DPAD_DOWN);key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->!loading()&&(Integer)field(view,"genre")==2);check(queries.get()==3,"A direct filter ran redundant requests");awaitArtwork();shot("tonight-sports");Object art=field(view,"art");check(art!=null&&((android.util.LruCache<?,?>)field(art,"cache")).maxSize()==512*1024,"Discovery enlarged the artwork cache");
+        switchFromDiscovery();
+        checkLastPage();
+        phase="discover guide refresh";
+        ui(()->genres[0].performClick());await(()->!loading());
+        ui(()->periods[0].performClick());await(()->!loading());
+        int before=queries.get();
+        List<VelaShows.Airing> slots=new ArrayList<>();
+        for(Object card:cards())slots.add((VelaShows.Airing)field(card,"programme"));
+        slots.add(new VelaShows.Airing("Expired","Example",1,2));
+        ui(()->{view.accept(slots);call(view,"tickCards",new Class[]{});});
+        await(()->!loading()&&queries.get()==before+1);
+        ui(()->{view.accept(Collections.emptyList());call(view,"tickCards",new Class[]{});});
+        await(()->!loading()&&queries.get()==before+2&&cards().size()==6);
         phase="large-german-and-english-fallback";ui(fixture::close);ui(()->{VelaReading.prefs(context).edit().putInt("text",2).commit();L10n.choose(context,"de");});createFixture();await(()->cards().size()==6&&!loading());awaitArtwork();shot("large-de");for(TextView control:(TextView[])field(view,"periods"))fits(control);for(TextView control:(TextView[])field(view,"genres"))fits(control);for(Object card:cards())fits((TextView)field(card,"title"));ui(fixture::close);ui(()->{VelaReading.prefs(context).edit().putInt("text",0).commit();L10n.choose(context,"en");});createFixture();await(()->cards().size()==6&&!loading());check(L10n.text("What to watch").equals("What to watch"),"English source fallback stopped working");awaitArtwork();shot("english");ui(fixture::pause);check(field(view,"art")==null,"Paused discovery retained its artwork worker");ui(fixture::resumeSearch);await(()->field(view,"art")!=null);
-        result.putString("result","PASS actual one/two/four-widget bounds, real TV toolbar and widget D-pad return path, TV-canvas discovery without settings categories, six-card pages from bounded batches, separate logo and EPG photo, shared-event art, broken and duplicate photo fallback, direct filters, conservative shared-event channel choice, detail/back focus, large German and English fallback, bounded artwork and pause cleanup. Owned fixtures only.");
+        result.putString("result","PASS actual one/two/four-widget bounds, real TV toolbar and widget D-pad return path, TV-canvas discovery without settings categories, six-card pages from bounded batches, separate logo and EPG photo, shared-event art, broken and duplicate photo fallback, direct filters, conservative shared-event channel choice, detail/back focus, schedule/cancel and channel choice, last-page and EPG focus recovery, large German and English fallback, bounded artwork and pause cleanup. Owned fixtures only.");
     }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));try{if(activity!=null)shot("failure");}catch(Exception ignored){}}finally{try{if(fixture!=null)ui(fixture::close);if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
+    private void switchFromDiscovery()throws Exception{
+        phase="upcoming-programme-switch";
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(((View)cards().get(1)).hasFocus(),"Cannot reach upcoming programme");
+        View original=(View)cards().get(1);
+        VelaShows.Airing airing=(VelaShows.Airing)field(original,"programme");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(view,"resolved")!=null);
+        TextView button=(TextView)field(view,"switchButton");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(button.hasFocus(),"Switch action not reachable from Watch live");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(VelaAutoTune.scheduled(context,"demo","station-2",airing.start)&&opened.get()==0,
+                "Scheduling must target the exact channel without tuning it");
+        check(button.getText().equals(L10n.text("Cancel switch")),"Scheduled switch is not cancellable");
+        shot("switch");
+        key(KeyEvent.KEYCODE_BACK);
+        check(original==cards().get(1)&&original.hasFocus(),"Leaving schedule rebuilt the grid or lost focus");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->field(view,"resolved")!=null);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(!VelaAutoTune.scheduled(context,"demo","station-2",airing.start),"Switch not cancelled on reopening");
+        shot("future");key(KeyEvent.KEYCODE_BACK);
+        phase="future-simulcast";
+        key(KeyEvent.KEYCODE_DPAD_LEFT);key(KeyEvent.KEYCODE_DPAD_CENTER);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);key(KeyEvent.KEYCODE_DPAD_DOWN);key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(view,"resolved")!=null);
+        check(((VelaAutoTune.Plan)field(view,"resolved")).key.equals("station-1"),"Second station was replaced with the first simulcast");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(VelaAutoTune.plans(context).size()==1&&VelaAutoTune.plans(context).get(0).key.equals("station-1"),
+                "Wrong station chosen in future simulcast");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(VelaAutoTune.plans(context).isEmpty(),"Simulcast switch left behind");
+        key(KeyEvent.KEYCODE_BACK);
+        check((Boolean)field(view,"choosing")&&((VelaContentDetails)field(view,"sheet")).actions.getChildAt(1).hasFocus(),
+                "Back did not restore the chosen station");
+        key(KeyEvent.KEYCODE_BACK);key(KeyEvent.KEYCODE_BACK);
+        check(opened.get()==0&&((View)cards().get(0)).hasFocus(),"Scheduling opened a stream or lost the card");
+    }
+    private void checkLastPage()throws Exception{
+        phase="sparse-row-and-full-batch";
+        for(int i=1;i<=3;i++)ui(()->((View)unchecked(view,"next")).performClick());
+        check(cards().size()==5,"Expected a short last row");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(((View)cards().get(4)).hasFocus(),"Down skipped incomplete final row");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->!loading());
+        check(cards().size()==5&&((View)cards().get(4)).hasFocus()&&!(Boolean)field(view,"more")
+                &&(Integer)field(view,"ordinal")==3,"Empty next batch lost the last populated page or its selection");
+        shot("last-page");
+        phase="programme-refresh-focus";
+        // Simulate an EPG replacement while the final row is selected.
+        List<VelaShows.Airing> refreshed=new ArrayList<>();
+        for(Object card:cards())refreshed.add((VelaShows.Airing)field(card,"programme"));
+        VelaShows.Airing chosen=refreshed.get(4);
+        refreshed.remove(0);
+        ui(()->{set(view,"refreshing",true);view.accept(refreshed);});
+        check(field(cards().get(3),"programme")==chosen&&((View)cards().get(3)).hasFocus(),
+                "Updating the schedule shifted focus to a different programme");
+        ui(()->{set(view,"batch",1);view.accept(Collections.emptyList());});
+        TextView[] genres=(TextView[])field(view,"genres");
+        ui(()->genres[2].requestFocus());
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(((View)field(view,"previous")).hasFocus(),"Cannot step back from an expired batch");
+    }
     private Object unchecked(Object o,String n){try{return field(o,n);}catch(Exception e){throw new RuntimeException(e);}}
     private boolean loading()throws Exception{return (Boolean)field(view,"loading");}
     private List<?> cards()throws Exception{return (List<?>)field(view,"cards");}
@@ -93,7 +171,7 @@ public abstract class DiscoveryUiContract extends Instrumentation {
         }
     }
     private void DrawableBitmap(Object card)throws Exception{android.graphics.drawable.Drawable d=((ImageView)field(card,"image")).getDrawable();if(d instanceof BitmapDrawable){Bitmap b=((BitmapDrawable)d).getBitmap();check(b.getWidth()<=192&&b.getHeight()<=112,"Thumbnail decoded at detail size");}}
-    private void createFixture(){ui(()->{fixture=new VelaHub(activity,new VelaHub.Host(){public List<VelaHub.Hit> search(String q,int p,CancellationSignal signal)throws Exception{signal.throwIfCanceled();return channels(q);}public List<VelaShows.Airing> airings(String q,int p,CancellationSignal signal){return Collections.emptyList();}public List<VelaShows.Airing> discover(int mode,int genre,int page,CancellationSignal signal){queries.incrementAndGet();List<VelaShows.Airing> out=new ArrayList<>();long now=System.currentTimeMillis()/1000,start=mode==0?now-1200:now+3600;for(int i=0;i<24;i++){signal.throwIfCanceled();
+    private void createFixture(){ui(()->{fixture=new VelaHub(activity,new VelaHub.Host(){public List<VelaHub.Hit> search(String q,int p,CancellationSignal signal)throws Exception{signal.throwIfCanceled();return channels(q);}public List<VelaShows.Airing> airings(String q,int p,CancellationSignal signal){return Collections.emptyList();}public List<VelaShows.Airing> discover(int mode,int genre,int page,CancellationSignal signal){queries.incrementAndGet();if(page>0)return Collections.emptyList();List<VelaShows.Airing> out=new ArrayList<>();long now=System.currentTimeMillis()/1000,start=mode==0?now-1200:now+3600;for(int i=0;i<24;i++){signal.throwIfCanceled();
             String logo="https://vela-fixture.invalid/logo/"+LOGOS[i%6];
             String name=i<2||galleryArt&&i<PROGRAMMES.length?PROGRAMMES[i]:new String[]{"Noticias 24h","Cine de la noche","Documentales","Actualidad y debate","Grandes historias","Fútbol en directo"}[i%6];
             String picture="";
@@ -107,6 +185,14 @@ public abstract class DiscoveryUiContract extends Instrumentation {
                 begins=mode==0?now-60L*ELAPSED_MIN[i]:start+900L*Math.max(0,i-1);
                 ends=begins+60L*LENGTH_MIN[i];
             }
-            out.add(new VelaShows.Airing(name,CHANNELS[i%6],begins,ends,i<2?"shared-event":"owned-"+page+"-"+i,i>=2?"":"en".equals(Ui.locale().getLanguage())?"A young traveller sets out to find Scales, the little dragon she rescued.":"Una joven emprende un viaje para encontrar a Scales, el pequeño dragón que rescató.",picture,logo));
-        }return out;}public void activate(VelaHub.Hit hit){opened.incrementAndGet();}public VelaToolsData.Report diagnosis(CancellationSignal s){return new VelaToolsData.Report("");}public void repair(){}public boolean navigation(){return true;}public void closed(boolean changed){removeFixture();}},8,true);installFixture(fixture);try{view=(VelaDiscoveryView)field(fixture,"discovery");}catch(Exception e){throw new RuntimeException(e);}});}
+            out.add(new VelaShows.Airing(name,CHANNELS[i%6],begins,ends,i<2?"shared-event":"owned-"+page+"-"+i,i>=2?"":"en".equals(Ui.locale().getLanguage())?"A young traveller sets out to find Scales, the little dragon she rescued.":"Una joven emprende un viaje para encontrar a Scales, el pequeño dragón que rescató.",picture,logo,"demo","station-"+i));
+        }return out;}
+        public String broadcastSource(){return "demo";}
+        public VelaHub.Hit resolve(org.json.JSONObject item,CancellationSignal signal){
+            signal.throwIfCanceled();
+            String key=item.optString("channelKey");
+            LiveTvData.Channel channel=new LiveTvData.Channel(key,item.optString("channel"),"TV","",Collections.emptyList());
+            return new VelaHub.Hit("Channel",channel.name,"",channel);
+        }
+        public void activate(VelaHub.Hit hit){opened.incrementAndGet();}public VelaToolsData.Report diagnosis(CancellationSignal s){return new VelaToolsData.Report("");}public void repair(){}public boolean navigation(){return true;}public void closed(boolean changed){removeFixture();}},8,true);installFixture(fixture);try{view=(VelaDiscoveryView)field(fixture,"discovery");}catch(Exception e){throw new RuntimeException(e);}});}
 }

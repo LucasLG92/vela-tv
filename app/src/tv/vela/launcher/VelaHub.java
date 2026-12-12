@@ -40,6 +40,13 @@ final class VelaHub extends FrameLayout {
         default void prepareBackup()throws Exception{}
         default String scope(){return "antenna";}
         default String broadcastSource(){return "";}
+        default VelaAutoTune.Plan switchPlan(VelaShows.Airing p,CancellationSignal signal)throws Exception{
+            if(p.channelKey.isEmpty()||!p.source.equals(broadcastSource()))return null;
+            Hit hit=resolve(VelaWatchlist.airing(p),signal);
+            if(hit==null||!(hit.value instanceof LiveTvData.Channel))return null;
+            LiveTvData.Channel channel=(LiveTvData.Channel)hit.value;
+            return new VelaAutoTune.Plan(p.source,channel.id,TvChannelNames.display(channel.name),p);
+        }
         default JSONObject mobileState(int page)throws Exception{return new JSONObject();}
         default void mobileAction(JSONObject data)throws Exception{throw new IOException("Unavailable");}
         default List<VelaShows.Airing> discover(int mode,int genre,int page,CancellationSignal signal)throws Exception{return airings("",page,signal);}
@@ -1052,8 +1059,36 @@ final class VelaHub extends FrameLayout {
     private void discover(){
         for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(GONE);
         discovery=new VelaDiscoveryView(activity,new VelaDiscoveryView.Host(){
-            public void load(int mode,int genre,int batch){discoveryMode=mode;discoveryGenre=genre;discoveryPage=batch;work(signal->host.discover(mode,genre,batch,signal),value->{if(discovery!=null)discovery.accept((List<VelaShows.Airing>)value);});}
-            public void open(VelaShows.Airing p){work(signal->{for(Hit hit:host.search(p.channel,0,signal))if(hit.value instanceof LiveTvData.Channel&&TvChannelNames.match(hit.title).equals(TvChannelNames.match(p.channel)))return hit;return null;},value->{if(value==null){if(discovery!=null)discovery.error(L10n.text("Open Television to refresh the available channels."));return;}close();host.activate((Hit)value);});}
+            public void load(int mode,int genre,int batch){
+                discoveryMode=mode;discoveryGenre=genre;
+                work(signal->host.discover(mode,genre,batch,signal),value->{
+                    if(discovery==null)return;
+                    List<VelaShows.Airing> programmes=(List<VelaShows.Airing>)value;
+                    if(batch==0||!programmes.isEmpty())discoveryPage=batch;
+                    discovery.accept(programmes);
+                });
+            }
+            public void cancel(){cancelWork();}
+            public void prepare(VelaShows.Airing p,java.util.function.Consumer<VelaAutoTune.Plan> done){
+                work(signal->host.switchPlan(p,signal),value->done.accept(
+                        p.source.equals(host.broadcastSource())?(VelaAutoTune.Plan)value:null));
+            }
+            public void open(VelaShows.Airing p){
+                work(signal->{
+                    // A stored programme reference must never fall back to a namesake on another source.
+                    if(!p.source.isEmpty())return p.channelKey.isEmpty()||!p.source.equals(host.broadcastSource())
+                            ?null:host.resolve(VelaWatchlist.airing(p),signal);
+                    for(Hit hit:host.search(p.channel,0,signal))
+                        if(hit.value instanceof LiveTvData.Channel&&TvChannelNames.match(hit.title).equals(TvChannelNames.match(p.channel)))return hit;
+                    return null;
+                },value->{
+                    if(value==null||!p.source.isEmpty()&&!p.source.equals(host.broadcastSource())){
+                        if(discovery!=null)discovery.error(L10n.text("Open Television to refresh the available channels."));
+                        return;
+                    }
+                    close();host.activate((Hit)value);
+                });
+            }
             public void exit(){close();}public void navigation(){if(!host.navigation()&&discovery!=null)discovery.focusFirst();}public void focused(){host.contentFocused();}public boolean header(View from){return host.header(from);}
         },discoveryMode,discoveryGenre,discoveryPage);put(canvas,discovery,0,0,1790,940);
     }
