@@ -11,8 +11,15 @@ permissions=re.findall(r"^uses-permission: name='([^']+)'",badging,re.M)
 assert set(permissions)=={'android.permission.READ_TV_LISTINGS','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.POST_NOTIFICATIONS','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.RECORD_AUDIO'},'Only TV, network, update, opt-in alerts and user-requested voice permissions may be requested'
 with zipfile.ZipFile(apk) as z:
  names=z.namelist();assert not any('fixture' in n.lower() or n.endswith(('.keystore','.key','.pem')) or 'config.properties' in n for n in names)
- dex=z.read('classes.dex')
- for forbidden in [b'PlexClient;',b'JellyfinClient;',b'XtreamClient;',b'CinemaHomeView;',b'LiveTvPlayer;',b'Updates;',b'AmbientService;',b'VelaDvrPlayer;',b'VelaHlsBuffer;',b'androidx/media3/']:assert forbidden not in dex,forbidden
+ # Match full DEX descriptors. LiteAntennaData$Updates is the tuner's refresh listener.
+ forbidden=re.compile(rb'Ltv/vela/launcher/(?:PlexClient|JellyfinClient|XtreamClient|CinemaHomeView|LiveTvPlayer|Updates|AmbientService|VelaDvrPlayer|VelaHlsBuffer)[;$]')
+ assert 'classes.dex' in names
+ for name in names:
+  if not re.fullmatch(r'classes\d*\.dex',name):continue
+  dex=z.read(name)
+  match=forbidden.search(dex)
+  assert not match,match.group()
+  assert b'androidx/media3/' not in dex,'Media3 in Lite'
  assert 'assets/fonts/InterVariable.ttf' in names
  assert z.read('assets/fonts/InterVariable.ttf')==(root.parent/'app/assets/fonts/InterVariable.ttf').read_bytes(),'Font differs from Vela'
  assert 'assets/licenses/LICENSE.txt' in names and 'assets/licenses/Inter-OFL.txt' in names

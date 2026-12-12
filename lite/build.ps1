@@ -23,7 +23,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'app/res/values/dialogs.xml') -Destinati
 Copy-Item -LiteralPath (Join-Path $repo 'app/res/color/dialog_action_text.xml') -Destination 'out/res/color'
 Copy-Item -LiteralPath (Join-Path $repo 'app/res/xml/searchable.xml') -Destination 'out/res/xml/searchable.xml'
 # Whitelist the shared resources. Full Vela assets, settings, clients and media never enter this APK.
-foreach($name in @('icon','banner','vela_mark','nav_hdmi','nav_tv','nav_apps','nav_settings','nav_profile','shortcut_bluetooth','shortcut_wifi','dialog_surface','dialog_action')){Copy-Item -LiteralPath (Join-Path $repo "app/res/drawable/$name.xml") -Destination 'out/res/drawable'}
+foreach($name in @('icon','banner','vela_mark','nav_hdmi','nav_tv','nav_library','nav_apps','nav_settings','nav_profile','shortcut_bluetooth','shortcut_wifi','dialog_surface','dialog_action')){Copy-Item -LiteralPath (Join-Path $repo "app/res/drawable/$name.xml") -Destination 'out/res/drawable'}
 Get-ChildItem -LiteralPath (Join-Path $repo 'app/res/drawable') -Filter 'device_*.xml' | Copy-Item -Destination 'out/res/drawable'
 Copy-Item -LiteralPath (Join-Path $repo "app/assets/licenses/Lucide.txt") -Destination "out/assets/licenses"
 foreach($name in @('device-icons.txt','device-icons.json','simple-icons-CC0.txt','simple-icons-DISCLAIMER.txt')){Copy-Item -LiteralPath (Join-Path $repo "app/assets/licenses/$name") -Destination 'out/assets/licenses'}
