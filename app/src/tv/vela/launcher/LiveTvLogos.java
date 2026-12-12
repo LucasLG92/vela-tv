@@ -19,12 +19,36 @@ final class LiveTvLogos {
         void label(String name){label=name.substring(0,Math.min(2,name.length())).toUpperCase(Ui.locale());invalidate();}
         void onFilm(){film=true;plated();}
         void plated(){plated=true;skinPlate();}
-        private void skinPlate(){if(!plated)return;if(film&&!lightPlate){setBackground(null);setPadding(0,0,0,0);return;}int side=Math.min(getWidth(),getHeight()),pad=Math.max(6,Math.round(side*.12f));setPadding(pad,pad,pad,pad);setBackground(VelaTheme.shape(lightPlate?0xFFF0F1F6:VelaTheme.CARD,Math.max(12,Math.round(side*.22f))));}
+        private void skinPlate(){
+            if(!plated)return;
+            if(film&&!lightPlate){setBackground(null);setPadding(0,0,0,0);return;}
+            int w=getWidth(),h=getHeight(),side=Math.min(w,h),pad=Math.max(6,Math.round(side*.12f));
+            int dx=0,dy=0;
+            android.graphics.drawable.Drawable mark=getDrawable();
+            // Fit the light backing to the actual FIT_CENTER mark, including wide and square logos.
+            if(film&&side>2*pad&&mark!=null&&mark.getIntrinsicWidth()>0&&mark.getIntrinsicHeight()>0){
+                int mw=mark.getIntrinsicWidth(),mh=mark.getIntrinsicHeight();
+                float scale=Math.min((w-2*pad)/(float)mw,(h-2*pad)/(float)mh);
+                dx=Math.max(0,Math.round((w-2*pad-mw*scale)/2));
+                dy=Math.max(0,Math.round((h-2*pad-mh*scale)/2));
+            }
+            int radius=Math.max(12,Math.round(Math.min(w-2*dx,h-2*dy)*.22f));
+            android.graphics.drawable.Drawable plate=VelaTheme.shape(lightPlate?0xFFF0F1F6:VelaTheme.CARD,radius);
+            setBackground(dx==0&&dy==0?plate:new android.graphics.drawable.InsetDrawable(plate,dx,dy,dx,dy));
+            setPadding(pad,pad,pad,pad);
+        }
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);skinPlate();}
-        interface ColorListener{void color(int value);}private ColorListener listener;
-        void setColorListener(ColorListener value){listener=value;}
-        @Override public void setImageBitmap(Bitmap bitmap){super.setImageBitmap(bitmap);if(plated){int count=0,dark=0;if(bitmap!=null)for(int y=0;y<bitmap.getHeight();y+=Math.max(1,bitmap.getHeight()/8))for(int x=0;x<bitmap.getWidth();x+=Math.max(1,bitmap.getWidth()/8)){int color=bitmap.getPixel(x,y);if(Color.alpha(color)<160)continue;count++;if((Color.red(color)*.2126+Color.green(color)*.7152+Color.blue(color)*.0722)<64)dark++;}lightPlate=count>2&&dark>count*.65;skinPlate();}if(listener!=null&&bitmap!=null){int color=VelaPlayerUi.logoColor(bitmap);listener.color(color==0&&!film?0xFF243449:color);}}
-
+        private Runnable onArtwork;
+        void onArtwork(Runnable callback){onArtwork=callback;}
+        @Override public void setImageDrawable(android.graphics.drawable.Drawable drawable){
+            super.setImageDrawable(drawable);
+            if(drawable==null&&lightPlate){lightPlate=false;skinPlate();}
+        }
+        @Override public void setImageBitmap(Bitmap bitmap){
+            super.setImageBitmap(bitmap);
+            if(plated){lightPlate=VelaPlayerUi.needsContrast(bitmap);skinPlate();}
+            if(onArtwork!=null&&bitmap!=null)onArtwork.run();
+        }
         LogoView(Context c,String name){super(c);label=name.substring(0,Math.min(2,name.length())).toUpperCase(Ui.locale());initials.setColor(VelaTheme.SECONDARY);initials.setTextSize(33);initials.setTypeface(Ui.semibold);initials.setTextAlign(Paint.Align.CENTER);}
         @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);if(getDrawable()==null){initials.setTextSize(Math.max(18,Math.min(getWidth(),getHeight())*.32f));canvas.drawText(label,getWidth()/2f,getHeight()/2f-(initials.ascent()+initials.descent())/2f,initials);}}
     }

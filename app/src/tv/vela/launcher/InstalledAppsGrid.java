@@ -30,7 +30,8 @@ final class InstalledAppsGrid extends GridView {
     private int initialPosition;
     private List<SidebarApps.Choice> catalogue;
     private final List<String> order;
-    private final TextView status,count;
+    private final TextView status,count,range;
+    private int shownFirst=-1,shownLast=-1,shownTotal=-1;
     private final Set<String> changedPackages=new HashSet<>();
     private final Runnable refreshPackages=new Runnable(){
         public void run(){
@@ -42,11 +43,12 @@ final class InstalledAppsGrid extends GridView {
         }
     };
 
-    InstalledAppsGrid(Context context,List<String> featured,View close,View emptyAction,TextView status,TextView count,View hint,Consumer<SidebarApps.Choice> open){
+    InstalledAppsGrid(Context context,List<String> featured,View close,View emptyAction,TextView status,TextView count,View hint,TextView range,Consumer<SidebarApps.Choice> open){
         super(context);
         this.close=close;
         this.emptyAction=emptyAction;
         this.hint=hint;
+        this.range=range;
         favorites=new HashSet<>(featured);
         iconSize=Visuals.light(context)?128:176;cacheBytes=Visuals.light(context)?512*1024:1024*1024;
         icons=new LruCache<String,Bitmap>(cacheBytes){@Override protected int sizeOf(String key,Bitmap bitmap){return bitmap.getAllocationByteCount();}};
@@ -63,7 +65,10 @@ final class InstalledAppsGrid extends GridView {
         setOnFocusChangeListener((view,focus)->highlight());
         setOnScrollListener(new OnScrollListener(){
             public void onScrollStateChanged(AbsListView view,int state){}
-            public void onScroll(AbsListView view,int first,int visible,int total){highlight();}
+            public void onScroll(AbsListView view,int first,int visible,int total){
+                highlight();
+                showRange(first,visible,total);
+            }
         });
         this.status=status;
         this.count=count;
@@ -119,7 +124,7 @@ final class InstalledAppsGrid extends GridView {
         count.setText(VelaAppActions.countLabel(choices.size()));
         status.setText(L10n.text(catalogue.isEmpty()?"No apps available.":"Choose Visible apps to show apps here."));
         hint.setVisibility(choices.isEmpty()?View.GONE:View.VISIBLE);
-        if(choices.isEmpty()){if(focus)emptyAction.requestFocus();return;}
+        if(choices.isEmpty()){showRange(0,0,0);if(focus)emptyAction.requestFocus();return;}
         int target=initial||position<0?initialPosition:position;
         if(selected!=null)for(int i=0;i<choices.size();i++)if(choices.get(i).pkg.equals(selected)){target=i;break;}
         setSelection(Math.min(target,choices.size()-1));
@@ -145,6 +150,15 @@ final class InstalledAppsGrid extends GridView {
     private void highlight(){
         int selected=getSelectedItemPosition();
         for(int i=0;i<getChildCount();i++)((Tile)getChildAt(i)).selected(hasFocus()&&getFirstVisiblePosition()+i==selected);
+    }
+
+    private void showRange(int first,int visible,int total){
+        int last=Math.min(first+visible,total);
+        if(first==shownFirst&&last==shownLast&&total==shownTotal)return;
+        shownFirst=first;shownLast=last;shownTotal=total;
+        if(visible==0||visible>=total){range.setVisibility(GONE);return;}
+        range.setText((first+1)+"–"+last+" / "+total);
+        range.setVisibility(VISIBLE);
     }
 
     private void icon(Tile tile,SidebarApps.Choice choice){
@@ -212,6 +226,7 @@ final class InstalledAppsGrid extends GridView {
         final FrameLayout artwork;
         String pkg;
         boolean styled,focused;
+        private final ColorDrawable shade=new ColorDrawable(0x2408090B);
         Tile(){
             super(InstalledAppsGrid.this.getContext());setLayoutParams(new AbsListView.LayoutParams(264,226));
             setFocusable(false);setDefaultFocusHighlightEnabled(false);setClipChildren(false);
@@ -219,15 +234,17 @@ final class InstalledAppsGrid extends GridView {
             LayoutParams art=new LayoutParams(174,174,Gravity.TOP|Gravity.CENTER_HORIZONTAL);art.topMargin=10;addView(artwork,art);
             image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);artwork.addView(image,new LayoutParams(-1,-1));
             initial=caption(56,Ui.displaySemibold);initial.setTextColor(0xFFB9BDCA);artwork.addView(initial,new LayoutParams(-1,-1));
-            label=caption(24,Ui.medium);label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setPadding(8,0,8,0);
-            LayoutParams name=new LayoutParams(-1,32);name.topMargin=191;addView(label,name);
+            label=caption(23,Ui.medium);label.setHorizontallyScrolling(false);label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setPadding(14,0,14,0);
+            LayoutParams name=new LayoutParams(-2,35,Gravity.TOP|Gravity.CENTER_HORIZONTAL);name.topMargin=191;addView(label,name);
         }
         private TextView caption(int size,android.graphics.Typeface font){TextView text=new TextView(getContext());text.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);text.setTypeface(font);text.setGravity(Gravity.CENTER);text.setIncludeFontPadding(false);text.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return text;}
         void selected(boolean value){
             if(styled&&focused==value)return;styled=true;focused=value;
             VelaFocus.card(artwork,focused);
-            artwork.setForeground(focused?VelaTheme.artworkFocus(Appearance.accent(getContext()),39):null);
-            label.setTextColor(focused?VelaTheme.WHITE:VelaTheme.SECONDARY);label.setTypeface(focused?Ui.displaySemibold:Ui.medium);
+            artwork.setForeground(focused?VelaTheme.appFocus(Appearance.accent(getContext())):
+                    VelaReading.prefs(getContext()).getBoolean("contrast",false)?null:shade);
+            label.setTextColor(focused?VelaTheme.WHITE:VelaTheme.SECONDARY);
+            label.setTypeface(focused?Ui.displaySemibold:Ui.medium);
         }
     }
     private static GradientDrawable shape(int color,int radius){GradientDrawable shape=new GradientDrawable();shape.setColor(color);shape.setCornerRadius(radius);return shape;}

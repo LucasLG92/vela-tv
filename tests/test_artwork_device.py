@@ -14,6 +14,7 @@ parser.add_argument('--cache-only',action='store_true',help='Run only the offlin
 parser.add_argument('--test',choices=['broadcast-design','tv-personalization','channel-controls','artwork','up-next','ambient','weather','sidebar','reorder','remove','catalog','catalog-capacity','home-status','account','personalization','live-tv','tv-progress','continue-watching','appearance','gallery','apps-grid','updates','update-permission','jellyfin','watched','catalog-filters','xtream','m3u','tv-logos','tv-redesign','tv-timeline','tv-fallback','plex-link','home-tv','integrated-settings','inputs','integrated-update-permission'],default='artwork')
 parser.add_argument('--jellyfin-fixture',help='Private JSON for an owned loopback Jellyfin fixture; emulator only')
 parser.add_argument('--xtream-fixture',help='Private JSON for an owned loopback Xtream fixture; emulator only')
+parser.add_argument('--language',choices=('en','es'),default='es',help='Language of the broadcast walkthrough')
 parser.add_argument('--broadcast-tour',action='store_true',help='Capture the broadcast-design walkthrough while the local film plays')
 args=parser.parse_args()
 if args.cache_only and args.test!='weather':parser.error('--cache-only requires --test weather')
@@ -56,7 +57,7 @@ try:
     if args.test in ('update-permission','integrated-update-permission'):
         from update_permission_flow import run_flow
         result=run_flow(adb,integrated=args.test=='integrated-update-permission')+'\nINSTRUMENTATION_CODE: -1\n'
-    else:result=subprocess.check_output(list(map(str,adb+['shell','am','instrument','-w']+(['-e','captures','false'] if args.no_captures else [])+(['-e','browse-only','true'] if args.browse_only else [])+(['-e','tour','true'] if args.broadcast_tour else [])+(['-e','cache-only','true'] if args.cache_only else [])+['tv.vela.launcher.tests/tv.vela.launcher.'+test_class])),timeout=240).decode('utf-8','replace')
+    else:result=subprocess.check_output(list(map(str,adb+['shell','am','instrument','-w']+(['-e','captures','false'] if args.no_captures else [])+(['-e','browse-only','true'] if args.browse_only else [])+(['-e','language',args.language] if args.test=='broadcast-design' else [])+(['-e','tour','true'] if args.broadcast_tour else [])+(['-e','cache-only','true'] if args.cache_only else [])+['tv.vela.launcher.tests/tv.vela.launcher.'+test_class])),timeout=240).decode('utf-8','replace')
     (out/('result-'+args.test+'.txt')).write_text(result,encoding='utf-8')
     print(result)
     assert 'INSTRUMENTATION_CODE: -1' in result,'Artwork lifecycle test failed'

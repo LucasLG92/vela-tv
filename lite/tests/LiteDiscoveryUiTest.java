@@ -2,10 +2,44 @@ package tv.vela.launcher;
 import android.app.*;import android.content.*;import android.database.*;import android.os.*;import android.view.*;import android.widget.*;import java.util.*;
 public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
     public static final class Provider extends ContentProvider {public boolean onCreate(){return true;}public Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o){return new MatrixCursor(new String[]{"_id"});}public String getType(android.net.Uri u){return "vnd.android.cursor.dir/channel";}public android.net.Uri insert(android.net.Uri u,ContentValues v){throw new UnsupportedOperationException();}public int update(android.net.Uri u,ContentValues v,String s,String[] a){throw new UnsupportedOperationException();}public int delete(android.net.Uri u,String s,String[] a){throw new UnsupportedOperationException();}}
-    static final class Data extends LiteAntennaData {final java.util.concurrent.CountDownLatch catalogReady=new java.util.concurrent.CountDownLatch(1);final List<LiveTvData.Channel> values=new ArrayList<>();Data(Context c){super(c);for(int i=0;i<CHANNELS.length;i++)values.add(new LiveTvData.Channel(101+i,"owned-input",""+(i+1),CHANNELS[i],false,true,false));}boolean permitted(){return true;}List<LiveTvData.Channel> channels(CancellationSignal s)throws Exception{if(!catalogReady.await(10,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("Catalog gate timed out");return values;}boolean refreshGuide(List<LiveTvData.Channel> all,CancellationSignal s){return false;}Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal s){return Collections.emptyMap();}}
+    static final class Data extends LiteAntennaData {final java.util.concurrent.CountDownLatch catalogReady=new java.util.concurrent.CountDownLatch(1);final List<LiveTvData.Channel> values=new ArrayList<>();Data(Context c){super(c);for(int i=0;i<CHANNELS.length;i++)values.add(new LiveTvData.Channel(101+i,"owned-input",""+(i+1),CHANNELS[i],false,true,false));}boolean permitted(){return true;}List<LiveTvData.Channel> channels(CancellationSignal s)throws Exception{if(!catalogReady.await(10,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("Catalog gate timed out");return values;}boolean refreshGuide(List<LiveTvData.Channel> all,CancellationSignal s){return false;}Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal s){
+            String[][] programmes={{"Sintel","La tarde en 24h","Noticias 24h"},{"La ruleta de la suerte","Antena 3 Noticias","Deportes"},
+                    {"Callejeros viajeros","Todo es mentira","Noticias Cuatro"},{"Al rojo vivo","laSexta Noticias","Zapeando"},
+                    {"Vamos a ver","Informativos Telecinco","El tiempo"},{"Ciudad Real Madrid","Conecta informativo","Historias del Real Madrid"}};
+            Map<String,List<LiveTvData.Programme>> result=new HashMap<>();
+            for(LiveTvData.Channel c:page){
+                s.throwIfCanceled();
+                int i=(int)c.providerId-101;
+                long at=from-1200;
+                List<LiveTvData.Programme> shows=new ArrayList<>();
+                for(int j=0;j<3;j++){
+                    long end=at+(j==0?5100-i*320:3600+i*120);
+                    shows.add(new LiveTvData.Programme(at,end,programmes[i][j],"",i==0&&j==0?"https://vela-fixture.invalid/art/feature.jpg":""));
+                    at=end;
+                }
+                result.put(c.id,shows);
+            }
+            return result;
+        }
+    }
+    @Override protected void captureGuideViews(View entry)throws Exception{
+        VelaWidgets.State state=new VelaWidgets.State();state.items.add("clock");state.format=1;
+        ui(()->VelaWidgets.save(context,state));
+        TvTimelineView guide=(TvTimelineView)timeline();
+        await(()->guide.programme()!=null);
+        ui(guide::requestFocus);shot("guia");ui(entry::requestFocus);
+    }
     public static final class Home extends LiteHomeActivity {Data data;protected boolean allowAutomaticChecks(){return false;}protected LiteAntennaData createAntennaData(){if(data==null)data=new Data(this);return data;}}
     public Activity newActivity(ClassLoader l,String n,Intent i)throws InstantiationException,IllegalAccessException,ClassNotFoundException{return n.equals(LiteHomeActivity.class.getName())?new Home():super.newActivity(l,n,i);}
-    private Home home;protected Activity launch(){home=(Home)startActivitySync(new Intent(context,LiteHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return home;}
+    private String priorMode;
+    @Override public void finish(int code,Bundle results){
+        if("full".equals(priorMode))VelaEdition.select(context,"full");
+        super.finish(code,results);
+    }
+    private Home home;protected Activity launch(){
+        priorMode=VelaEdition.mode(context);
+        if(VelaEdition.unified(context))VelaEdition.select(context,"lite");
+        home=(Home)startActivitySync(new Intent(context,LiteHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return home;}
     protected void television(){call(home,"show",new Class[]{int.class,boolean.class},1,false);}
     protected View discoverButton()throws Exception{Object g=field(home,"guide");return g==null||((Boolean)field(g,"loading"))?null:text((View)g,L10n.text("What to watch"));}
     protected void verifyLoadingNavigation()throws Exception{

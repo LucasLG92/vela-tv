@@ -4,7 +4,10 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import java.io.*;
@@ -23,6 +26,53 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
     private static void equal(String expected,String actual){
         if(!expected.equals(actual))throw new AssertionError("Expected ["+expected+"] but got ["+actual+"]");
     }
+    private static void checkNativeArtwork(){
+        String poster="https://vela-fixture.invalid/show.jpg",thumb="content://android.media.tv/program/21/thumbnail";
+        String[] required={"channel_id","start_time_utc_millis","end_time_utc_millis","title"};
+        List<String> optional=Arrays.asList("short_description","poster_art_uri","thumbnail_uri");
+        for(int subset=0;subset<8;subset++){
+            Set<String> supported=new HashSet<>(Arrays.asList(required));
+            for(int bit=0;bit<3;bit++)if((subset&(1<<bit))!=0)supported.add(optional.get(bit));
+            int[] attempts={0};
+            try(Cursor rows=VelaDiscovery.queryNative(required,new CancellationSignal(),columns->{
+                attempts[0]++;
+                if(!supported.containsAll(Arrays.asList(columns))){
+                    if(attempts[0]%2==0)throw new SQLiteException("Unknown column");
+                    throw new IllegalArgumentException("Unsupported projection");
+                }
+                MatrixCursor result=new MatrixCursor(columns);
+                for(String value:new String[]{poster,null,"file:///invalid.jpg"}){
+                    MatrixCursor.RowBuilder row=result.newRow();
+                    row.add(17L).add(1000L).add(2000L).add("News");
+                    if(supported.contains("short_description"))row.add("Headlines");
+                    if(supported.contains("poster_art_uri"))row.add(value);
+                    if(supported.contains("thumbnail_uri"))row.add(" "+thumb+" ");
+                }
+                return result;
+            })){
+                if(attempts[0]>8||subset==7&&attempts[0]!=1||subset==3&&attempts[0]!=2)
+                    throw new AssertionError("Unexpected projection attempts for "+supported);
+                for(int index=0;index<3;index++){
+                    if(!rows.moveToNext())throw new AssertionError("Missing native programme");
+                    VelaShows.Airing item=VelaDiscovery.nativeAiring(rows,"News","Station",1,2);
+                    equal(index==0&&supported.contains("poster_art_uri")?poster:
+                            supported.contains("thumbnail_uri")?thumb:"",item.image);
+                    equal(supported.contains("short_description")?"Headlines":"",item.description);
+                    equal(android.media.tv.TvContract.buildChannelLogoUri(17L).toString(),item.logo);
+                }
+            }
+        }
+        CancellationSignal signal=new CancellationSignal();
+        try{
+            VelaDiscovery.queryNative(required,signal,columns->{
+                if(signal.isCanceled())throw new AssertionError("Retried a cancelled query");
+                signal.cancel();
+                throw new IllegalArgumentException("Unsupported projection");
+            });
+            throw new AssertionError("Cancellation was ignored");
+        }catch(android.os.OperationCanceledException expected){}
+    }
+
     private static void checkDescriptions(XmlTvGuide full, LiteXmlTvGuide lite, long now) throws Exception {
         LiveTvData.Channel channel=new LiveTvData.Channel(43,"test","43","Descripciones",false,true,false);
         List<LiveTvData.Channel> channels=Collections.singletonList(channel);
@@ -569,6 +619,7 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
                 catch(Exception|AssertionError e){cacheFailures.add((custom?"XMLTV":"JSON")+": "+e);}
             }
             if(!cacheFailures.isEmpty())throw new AssertionError("Guide cache recovery: "+cacheFailures);
+            checkNativeArtwork();
             checkDescriptions(full,lite,now);
             checkCategories(c,full,lite,now);
             checkSearch(c,full,lite,now);
@@ -579,7 +630,7 @@ public final class AndroidGuideTitlesTest extends Instrumentation {
             for(boolean isXml:new boolean[]{true,false})try{checkProviderTime(c,isXml,cachedFeeds,requests,now);}
             catch(Exception|AssertionError e){providerFailures.add((isXml?"XMLTV":"JSON")+": "+e);}
             if(!providerFailures.isEmpty())throw new AssertionError(providerFailures.toString());
-            result.putString("result","PASS complementary current/next from both sources, corrected XMLTV and JSON provider hours for channels with a shared ID, redirected M3U and XMLTV with fragments and escaped queries, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
+            result.putString("result","PASS native poster and thumbnail fallback, complementary current/next from both sources, corrected XMLTV and JSON provider hours for channels with a shared ID, redirected M3U and XMLTV with fragments and escaped queries, final playlist location, relative playlist streams, logos and guides, HLS manifest rollback, preservation and recovery of XMLTV and JSON guide caches, custom and advertised playlist guides with accented text, single XMLTV descriptions across all three readers, genre filters with split text and reversed category order, bounded category caches, programme-only feeds with exact, antenna and manual channel matches, antenna search and discovery with ambiguous aliases, exact manual IDs and offsets, invalid starts and old caches, legacy guide artwork upgrade, offline retention and cold fallback, retry limits, custom sources, three XMLTV readers, now and next, repeated and alternative titles, CDATA and entities, legitimate repeats, both warm-cache upgrades.");
         }catch(Exception|AssertionError failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finally{
             SQLiteDatabase.deleteDatabase(fullDb);SQLiteDatabase.deleteDatabase(liteDb);

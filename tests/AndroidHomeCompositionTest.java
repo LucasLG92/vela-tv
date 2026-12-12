@@ -44,6 +44,9 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         PlexClient.Film hero=(PlexClient.Film)field(home,"selected");
         check(hero.continuing&&remaining.isShown()&&progress.isShown(),"Resume lacks actual playback progress");
         check(remaining.getText().toString().equals(ContinueWatching.remaining(hero)),"Wrong remaining time");
+        View service=(View)field(home,"providerMark"),info=(View)field(home,"meta");
+        check(service.getRight()<info.getLeft()&&info.getRight()<progress.getLeft()&&progress.getRight()<remaining.getLeft(),"Provider, details, progress or remaining time overlap");
+        check(remaining.getBottom()<play.getTop()&&Math.abs(remaining.getTop()-info.getTop())<=2,"Resume time has drifted away from the metadata line");
         List<?> shelves=(List<?>)field(home,"shelves");
         Object resume=shelves.get(0),recent=shelves.get(1);
         check(((TextView)field(resume,"headingLabel")).getText().toString().equals(L10n.text("Continue watching")),"Resume is not the first shelf");
@@ -54,6 +57,15 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         check(films.get(0).continuing&&Math.abs(poster.getHeight()/(float)poster.getWidth()-1.5f)<.02f,"Opening rows lost their card formats");
         check(play.getBottom()<((ScrollView)field(home,"shelvesScroll")).getTop(),"The action overlaps the gallery");
         shot("home");
+        Object initialArt=field(home,"heroBitmap");
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        shot("home-sidebar");
+        ProgressBar sidebarProgress=(ProgressBar)field(home,"captionProgress");
+        check(sidebarProgress.isShown()&&sidebarProgress.getProgress()==progress.getProgress(),"Drawer lost playback position");
+        check(initialArt!=null&&field(home,"heroBitmap")==initialArt&&((View)field(home,"sidebarCaption")).isShown(),
+                "Opening the sidebar should reuse the selected title's still");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(activity.getCurrentFocus()==play,"Closing the sidebar lost the primary action");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(activity.getCurrentFocus()==firstResume&&remaining.isShown(),"Down did not reach Continue watching");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -78,7 +90,15 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         List<View> sections=(List<View>)field(home,"sideButtons");
         check(sections.get(6).hasFocus(),"Down from Home did not select Live TV");
         shot("sidebar");
+        View caption=(View)field(home,"sidebarCaption");
+        View rail=(View)field(home,"sidebar"),foreground=(View)field(home,"surface");
+        check(caption.isShown()&&caption.getLeft()>rail.getRight()&&caption.getBottom()<=1080,
+                "Expanded menu should leave room for the film caption");
+        check(foreground.getAlpha()==0f&&((View)field(home,"wallpaper")).getAlpha()==1f
+                &&((TextView)field(home,"captionTitle")).getText().toString().equals(((PlexClient.Film)field(home,"selected")).title),
+                "Overlay should keep one matching title and the original artwork");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(!caption.isShown()&&foreground.getAlpha()==1f,"Closing the menu lost the shelves");
         check(activity.getCurrentFocus()==play&&!((Boolean)field(home,"sidebarOpen")),"Right should restore Home without opening Live TV");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         key(KeyEvent.KEYCODE_DPAD_LEFT);
@@ -102,12 +122,13 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         catalog=new JSONArray(new String(RefinementHttp.asset(getContext(),"catalog.json"),java.nio.charset.StandardCharsets.UTF_8));RefinementHttp.install(this::reply);
         previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"Demo");VelaWorkspace.select(context,profile);L10n.choose(context,captureLanguage);Ui.init(context);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();VelaStyle.apply(context,VelaStyle.CINEMA);
         if(!fixture.equals("night"))VelaLayout.save(context,VelaLayout.read(context).put("hero","cinema"));
-        if(fixture.equals("widgets")){VelaWidgets.State widgets=VelaWidgets.read(context);widgets.items.clear();widgets.items.addAll(Arrays.asList("clock","weather","programme","shortcut"));widgets.format=1;widgets.shortcut="tv";VelaWidgets.save(context,widgets);long now=System.currentTimeMillis()/1000;VelaShows.prefs(context).edit().putString("rules","[\"Cine de noche\"]").putString("airings",new JSONArray().put(new JSONObject().put("title","Cine de noche").put("channel","La 1").put("start",now+1800).put("end",now+7200)).toString()).commit();}
-        PlexClient plex=new PlexClient(context);plex.prefs.edit().putString("serverUri","https://vela-fixture.invalid").putString("serverId","composition-"+SystemClock.elapsedRealtime()).putString("serverToken","fixture-session").putString("serverName","Biblioteca Demo").commit();LibraryClient.activate(context,"Plex");
+        String eveningShow=captureLanguage.equals("en")?"Movie night":"Cine de noche";
+        if(fixture.equals("widgets")){VelaWidgets.State widgets=VelaWidgets.read(context);widgets.items.clear();widgets.items.addAll(Arrays.asList("clock","weather","programme","shortcut"));widgets.format=1;widgets.shortcut="tv";VelaWidgets.save(context,widgets);long now=System.currentTimeMillis()/1000;VelaShows.prefs(context).edit().putString("rules",new JSONArray().put(eveningShow).toString()).putString("airings",new JSONArray().put(new JSONObject().put("title",eveningShow).put("channel","La 1").put("start",now+1800).put("end",now+7200)).toString()).commit();}
+        PlexClient plex=new PlexClient(context);plex.prefs.edit().putString("serverUri","https://vela-fixture.invalid").putString("serverId","composition-"+SystemClock.elapsedRealtime()).putString("serverToken","fixture-session").putString("serverName",captureLanguage.equals("en")?"Demo Library":"Biblioteca Demo").commit();LibraryClient.activate(context,"Plex");
         phase="home";activity=(HomeActivity)startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));home=(CinemaHomeView)field(activity,"home");await(()->((List<?>)field(home,"posterFilms")).size()>=10);await(()->field(home,"heroBitmap")!=null);
         PlexClient.Film youtube=external(captureLanguage.equals("en")?"Dune: Part Two · Official trailer":"Dune: Parte dos · Tráiler oficial","YouTube",TvSuggestions.YOUTUBE,"youtube-dune.jpg",180000,60000,4000000),prime=external("Reacher","Prime Video","com.amazon.amazonvideo.livingroom","prime-reacher.jpg",3000000,1020000,3000000);prime.episodeLabel=captureLanguage.equals("en")?"S1 · E2":"T1 · E2";
         ui(()->{try{set(home,"watchGeneration",(Integer)field(home,"watchGeneration")+1);set(home,"watchNext",Arrays.asList(youtube,prime));call("showFilms",new Class[]{});HomeStatusView status=(HomeStatusView)field(home,"headerStatus");set(status,"snapshot",new AmbientWeather.Snapshot(captureLanguage.equals("en")?"Reykjavik · Demo":"Reikiavik · Demo","",4,3,true,System.currentTimeMillis()));status.updateClock();}catch(Exception e){throw new RuntimeException(e);}});
-        if(fixture.equals("widgets")){long now=System.currentTimeMillis()/1000;ui(()->VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing("Cine de noche","La 1",now+1800,now+7200))));}
+        if(fixture.equals("widgets")){long now=System.currentTimeMillis()/1000;ui(()->VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing(eveningShow,"La 1",now+1800,now+7200))));}
         await(()->{for(ImageView v:(List<ImageView>)field(home,"posterImages"))if(v.getGlobalVisibleRect(new Rect())&&v.getDrawable()==null)return false;return true;});
         if(fixture.equals("night"))nightChecks();else{
         ui(()->{try{((View)field(home,"play")).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});if(!fixture.equals("before"))compositionChecks();shot("home");

@@ -22,11 +22,11 @@ adb=[sdk/('platform-tools/adb'+exe),'-P',a.adb_port,'-s',a.serial]
 def run(args):return subprocess.run(list(map(str,args)),check=True)
 assert subprocess.check_output(list(map(str,adb+['shell','getprop','ro.kernel.qemu']))).strip()==b'1','Owned emulator required'
 cls={'shared':'AndroidRefinementTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','scheduled-switches':'AndroidScheduledSwitchesTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','favorite-widget':'AndroidFavoriteWidgetTest','navigation-cost':'AndroidNavigationCostTest','app-visibility':'AndroidAppVisibilityTest','now-playing':'AndroidNowPlayingTest','connection-shortcuts':'AndroidConnectionShortcutsTest','folders':'AndroidFolderNavigationTest','reading-backup':'AndroidReadingBackupTest','playback-tracks':'AndroidPlaybackTracksTest','profile-forms':'AndroidProfileFormsTest','app-menus':'AndroidAppMenusTest','diagnostics':'AndroidDiagnosticsFlowTest','home-editor-flow':'AndroidHomeEditorFlowTest','remote-flow':'AndroidRemoteFlowTest','watch-later-flow':'AndroidWatchLaterFlowTest','multiview':'AndroidMultiviewTest'}[a.test]
-if a.lite and a.test=='discovery':cls='LiteDiscoveryUiTest'
+if a.test=='discovery' and (a.lite or a.fixture=='unified-lite'):cls='LiteDiscoveryUiTest'
 if a.lite and a.test=='auto-tune':cls='LiteAutoTuneTest'
 if a.lite and a.test=='tv-fixes':cls='LiteTvRegressionTest'
 if a.lite and a.test=='recent-channel':cls='LiteRecentChannelTest'
-out=root/('out/refinement-'+a.test+('-'+a.fixture if a.test in ('favorite-widget','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow') and a.fixture in ('unified-full','unified-lite') else ''));(out/'classes').mkdir(parents=True,exist_ok=True)
+out=root/('out/refinement-'+a.test+('-'+a.fixture if a.test in ('discovery','favorite-widget','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow') and a.fixture in ('unified-full','unified-lite') else ''));(out/'classes').mkdir(parents=True,exist_ok=True)
 schedule_fixture=a.test in ('discovery','guide-focus','navigation-cost')
 assets=out/('schedule-assets' if schedule_fixture else 'assets');assets.mkdir(exist_ok=True)
 if a.art and not schedule_fixture:
@@ -34,6 +34,13 @@ if a.art and not schedule_fixture:
   if re.fullmatch(r'(?:poster-[0-9]+|backdrop-[0-9]+)\.jpg|catalog\.json',path.name) or a.test=='home-composition' and path.name in ('youtube-dune.jpg','youtube-moon.jpg','prime-reacher.jpg'):
    assert path.stat().st_size<16*1024*1024;shutil.copyfile(path,assets/path.name)
 
+if a.test=='discovery':
+ # Optional preview art belongs to the instrumentation APK, never to the launcher.
+ names=[f'backdrop-{i}.jpg' for i in (2,12,7,11,3)]
+ gallery=a.art and all((a.art/name).is_file() and (a.art/name).stat().st_size<=2*1024*1024 for name in names)
+ for name in names:
+  if gallery:shutil.copyfile(a.art/name,assets/name)
+  elif (assets/name).is_file():(assets/name).unlink()
 if a.test in ('discovery','navigation-cost'):
  shutil.copyfile(repo/'tests/gallery/assets/backdrop.jpg',assets/'sintel-guide.jpg')
 if a.test in ('discovery','search-ux','navigation-cost'):
@@ -41,8 +48,8 @@ if a.test in ('discovery','search-ux','navigation-cost'):
   shutil.copyfile(repo/'lite/assets/channel-logos'/logo,assets/logo)
 
 pkg='tv.vela.launcher'+('.lite' if a.lite else '');testpkg=pkg+'.refinement.tests'
-provider='<provider android:name="tv.vela.launcher.'+cls+'$Provider" android:authorities="android.media.tv" android:exported="true"/>' if a.lite and a.test in ('tv-fixes','recent-channel','auto-tune','discovery') else ''
-if a.lite and a.test in ('auto-tune','recent-channel'):
+provider='<provider android:name="tv.vela.launcher.'+cls+'$Provider" android:authorities="android.media.tv" android:exported="true"/>' if (cls=='LiteDiscoveryUiTest' or a.lite and a.test in ('tv-fixes','recent-channel','auto-tune')) else ''
+if cls=='LiteDiscoveryUiTest' or a.lite and a.test in ('auto-tune','recent-channel'):
     # These fixtures inject channel data and can use Android TV's existing provider.
     registry=subprocess.check_output(list(map(str,adb+['shell','dumpsys','package','providers'])),text=True)
     owner=re.search(r'^\s*\[android\.media\.tv\]:\s*\n\s*Provider\{[^}]*? ([^ /}]+)/',registry,re.M)
@@ -63,7 +70,7 @@ if a.test in ('favorite-widget','app-visibility'):
  recognizer='<activity android:name="android.app.Activity" android:screenOrientation="landscape" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>'
 (out/'manifest.xml').write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="'+testpkg+'"><uses-permission android:name="android.permission.INTERNET"/><application'+(' android:label="Remote test target"' if a.test=='remote' else ' android:label="Fixture player"' if a.test=='now-playing' else ' android:label="Vela fixture Mobile"' if a.test in ('favorite-widget','app-visibility') else '')+'>'+provider+recognizer+'</application><instrumentation android:name="tv.vela.launcher.'+cls+'" android:targetPackage="'+pkg+'"'+('' if a.lite else ' android:targetProcesses="tv.vela.launcher:home"')+'/></manifest>',encoding='utf8')
 run([bt/('aapt2'+exe),'link','-o',out/'base.apk','-I',android,'--manifest',out/'manifest.xml','-A',assets,'--min-sdk-version','26' if a.lite or a.test in ('unified','migration','search-ux','home-editor','efficiency') or a.fixture=='unified-lite' else '30','--target-sdk-version','33'])
-run([jdk/('bin/javac'+exe),'-encoding','UTF-8','-source','8','-target','8','-cp',os.pathsep.join([str(root/'out/classes'),str(android)]),'-d',out/'classes',repo/'tests/TestEmulator.java',(root if a.lite and a.test in ('tv-fixes','recent-channel','auto-tune','discovery') else repo)/('tests/'+cls+'.java'),repo/'tests/RefinementHttp.java']+([repo/'tests/NowPlayingFixture.java'] if a.test=='now-playing' else [])+([repo/'tests/DiscoveryUiContract.java'] if a.test in ('discovery','navigation-cost') else [])+([repo/'tests/AndroidDiscoveryUiTest.java'] if a.test=='navigation-cost' else [])+([repo/'tests/RecentlyInstalledContract.java'] if a.lite and a.test=='recent-channel' else []))
+run([jdk/('bin/javac'+exe),'-encoding','UTF-8','-source','8','-target','8','-cp',os.pathsep.join([str(root/'out/classes'),str(android)]),'-d',out/'classes',repo/'tests/TestEmulator.java',(repo/'lite' if cls=='LiteDiscoveryUiTest' else root if a.lite and a.test in ('tv-fixes','recent-channel','auto-tune') else repo)/('tests/'+cls+'.java'),repo/'tests/RefinementHttp.java']+([repo/'tests/NowPlayingFixture.java'] if a.test=='now-playing' else [])+([repo/'tests/DiscoveryUiContract.java'] if a.test in ('discovery','navigation-cost') else [])+([repo/'tests/AndroidDiscoveryUiTest.java'] if a.test=='navigation-cost' else [])+([repo/'tests/RecentlyInstalledContract.java'] if a.lite and a.test=='recent-channel' else []))
 run([jdk/('bin/jar'+exe),'cf',out/'classes.jar','-C',out/'classes','.'])
 run([bt/('d8'+bat),'--min-api','26' if a.lite or a.test in ('unified','migration','search-ux','home-editor','efficiency') or a.fixture=='unified-lite' else '30','--lib',android,'--output',out,out/'classes.jar'])
 run([jdk/('bin/jar'+exe),'uf',out/'base.apk','-C',out,'classes.dex'])

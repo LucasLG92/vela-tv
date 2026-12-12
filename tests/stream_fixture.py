@@ -45,9 +45,10 @@ def bitmap_fixture():
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def body(self,data,kind='application/json',code=200):
-        self.send_response(code);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(data)));self.end_headers()
-        try:self.wfile.write(data)
-        except (BrokenPipeError,ConnectionResetError):pass
+        try:
+            self.send_response(code);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(data)));self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
     def do_GET(self):
         url=urllib.parse.urlsplit(self.path);path=url.path
         with lock:hits[path]+=1;number=hits[path]
@@ -65,12 +66,25 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/player_api.php':
             query=urllib.parse.parse_qs(url.query);action=query.get('action',[''])[0]
             if not action:value={'user_info':{'auth':1,'status':'Active','allowed_output_formats':['m3u8','ts']},'server_info':{'timezone':'UTC'}}
+            elif action=='get_short_epg':
+                station=query.get('stream_id',[''])[0]
+                if station=='102':time.sleep(.8)
+                now=int(time.time())
+                value={'epg_listings':[{'title':'Programme '+station,'start_timestamp':now-60,'stop_timestamp':now+600}]}
+            elif query.get('username')==['bare'] and action=='get_live_categories':
+                with lock:hits['bare-categories']+=1
+                value=[]
             elif action=='get_live_categories':value=[{'category_id':'1','category_name':'Fixture'}]
             elif action=='get_live_streams':value=[{'stream_id':101,'name':'Fixture FHD','category_id':'1','stream_type':'live','stream_icon':'','tv_archive':1,'tv_archive_duration':2}]
             else:value={}
+            if query.get('username')==['bare'] and action=='get_live_streams':
+                with lock:
+                    hits['bare-streams']+=1
+                    if hits['bare-streams']>1:value=[]
             self.body(json.dumps(value).encode());return
         if path.endswith('/401.m3u8') or path.endswith('/401.ts') or path=='/denied.m3u8':self.body(b'',code=403);return
         if path.endswith('/101.m3u8') or path in ('/missing.m3u8','/broken.ts'):self.body(b'',code=404);return
+        if path=='/late.m3u8':time.sleep(1.2);self.body(b'',code=404);return
         if path=='/transient.m3u8' and number==1:self.body(b'',code=503);return
         if path in ('/subtitled/master.m3u8','/subtitled/reversed.m3u8'):
             renditions=[('Vela captions','subtitles'),('Vela SDH','sdh')]
@@ -117,6 +131,10 @@ class Handler(BaseHTTPRequestHandler):
             self.body(b''.join(p.read_bytes() for p in segments[:5]),'video/mp2t');return
         if path=='/timeshift/demo.ts' or path.startswith('/timeshift/') and path.endswith('/101.ts'):
             self.body(b''.join(p.read_bytes() for p in segments[:5]),'video/mp2t');return
+        if path=='/ended.m3u8':
+            text='#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
+            for segment in segments[:4]:text+='#EXTINF:2,\n'+segment.name+'\n'
+            self.body((text+'#EXT-X-ENDLIST\n').encode(),'application/vnd.apple.mpegurl');return
         if path=='/short.m3u8':
             self.body(b'#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nsegment000.ts\n#EXTINF:2,\nsegment001.ts\n#EXT-X-ENDLIST\n','application/vnd.apple.mpegurl');return
         if path.endswith('.m3u8'):
@@ -143,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
                 while time.monotonic()<until:
                     data=segments[i%len(segments)].read_bytes();i+=1
                     for offset in range(0,len(data),16384):self.wfile.write(data[offset:offset+16384]);self.wfile.flush();time.sleep(.02)
-            except (BrokenPipeError,ConnectionResetError,TimeoutError):pass
+            except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError,TimeoutError):pass
             return
         self.body(b'',code=404)
 

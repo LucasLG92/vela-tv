@@ -107,9 +107,23 @@ final class VelaWidgets {
         private final SharedPreferences.OnSharedPreferenceChangeListener weatherChanged=(p,k)->{if("fahrenheit".equals(k)){if(active)updateClock();return;}if(Arrays.asList("mode","city","lat","lon","zone").contains(k)){closeForecast();main.removeCallbacks(weatherRestart);main.postDelayed(weatherRestart,60);}};
         private final SharedPreferences.OnSharedPreferenceChangeListener showsChanged=(p,k)->{if(active&&state.has("programme"))updateClock();};
         Strip(Context c){super(c);setFocusable(false);setClipChildren(false);line=new LinearLayout(c);line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);addView(line,new LayoutParams(-2,72,Gravity.RIGHT));refresh();}
+        private void pairDivider(){
+            // The common clock/weather pair reads as one unit. Preserve the width of custom strips.
+            if(ambient&&cards.size()==2&&cards.containsKey("clock")&&cards.containsKey("weather")){
+                GradientDrawable seam=VelaTheme.shape(0x4AF4F6F4,1);
+                seam.setSize(2,34);
+                line.setDividerDrawable(seam);
+                line.setDividerPadding(19);
+                line.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+            }else{
+                line.setShowDividers(LinearLayout.SHOW_DIVIDER_NONE);
+                line.setDividerDrawable(null);
+            }
+        }
         void ambient(boolean enabled){
             if(ambient==enabled)return;
             ambient=enabled;
+            pairDivider();
             for(Map.Entry<String,FrameLayout> entry:cards.entrySet()){
                 FrameLayout card=entry.getValue();
                 card.setBackground(background(entry.getKey(),card.hasFocus()));
@@ -124,7 +138,7 @@ final class VelaWidgets {
         boolean focusFirst(){if(cards.isEmpty())return false;cards.values().iterator().next().requestFocus();return true;}
         private TextView text(int size,int color){TextView v=new TextView(getContext());v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);v.setTypeface(Ui.medium);v.setTextColor(color);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setIncludeFontPadding(false);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
         private void put(FrameLayout parent,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;parent.addView(v,p);}
-        private GradientDrawable plate(boolean focus){GradientDrawable d=new GradientDrawable();d.setColor(focus?VelaReading.accent(getContext()):0xD91B1D25);d.setCornerRadius(18);d.setStroke(1,focus?0x00FFFFFF:0x24FFFFFF);return d;}
+        private GradientDrawable plate(boolean focus){GradientDrawable d=new GradientDrawable();d.setColor(focus?VelaTheme.pearl(VelaReading.accent(getContext())):0xEB202123);d.setCornerRadius(VelaTheme.CONTROL_RADIUS);return d;}
         private void icon(ImageView image,String name){try(InputStream in=getContext().getAssets().open("symbols/"+name+".png")){image.setImageDrawable(Drawable.createFromStream(in,null));}catch(java.io.IOException ignored){image.setImageDrawable(null);}}
         private void refresh(){
             if(active)bindProfile();
@@ -137,9 +151,9 @@ final class VelaWidgets {
                     FrameLayout card=new FrameLayout(getContext());card.setId(View.generateViewId());card.setFocusable(true);card.setFocusableInTouchMode(true);card.setDefaultFocusHighlightEnabled(false);card.setBackground(background(id,false));
                     LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(width,72);if(!cards.isEmpty())bounds.leftMargin=12;line.addView(card,bounds);cards.put(id,card);
                     boolean weatherCard=id.equals("weather"),withIcon=weatherCard||id.equals("programme")||id.equals("shortcut");int inset=weatherCard?66:withIcon?52:18,detailInset=weatherCard?inset:18;
-                    TextView value=text(id.equals("clock")?30:weatherCard?26:20,VelaTheme.WHITE),detail=text(14,VelaTheme.SECONDARY);put(card,value,inset,10,width-inset-16,32);put(card,detail,detailInset,44,width-detailInset-(weatherCard?16:18),20);values.put(id,value);details.put(id,detail);
+                    TextView value=text(id.equals("clock")?32:weatherCard?26:20,VelaTheme.WHITE),detail=text(weatherCard?16:15,VelaTheme.SECONDARY);put(card,value,inset,10,width-inset-16,32);put(card,detail,detailInset,44,width-detailInset-(weatherCard?16:18),20);values.put(id,value);details.put(id,detail);
                     if(withIcon){ImageView image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setColorFilter(VelaTheme.WHITE);put(card,image,18,weatherCard?18:16,weatherCard?36:24,weatherCard?36:24);icons.put(id,image);if(id.equals("programme"))icon(image,"bell");}
-                    if(id.equals("clock")){clock=value;clock.setFontFeatureSettings("tnum");clock.setGravity(Gravity.CENTER);clock.setHorizontallyScrolling(false);clock.setAutoSizeTextTypeUniformWithConfiguration(20,Math.round(30*VelaReading.scale(getContext())),1,TypedValue.COMPLEX_UNIT_PX);FrameLayout.LayoutParams clockBounds=(FrameLayout.LayoutParams)clock.getLayoutParams();clockBounds.topMargin=0;clockBounds.height=72;clock.setLayoutParams(clockBounds);detail.setVisibility(GONE);}if(id.equals("weather")){temperature=value;city=detail;icon=icons.get(id);}
+                    if(id.equals("clock")){clock=value;clock.setTypeface(Ui.displaySemibold);clock.setLetterSpacing(-.015f);clock.setFontFeatureSettings("tnum");clock.setGravity(Gravity.CENTER);clock.setHorizontallyScrolling(false);clock.setAutoSizeTextTypeUniformWithConfiguration(20,Math.round(32*VelaReading.scale(getContext())),1,TypedValue.COMPLEX_UNIT_PX);FrameLayout.LayoutParams clockBounds=(FrameLayout.LayoutParams)clock.getLayoutParams();clockBounds.topMargin=0;clockBounds.height=72;clock.setLayoutParams(clockBounds);detail.setVisibility(GONE);}if(id.equals("weather")){temperature=value;temperature.setTypeface(Ui.displaySemibold);city=detail;icon=icons.get(id);}
                     card.setOnClickListener(v->{
                         if(host==null)return;
                         if(id.equals("playing")&&playback!=null)playback.open();
@@ -158,6 +172,7 @@ final class VelaWidgets {
                     card.setOnFocusChangeListener((v,f)->{card.setBackground(background(id,f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null&&!(id.equals("shortcut")&&shortcutAppIcon))icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
                     card.setOnKeyListener((v,k,e)->{if(k==KeyEvent.KEYCODE_DPAD_UP)return true;if(k==KeyEvent.KEYCODE_DPAD_DOWN){if(e.getAction()==KeyEvent.ACTION_DOWN&&(down==null||!down.isShown()||!down.requestFocus())&&host!=null)host.navigation();return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT&&cards.values().iterator().next()==v&&host!=null){if(e.getAction()==KeyEvent.ACTION_DOWN)host.navigation();return true;}return false;});
                 }
+                pairDivider();
                 List<FrameLayout> ordered=new ArrayList<>(cards.values());for(int i=0;i<ordered.size();i++){FrameLayout card=ordered.get(i);card.setNextFocusRightId(ordered.get(Math.min(i+1,ordered.size()-1)).getId());if(i>0)card.setNextFocusLeftId(ordered.get(i-1).getId());if(down!=null)card.setNextFocusDownId(down.getId());}
                 if(wasFocused&&!focusFirst()&&down!=null)down.requestFocus();
             }

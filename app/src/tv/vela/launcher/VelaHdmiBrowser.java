@@ -58,30 +58,36 @@ final class VelaHdmiBrowser extends FrameLayout {
         }
         placeholder=new FrameLayout(c);placeholder.setBackground(VelaTheme.canvas());
         preview.addView(placeholder,new LayoutParams(-1,-1));
-        light=new VelaSpotlight(c);placeholder.addView(light,new LayoutParams(-1,-1));
+        light=new VelaSpotlight(c);light.center(cinema?.715f:.5f,cinema?.46f:.465f);
+        placeholder.addView(light,new LayoutParams(-1,-1));
         device=new DeviceIcons.Artwork(c,"other");
         LayoutParams image=new LayoutParams(cinema?296:152,cinema?216:124,Gravity.CENTER);
-        if(cinema)image.leftMargin=180;
         placeholder.addView(device,image);
         state=text("",21,VelaTheme.SECONDARY);state.setGravity(Gravity.CENTER);
-        LayoutParams status=new LayoutParams(-1,52,Gravity.CENTER);
-        state.setTranslationY(cinema?148:108);if(cinema)state.setTranslationX(180);
+        LayoutParams status=new LayoutParams(cinema?840:900,52,Gravity.CENTER);
+        placeholder.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            // Align artwork and its caption to the same optical centre as the source colour.
+            float x=cinema?(r-l)*.215f:0f,y=(b-t)*(cinema?-.04f:-.035f);
+            device.setTranslationX(x);device.setTranslationY(y);
+            state.setTranslationX(x);state.setTranslationY(y+(cinema?150:106));
+        });
         placeholder.addView(state,status);
         if(cinema){
             shade(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xe60b0e10,0x880b0e10,0x000b0e10});
             shade(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xf00b0e10,0x200b0e10,0x000b0e10});
         }
-        headline=text("",cinema?74:31,VelaTheme.WHITE);headline.setTypeface(Ui.displayMedium);
+        headline=text("",cinema?74:31,VelaTheme.WHITE);headline.setTypeface(Ui.displaySemibold);headline.setLetterSpacing(-.024f);
         port=text("",23,VelaTheme.SECONDARY);
-        if(cinema){put(this,port,78,399,1070,45);put(this,headline,74,450,1220,110);}
+        if(cinema){put(this,port,82,380,930,45);put(this,headline,78,433,1020,110);
+            headline.setAutoSizeTextTypeUniformWithConfiguration(40,78,2,TypedValue.COMPLEX_UNIT_PX);}
         else {put(this,headline,592,717,690,55);put(this,port,1284,723,412,45);port.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);}
         LinearLayout list=new LinearLayout(c);list.setOrientation(cinema?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         if(cinema){
             HorizontalScrollView scroll=new HorizontalScrollView(c);scroll.setHorizontalScrollBarEnabled(false);scroll.setFocusable(false);scroll.addView(list);
-            put(this,scroll,68,613,1630,120);
+            put(this,scroll,80,600,1624,120);
         }else{
             ScrollView scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setFocusable(false);scroll.addView(list);
-            put(this,scroll,68,92,474,603);
+            put(this,scroll,80,90,474,622);
         }
         int choice=0;boolean preferredFound=false;
         for(int i=0;i<entries.size()&&i<32;i++){
@@ -92,15 +98,18 @@ final class VelaHdmiBrowser extends FrameLayout {
             LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(cinema?268:460,cinema?93:106);
             if(cinema)bounds.rightMargin=14;else bounds.bottomMargin=10;
             list.addView(row,bounds);rows.add(row);
+            row.setBackground(VelaTheme.shape(VelaTheme.PANEL,22));
             ImageView glyph=new DeviceIcons.Artwork(c,entry.model);icons.load(entry.model,glyph);
             glyph.setPadding(7,7,7,7);glyph.setBackground(icons.surface(entry.model,false,10));
             put(row,glyph,18,cinema?20:25,52,52);
             TextView label=text(cinema?entry.port:entry.title,cinema?25:31,VelaTheme.WHITE);
             TextView detail=text(entry.port.equals(entry.title)||cinema?TvInputs.status(entry.state):entry.port+" · "+TvInputs.status(entry.state),19,VelaTheme.SECONDARY);
-            put(row,label,86,9,cinema?168:352,48);put(row,detail,86,54,cinema?168:352,33);
+            label.setTypeface(Ui.displaySemibold);
+            label.setAutoSizeTextTypeUniformWithConfiguration(19,cinema?25:29,1,TypedValue.COMPLEX_UNIT_PX);
+            put(row,label,86,cinema?9:14,cinema?168:352,42);put(row,detail,86,cinema?48:56,cinema?168:352,30);
             row.setContentDescription(entry.title+", "+entry.port+", "+TvInputs.status(entry.state));
             row.setOnFocusChangeListener((v,focus)->{
-                row.setBackground(focus?VelaTheme.shape(VelaTheme.pearl(VelaReading.accent(c)),18):null);
+                row.setBackground(VelaTheme.shape(focus?VelaTheme.pearl(VelaReading.accent(c)):VelaTheme.PANEL,22));
                 label.setTextColor(focus?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(focus?0xff414848:VelaTheme.SECONDARY);
                 if(focus){select(entry,row);actions.selected(entry);queue();}
                 else if(selectedRow==row)stopVideo();

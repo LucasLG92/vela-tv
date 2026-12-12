@@ -124,6 +124,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(rendered.getPixel(w/2,h+30)==Color.TRANSPARENT,"Programme still spilled over the timetable");
         int left=Color.red(rendered.getPixel(w/5,h/2)),right=Color.red(rendered.getPixel(w*78/100,h/2));
         check(left<55&&right>190,"Header text or programme picture lost contrast");
+        check(Color.red(rendered.getPixel(w*74/100,h/3))<125,"White guide photo washed out the antenna toolbar");
         for(int col:new int[]{0,w/4,w/2,3*w/4,w-1}){
             check(Color.alpha(rendered.getPixel(col,h-1))==0,"Opaque seam above the first channel");
             check(Color.alpha(rendered.getPixel(col,h-8))<12,"Abrupt end to the header fade");

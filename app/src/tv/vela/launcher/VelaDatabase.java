@@ -7,6 +7,20 @@ import java.util.function.Consumer;
 final class VelaDatabase {
     private VelaDatabase(){}
 
+    // A read snapshot must remain available while XMLTV is rebuilding the next schedule.
+    // Avoid reconfiguring max_page_count on the hot path for each row or logo.
+    static SQLiteDatabase guide(java.io.File file,int maxBytes,int version,Consumer<SQLiteDatabase> migrate){
+        SQLiteDatabase db=SQLiteDatabase.openDatabase(file.getPath(),null,
+            SQLiteDatabase.CREATE_IF_NECESSARY|SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING);
+        try{
+            if(db.getVersion()<version){
+                db.setMaximumSize(maxBytes);
+                ensureSchema(db,version,migrate);
+            }
+            return db;
+        }catch(RuntimeException error){db.close();throw error;}
+    }
+
     static void ensureSchema(SQLiteDatabase db,int version,Consumer<SQLiteDatabase> migrate){
         if(db.getVersion()>=version)return;
         db.beginTransaction();

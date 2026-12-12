@@ -142,7 +142,7 @@ final class VelaVoiceSearch {
             signal.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         }
         private void geometry(){
-            float x=912,y=950,w=96,h=72;boolean rail=visibleRail();
+            float x=920,y=950,w=80,h=80;boolean rail=visibleRail();
             if(rail&&canvas.getWidth()>0){canvas.getLocationOnScreen(canvasAt);float sx=canvas.getScaleX(),sy=canvas.getScaleY();if(sx>0&&sy>0){x=(screenBounds.left-canvasAt[0])/sx;y=(screenBounds.top-canvasAt[1])/sy;w=screenBounds.width()/sx;h=screenBounds.height()/sy;}else rail=false;}
             signal.compact(!rail);
             int left=Math.round(x)-14,top=Math.round(y)-14,width=Math.max(48,Math.round(w))+28,height=Math.max(80,Math.round(h))+28;FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)signal.getLayoutParams();
@@ -158,23 +158,32 @@ final class VelaVoiceSearch {
         boolean showingPrompt(){return strip!=null&&strip.getVisibility()==View.VISIBLE;}
         void quiet(){if(strip!=null)strip.setVisibility(View.GONE);signal.setVisibility(VISIBLE);setBackground(null);}
         void notice(String title,String detail,boolean canRetry){
-            ensurePrompt();signal.setVisibility(GONE);setBackgroundColor(0x33000000);strip.setVisibility(View.VISIBLE);status(title);words.setText(detail);retry.setVisibility(canRetry?View.VISIBLE:View.GONE);(canRetry?retry:cancel).requestFocus();
+            ensurePrompt();signal.setVisibility(GONE);setBackgroundColor(VelaTheme.tint(VelaTheme.BACKGROUND,128));strip.setVisibility(View.VISIBLE);status(title);words.setText(detail);retry.setVisibility(canRetry?View.VISIBLE:View.GONE);(canRetry?retry:cancel).requestFocus();
         }
         private void ensurePrompt(){
             if(strip!=null)return;
-            strip=new FrameLayout(activity);strip.setBackground(VelaTheme.panel());put(canvas,strip,150,806,1690,224);
-            status=label("",30);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);put(strip,status,34,20,1060,48);
-            words=label("",24);words.setMaxLines(2);words.setEllipsize(android.text.TextUtils.TruncateAt.END);put(strip,words,34,76,1060,72);
-            TextView privacy=label(L10n.text("Uses your TV's speech service. Back cancels."),17);privacy.setTextColor(VelaTheme.SECONDARY);put(strip,privacy,34,168,1060,36);
+            strip=new FrameLayout(activity);strip.setBackground(VelaTheme.panel());put(canvas,strip,166,732,1674,272);
+            status=label("",33);status.setTypeface(Ui.displaySemibold);
+            status.setTextColor(VelaTheme.cue(VelaReading.accent(activity)));
+            status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);put(strip,status,42,24,1040,60);
+            words=label("",25);words.setMaxLines(2);words.setEllipsize(android.text.TextUtils.TruncateAt.END);put(strip,words,42,92,1040,88);
+            TextView privacy=label(L10n.text("Uses your TV's speech service. Back cancels."),20);
+            privacy.setTextColor(VelaTheme.SECONDARY);privacy.setMaxLines(2);put(strip,privacy,42,184,1040,68);
             retry=button(L10n.text("Try again"),()->{if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){waitingPermission=true;notice(L10n.text("Microphone permission"),L10n.text("Allow the microphone to use Vela voice search."),false);activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},PERMISSION);}else begin();});
             keyboard=button(L10n.text("Use keyboard"),()->{cancel();host.keyboard();});cancel=button(L10n.text("Cancel"),VelaVoiceSearch.this::cancel);
-            put(strip,retry,1140,20,510,52);put(strip,keyboard,1140,84,510,52);put(strip,cancel,1140,148,510,52);
+            put(strip,retry,1124,26,514,64);put(strip,keyboard,1124,104,514,64);put(strip,cancel,1124,182,514,64);
         }
         void status(String text){if(status!=null)status.setText(text);if(!android.text.TextUtils.equals(text,signal.getContentDescription()))signal.setContentDescription(text);}
         void ready(boolean yes){signal.listening(yes);}
         void processing(){signal.thinking();}
         TextView label(String text,int size){TextView v=new TextView(activity);v.setText(text);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size*VelaReading.scale(activity));v.setTypeface(Ui.medium);v.setTextColor(VelaTheme.WHITE);v.setGravity(Gravity.CENTER_VERTICAL);v.setIncludeFontPadding(false);return v;}
-        TextView button(String text,Runnable action){TextView v=label(text,21);v.setFocusable(true);v.setFocusableInTouchMode(true);v.setGravity(Gravity.CENTER);v.setDefaultFocusHighlightEnabled(false);v.setBackground(VelaTheme.row(false,VelaReading.accent(activity)));v.setOnFocusChangeListener((w,f)->{v.setBackground(VelaTheme.row(f,VelaReading.accent(activity)));v.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);});v.setOnClickListener(w->action.run());return v;}
+        TextView button(String text,Runnable action){
+            int accent=VelaReading.accent(activity);TextView v=label(text,23);
+            v.setFocusable(true);v.setFocusableInTouchMode(true);v.setGravity(Gravity.CENTER);v.setDefaultFocusHighlightEnabled(false);
+            v.setBackground(VelaTheme.pill(false,accent));
+            v.setOnFocusChangeListener((w,f)->{v.setBackground(VelaTheme.pill(f,accent));v.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);});
+            v.setOnClickListener(w->action.run());return v;
+        }
         void put(FrameLayout parent,View child,int x,int y,int width,int height){LayoutParams p=new LayoutParams(width,height);p.leftMargin=x;p.topMargin=y;parent.addView(child,p);}
     }
     /** Cached shaders give a soft light spill without blur, bitmaps or an off-screen layer. */
@@ -182,7 +191,7 @@ final class VelaVoiceSearch {
         final int first,second,third;
         VoiceColors(int accent){
             float[] hsv=new float[3];Color.colorToHSV(accent,hsv);
-            if(hsv[1]<.12f){first=0xFF97C6FA;second=0xFFC9B6F3;third=0xFFE6BDDA;}
+            if(hsv[1]<.12f){first=VelaTheme.SILVER;second=0xFFADB5B1;third=0xFFFFFFFF;}
             else{first=accent;hsv[0]=(hsv[0]+22)%360;second=Color.HSVToColor(hsv);hsv[0]=(hsv[0]+316)%360;third=Color.HSVToColor(hsv);}
         }
         int[] rim(){return new int[]{first,second,third,first};}
@@ -219,8 +228,25 @@ final class VelaVoiceSearch {
         }
         protected void onDraw(Canvas c){
             boolean lit=ready||processing;float h=bar.height(),strength=intro*(.72f+.28f*energy)*(1-.4f*processMix);
-            if(compact){paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setColor(0xF01B1E27);c.drawRoundRect(bar,radius(),radius(),paint);}
-            if(lit&&bar.width()>0&&h>0){
+            if(compact){
+                paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setColor(VelaTheme.CARD);
+                c.drawCircle(bar.centerX(),bar.centerY(),radius(),paint);
+                if(lit){
+                    paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);
+                    if(!reduced&&!processing){
+                        int save=c.save();
+                        c.clipOutPath(clip);
+                        paint.setColor(VelaTheme.SILVER);
+                        contour(c,15+energy*9,26,strength);
+                        contour(c,8+energy*6,48,strength);
+                        c.restoreToCount(save);
+                    }
+                    paint.setColor(VelaTheme.WHITE);paint.setStrokeWidth(3+energy*3);
+                    paint.setAlpha(Math.round(225*strength));
+                    if(processing&&!reduced)c.drawArc(bar,phase*160,105,false,paint);
+                    else c.drawCircle(bar.centerX(),bar.centerY(),radius(),paint);
+                }
+            }else if(lit&&bar.width()>0&&h>0){
                 matrix.setScale(1,h*1.18f);matrix.postTranslate(0,bar.top-h*.28f+h*.24f*(float)Math.sin(flow*.58f));edge.setLocalMatrix(matrix);
                 int save=c.save();c.clipOutPath(clip);paint.setShader(edge);paint.setStyle(Paint.Style.STROKE);
                 // Overlapping native strokes soften outwards; no blur, layer or full-screen bitmap.
@@ -228,7 +254,7 @@ final class VelaVoiceSearch {
                 c.restoreToCount(save);
             }
             // A small neutral microphone is the only replacement for the profile avatar.
-            float cx=compact?bar.centerX():bar.left+38,cy=compact?bar.centerY():bar.top+64;paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setColor(0xFF1B1E27);paint.setAlpha(255);c.drawCircle(cx,cy,22,paint);
+            float cx=compact?bar.centerX():bar.left+VelaNavigation.RAIL/2f,cy=compact?bar.centerY():bar.top+VelaNavigation.ACCOUNT_CENTER;paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setColor(VelaTheme.CARD);paint.setAlpha(255);c.drawCircle(cx,cy,22,paint);
             paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setColor(VelaTheme.WHITE);paint.setAlpha(lit?255:175);int badge=c.save();c.translate(cx,cy);c.scale(.82f,.82f);rect.set(-7,-16,7,5);c.drawRoundRect(rect,7,7,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.8f);paint.setStrokeCap(Paint.Cap.ROUND);rect.set(-13,-14,13,12);c.drawArc(rect,0,180,false,paint);c.drawLine(0,12,0,20,paint);c.drawLine(-6,20,6,20,paint);c.restoreToCount(badge);
         }
     }

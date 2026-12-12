@@ -82,10 +82,28 @@ final class VelaHub extends FrameLayout {
     private static String t(String en,String es){return VelaWorkspace.t(en,es);}
     VelaHub(Activity a,Host host,int initial){this(a,host,initial,false);}
     VelaHub(Activity a,Host host,int initial,boolean embedded){super(a);activity=a;this.host=host;revision=VelaWorkspace.registry(a).getLong("revision",0);if(!embedded)setBackground(VelaTheme.canvas());Ui.init(a);VelaReading.Stage scaled=new VelaReading.Stage(a,1790,940,!embedded);addView(scaled,new LayoutParams(-1,-1));canvas=new FrameLayout(a);scaled.addView(canvas);
-        profileName=text(VelaWorkspace.profiles(a).get(VelaWorkspace.active(a)),28,VelaTheme.WHITE);profileName.setSingleLine();profileName.setEllipsize(TextUtils.TruncateAt.END);put(canvas,profileName,86,24,378,52);profileCaption=text(L10n.text("Profiles"),18,VelaTheme.MUTED);put(canvas,profileCaption,86,84,378,34);
-        exitButton=button("‹  "+L10n.text("Back"),this::close);put(canvas,exitButton,80,842,390,60);
-        for(int i=0;i<categories.length;i++){final int p=i;TextView row=button(t(EN[i],ES[i]),()->{select(p);first(true);});labels[i]=row;row.setBackground(VelaTheme.category(VelaReading.accent(activity)));row.setCompoundDrawablesWithIntrinsicBounds(new Symbol(i),null,null,null);row.setCompoundDrawablePadding(18);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(24,8,18,8);row.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*VelaReading.scale(a));row.setMaxLines(1);row.setEllipsize(TextUtils.TruncateAt.END);row.setId(View.generateViewId());row.setOnFocusChangeListener((v,f)->{if(f){host.contentFocused();if(!building)select(p);}skin();});row.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_RIGHT){first(true);return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT){if(!host.navigation())close();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){int at=p+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);if(at<0)categories[0].requestFocus();else if(at>=categories.length)exitButton.requestFocus();else categories[at].requestFocus();return true;}return false;});put(canvas,row,80,154+i*64,390,60);categories[i]=row;}
-        panel=new FrameLayout(a);panel.setBackground(VelaTheme.panel());put(canvas,panel,520,12,1218,904);heading=text("",46,VelaTheme.WHITE);heading.setSingleLine(true);heading.setEllipsize(TextUtils.TruncateAt.END);heading.setTypeface(Ui.displayMedium);put(panel,heading,62,20,1090,74);caption=text("",21,VelaTheme.SECONDARY);caption.setSingleLine(false);caption.setMaxLines(3);put(panel,caption,66,92,1084,90);ScrollView scroll=new ScrollView(a);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);options=new LinearLayout(a);options.setOrientation(LinearLayout.VERTICAL);options.setPadding(0,0,0,24);scroll.addView(options,new ScrollView.LayoutParams(-1,-2));scroll.setOverScrollMode(OVER_SCROLL_NEVER);put(panel,scroll,42,194,1134,626);status=text("",18,VelaTheme.SECONDARY);status.setSingleLine(false);status.setMaxLines(2);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);put(panel,status,66,830,1084,58);building=false;select(initial==REMOTE?5:initial==WIDGETS||initial==WEATHER||initial==WIDGET_TARGET||initial==WIDGET_APPS||initial==HDMI_LAYOUT?6:Math.max(0,Math.min(categories.length-1,initial==SEARCH_SETTINGS?0:initial)));if(searchView!=null)searchView.focusFirst();else if(discovery!=null)discovery.focusFirst();else categories[page].requestFocus();if(initial==SEARCH_SETTINGS){searchPreferences();}if(initial==HDMI_LAYOUT&&page==6)hdmiLayouts();if(page==6){
+        String profile=VelaWorkspace.profiles(a).get(VelaWorkspace.active(a));
+        int cue=VelaTheme.cue(VelaReading.accent(a));
+        View avatar=new View(a);avatar.setBackground(new ProfileBadge(profile,cue));put(canvas,avatar,78,26,84,84);
+        profileName=text(profile,30,VelaTheme.WHITE);profileName.setTypeface(Ui.displaySemibold);
+        profileName.setSingleLine();profileName.setEllipsize(TextUtils.TruncateAt.END);put(canvas,profileName,184,20,316,52);
+        profileCaption=text(L10n.text("Profiles"),21,cue);put(canvas,profileCaption,184,74,316,38);
+        exitButton=button("‹  "+L10n.text("Back"),this::close);put(canvas,exitButton,78,840,422,68);
+        for(int i=0;i<categories.length;i++){final int p=i;TextView row=button(t(EN[i],ES[i]),()->{select(p);first(true);});labels[i]=row;row.setBackground(VelaTheme.category(VelaReading.accent(activity)));row.setCompoundDrawablesWithIntrinsicBounds(new Symbol(i),null,null,null);row.setCompoundDrawablePadding(18);row.setGravity(Gravity.CENTER_VERTICAL);sizeCategory(row,VelaReading.scale(a));row.setId(View.generateViewId());row.setOnFocusChangeListener((v,f)->{if(f){host.contentFocused();if(!building)select(p);}skin();});row.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_RIGHT){first(true);return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT){if(!host.navigation())close();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){int at=p+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);if(at<0)categories[0].requestFocus();else if(at>=categories.length)exitButton.requestFocus();else categories[at].requestFocus();return true;}return false;});put(canvas,row,78,144+i*66,422,62);categories[i]=row;}
+        View divider=new View(a);divider.setBackgroundColor(VelaTheme.LINE);put(canvas,divider,536,32,2,872);
+        panel=new FrameLayout(a);put(canvas,panel,574,12,1154,904);
+        LinearLayout column=new LinearLayout(a);column.setOrientation(LinearLayout.VERTICAL);put(panel,column,0,8,1154,808);
+        heading=text("",44,VelaTheme.WHITE);heading.setSingleLine(true);heading.setEllipsize(TextUtils.TruncateAt.END);
+        heading.setTypeface(Ui.displaySemibold);heading.setPadding(22,0,22,0);column.addView(heading,new LinearLayout.LayoutParams(-1,74));
+        caption=text("",23,VelaTheme.SECONDARY);caption.setMaxLines(3);caption.setPadding(24,6,24,26);
+        caption.setEllipsize(TextUtils.TruncateAt.END);column.addView(caption,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView scroll=new ScrollView(a);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
+        options=new LinearLayout(a);options.setOrientation(LinearLayout.VERTICAL);options.setPadding(0,0,0,24);
+        scroll.addView(options,new ScrollView.LayoutParams(-1,-2));scroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        status=text("",20,VelaTheme.SECONDARY);status.setMaxLines(2);status.setEllipsize(TextUtils.TruncateAt.END);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);put(panel,status,24,824,1106,72);
+        building=false;select(initial==REMOTE?5:initial==WIDGETS||initial==WEATHER||initial==WIDGET_TARGET||initial==WIDGET_APPS||initial==HDMI_LAYOUT?6:Math.max(0,Math.min(categories.length-1,initial==SEARCH_SETTINGS?0:initial)));if(searchView!=null)searchView.focusFirst();else if(discovery!=null)discovery.focusFirst();else categories[page].requestFocus();if(initial==SEARCH_SETTINGS){searchPreferences();}if(initial==HDMI_LAYOUT&&page==6)hdmiLayouts();if(page==6){
             if(initial==WIDGET_APPS)widgetApps();
             else if(initial==WIDGET_TARGET)widgetTarget();
             else if(initial==WEATHER)widgetWeather();
@@ -99,12 +117,12 @@ final class VelaHub extends FrameLayout {
     private int readingColor(int color){
         return (color==VelaTheme.SECONDARY||color==VelaTheme.MUTED) && VelaReading.prefs(activity).getBoolean("contrast",false)?0xFFE0E1E8:color;
     }
-    private TextView button(String value,Runnable action){TextView v=text(value,24,VelaTheme.WHITE);v.setGravity(Gravity.CENTER);v.setFocusable(true);v.setFocusableInTouchMode(true);v.setDefaultFocusHighlightEnabled(false);v.setBackground(round(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setPadding(22,14,22,14);v.setOnClickListener(w->action.run());v.setOnFocusChangeListener((w,f)->{if(f)host.contentFocused();v.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);v.setBackground(round(f?VelaReading.accent(activity):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));});return v;}
+    private TextView button(String value,Runnable action){TextView v=text(value,24,VelaTheme.WHITE);v.setGravity(Gravity.CENTER);v.setFocusable(true);v.setFocusableInTouchMode(true);v.setDefaultFocusHighlightEnabled(false);v.setBackground(VelaTheme.pill(false,VelaReading.accent(activity)));v.setPadding(22,14,22,14);v.setOnClickListener(w->action.run());v.setOnFocusChangeListener((w,f)->{if(f)host.contentFocused();v.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);v.setBackground(VelaTheme.pill(f,VelaReading.accent(activity)));});return v;}
     private static GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
     private void put(FrameLayout parent,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;parent.addView(v,p);}
-    private TextView row(String title,String description,Runnable action){Runnable checked=()->{if(VelaSessions.blocked(activity)&&page!=0&&page!=3&&page!=8&&!pinEntry){page=4;unlockPage();return;}action.run();};TextView v=button(title,checked);VelaTheme.rowText(v,title,description,false);v.setBackground(VelaTheme.option(VelaReading.accent(activity)));v.setOnFocusChangeListener((w,f)->{if(f){host.contentFocused();if(rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(v));}VelaTheme.rowText(v,title,description,f);});v.setGravity(Gravity.CENTER_VERTICAL);v.setMinHeight((int)(80*VelaReading.scale(activity)));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=4;options.addView(v,p);controls.add(v);return v;}
-    private void note(String message){TextView v=text(message,22,VelaTheme.SECONDARY);v.setPadding(6,12,6,24);options.addView(v,new LinearLayout.LayoutParams(-1,-2));}
-    private EditText field(String hint){EditText v=new EditText(activity);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,27*VelaReading.scale(activity));v.setTextColor(VelaTheme.WHITE);v.setHintTextColor(VelaTheme.SECONDARY);v.setHint(hint);v.setOnFocusChangeListener((view,focused)->{if(focused&&rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(view));v.setBackground(round(focused?VelaReading.accent(activity):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);v.setHintTextColor(focused?0xFF626773:VelaTheme.SECONDARY);});v.setSingleLine(true);v.setInputType(android.text.InputType.TYPE_CLASS_TEXT);v.setTypeface(Ui.medium);v.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});v.setPadding(24,16,24,16);v.setBackground(round(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,88);p.bottomMargin=16;options.addView(v,p);controls.add(v);return v;}
+    private TextView row(String title,String description,Runnable action){Runnable checked=()->{if(VelaSessions.blocked(activity)&&page!=0&&page!=3&&page!=8&&!pinEntry){page=4;unlockPage();return;}action.run();};TextView v=button(title,checked);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,26*VelaReading.scale(activity));v.setPadding(24,14,24,14);VelaTheme.rowText(v,title,description,false);v.setBackground(VelaTheme.option(VelaReading.accent(activity)));v.setOnFocusChangeListener((w,f)->{if(f){host.contentFocused();if(rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(v));}VelaTheme.rowText(v,title,description,f);});v.setGravity(Gravity.CENTER_VERTICAL);v.setMinHeight((int)(90*VelaReading.scale(activity)));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=4;options.addView(v,p);controls.add(v);return v;}
+    private void note(String message){TextView v=text(message,22,VelaTheme.SECONDARY);v.setPadding(24,20,24,24);options.addView(v,new LinearLayout.LayoutParams(-1,-2));}
+    private EditText field(String hint){EditText v=new EditText(activity);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,27*VelaReading.scale(activity));v.setTextColor(VelaTheme.WHITE);v.setHintTextColor(VelaTheme.SECONDARY);v.setHint(hint);v.setOnFocusChangeListener((view,focused)->{if(focused&&rememberRows)focusMemory[page]=Math.max(0,controls.indexOf(view));v.setBackground(round(focused?VelaTheme.pearl(VelaReading.accent(activity)):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);v.setHintTextColor(focused?0xFF454545:VelaTheme.SECONDARY);});v.setSingleLine(true);v.setInputType(android.text.InputType.TYPE_CLASS_TEXT);v.setTypeface(Ui.medium);v.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});v.setPadding(24,16,24,16);v.setBackground(round(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setNextFocusLeftId(categories[page].getId());v.setOnKeyListener(this::controlKey);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,88);p.bottomMargin=16;options.addView(v,p);controls.add(v);return v;}
     private boolean controlKey(View view,int key,KeyEvent event){
         if(key==KeyEvent.KEYCODE_DPAD_LEFT&&(!(view instanceof EditText)||((EditText)view).getSelectionStart()==0&&((EditText)view).getSelectionEnd()==0)){if(event.getAction()==KeyEvent.ACTION_DOWN)categories[page].requestFocus();return true;}
         if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){if(event.getAction()==KeyEvent.ACTION_DOWN&&!controls.isEmpty()){int index=controls.indexOf(view);if(index>=0)controls.get(Math.max(0,Math.min(controls.size()-1,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))).requestFocus();}return true;}return false;
@@ -117,7 +135,7 @@ final class VelaHub extends FrameLayout {
         options.removeAllViews();controls.clear();status.setText("");testing=false;capture="";input=null;}
     private void skin(){for(int i=0;i<categories.length;i++){boolean focused=categories[i].hasFocus();int color=focused?VelaTheme.INK:page==i?VelaTheme.WHITE:readingColor(VelaTheme.SECONDARY);labels[i].setActivated(page==i);labels[i].setTextColor(color);android.graphics.drawable.Drawable icon=labels[i].getCompoundDrawables()[0];if(icon instanceof Symbol)((Symbol)icon).color(color);}}
     private void select(int p){if(closed||p==page)return;if(page>=0){int focused=controls.indexOf(activity.getCurrentFocus());if(focused>=0)focusMemory[page]=focused;}if(VelaSessions.blocked(activity)&&p!=0&&p!=3&&p!=8)p=4;layoutDraft=null;grabbed="";page=p;resultPage=0;pending=null;render();skin();}
-    private void render(){remoteLevel=0;widgetPage=0;clear();rememberRows=true;host.title(L10n.text(page==8?"Live TV":"Personalisation"));heading.setText(t(EN[page],ES[page]));caption.setText("");if(page==0)searchPage();else if(page==1)backups();else if(page==2)reading();else if(page==3)shows();else if(page==4)profiles();else if(page==5)diagnostics();else if(page==6)design();else if(page==7)connections();else if(page==8)discover();else corrections();}
+    private void render(){remoteLevel=0;widgetPage=0;clear();rememberRows=true;host.title(L10n.text(page==8?"What to watch":"Personalisation"));heading.setText(t(EN[page],ES[page]));caption.setText("");if(page==0)searchPage();else if(page==1)backups();else if(page==2)reading();else if(page==3)shows();else if(page==4)profiles();else if(page==5)diagnostics();else if(page==6)design();else if(page==7)connections();else if(page==8)discover();else corrections();}
     private void searchPage(){
         for(int i=0;i<canvas.getChildCount();i++)canvas.getChildAt(i).setVisibility(GONE);
         searchView=new VelaSearchView(activity,new VelaSearchView.Host(){
@@ -274,17 +292,21 @@ final class VelaHub extends FrameLayout {
             if(at>=0 && at<controls.size())controls.get(at).requestFocus();
         });
     }
+    private void sizeCategory(TextView row,float scale){
+        row.setPadding(20,0,14,0);row.setMaxLines(2);row.setEllipsize(TextUtils.TruncateAt.END);
+        row.setAutoSizeTextTypeUniformWithConfiguration(21,Math.round(23*scale),1,TypedValue.COMPLEX_UNIT_PX);
+    }
     private void refreshReadingChrome(){
         float scale=VelaReading.scale(activity);
-        profileName.setTextSize(TypedValue.COMPLEX_UNIT_PX,28*scale);
-        profileCaption.setTextSize(TypedValue.COMPLEX_UNIT_PX,18*scale);
-        profileCaption.setTextColor(readingColor(VelaTheme.MUTED));
+        profileName.setTextSize(TypedValue.COMPLEX_UNIT_PX,30*scale);
+        profileCaption.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*scale);
+        profileCaption.setTextColor(VelaTheme.cue(VelaReading.accent(activity)));
         exitButton.setTextSize(TypedValue.COMPLEX_UNIT_PX,24*scale);
-        for(TextView label:labels)label.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*scale);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_PX,46*scale);
-        caption.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*scale);
+        for(TextView label:labels)sizeCategory(label,scale);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_PX,44*scale);
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_PX,23*scale);
         caption.setTextColor(readingColor(VelaTheme.SECONDARY));
-        status.setTextSize(TypedValue.COMPLEX_UNIT_PX,18*scale);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_PX,20*scale);
         status.setTextColor(readingColor(VelaTheme.SECONDARY));
         skin();requestLayout();host.readingChanged();
     }
@@ -460,6 +482,28 @@ final class VelaHub extends FrameLayout {
         if(!controls.isEmpty()&&(!isAttachedToWindow()||hasFocus()))
             controls.get(Math.min(index,controls.size()-1)).requestFocus();
     }
+    private static final class ProfileBadge extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final String initial;
+        private final int fill;
+        ProfileBadge(String name,int color){
+            fill=color;
+            initial=TextUtils.isEmpty(name)?"V":new String(Character.toChars(Character.toUpperCase(name.codePointAt(0))));
+            paint.setTextAlign(android.graphics.Paint.Align.CENTER);paint.setTypeface(Ui.displaySemibold);
+            setBounds(0,0,50,50);
+        }
+        @Override public void draw(android.graphics.Canvas canvas){
+            android.graphics.Rect bounds=getBounds();
+            float radius=Math.min(bounds.width(),bounds.height())*.5f;
+            paint.setColor(fill);canvas.drawCircle(bounds.exactCenterX(),bounds.exactCenterY(),radius,paint);
+            paint.setColor(VelaTheme.INK);paint.setTextSize(radius*.98f);
+            float baseline=bounds.exactCenterY()-(paint.ascent()+paint.descent())*.5f;
+            canvas.drawText(initial,bounds.exactCenterX(),baseline,paint);
+        }
+        @Override public void setAlpha(int alpha){}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
     private void profiles(){
         if(VelaSessions.blocked(activity)){unlockPage();return;}
         String active=VelaWorkspace.active(activity);
@@ -479,7 +523,13 @@ final class VelaHub extends FrameLayout {
                 }catch(IOException failure){status.setText(L10n.text("Could not change profile."));}
             });
             profile.setTag(id);
+            int accent=VelaReading.accent(activity);
+            profile.setCompoundDrawables(new ProfileBadge(name,current?VelaTheme.cue(accent):VelaTheme.MUTED),null,null,null);
+            profile.setCompoundDrawablePadding(20);
+            profile.setTypeface(Ui.displaySemibold);
+            profile.setMinHeight((int)(94*VelaReading.scale(activity)));
             if(current){
+                profile.setBackground(VelaTheme.category(accent));profile.setActivated(true);
                 profile.setSelected(true);
                 profile.setContentDescription(name+", "+L10n.text("Active profile"));
             }

@@ -14,7 +14,7 @@ Vela lets you choose what you see when the television comes on. Continue an epis
 
 Open an image to view the full capture. Use the original dimensions for publication wherever possible.
 
-| Home · 4K | Programme guide · Full HD |
+| Home · 4K | Programme guide · 4K |
 | --- | --- |
 | [![Home with Continue watching and Recently added](../gallery/previews/170-home.webp)](../gallery/170-home.webp) | [![Programme guide with artwork and the next broadcast](../gallery/previews/176-guide.webp)](../gallery/176-guide.webp) |
 
@@ -26,7 +26,11 @@ Open an image to view the full capture. Use the original dimensions for publicat
 | --- | --- |
 | [![Appearance settings in Full mode](../gallery/previews/182-appearance.webp)](../gallery/182-appearance.webp) | [![Home editor with row order and source controls](../gallery/previews/194-editor.webp)](../gallery/194-editor.webp) |
 
-These are native captures from the development branch. For coverage of the signed 2.7.49 preview, see the [previous tour](../gallery/previous-tour.md#multiview). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
+| What to watch · 4K | Live playback · Full HD |
+| --- | --- |
+| [![Programme cards with artwork and station logos](../gallery/previews/178-discover.webp)](../gallery/178-discover.webp) | [![Progress and next show over the player](../gallery/previews/200-player.webp)](../gallery/200-player.webp) |
+
+These native captures show Vela 2.7.50 Preview. For coverage of the signed 2.7.49 preview, see the [previous tour](../gallery/previous-tour.md#multiview). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
 
 ## Project facts
 

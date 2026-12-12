@@ -1,6 +1,6 @@
 # Instalar y actualizar Vela
 
-[Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
+[Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.50-preview) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
 
 Usa la misma APK para los dos modos. En Android TV o Google TV con Android 11 o posterior puedes elegir **Completa** o **Lite**. Los equipos con Android 8, 9 o 10 admiten Lite.
 
@@ -24,8 +24,8 @@ En **Ajustes → Sistema → Pantalla de inicio**, elige Vela. Algunos equipos p
 
 ## Actualizar
 
-En **Ajustes → Actualizaciones**, busca la nueva versión. Vela puede descargarla automáticamente y comprobar la APK. Android puede pedir permiso y confirmación para instalarla. Los dos modos reciben la misma actualización.
+Abre **Ajustes → Actualizaciones**. En **Completa**, activa **Incluir versiones preliminares** y pulsa **Buscar ahora**. En **Lite**, pulsa **Buscar actualización**. Vela puede descargar la APK automáticamente y la verifica antes de instalarla. Android puede pedir permiso y confirmación para instalarla. Los dos modos reciben la misma actualización.
 
 Si todavía usas la aplicación Lite independiente, conserva esa instalación hasta haber importado el perfil y comprobado el nuevo Inicio. [Migrar desde Lite](UNIFIED.md#moving-from-the-old-standalone-lite-app).
 
-Las [capturas](../gallery/README.md) muestran el código de `main`. El [historial](../CHANGELOG.md) distingue los cambios pendientes de las versiones publicadas.
+[Ver capturas](../gallery/README.md) · [Novedades de Vela 2.7.50 Preview](releases/2.7.50-preview.md) · [Historial de versiones](../CHANGELOG.md)

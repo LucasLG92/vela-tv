@@ -11,8 +11,8 @@ final class VelaPlaybackPolicy {
     static final class Buffer {
         final int minMs,maxMs,startMs,rebufferMs,bytes;final long timeoutMs,stallMs;
         Buffer(int profile,boolean light){
-            minMs=new int[]{1000,2000,5000}[profile];maxMs=new int[]{3000,6000,12000}[profile];
-            startMs=new int[]{300,700,1200}[profile];rebufferMs=new int[]{700,1500,3000}[profile];
+            minMs=new int[]{1000,3000,5000}[profile];maxMs=new int[]{3000,6000,12000}[profile];
+            startMs=new int[]{300,700,1200}[profile];rebufferMs=new int[]{700,2000,3000}[profile];
             bytes=Math.min(new int[]{2,4,8}[profile],light?4:8)*1024*1024;
             timeoutMs=new int[]{12000,18000,25000}[profile];stallMs=new int[]{8000,12000,18000}[profile];
         }

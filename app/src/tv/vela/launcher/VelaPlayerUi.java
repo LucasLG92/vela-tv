@@ -3,6 +3,8 @@ package tv.vela.launcher;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -21,13 +23,13 @@ final class VelaPlayerUi {
     private VelaPlayerUi(){}
     static GradientDrawable shade(){
         // Equal stops also work on API 26. The upper half is completely clear.
-        int clear=0x00080A0D;
+        int clear=0x00090A0D;
         return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{
-            clear,clear,clear,clear,clear,clear,0x06080A0D,0x2F080A0D,0x78080A0D,
-            0xA7080A0D,0xCF080A0D,0xEC080A0D,0xFA080A0D});
+            clear,clear,clear,clear,clear,clear,0x06090A0D,0x32090A0D,0x79090A0D,
+            0xAD090A0D,0xDA090A0D,0xF0090A0D,0xFA090A0D});
     }
     static GradientDrawable wing(){
-        return new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xC5101317,0xF5111418,0xFB101216,0xFF101216});
+        return VelaTheme.shape(0xFF171719,0);
     }
     static final class Information extends FrameLayout {
         final TextView title,channel,remaining;
@@ -35,14 +37,15 @@ final class VelaPlayerUi {
         final Timeline rail;
         private View logo;
         private LiveTvData.Programme current,following,replay;
-        private String channelName="";
+        private String channelName="",interval="";
+        private LiveTvData.Programme timed;
         private boolean hasArtwork,hasLiveTitle;
         private float scale=1;
 
         Information(Context context){
             super(context);
             setBackground(shade());
-            channel=label(context,Ui.medium,VelaTheme.SECONDARY);
+            channel=label(context,Ui.semibold,VelaTheme.cue(VelaReading.accent(context)));
             title=label(context,Ui.displaySemibold,VelaTheme.WHITE);
             remaining=label(context,Ui.medium,VelaTheme.WHITE);
             remaining.setGravity(Gravity.CENTER);
@@ -68,7 +71,8 @@ final class VelaPlayerUi {
             if(hasArtwork!=available){hasArtwork=available;updateLabel();}
         }
         private void updateLabel(){
-            channel.setText(hasLiveTitle&&hasArtwork?L10n.text("On now"):channelName);
+            String station=hasLiveTitle&&hasArtwork?L10n.text("On now"):channelName;
+            channel.setText(hasLiveTitle&&!interval.isEmpty()?station+"   ·   "+interval:station);
         }
         void bind(LiveTvData.Programme on,LiveTvData.Programme after,LiveTvData.Programme archive,long now){
             current=on;following=after;replay=archive;refresh(now);
@@ -81,6 +85,10 @@ final class VelaPlayerUi {
             boolean future=replay==null&&following!=null&&(on==null||following.start>=on.end)
                     &&next.bind(following.title,following.start,following.end,now);
             if(!future)next.bind(null,0,0,now);
+            if(timed!=on){
+                timed=on;
+                interval=on==null?"":time(on.start)+"–"+time(on.end);
+            }
             hasLiveTitle=live;updateLabel();
             title.setText(replay!=null?replay.title:live?on.title:L10n.text("Programme information unavailable"));
             remaining.setText(replay!=null?L10n.text("Past programme · ")+time(replay.start):
@@ -120,11 +128,11 @@ final class VelaPlayerUi {
             scale=Math.min(MeasureSpec.getSize(w)/1920f,MeasureSpec.getSize(h)/1080f);
             boolean withNext=next.getVisibility()==VISIBLE;
             int origin=100,span=1720,split=origin+Math.round(span*Timeline.NEXT);
-            if(logo!=null)place(logo,origin,877,68,78,0);
-            place(channel,194,873,(withNext?split:1820)-224,34,24);
-            place(title,192,904,(withNext?split:1820)-220,66,57);
-            place(next,split,877,1820-split,93,0);
-            place(rail,origin,969,span,22,0);
+            if(logo!=null)place(logo,origin,850,88,96,0);
+            place(channel,216,839,(withNext?split:1820)-246,36,24);
+            place(title,214,878,(withNext?split:1820)-244,74,60);
+            place(next,split,840,1820-split,93,0);
+            place(rail,origin,965,span,24,0);
             int head=origin+Math.round(span*rail.position());
             float timingWidth=remaining.getPaint().measureText(remaining.getText(),0,remaining.length());
             int labelWidth=replay==null?Math.min(span,24+Math.round(timingWidth*23/remaining.getTextSize())):800;
@@ -143,7 +151,9 @@ final class VelaPlayerUi {
         Signal(Context c){
             super(c);setSingleLine();setIncludeFontPadding(false);setGravity(Gravity.CENTER);
             setTextSize(TypedValue.COMPLEX_UNIT_PX,18);setTypeface(Ui.semibold);setTextColor(VelaTheme.WHITE);
-            setLetterSpacing(.045f);setBackground(VelaTheme.shape(0xDF171A1E,100));drawLabel();
+            setLetterSpacing(.045f);
+            GradientDrawable badge=VelaTheme.shape(VelaTheme.PANEL,100);
+            setBackground(badge);drawLabel();
         }
         void reset(boolean archived){replay=archived;quality="";drawLabel();}
         void resolution(int height){
@@ -153,10 +163,10 @@ final class VelaPlayerUi {
         private void drawLabel(){
             String label=replay?Ui.tr("ARQUIVO","REPLAY","ARCHIVO"):Ui.tr("AO VIVO","LIVE","EN DIRECTO");
             SpannableStringBuilder line=new SpannableStringBuilder(replay?"↺  ":"●  ").append(label);
-            line.setSpan(new ForegroundColorSpan(replay?VelaTheme.WHITE:0xFFFF817B),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setSpan(new ForegroundColorSpan(replay?VelaTheme.WHITE:VelaTheme.cue(VelaReading.accent(getContext()))),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if(!quality.isEmpty()){
                 int start=line.length();line.append("   ·   ").append(quality);
-                line.setSpan(new ForegroundColorSpan(0xFFE1E4E8),start,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                line.setSpan(new ForegroundColorSpan(VelaTheme.SECONDARY),start,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             setText(line);setContentDescription(label+(quality.isEmpty()?"":", "+quality));
         }
@@ -170,18 +180,12 @@ final class VelaPlayerUi {
         static final float NEXT=.70f;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private android.graphics.LinearGradient tail;
-        private int accent,progress;
+        private int progress;
+        private final int elapsedColor;
         private boolean next;
         private float reveal=1;
         private android.animation.ValueAnimator entrance;
-        Timeline(Context c){super(c);accent=VelaReading.accent(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
-        void color(int color){
-            int value=color==0?VelaReading.accent(getContext()):color;
-            // Keep the playhead readable even with black, neutral or very dark station art.
-            if(android.graphics.Color.luminance(value)<.24f)value=android.graphics.Color.rgb(
-                    (android.graphics.Color.red(value)+255)/2,(android.graphics.Color.green(value)+255)/2,(android.graphics.Color.blue(value)+255)/2);
-            if(accent!=value){accent=value;invalidate();}
-        }
+        Timeline(Context c){super(c);elapsedColor=VelaTheme.cue(VelaReading.accent(c));setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         void value(int elapsed,boolean hasNext){
             if(progress==elapsed&&next==hasNext)return;
             progress=Math.max(0,Math.min(1000,elapsed));next=hasNext;invalidate();
@@ -205,30 +209,57 @@ final class VelaPlayerUi {
             if(w>0)tail=new android.graphics.LinearGradient(w*NEXT,0,w,0,0x66FFFFFF,0x00FFFFFF,android.graphics.Shader.TileMode.CLAMP);
         }
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),mid=getHeight()/2f,stroke=Math.max(1,mid*.15f),r=mid*.49f;
-            float end=next?w*NEXT:w,head=Math.max(r,Math.min(w-r,w*position()));
+            float w=getWidth(),mid=getHeight()/2f,stroke=Math.max(1,mid*.21f),r=mid*.58f;
+            float end=next?w*NEXT:w,head=Math.max(r*1.35f,Math.min(w-r*1.35f,w*position()));
             int save=c.save();c.clipRect(0,0,w*reveal,getHeight());
-            paint.setColor(0x65FFFFFF);c.drawRect(0,mid-stroke,end,mid+stroke,paint);
+            paint.setColor(0x54FFFFFF);c.drawRoundRect(0,mid-stroke,end,mid+stroke,stroke,stroke,paint);
             if(next){
                 paint.setColor(0xFFFFFFFF);paint.setShader(tail);c.drawRect(end,mid-stroke,w,mid+stroke,paint);paint.setShader(null);
                 paint.setColor(0xB0FFFFFF);c.drawRect(end-stroke,mid*.26f,end+stroke,mid+stroke,paint);
             }
-            paint.setColor(0xC9F3F1EA);c.drawRect(0,mid-stroke,head,mid+stroke,paint);
-            paint.setColor(accent);c.drawCircle(head,mid,r,paint);c.restoreToCount(save);
+            paint.setColor(elapsedColor);c.drawRoundRect(0,mid-stroke,head,mid+stroke,stroke,stroke,paint);
+            paint.setColor(0xFF171719);c.drawCircle(head,mid,r*1.35f,paint);
+            paint.setColor(elapsedColor);c.drawCircle(head,mid,r,paint);c.restoreToCount(save);
         }
     }
-    static int logoColor(android.graphics.Bitmap bitmap){
-        if(bitmap==null)return 0;
-        float[] hsv=new float[3];float best=.12f;int chosen=0;
-        for(int y=0;y<bitmap.getHeight();y+=Math.max(1,bitmap.getHeight()/8))
-            for(int x=0;x<bitmap.getWidth();x+=Math.max(1,bitmap.getWidth()/8)){
-                int pixel=bitmap.getPixel(x,y);if(android.graphics.Color.alpha(pixel)<160)continue;
-                android.graphics.Color.colorToHSV(pixel,hsv);float score=hsv[1]*hsv[2];
-                if(score>best){best=score;chosen=pixel;}
-            }
-        return chosen;
+    // Sample only the small software logo. Ignore transparent padding and bright, saturated brand inks.
+    static boolean needsContrast(Bitmap bitmap){
+        if(bitmap==null||bitmap.getConfig()==Bitmap.Config.HARDWARE)return false;
+        int count=0,dark=0;
+        int dx=Math.max(1,bitmap.getWidth()/12),dy=Math.max(1,bitmap.getHeight()/12);
+        for(int y=dy/2;y<bitmap.getHeight();y+=dy)for(int x=dx/2;x<bitmap.getWidth();x+=dx){
+            int pixel=bitmap.getPixel(x,y);
+            if(Color.alpha(pixel)<135)continue;
+            count++;
+            if(Color.luminance(pixel)<.105f)dark++;
+        }
+        return count>1&&dark*10>=count*6;
     }
     static String time(long seconds){return new java.text.SimpleDateFormat("HH:mm",Ui.locale()).format(new java.util.Date(seconds*1000));}
     static Drawable row(Context c,boolean focus){return VelaTheme.row(focus,VelaReading.accent(c));}
-    static void tab(TextView v,boolean selected){boolean focus=v.hasFocus();v.setTextColor(focus?VelaTheme.INK:selected?VelaTheme.WHITE:VelaTheme.SECONDARY);v.setBackground(VelaTheme.shape(focus?VelaTheme.pearl(VelaReading.accent(v.getContext())):selected?VelaTheme.SELECTED:android.graphics.Color.TRANSPARENT,VelaTheme.CONTROL_RADIUS));}
+    static void tab(TextView v,boolean selected){
+        v.setSelected(selected);control(v,selected,true);
+    }
+    static void control(TextView v,boolean selected,boolean quiet){
+        boolean focus=v.hasFocus();
+        int accent=VelaReading.accent(v.getContext()),cue=VelaTheme.cue(accent);
+        v.setTextColor(focus?VelaTheme.INK:selected?cue:quiet?VelaTheme.SECONDARY:VelaTheme.WHITE);
+        if(focus||(!selected&&!quiet)){
+            v.setBackground(VelaTheme.pill(focus,accent));
+            return;
+        }
+        v.setBackground(selected?new Underline(cue):null);
+    }
+    private static final class Underline extends Drawable {
+        private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Underline(int cue){pen.setColor(cue);}
+        public void draw(Canvas c){
+            android.graphics.Rect b=getBounds();
+            float x=b.exactCenterX(),d=b.height()*.39f,h=Math.max(2,b.height()*.065f);
+            c.drawRoundRect(x-d,b.bottom-h,x+d,b.bottom,h/2,h/2,pen);
+        }
+        public void setAlpha(int a){pen.setAlpha(a);}
+        public void setColorFilter(android.graphics.ColorFilter f){pen.setColorFilter(f);}
+        public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
 }

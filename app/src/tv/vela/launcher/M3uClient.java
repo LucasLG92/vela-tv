@@ -36,14 +36,16 @@ final class M3uClient {
         File[] legacy=LiveTvData.cached(context,"migration").getParentFile().listFiles((dir,name)->name.startsWith("catalog-")&&name.endsWith(".txt"));if(legacy!=null)for(File file:legacy)if(file.isFile())file.delete();
         if(select)LiveTvData.select(context,"m3u");
     }
+    boolean usable(String source,long maxAge)throws Exception{
+        if(!cache.fresh(source,maxAge))return false;
+        JSONObject metadata=new JSONObject(cache.metadata(source));
+        boolean ambiguous=metadata.has("epg")&&LiveTvData.prefs(context).getBoolean("m3u-guide-edited",false)&&epgUrl().isEmpty();
+        return metadata.optInt("headersVersion")==1&&!ambiguous;
+    }
     boolean refresh(boolean force)throws Exception{
         if(!LiveTvData.prefs(context).contains("m3u-private"))save(url(),epgUrl(),allowHttp(),false);
         String source=identity(context);
-        if(!force&&cache.fresh(source,4*3600_000L)){
-            JSONObject metadata=new JSONObject(cache.metadata(source));
-            boolean ambiguous=metadata.has("epg")&&LiveTvData.prefs(context).getBoolean("m3u-guide-edited",false)&&epgUrl().isEmpty();
-            if(metadata.optInt("headersVersion")==1&&!ambiguous)return false;
-        }
+        if(!force&&usable(source,4*3600_000L))return false;
         try{String address=url();boolean http=allowHttp();valid(address,http);String epg;
             try(XtreamClient.Response response=XtreamClient.Response.playlist(address,32*1024*1024,http);TvCatalogCache.Writer writer=cache.writer(source)){
                 epg=parse(new InputStreamReader(response.in,StandardCharsets.UTF_8),http,writer,response.connection.getURL().toURI());

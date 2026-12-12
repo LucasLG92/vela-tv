@@ -1,7 +1,6 @@
 package tv.vela.launcher;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
@@ -18,10 +17,10 @@ final class UpNextView extends FrameLayout {
     UpNextView(Context context){
         super(context);Ui.init(context);setFocusable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         label=text("",24,VelaTheme.SECONDARY);
-        title=text("",35,VelaTheme.WHITE);title.setTypeface(Ui.medium);
+        title=text("",35,VelaTheme.WHITE);title.setTypeface(Ui.displaySemibold);
         VelaPlayerUi.legible(title);VelaPlayerUi.legible(label);setVisibility(GONE);
     }
-    private TextView text(String value,int size,int color){TextView v=new TextView(getContext());v.setText(value);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(color);v.setTypeface(Ui.medium);v.setIncludeFontPadding(false);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);addView(v);return v;}
+    private TextView text(String value,int size,int color){TextView v=new TextView(getContext());v.setText(value);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(color);v.setTypeface(Ui.medium);v.setIncludeFontPadding(false);v.setGravity(android.view.Gravity.CENTER_VERTICAL);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);addView(v);return v;}
     boolean bind(String value,long start,long end,long now){
         boolean available=value!=null&&!value.trim().isEmpty()&&start>now&&end>start;
         if(!available){title.setText("");label.setText("");setContentDescription(null);setVisibility(GONE);return false;}
@@ -32,7 +31,7 @@ final class UpNextView extends FrameLayout {
     }
     @Override protected void onMeasure(int w,int h){
         float scale=MeasureSpec.getSize(h)/93f;
-        place(label,0,3,512,34,24,scale);place(title,0,38,512,50,35,scale);super.onMeasure(w,h);
+        place(label,0,0,512,36,24,scale);place(title,0,41,512,52,36,scale);super.onMeasure(w,h);
     }
     private void place(TextView view,int x,int y,int w,int h,int size,float s){
         LayoutParams p=(LayoutParams)view.getLayoutParams();p.width=Math.round(w*s);p.height=Math.round(h*s);

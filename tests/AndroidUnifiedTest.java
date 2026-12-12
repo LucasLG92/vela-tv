@@ -75,8 +75,9 @@ public final class AndroidUnifiedTest extends Instrumentation {
     }
     Object field(Object target,String name)throws Exception{for(Class<?> c=target.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(target);}catch(NoSuchFieldException ignored){}throw new NoSuchFieldException(name);}
     Activity foreground(String name)throws Exception{final Activity[] found={null};await(()->{for(Activity a:opened)if(a.getClass().getName().equals(name)||a instanceof Full&&name.equals(HomeActivity.class.getName())||a instanceof Lite&&name.equals(LiteHomeActivity.class.getName()))if(a.hasWindowFocus()&&!a.isFinishing()){found[0]=a;return true;}return false;});return found[0];}
-    View title(View root,String text){if(root instanceof TextView){String value=((TextView)root).getText().toString();if(value.equals(text)||value.startsWith(text+"\n"))return root;}if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View v=title(((ViewGroup)root).getChildAt(i),text);if(v!=null)return v;}return null;}
-    void card(Activity a,String title)throws Exception{View label=title(a.findViewById(android.R.id.content),title);check(label!=null,"Missing card "+title);ui(()->((View)label.getParent()).performClick());}
+    View title(View root,String key){return findText(root,L10n.text(key));}
+    View findText(View root,String text){if(root instanceof TextView){String value=((TextView)root).getText().toString();if(value.equals(text)||value.startsWith(text+"\n"))return root;}if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View v=findText(((ViewGroup)root).getChildAt(i),text);if(v!=null)return v;}return null;}
+    void card(Activity a,String title)throws Exception{press(a,title);}
     void press(Activity a,String label){
         View control=title(a.findViewById(android.R.id.content),label);
         check(control!=null,"Missing option "+label);
@@ -105,6 +106,31 @@ public final class AndroidUnifiedTest extends Instrumentation {
         check(title(activity.getCurrentFocus(),"HDMI layout")!=null,"Focus did not return to the HDMI setting");
         if(lite)ui(()->{try{show.invoke(activity,0,false);}catch(Exception e){throw new RuntimeException(e);}});
         else ui(()->home.navigateSection(5));
+    }
+    void verifyDrawerCommand(VelaStartApps strip)throws Exception{
+        check(strip!=null,"Missing HDMI Home app strip");
+        await(()->strip.isShown()&&strip.getWidth()>0&&strip.getChildCount()>0&&
+                ((TextView)strip.getChildAt(0)).getLayout()!=null);
+        TextView command=(TextView)strip.getChildAt(0);
+        check(command.getText().toString().equals(L10n.text("All apps"))&&command.getLayout().getEllipsisCount(0)==0,
+                "Localized app drawer command is clipped");
+        check(strip.getChildAt(strip.getChildCount()-1).getRight()<=strip.getWidth(),
+                "Last app extends beyond HDMI Home");
+    }
+    void verifyLiteSidebar(Activity lite)throws Exception{
+        VelaHdmiBrowser inputs=(VelaHdmiBrowser)field(lite,"hdmi");
+        View[] navigation=(View[])field(lite,"navigation");
+        TextView[] labels=(TextView[])field(lite,"navigationLabels");
+        View rail=(View)field(lite,"rail");
+        await(()->inputs.initial.hasFocus()&&rail.getWidth()==VelaNavigation.RAIL);
+        shot("02-lite");verifyDrawerCommand((VelaStartApps)field(lite,"inputAppStrip"));
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);
+        await(()->navigation[0].hasFocus()&&rail.getWidth()==VelaNavigation.DRAWER);
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(()->navigation[1].hasFocus()&&labels[1].isShown()&&labels[1].getAlpha()==1f);
+        shot("02b-lite-sidebar");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(()->inputs.initial.hasFocus()&&rail.getWidth()==VelaNavigation.RAIL&&labels[1].getAlpha()==0f);
     }
     void verifyHotplugFocus(Activity lite)throws Exception{
         FixtureInputs source=(FixtureInputs)field(lite,"inputSource");
@@ -172,12 +198,15 @@ public final class AndroidUnifiedTest extends Instrumentation {
         }finally{removeMonitor(open);}
     }
     void shot(String name)throws Exception{Thread.sleep(350);Bitmap image=getUiAutomation().takeScreenshot();check(image!=null,"No native screenshot");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"unified-api"+Build.VERSION.SDK_INT+"-"+name+".png"))){image.compress(Bitmap.CompressFormat.PNG,100,out);}finally{image.recycle();}}
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private String language;
+    @Override public void onCreate(Bundle args){
+        super.onCreate(args);language=args==null?"en":args.getString("language","en");start();
+    }
     @Override public void onStart(){context=getTargetContext();try{
         try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}
         check(context.getPackageName().equals("tv.vela.launcher"),"Unified package required");
         check(!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts forbidden");
-        RefinementHttp.install(url->null);L10n.choose(context,"en");Ui.init(context);
+        RefinementHttp.install(url->null);L10n.choose(context,language);Ui.init(context);
         VelaEdition.prefs(context).edit().clear().commit();context.getSharedPreferences("personalization",0).edit().clear().commit();context.getSharedPreferences("updates",0).edit().putBoolean("automatic",false).commit();LiteUpdateManager.prefs(context).edit().putBoolean("automatic",false).commit();
         boolean priorArt=new File(context.getCacheDir(),"plex-art").exists();phase="first-launch";context.startActivity(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));Activity chooser=foreground(EditionActivity.class.getName());check(VelaEdition.mode(context).isEmpty(),"Fresh install silently selected a mode");shot("01-choose");
         phase="lite-mode";card(chooser,"Lite");
@@ -189,14 +218,15 @@ public final class AndroidUnifiedTest extends Instrumentation {
         press(chooser,"Back");
         check(title(chooser.findViewById(android.R.id.content),"HDMI and apps").hasFocus(),"Back from HDMI styles selected another Home layout");
         sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();
-        check(chooser.getCurrentFocus()!=null && chooser.getCurrentFocus().getContentDescription().toString().startsWith("Lite."),"Back from layouts selected another edition");
+        check(chooser.getCurrentFocus()!=null && chooser.getCurrentFocus().getContentDescription().toString().startsWith(L10n.text("Lite")+"."),"Back from layouts selected another edition");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);waitForIdleSync();
         press(chooser,"HDMI and apps");
         check(title(chooser.findViewById(android.R.id.content),"Device cards")!=null,"Classic layout missing in setup");
         shot("hdmi-choose");press(chooser,"Preview window");check(VelaLayout.DEVICES.equals(VelaLayout.start(context)),"Layout not persisted");
         Activity lite=foreground(LiteHomeActivity.class.getName());check(VelaEdition.lite(context)&&field(lite,"shell")!=null,"Lite controller did not start");
         check(priorArt||!new File(context.getCacheDir(),"plex-art").exists(),"Lite initialized multimedia artwork");for(Activity a:opened)if(a instanceof HomeActivity)check(field(a,"home")==null,"Lite constructed the Full home controller");
-        Method preview=LiteHomeActivity.class.getDeclaredMethod("show",int.class,boolean.class);preview.setAccessible(true);final Activity previewLite=lite;ui(()->{try{preview.invoke(previewLite,0,false);}catch(Exception e){throw new RuntimeException(e);}});shot("02-lite");
+        Method preview=LiteHomeActivity.class.getDeclaredMethod("show",int.class,boolean.class);preview.setAccessible(true);final Activity previewLite=lite;ui(()->{try{preview.invoke(previewLite,0,false);}catch(Exception e){throw new RuntimeException(e);}});
+        phase="lite-sidebar";verifyLiteSidebar(lite);
         phase="hdmi-hotplug-focus";verifyHotplugFocus(lite);
         phase="hdmi-port-numbers";verifyPortNumbers();
         phase="hdmi-window";verifyLiveStyle(lite,(VelaHdmiBrowser)field(lite,"hdmi"),false);
@@ -217,6 +247,7 @@ public final class AndroidUnifiedTest extends Instrumentation {
             check(cinema.navigationDestination()==0,"Full HDMI preset did not stay under Home");
             phase="full-hdmi";InputsScreen input=(InputsScreen)((HomeScreenHost)field(cinema,"panels")).screen;
             check(field(input,"hdmi")!=null,"Mode switch lost the selected HDMI layout");
+            verifyDrawerCommand((VelaStartApps)field(input,"appsStrip"));
             verifyLiveStyle(full,(VelaHdmiBrowser)field(input,"hdmi"),true);
             chooseHdmi(full,TvInputs.Layout.MONITOR);
             CinemaHomeView windowHome=(CinemaHomeView)field(full,"home");

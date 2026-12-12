@@ -53,7 +53,9 @@ final class VelaProgrammeArt implements AutoCloseable {
                 continue;
             }
             Bitmap hit=cache.get(b.key);if(hit!=null){if(b.shown!=hit){b.shown=hit;v.setImageBitmap(hit);}continue;}
-            if(b.attempted)continue;b.attempted=true;
+            // A full page can have six logos plus six photos. Completion schedules the next pass.
+            if(b.attempted||worker.getQueue().remainingCapacity()==0)continue;
+            b.attempted=true;
             try{b.task=worker.submit(()->{
                 Bitmap image=null;
                 boolean networkFailure=false;

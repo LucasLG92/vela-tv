@@ -11,31 +11,66 @@ import static tv.vela.launcher.LiteTvUi.*;
 /** One settings surface: fixed categories, one aligned detail panel, deterministic remote focus. */
 final class LiteSettingsView extends FrameLayout {
     interface Host {void navigation();void category(int page);void homeSettings();void systemSettings();void antenna();void appearance();void install();}
+    private final int accent;
+    private final boolean largeText;
     private final Host host;private final LiteUpdateManager updates;private final FrameLayout right;
     private final View[] categories=new View[5];private final TextView[] categoryText=new TextView[5];private final Icon[] icons=new Icon[5];
     private final List<View> controls=new ArrayList<>();private int page=-1;private boolean building=true,credits,languages,hdmiChoices;
     private TextView updateStatus,updatePrimary,updateCheck;private Row automatic,download;
-    private void put(FrameLayout parent,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;if(parent==right&&rowBody!=null&&y>=184){p.topMargin=y-184;rowBody.addView(v,p);}else parent.addView(v,p);}
+    private void put(FrameLayout parent,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;if(parent==right&&rowBody!=null&&y>=184){p.topMargin=y-(page==2?184:204);rowBody.addView(v,p);}else parent.addView(v,p);}
     private final String[] titles={t("Television","Televisión"),t("Appearance","Aspecto"),t("Updates","Actualizaciones"),t("System","Sistema"),t("Information","Información")};
-    LiteSettingsView(Context c,LiteUpdateManager updates,int initial,Host host){super(c);this.host=host;this.updates=updates;right=new FrameLayout(c);right.setBackground(VelaTheme.panel());put(this,right,520,12,1218,904);
-        ImageView mark=new ImageView(c);mark.setImageResource(R.drawable.vela_mark);mark.setContentDescription("Vela");mark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);put(this,mark,86,16,38,38);put(this,text(c,"Vela Lite",24,VelaTheme.WHITE),140,10,115,50);put(this,text(c,VelaWorkspace.profiles(c).get(VelaWorkspace.active(c)),18,VelaTheme.SECONDARY),266,16,225,38);
-        sectionTitle=text(c,"",58,VelaTheme.WHITE);sectionTitle.setSingleLine(false);sectionTitle.setMaxLines(2);sectionTitle.setTypeface(Ui.displayMedium);sectionTitle.setAutoSizeTextTypeUniformWithConfiguration(30,58,2,android.util.TypedValue.COMPLEX_UNIT_PX);put(this,sectionTitle,82,74,416,110);
-        sectionNote=text(c,"",21,VelaTheme.SECONDARY);sectionNote.setSingleLine(false);sectionNote.setMaxLines(3);sectionNote.setGravity(Gravity.TOP);put(this,sectionNote,86,192,410,78);
-        for(int i=0;i<5;i++){final int index=i;FrameLayout row=new FrameLayout(c);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setDefaultFocusHighlightEnabled(false);Icon icon=new Icon(c,i);icons[i]=icon;put(row,icon,22,24,28,28);TextView label=text(c,titles[i],23,VelaTheme.WHITE);categoryText[i]=label;put(row,label,72,0,288,76);put(this,row,80,278+i*82,398,76);categories[i]=row;row.setBackground(VelaTheme.category(VelaReading.accent(c)));row.setContentDescription(titles[i]);row.setOnFocusChangeListener((v,focus)->{if(!building&&focus)select(index);skin();});row.setOnClickListener(v->{select(index);focusControl();});row.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.navigation();return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT){select(index);focusControl();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){categories[Math.max(0,Math.min(4,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();return true;}return false;});}
-        put(this,text(c,LiteUpdateManager.version(c),18,VelaTheme.MUTED),86,804,380,38);TextView hint=text(c,"← "+t("Vela menu","Menú de Vela")+"\n→ "+t("Options","Opciones"),17,VelaTheme.MUTED);hint.setSingleLine(false);put(this,hint,86,852,380,64);building=false;select(Math.max(0,Math.min(4,initial)));categories[page].requestFocus();}
+    LiteSettingsView(Context c,LiteUpdateManager updates,int initial,Host host){super(c);accent=VelaReading.accent(c);this.host=host;this.updates=updates;right=new FrameLayout(c);
+        largeText=VelaReading.scale(c)>1.05f;
+        put(this,right,520,12,1218,904);
+        sectionTitle=text(c,"",42,VelaTheme.WHITE);sectionTitle.setSingleLine(false);
+        sectionTitle.setMaxLines(2);sectionTitle.setTypeface(Ui.displaySemibold);
+        sectionTitle.setAutoSizeTextTypeUniformWithConfiguration(28,42,2,android.util.TypedValue.COMPLEX_UNIT_PX);
+        put(this,sectionTitle,78,8,436,94);
+        sectionNote=text(c,"",24,VelaTheme.SECONDARY);sectionNote.setTypeface(Ui.regular);
+        sectionNote.setSingleLine(false);sectionNote.setMaxLines(3);sectionNote.setGravity(Gravity.TOP);
+        put(this,sectionNote,80,102,428,106);
+        for(int i=0;i<5;i++){final int index=i;FrameLayout row=new FrameLayout(c);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setDefaultFocusHighlightEnabled(false);Icon icon=new Icon(c,i);icons[i]=icon;put(row,icon,22,19,34,34);TextView label=text(c,titles[i],27,VelaTheme.WHITE);categoryText[i]=label;put(row,label,74,0,334,72);put(this,row,78,218+i*82,422,72);categories[i]=row;row.setBackground(VelaTheme.category(accent));row.setContentDescription(titles[i]);row.setOnFocusChangeListener((v,focus)->{if(!building&&focus)select(index);skin();});row.setOnClickListener(v->{select(index);focusControl();});row.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.navigation();return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT){select(index);focusControl();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){categories[Math.max(0,Math.min(4,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();return true;}return false;});}
+        SettingsViewport.footer(this,LiteUpdateManager.version(c));
+        building=false;select(Math.max(0,Math.min(4,initial)));categories[page].requestFocus();}
     private SharedPreferences prefs(){return VelaWorkspace.prefs(getContext(),"lite_home");}
     private SharedPreferences television(){return VelaWorkspace.prefs(getContext(),"lite_tv");}
     private static String on(boolean enabled){return enabled?t("On","Activado"):t("Off","Desactivado");}
     private void select(int value){if(page==value&&right.getChildCount()>0){skin();return;}page=value;credits=false;languages=false;hdmiChoices=false;host.category(page);render(-1);skin();}
-    private void skin(){for(int i=0;i<5;i++)if(categories[i]!=null){boolean focused=categories[i].hasFocus();categories[i].setActivated(page==i);categoryText[i].setTextColor(focused?VelaTheme.INK:page==i?VelaTheme.WHITE:VelaTheme.SECONDARY);icons[i].color(focused?VelaTheme.INK:page==i?VelaTheme.WHITE:VelaTheme.SECONDARY);}}
+    private void skin(){for(int i=0;i<5;i++)if(categories[i]!=null){boolean focused=categories[i].hasFocus();categories[i].setActivated(page==i);categoryText[i].setTypeface(page==i?Ui.semibold:Ui.medium);categoryText[i].setTextColor(focused?VelaTheme.INK:page==i?VelaTheme.WHITE:VelaTheme.SECONDARY);icons[i].color(focused?VelaTheme.INK:page==i?VelaTheme.cue(accent):VelaTheme.SECONDARY);}}
     private TextView sectionTitle,sectionNote;
     private FrameLayout rowBody;private int rowBottom;private final int[] focusMemory=new int[5];
-    private void header(String title,String caption){sectionTitle.setText(title);sectionNote.setText(caption);ScrollView viewport=new ScrollView(getContext());viewport.setVerticalScrollBarEnabled(true);viewport.setScrollbarFadingEnabled(false);viewport.setScrollBarSize(3);viewport.setOverScrollMode(OVER_SCROLL_NEVER);viewport.setFocusable(false);viewport.setClipToPadding(true);rowBody=new FrameLayout(getContext());viewport.addView(rowBody,new ScrollView.LayoutParams(-1,-2));LayoutParams bounds=new LayoutParams(1218,864);bounds.topMargin=20;right.addView(viewport,bounds);}
+    private void header(String title,String caption){
+        sectionTitle.setText(title);sectionNote.setText(caption);
+        ScrollView viewport=new SettingsViewport(getContext());
+        rowBody=new FrameLayout(getContext());
+        viewport.addView(rowBody,new ScrollView.LayoutParams(-1,-2));
+        LayoutParams bounds=new LayoutParams(1218,884);bounds.topMargin=12;
+        right.addView(viewport,bounds);
+    }
     private Row row(String label,String value,int y,Runnable click){boolean preview=page==0&&controls.isEmpty()&&!languages&&!credits;
-        int height=preview?156:86;Row view=new Row(label,value,click,height,preview);
-        if(preview)put(view,new VelaGuidePreview(getContext(),!television().getBoolean("channel_view",false),VelaReading.accent(getContext())),840,24,256,108);
-        int top=Math.max(y,rowBottom);put(right,view,42,top,1134,height);rowBottom=top+height+10;controls.add(view);return view;}
-    private void note(String message,int y){y=Math.max(y,rowBottom+24);TextView v=text(getContext(),message,21,VelaTheme.SECONDARY);v.setSingleLine(false);v.setGravity(Gravity.TOP);v.setMaxLines(4);put(right,v,48,y,1118,124);}
+        int height=preview?138:largeText?102:page==3?82:90;
+        Row view=new Row(label,value,click,height,preview);
+        if(preview)put(view,new VelaGuidePreview(getContext(),!television().getBoolean("channel_view",false),VelaTheme.cue(accent)),26,22,222,94);
+        int index=controls.size();
+        boolean appearance=page==1&&!languages&&!hdmiChoices;
+        boolean gap=appearance&&(index==4||index==6)||page==3&&index==2||page==0&&index==1;
+        int top=Math.max(y,rowBottom+(gap?18:0));
+        put(right,view,42,top,1134,height);
+        if(appearance){
+            if(index==0)SettingsSample.attach(view,view.label,SettingsSample.STYLE,VelaStyle.selected(getContext()));
+            if(index==1)SettingsSample.attach(view,view.label,SettingsSample.HDMI,TvInputs.Layout.selected(getContext()).ordinal());
+            if(index==2)SettingsSample.attach(view,view.label,SettingsSample.BACKGROUND,prefs().getBoolean("black_background",false)?0:1);
+            if(index==3)SettingsSample.attach(view,view.label,SettingsSample.WIDGETS,0);
+        }
+        if(hdmiChoices&&index<TvInputs.Layout.values().length)SettingsSample.attach(view,view.label,SettingsSample.HDMI,index);
+        rowBottom=top+height+2;controls.add(view);return view;
+    }
+    private void note(String message,int y){
+        TextView v=text(getContext(),message,24,VelaTheme.SECONDARY);
+        v.setTypeface(Ui.regular);v.setSingleLine(false);v.setGravity(Gravity.TOP);
+        v.setLineSpacing(3,1);v.setMaxLines(5);
+        put(right,v,70,Math.max(y,rowBottom+28),1074,LayoutParams.WRAP_CONTENT);
+    }
     private void render(int focus){building=true;right.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);right.removeAllViews();rowBody=null;rowBottom=184;controls.clear();updateStatus=updatePrimary=null;automatic=download=null;Context c=getContext();
         if(hdmiChoices){
             header(L10n.text("HDMI layout"),L10n.text("Choose how HDMI inputs appear for this profile."));
@@ -54,9 +89,9 @@ final class LiteSettingsView extends FrameLayout {
             updateStatus=text(c,"",24,VelaTheme.SECONDARY);updateStatus.setSingleLine(false);updateStatus.setMaxLines(3);
             put(status,updateStatus,26,18,1082,96);
             updateCheck=button(c,"",()->{if(updates.busy())updates.cancel();else updates.check();});
-            put(right,updateCheck,42,350,704,76);controls.add(updateCheck);
+            updateCheck.setBackground(SettingsControls.pill(accent,false));updateCheck.setOnFocusChangeListener((v,f)->{if(f)focusMemory[page]=0;((TextView)v).setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);});put(right,updateCheck,42,350,704,76);controls.add(updateCheck);
             updatePrimary=button(c,"",()->{if(updates.ready())host.install();else updates.download();});
-            put(right,updatePrimary,42,440,704,76);controls.add(updatePrimary);
+            updatePrimary.setBackground(SettingsControls.pill(accent,true));updatePrimary.setOnFocusChangeListener((v,f)->{if(f)focusMemory[page]=1;((TextView)v).setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);});put(right,updatePrimary,42,440,704,76);controls.add(updatePrimary);
             automatic=row(t("Check automatically","Buscar automáticamente"),"",544,()->{LiteUpdateManager.prefs(c).edit().putBoolean("automatic",!updates.automatic()).apply();refreshUpdates();});
             download=row(t("Download automatically","Descargar automáticamente"),"",642,()->{LiteUpdateManager.prefs(c).edit().putBoolean("download",!updates.autoDownload()).apply();refreshUpdates();});
             note(VelaEdition.unified(c)
@@ -70,14 +105,24 @@ final class LiteSettingsView extends FrameLayout {
             row(L10n.text("Remote shortcuts"),"›",350,()->((VelaHub.Owner)getContext()).tools(VelaHub.REMOTE));row(L10n.text("Voice and search"),"›",400,()->((VelaHub.Owner)getContext()).tools(VelaHub.SEARCH_SETTINGS));row(t("Your Vela","Tu Vela"),"›",450,()->((VelaHub.Owner)getContext()).tools(1));row(L10n.text(VelaEdition.unified(c)?"Launcher mode":"Move to unified Vela"),VelaEdition.unified(c)?L10n.text("Lite"):"›",548,()->{if(VelaEdition.unified(c))VelaEdition.chooser(c);else VelaEdition.legacyUpgrade(c);});note(t("The television manages tuning, sound, the remote and its HDMI connections.","La televisión gestiona la sintonización, el sonido, el mando y sus conexiones HDMI."),618);}
         else{header("Vela Lite",t("Your inputs, live television and apps, together.","Tus entradas, la televisión y tus apps, en un mismo lugar."));if(credits){headerCredits();}else{put(right,text(c,t("Version","Versión"),23,VelaTheme.SECONDARY),48,210,650,48);TextView version=text(c,LiteUpdateManager.version(c),23,VelaTheme.WHITE);version.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(right,version,710,210,420,48);row(t("Licenses and credits","Licencias y créditos"),"›",316,()->{credits=true;render(0);});note(t("A simple home screen, made for television.","Un inicio sencillo, pensado para la televisión."),474);}}
         right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();if(focus>=0&&!controls.isEmpty())controls.get(Math.min(focus,controls.size()-1)).requestFocus();building=false;skin();}
-    private void wire(){for(int i=0;i<controls.size();i++){View control=controls.get(i);final int index=i;control.setId(View.generateViewId());control.setNextFocusLeftId(categories[page].getId());control.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){categories[page].requestFocus();return true;}if(!(control instanceof ScrollView)&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)){moveFocus(index,key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);return true;}return false;});}}
+    private void wire(){
+        if(!credits){
+            if(page==2)SettingsSample.group(rowBody,Arrays.asList(automatic,download));
+            else SettingsSample.group(rowBody,controls);
+        }
+        for(int i=0;i<controls.size();i++){View control=controls.get(i);final int index=i;control.setId(View.generateViewId());control.setNextFocusLeftId(categories[page].getId());control.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){categories[page].requestFocus();return true;}if(!(control instanceof ScrollView)&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)){moveFocus(index,key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);return true;}return false;});}}
     private void moveFocus(int index,int direction){
         for(int next=index+direction;next>=0&&next<controls.size();next+=direction){
             View view=controls.get(next);
             if(view.isEnabled()&&view.requestFocus())return;
         }
     }
-    private void focusControl(){if(!controls.isEmpty())controls.get(Math.min(focusMemory[page],controls.size()-1)).requestFocus();}
+    private void focusControl(){
+        if(controls.isEmpty())return;
+        int remembered=Math.min(focusMemory[page],controls.size()-1);
+        View previous=controls.get(remembered);
+        if(!previous.isEnabled()||!previous.requestFocus())moveFocus(-1,1);
+    }
     void refreshUpdates(){
         if(page!=2||updateStatus==null)return;
         boolean busy=updates.busy(),offered=updates.available()!=null;
@@ -93,7 +138,27 @@ final class LiteSettingsView extends FrameLayout {
     private void headerCredits(){ScrollView scroll=new ScrollView(getContext());scroll.setVerticalScrollBarEnabled(true);TextView body=text(getContext(),"",20,VelaTheme.SECONDARY);body.setSingleLine(false);body.setGravity(Gravity.TOP);StringBuilder all=new StringBuilder();for(String file:new String[]{"LICENSE.txt","device-icons.txt","simple-icons-CC0.txt","simple-icons-DISCLAIMER.txt","Inter-OFL.txt","LICENSE-material-symbols.txt","channel-logos.txt"})try(InputStream in=getContext().getAssets().open("licenses/"+file)){ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] b=new byte[4096];for(int n;(n=in.read(b))!=-1;)bytes.write(b,0,n);all.append(bytes.toString("UTF-8")).append("\n\n");}catch(IOException absent){}body.setText(all);body.setPadding(8,0,30,30);scroll.addView(body);scroll.setFocusable(true);put(right,scroll,42,204,1134,636);controls.add(scroll);}
     private final class Row extends FrameLayout {
         final TextView label,detail;
-        Row(String title,String value,Runnable action,int height,boolean preview){super(LiteSettingsView.this.getContext());setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);label=text(getContext(),title,24,VelaTheme.WHITE);detail=text(getContext(),value,22,VelaTheme.SECONDARY);detail.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(this,label,24,0,preview?448:650,height);put(this,detail,preview?480:710,0,preview?312:398,height);setBackground(VelaTheme.option(VelaReading.accent(getContext())));setContentDescription(title+" · "+value);setOnFocusChangeListener((v,f)->{if(f)focusMemory[page]=Math.max(0,controls.indexOf(this));label.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?0xFF63656F:VelaTheme.SECONDARY);});setOnClickListener(v->action.run());}
+        Row(String title,String value,Runnable action,int height,boolean preview){
+            super(LiteSettingsView.this.getContext());
+            setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);
+            label=text(getContext(),title,preview?30:26,VelaTheme.WHITE);
+            label.setSingleLine(false);label.setMaxLines(2);
+            if(preview)label.setTypeface(Ui.displaySemibold);
+            detail=text(getContext(),value,25,VelaTheme.SECONDARY);detail.setTypeface(Ui.regular);
+            detail.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+            boolean marker=value.equals("›")||value.equals("✓");
+            if(!marker){detail.setSingleLine(false);detail.setMaxLines(2);}
+            put(this,label,preview?280:28,0,preview?382:marker?982:624,height);
+            SettingsControls.placeValue(this,detail,670,434,height,accent);
+            setBackground(VelaTheme.option(accent));setContentDescription(title+" · "+value);
+            setOnFocusChangeListener((v,f)->{
+                if(f)focusMemory[page]=Math.max(0,controls.indexOf(this));
+                label.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);
+                if(!preview)label.setTypeface(f?Ui.semibold:Ui.medium);
+                SettingsControls.styleValue(detail,f,accent);
+            });
+            setOnClickListener(v->action.run());
+        }
         void value(String value){detail.setText(value);setContentDescription(label.getText()+" · "+value);}
     }
     private static final class Icon extends View {
@@ -101,5 +166,68 @@ final class LiteSettingsView extends FrameLayout {
         Icon(Context c,int kind){super(c);this.kind=kind;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         void color(int value){color=value;invalidate();}
         protected void onDraw(Canvas c){c.save();c.scale(getWidth()/32f,getHeight()/32f);paint.setColor(color);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.2f);paint.setStrokeCap(Paint.Cap.ROUND);if(kind==0){c.drawRoundRect(4,7,28,24,3,3,paint);c.drawLine(16,24,16,28,paint);c.drawLine(11,28,21,28,paint);}else if(kind==1){c.drawCircle(16,16,11,paint);c.save();c.clipRect(16,0,32,32);paint.setStyle(Paint.Style.FILL);c.drawCircle(16,16,9,paint);c.restore();}else if(kind==2){c.drawArc(5,5,27,27,35,300,false,paint);c.drawLine(25,4,25,11,paint);c.drawLine(25,11,18,9,paint);}else if(kind==3){for(int i=0;i<3;i++){int y=8+i*8,x=i==1?22:11;c.drawLine(5,y,27,y,paint);paint.setStyle(Paint.Style.FILL);c.drawCircle(x,y,3.5f,paint);paint.setStyle(Paint.Style.STROKE);}}else{c.drawCircle(16,16,11,paint);c.drawLine(16,15,16,23,paint);paint.setStyle(Paint.Style.FILL);c.drawCircle(16,9.5f,1.5f,paint);}c.restore();}
+    }
+}
+
+/** Shared by the two settings controllers. The scroll indicator has its own gutter. */
+final class SettingsViewport extends ScrollView {
+    private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+    SettingsViewport(Context context){
+        super(context);
+        setFocusable(false);
+        setVerticalScrollBarEnabled(false);
+        setOverScrollMode(OVER_SCROLL_NEVER);
+        setClipToPadding(true);
+        setWillNotDraw(false);
+        setSmoothScrollingEnabled(!VelaFocus.reduced(context));
+        pen.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    @Override public void onDrawForeground(Canvas canvas){
+        super.onDrawForeground(canvas);
+        if(getChildCount()==0)return;
+        int height=getHeight(),total=getChildAt(0).getHeight();
+        if(total<=height)return;
+        float x=getWidth()-15,track=height-76;
+        float length=Math.min(track,Math.max(46,track*height/total));
+        float start=38+(track-length)*getScrollY()/(total-height);
+        canvas.save();canvas.translate(0,getScrollY());
+        pen.setStrokeWidth(4);pen.setColor(0x33FFFFFF);
+        canvas.drawLine(x,38,x,height-38,pen);
+        pen.setColor(VelaTheme.SECONDARY);
+        canvas.drawLine(x,start,x,start+length,pen);
+        pen.setStrokeWidth(2.8f);
+        if(canScrollVertically(-1)){
+            canvas.drawLine(x-7,18,x,11,pen);canvas.drawLine(x,11,x+7,18,pen);
+        }
+        if(canScrollVertically(1)){
+            canvas.drawLine(x-7,height-18,x,height-11,pen);canvas.drawLine(x,height-11,x+7,height-18,pen);
+        }
+        canvas.restore();
+    }
+
+    static void footer(FrameLayout column,String version){
+        Context c=column.getContext();
+        View divider=new View(c);divider.setBackgroundColor(VelaTheme.LINE);
+        place(column,divider,536,28,2,874);
+        View rule=new View(c);rule.setBackgroundColor(VelaTheme.LINE);place(column,rule,78,806,422,2);
+        String profile=VelaWorkspace.profiles(c).get(VelaWorkspace.active(c));
+        TextView name=LiteTvUi.text(c,profile,22,VelaTheme.SECONDARY);
+        place(column,name,78,818,200,40);
+        TextView build=LiteTvUi.text(c,version,21,VelaTheme.MUTED);
+        build.setTypeface(Ui.regular);build.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        place(column,build,282,818,218,40);
+        String menu=Ui.tr("Menu do Vela","Vela menu","Menú de Vela");
+        String options=Ui.tr("Opções","Options","Opciones");
+        TextView back=LiteTvUi.text(c,menu,22,VelaTheme.SECONDARY);
+        TextView next=LiteTvUi.text(c,options,22,VelaTheme.SECONDARY);
+        VelaTheme.icon(back,VelaTheme.Mark.BACK,23,VelaTheme.SECONDARY);
+        VelaTheme.icon(next,VelaTheme.Mark.NEXT,23,VelaTheme.SECONDARY);
+        place(column,back,78,864,224,52);place(column,next,312,864,188,52);
+    }
+
+    private static void place(FrameLayout parent,View view,int x,int y,int width,int height){
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(width,height);
+        p.leftMargin=x;p.topMargin=y;parent.addView(view,p);
     }
 }

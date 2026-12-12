@@ -31,12 +31,8 @@ final class XmlTvGuide {
     void configure(String value)throws Exception{String address=value.trim();if(!address.isEmpty()&&!LiveTvData.https(address))throw new IOException("HTTPS XMLTV required");SharedPreferences.Editor e=settings.edit().putBoolean("native",address.isEmpty()).remove("attempt").remove("attempt-source");if(address.isEmpty())e.remove("url");else e.putString("url",secrets.encode(address));if(!e.commit())throw new IOException("Could not save guide");}
     void invalidate(){settings.edit().putBoolean("refresh",true).remove("attempt").remove("attempt-source").apply();}
     private SQLiteDatabase open(){
-        File folder=new File(context.getCacheDir(),"tv-guide");folder.mkdirs();SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(new File(folder,"xmltv.db"),null);
-        try{
-            db.setMaximumSize(MAX_DB);
-            VelaDatabase.ensureSchema(db,7,XmlTvGuide::migrate);
-            return db;
-        }catch(RuntimeException error){db.close();throw error;}
+        File folder=new File(context.getCacheDir(),"tv-guide");folder.mkdirs();
+        return VelaDatabase.guide(new File(folder,"xmltv.db"),MAX_DB,7,XmlTvGuide::migrate);
     }
     private static void migrate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, source TEXT, updated INTEGER)");
@@ -68,13 +64,25 @@ final class XmlTvGuide {
         }finally{file.delete();}
     }
     Map<String,LiveTvData.Guide> guide(List<LiveTvData.Channel> visible)throws Exception{
+        if(visible.isEmpty())return Collections.emptyMap();
+        refresh();
+        return cached(visible);
+    }
+    Map<String,LiveTvData.Guide> cached(List<LiveTvData.Channel> visible)throws Exception{
         String address=url();
         if(address.isEmpty()||visible.isEmpty())return Collections.emptyMap();
+        return read(visible,System.currentTimeMillis()/1000,LiveTvData.hash(address));
+    }
+    // A single download belongs to the guide, not to the page that started it.
+    boolean refresh()throws Exception{
+        String address=url();
+        if(address.isEmpty())return false;
         String preferred=artworkFeed(address),source=LiveTvData.hash(address);
         boolean upgrade=!address.equals(preferred);
         VelaGuideFix.ImportWindow window=new VelaGuideFix.ImportWindow(context);
         String attemptSource=(upgrade?"fanart-v1|":"titles-v2|")+source+window.key;
         synchronized(XmlTvGuide.class){
+            if(Thread.currentThread().isInterrupted()||!address.equals(url()))return false;
             long now=System.currentTimeMillis(),updated=0;
             String cached="",coverage="";
             try(SQLiteDatabase db=open();Cursor row=db.rawQuery("SELECT source,updated,coverage FROM meta WHERE id=1",null)){
@@ -97,7 +105,7 @@ final class XmlTvGuide {
                         downloadGuide(address,source,now,window);
                         settings.edit().remove("artwork-source").apply();
                     }
-                    cached=source;
+                    return true;
                 }catch(Exception failed){
                     if(Thread.currentThread().isInterrupted()){
                         settings.edit().putBoolean("refresh",true).remove("attempt").remove("attempt-source").commit();
@@ -105,7 +113,7 @@ final class XmlTvGuide {
                     }
                 }
             }
-            return cached.equals(source)?read(visible,now/1000):Collections.emptyMap();
+            return false;
         }
     }
     private static void bind(SQLiteStatement statement,String alias,String channel){statement.bindString(1,alias);statement.bindString(2,channel);statement.executeInsert();}
@@ -148,7 +156,7 @@ final class XmlTvGuide {
                     }
                 }
                 Store store=new Store();
-                db.beginTransaction();try{db.delete("aliases",null,null);db.delete("programmes",null,null);db.delete("logos",null,null);String channel="",title="",kind="",description="",programmeImage="",eventId="",eventSystem="",eventValue="";long start=0,end=0;boolean keep=false,inTitle=false,inName=false,inCategory=false,inEvent=false,inDescription=false;XmlTvCategories categories=new XmlTvCategories();StringBuilder name=new StringBuilder();int channels=0,events=0,programmes=0,names=0;
+                db.setMaximumSize(MAX_DB);db.beginTransactionNonExclusive();try{db.delete("aliases",null,null);db.delete("programmes",null,null);db.delete("logos",null,null);String channel="",title="",kind="",description="",programmeImage="",eventId="",eventSystem="",eventValue="";long start=0,end=0;boolean keep=false,inTitle=false,inName=false,inCategory=false,inEvent=false,inDescription=false;XmlTvCategories categories=new XmlTvCategories();StringBuilder name=new StringBuilder();int channels=0,events=0,programmes=0,names=0;
                     for(int event=parser.nextToken();event!=XmlPullParser.END_DOCUMENT;event=parser.nextToken()){
                         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(++events>8_000_000||event==XmlPullParser.DOCDECL)throw new IOException("XMLTV limit");
                         if(event==XmlPullParser.START_TAG){String tag=parser.getName();
@@ -204,8 +212,14 @@ final class XmlTvGuide {
     String logo(LiveTvData.Channel ch)throws Exception{return logo(ch,VelaGuideFix.alias(context,ch.name));}
     String logo(LiveTvData.Channel ch,String mapping)throws Exception{String address=url();if(address.isEmpty())return "";try(SQLiteDatabase db=open();Cursor meta=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){if(!meta.moveToFirst()||!meta.getString(0).equals(LiveTvData.hash(address)))return "";String id=mapping;if(id.isEmpty())id=resolve(db,exact(ch.epgId));String country=TvChannelNames.country(ch);if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));if(id.isEmpty())return "";try(Cursor logo=db.rawQuery("SELECT image FROM logos WHERE channel=?",new String[]{id})){return logo.moveToFirst()?secrets.decode(logo.getString(0)):"";}}}
     Map<String,LiveTvData.Guide> read(List<LiveTvData.Channel> visible,long now){
+        return read(visible,now,null);
+    }
+    private Map<String,LiveTvData.Guide> read(List<LiveTvData.Channel> visible,long now,String source){
         Map<String,LiveTvData.Guide> result=new HashMap<>();
         try(SQLiteDatabase db=open()){
+            if(source!=null)try(Cursor row=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){
+                if(!row.moveToFirst()||!source.equals(row.getString(0)))return result;
+            }
             int count=0;
             for(LiveTvData.Channel ch:visible){
                 if(++count>LiveTvData.PAGE_SIZE||Thread.currentThread().isInterrupted())break;
@@ -232,7 +246,7 @@ final class XmlTvGuide {
     }
     Map<String,List<LiveTvData.Programme>> window(List<LiveTvData.Channel> visible,long start)throws Exception{
         Map<String,List<LiveTvData.Programme>> result=new HashMap<>();String address=url();if(address.isEmpty())return result;
-        synchronized(XmlTvGuide.class){try(SQLiteDatabase db=open();Cursor meta=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){
+        try(SQLiteDatabase db=open();Cursor meta=db.rawQuery("SELECT source FROM meta WHERE id=1",null)){
             if(!meta.moveToFirst()||!meta.getString(0).equals(LiveTvData.hash(address)))return result;
             int count=0;for(LiveTvData.Channel ch:visible){if(++count>TvTimelineView.ROWS||Thread.currentThread().isInterrupted())break;
                 String id=VelaGuideFix.alias(context,ch.name);if(id.isEmpty())id=resolve(db,exact(ch.epgId));String country=TvChannelNames.country(ch);if(id.isEmpty()&&(country.isEmpty()||country.equals("ES")))id=resolve(db,"name:"+TvChannelNames.match(ch.name));if(id.isEmpty())continue;
@@ -240,6 +254,6 @@ final class XmlTvGuide {
                     while(rows.moveToNext())list.add(new LiveTvData.Programme(rows.getLong(0)+offset,rows.getLong(1)+offset,rows.getString(2),rows.getString(3),rows.getString(4)));
                 }if(!list.isEmpty())result.put(ch.id,list);
             }
-        }}return result;
+        }return result;
     }
 }

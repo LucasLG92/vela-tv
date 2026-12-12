@@ -89,23 +89,37 @@ final class XtreamClient {
             List<Category> out=categoryList(values);prefs.edit().putString("categories-cache",encrypt(values.toString())).putLong("categories-at",System.currentTimeMillis()).apply();return out;
         }catch(Exception failure){if(!Thread.currentThread().isInterrupted()&&age>=0&&age<7*86400_000L&&!saved.isEmpty())return categoryList(new JSONArray(decrypt(saved)));throw failure;}
     }
+    // Category labels are optional. A provider can serve live streams even when
+    // its category endpoint is empty or temporarily unavailable.
+    List<Category> browseCategories()throws Exception{
+        try{return categories(false);}
+        catch(Exception unavailable){
+            if(Thread.currentThread().isInterrupted())throw unavailable;
+            return Collections.emptyList();
+        }
+    }
     private static List<Category> categoryList(JSONArray values)throws Exception{
         if(values.length()>MAX_CATEGORIES)throw new IOException("Category limit");List<Category> out=new ArrayList<>();Set<String> seen=new HashSet<>();
         for(int i=0;i<values.length();i++){JSONObject v=values.getJSONObject(i);String id=v.getString("id"),name=v.getString("name");if(id(id)&&!name.isEmpty()&&seen.add(id))out.add(new Category(id,limited(name,120)));}if(out.isEmpty())throw new IOException("No live categories");return out;
     }
     Page page(String category,String name,int page)throws Exception{return page(category,name,page,"",false);}
     Page page(String category,String name,int requested,String query,boolean force)throws Exception{
+        return page(category,name,requested,query,force,null);
+    }
+    Page page(String category,String name,int requested,String query,boolean force,List<Category> labels)throws Exception{
         if(!(id(category)||category.equals("*"))||requested<0||requested>MAX_STREAMS/LiveTvData.PAGE_SIZE)throw new IOException("Invalid page");
         Account a=account();String source="xc:"+a.id+":"+category;
         if(force||!cache.fresh(source,15*60_000)){
-            try{Map<String,String> names=new HashMap<>();if(category.equals("*"))for(Category item:categories())names.put(item.id,item.name);
+            try{Map<String,String> names=new HashMap<>();if(category.equals("*"))for(Category item:labels==null?browseCategories():labels)names.put(item.id,item.name);
                 try(Response response=new Response(endpoint(a,"get_live_streams",category.equals("*")?"":"&category_id="+enc(category)),16*1024*1024);TvCatalogCache.Writer writer=cache.writer(source)){
                     JsonReader r=response.reader;r.beginArray();int count=0;long importDeadline=System.nanoTime()+120_000_000_000L;
                     while(r.hasNext()){
                         if(Thread.currentThread().isInterrupted()||System.nanoTime()>importDeadline)throw new InterruptedIOException("Import cancelled or timed out");if(++count>MAX_STREAMS)throw new IOException("Channel limit");String id="",title="",logo="",group=category,type="live",archive="",archiveDays="";
                         r.beginObject();while(r.hasNext()){String k=r.nextName();if(k.equals("stream_id"))id=string(r);else if(k.equals("name"))title=limited(string(r),160);else if(k.equals("stream_icon"))logo=limited(string(r),4096);else if(k.equals("category_id"))group=string(r);else if(k.equals("stream_type"))type=string(r);else if(k.equals("tv_archive"))archive=string(r);else if(k.equals("tv_archive_duration"))archiveDays=string(r);else r.skipValue();}r.endObject();
                         if(id(id)&&!title.trim().isEmpty()&&type.equals("live")){LiveTvData.Channel ch=channel(a,id,title,category.equals("*")?names.getOrDefault(group,name):name,safeLogo(a,logo));try{if(archive.equals("1"))ch.archiveDays=Math.max(0,Math.min(7,Integer.parseInt(archiveDays)));}catch(NumberFormatException absent){}writer.add(ch,false);}
-                    }r.endArray();writer.commit("{}");
+                    }r.endArray();
+                if(category.equals("*")&&writer.size()==0)throw new IOException("Empty live channel list");
+                writer.commit("{}");
                 }
             }catch(Exception failure){if(Thread.currentThread().isInterrupted()||!cache.fresh(source,7*86400_000L))throw failure;}
         }
@@ -125,10 +139,52 @@ final class XtreamClient {
         Account a=account();if(!a.id.equals(ch.xtreamAccount)||!id(ch.xtreamId))throw new IOException("Account changed");String base=a.base+"/live/"+enc(a.user)+"/"+enc(a.password)+"/"+ch.xtreamId;List<String> urls=new ArrayList<>();if(a.hls)urls.add(base+".m3u8");if(a.ts)urls.add(base+".ts");return urls;
     }
     Map<String,LiveTvData.Guide> guide(List<LiveTvData.Channel> channels)throws Exception{
-        Account a=account();Map<String,LiveTvData.Guide> out=new HashMap<>();long deadline=System.nanoTime()+25_000_000_000L,now=System.currentTimeMillis()/1000;int count=0;
-        for(LiveTvData.Channel ch:channels){if(++count>LiveTvData.PAGE_SIZE||System.nanoTime()>deadline||Thread.currentThread().isInterrupted())break;if(!a.id.equals(ch.xtreamAccount)||!id(ch.xtreamId))continue;
-            try{GuideEntry cached=guideCache.get(a.id+":"+ch.xtreamId);if(cached!=null&&System.currentTimeMillis()-cached.at<3*60_000&&cached.guide.current(now)!=null){out.put(ch.id,cached.guide);continue;}JSONObject data=json(a,"get_short_epg","&stream_id="+ch.xtreamId+"&limit=2",64*1024);JSONArray listings=data.optJSONArray("epg_listings");LiveTvData.Guide g=new LiveTvData.Guide();for(int i=0;listings!=null&&i<Math.min(8,listings.length());i++){JSONObject p=listings.getJSONObject(i);long start=p.optLong("start_timestamp"),end=p.optLong("stop_timestamp",p.optLong("end_timestamp"));String image=VelaProgrammeArt.url(p.optString("image"));if(image.isEmpty())image=VelaProgrammeArt.url(p.optString("cover"));g.add(new LiveTvData.Programme(start,end,title(p.optString("title")),"",image),now);}if(g.now!=null||g.next!=null){out.put(ch.id,g);guideCache.put(a.id+":"+ch.xtreamId,new GuideEntry(g));}}catch(Exception unavailable){if(Thread.currentThread().isInterrupted())break;}
-        }return out;
+        Map<String,LiveTvData.Guide> result=new HashMap<>();
+        guide(channels,result::put);
+        return result;
+    }
+    void guide(List<LiveTvData.Channel> channels,java.util.function.BiConsumer<String,LiveTvData.Guide> ready)throws Exception{
+        Account a=account();
+        long deadline=System.nanoTime()+12_000_000_000L;
+        int count=0;
+        for(LiveTvData.Channel ch:channels){
+            if(++count>LiveTvData.PAGE_SIZE||Thread.currentThread().isInterrupted())break;
+            if(!a.id.equals(ch.xtreamAccount)||!id(ch.xtreamId))continue;
+            String key=a.id+":"+ch.xtreamId;
+            GuideEntry cached=guideCache.get(key);
+            long now=System.currentTimeMillis(),age=cached==null?-1:now-cached.at;
+            if(cached!=null&&age>=0&&age<180_000&&cached.guide.current(now/1000)!=null){
+                ready.accept(ch.id,cached.guide);
+                continue;
+            }
+            if(cached!=null&&age>=0&&age<60_000&&cached.guide.now==null&&cached.guide.next==null)continue;
+            long left=(deadline-System.nanoTime())/1_000_000;
+            if(left<500)continue; // Still allow cache hits for the rest of the page.
+            try{
+                String address=endpoint(a,"get_short_epg","&stream_id="+ch.xtreamId+"&limit=2");
+                int timeout=(int)Math.min(2500,left/2);
+                JSONObject data;
+                try(Response response=new Response(LiveTvData.openConnection(address,timeout,timeout,"Vela"),64*1024);
+                    ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                    LiveTvData.copy(response.in,out,64*1024);
+                    data=new JSONObject(out.toString("UTF-8"));
+                }
+                JSONArray listings=data.optJSONArray("epg_listings");
+                if(listings==null)continue;
+                LiveTvData.Guide g=new LiveTvData.Guide();
+                long at=System.currentTimeMillis()/1000;
+                for(int i=0;i<Math.min(8,listings.length());i++){
+                    JSONObject p=listings.getJSONObject(i);
+                    long start=p.optLong("start_timestamp"),end=p.optLong("stop_timestamp",p.optLong("end_timestamp"));
+                    String image=VelaProgrammeArt.url(p.optString("image"));
+                    if(image.isEmpty())image=VelaProgrammeArt.url(p.optString("cover"));
+                    g.add(new LiveTvData.Programme(start,end,title(p.optString("title")),"",image),at);
+                }
+                if(Thread.currentThread().isInterrupted())break;
+                guideCache.put(key,new GuideEntry(g));
+                if(g.now!=null||g.next!=null)ready.accept(ch.id,g);
+            }catch(Exception unavailable){if(Thread.currentThread().isInterrupted())break;}
+        }
     }
     static String title(String value){if(value.length()>4096)return "";try{if(value.length()%4==0&&value.matches("[A-Za-z0-9+/]+={0,2}")){String decoded=new String(Base64.decode(value,Base64.DEFAULT),StandardCharsets.UTF_8);if(decoded.indexOf('\uFFFD')<0&&!decoded.matches("(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f].*"))return limited(decoded,512);}}catch(Exception ignored){}return limited(value,512);}
     private JSONObject json(Account a,String action,String suffix,int limit)throws Exception{try(Response response=new Response(endpoint(a,action,suffix),limit);ByteArrayOutputStream out=new ByteArrayOutputStream()){LiveTvData.copy(response.in,out,limit);return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}}
