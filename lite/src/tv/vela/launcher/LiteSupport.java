@@ -18,7 +18,11 @@ final class LiveTvActivity {
     static String displayName(String name){return name;}
     static String remainingText(long minutes){String duration=minutes>=60?(minutes/60)+" h"+(minutes%60==0?"":" "+(minutes%60)+" min"):minutes+" min";return Ui.tr("Faltam ","Remaining ","Quedan ")+duration;}
 }
-final class TvChannelNames {static String quality(String name){return "";}static String match(String name){return LiteXmlTvGuide.match(name);}}
+final class TvChannelNames {
+    static String display(String name){return name;}
+    static String quality(String name){return "";}
+    static String match(String name){return LiteXmlTvGuide.match(name);}
+}
 final class LiveTvData {
     static final class Channel {
         final long providerId;final String id,inputId,number,name,logo,identity,alias;final boolean radio,hd,locked;
