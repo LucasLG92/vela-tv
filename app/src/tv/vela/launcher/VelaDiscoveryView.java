@@ -51,7 +51,9 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
     private VelaProgrammeArt art(){if(art==null)art=new VelaProgrammeArt(getContext(),this);return art;}
     private int columns;
     private void render(){columns=VelaReading.scale(getContext())>1.12f?2:3;if(closed||paused)return;if(art!=null)art.clear();grid.removeAllViews();cards.clear();message.setVisibility(groups.isEmpty()?VISIBLE:GONE);message.setText(L10n.text("No matching broadcasts in the saved guide. Change the filter or refresh Television."));int start=slice*6;for(int i=start;i<Math.min(start+6,groups.size());i++){Card card=new Card(groups.get(i),i-start);put(grid,card,(i-start)%columns*(columns==3?554:832),(i-start)/columns*(columns==3?276:184),columns==3?538:814,columns==3?260:172);cards.add(card);card.bind();}pager();if(focusResults&&!cards.isEmpty())focusCard(Math.min(focused,cards.size()-1));focusResults=false;}
-    private void pager(){boolean before=!loading&&(batch>0||slice>0),after=!loading&&(slice*6+6<groups.size()||more);previous.setEnabled(before);previous.setFocusable(before);previous.setAlpha(before?1:.3f);next.setEnabled(after);next.setFocusable(after);next.setAlpha(after?1:.3f);count.setText(loading?"":L10n.text("Page")+" "+(ordinal+1));}
+    private void pager(){boolean before=!loading&&(batch>0||slice>0),after=!loading&&(slice*6+6<groups.size()||more);previous.setEnabled(before);previous.setFocusable(before);previous.setAlpha(before?1:.3f);next.setEnabled(after);next.setFocusable(after);next.setAlpha(after?1:.3f);previous.setVisibility(before?VISIBLE:INVISIBLE);next.setVisibility(after?VISIBLE:INVISIBLE);
+        count.setText(before||after?L10n.text("Page")+" "+(ordinal+1):"");
+    }
     private void page(int direction){if(loading)return;ordinal=Math.max(0,ordinal+direction);focused=0;if(direction>0&&slice*6+6<groups.size()){slice++;focusResults=true;render();}else if(direction<0&&slice>0){slice--;focusResults=true;render();}else if(direction>0&&more){batch++;slice=0;request(true);}else if(direction<0&&batch>0){batch--;lastSlice=true;request(true);}}
     private void focusCard(int index){if(cards.isEmpty()){genres[genre].requestFocus();return;}cards.get(Math.max(0,Math.min(index,cards.size()-1))).requestFocus();}
     private final class Card extends FrameLayout {
@@ -69,12 +71,12 @@ final class VelaDiscoveryView extends FrameLayout implements AutoCloseable {
                 View shade=new View(getContext());shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x88080C10,0x66080C10,0xF0080C10}));put(this,shade,0,0,width,height);
             }else{
                 VelaSpotlight light=new VelaSpotlight(getContext());light.tint(0xff597777);put(this,light,0,0,width,height);
-                image.setScaleType(ImageView.ScaleType.FIT_CENTER);put(this,image,width-(roomy?190:172),16,roomy?160:145,roomy?94:78);
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);put(this,image,width-140,22,116,68);
             }
-            channel=text(programme.channel+(variants.size()>1?"  +"+(variants.size()-1):""),18,VelaTheme.WHITE);channel.setSingleLine();channel.setEllipsize(TextUtils.TruncateAt.END);put(this,channel,20,12,width-208,34);
+            channel=text(programme.channel+(variants.size()>1?"  +"+(variants.size()-1):""),20,VelaTheme.WHITE);channel.setSingleLine();channel.setEllipsize(TextUtils.TruncateAt.END);put(this,channel,24,20,width-182,34);
             title=text(programme.title,roomy?32:26,VelaTheme.WHITE);title.setTypeface(Ui.displayMedium);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);
-            put(this,title,20,roomy?110:46,width-(roomy?40:202),roomy?80:72);
-            timing=text("",17,VelaTheme.SECONDARY);timing.setSingleLine();timing.setEllipsize(TextUtils.TruncateAt.END);put(this,timing,20,height-57,width-40,30);
+            put(this,title,24,roomy?106:48,width-(roomy?48:182),roomy?84:72);
+            timing=text("",19,VelaTheme.SECONDARY);timing.setSingleLine();timing.setEllipsize(TextUtils.TruncateAt.END);put(this,timing,24,height-54,width-48,30);
             progress=new ProgressBar(getContext(),null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);
             progress.setProgressTintList(android.content.res.ColorStateList.valueOf(VelaReading.accent(getContext())));progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.LINE));put(this,progress,20,height-14,width-40,3);time();
             setOnFocusChangeListener((v,f)->{if(f){focused=index;host.focused();}setForeground(f?VelaTheme.artworkFocus(VelaReading.accent(getContext()),22):null);});

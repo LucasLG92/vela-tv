@@ -12,6 +12,20 @@ import java.util.*;
 /** Six channels and a three-hour window. Programmes are painted, not inflated into a view tree. */
 final class TvTimelineView extends FrameLayout {
     static final int ROWS=6,SECONDS=3*3600,MAX_PROGRAMMES=32;
+    /** Keep translated prompts and the next programme on a single baseline. */
+    static void alignNext(android.widget.TextView prompt,android.widget.TextView programme,int end){
+        android.widget.FrameLayout.LayoutParams left=(android.widget.FrameLayout.LayoutParams)prompt.getLayoutParams();
+        android.widget.FrameLayout.LayoutParams right=(android.widget.FrameLayout.LayoutParams)programme.getLayoutParams();
+        int measured=(int)Math.ceil(android.text.Layout.getDesiredWidth(prompt.getText(),prompt.getPaint()))+6;
+        int width=Math.min(measured,(end-left.leftMargin)/2);
+        int start=left.leftMargin+width+20;
+        if(left.width!=width){left.width=width;prompt.setLayoutParams(left);}
+        if(right.leftMargin!=start||right.width!=end-start){
+            right.leftMargin=start;
+            right.width=end-start;
+            programme.setLayoutParams(right);
+        }
+    }
     static final int HEADER=58, GUIDE_ROWS_HEIGHT=576;
     private static final int LABEL=222,ROW=88;
     interface Actions {
@@ -30,7 +44,7 @@ final class TvTimelineView extends FrameLayout {
     private Map<String,List<LiveTvData.Programme>> programmes=Collections.emptyMap();
     private final List<List<ProgrammeSchedule.Slot>> rowSlots=new ArrayList<>();
     private final Actions actions;
-    private final String[] names=new String[ROWS],qualities=new String[ROWS];
+    private final String[] names=new String[ROWS],qualities=new String[ROWS],secondLines=new String[ROWS];
     private String dateLabel="";
     private long start,cursor,now;
     private int row,rowHeight=ROW;
@@ -60,8 +74,21 @@ final class TvTimelineView extends FrameLayout {
                 LiveTvData.Channel channel=visible.get(i);
                 names[i]=LiveTvActivity.displayName(channel.name);
                 qualities[i]=channel.antenna()?channel.number:TvChannelNames.quality(channel.name);
+                secondLines[i]=null;
+                if(qualities[i].isEmpty()){
+                    paint.setTypeface(Ui.medium);
+                    paint.setTextSize(21*VelaReading.scale(getContext()));
+                    int fit=paint.breakText(names[i],true,LABEL-106,null);
+                    if(fit<names[i].length()){
+                        int split=names[i].lastIndexOf(' ',fit);
+                        if(split>0){
+                            secondLines[i]=names[i].substring(split+1);
+                            names[i]=names[i].substring(0,split);
+                        }
+                    }
+                }
             }
-            Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);
+            Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);Arrays.fill(secondLines,count,ROWS,null);
         }
         Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;start=from;now=System.currentTimeMillis()/1000;loading=waiting;channels.clear();channels.addAll(visible.subList(0,count));programmes=retained;setFocusable(!channels.isEmpty());
         rowSlots.clear();
@@ -103,7 +130,7 @@ final class TvTimelineView extends FrameLayout {
         if(channels.isEmpty()){setContentDescription(null);return;}
         LiveTvData.Programme p=programme();
         String detail=p==null?gapLabel()+" · "+time(cursor):p.title+" · "+time(p.start)+"–"+time(p.end);
-        setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+names[row]+" · "+detail);
+        setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+LiveTvActivity.displayName(channels.get(row).name)+" · "+detail);
     }
     private void notifySelection(){describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
     private final android.util.LruCache<Long,String> times=new android.util.LruCache<>(96);
@@ -182,8 +209,11 @@ final class TvTimelineView extends FrameLayout {
             float top=HEADER+i*rowHeight;boolean focused=hasFocus()&&row==i;paint.setColor(0x16FFFFFF);c.drawRect(0,top+rowHeight-4,w,top+rowHeight-3,paint);
             if(focused){paint.setColor(0x13FFFFFF);c.drawRoundRect(0,top,LABEL-7,top+rowHeight-8,12,12,paint);paint.setColor(focusColor);c.drawRoundRect(0,top+18,3,top+rowHeight-24,1.5f,1.5f,paint);}
             if(favoriteIds.contains(channels.get(i).id))label(c,"★",LABEL-31,top+22,22,12,VelaTheme.SECONDARY,Ui.medium);
-            label(c,names[i],80,top+36+(rowHeight-ROW)/2f,LABEL-106,21,VelaTheme.WHITE,Ui.medium);
-            label(c,qualities[i],80,top+60+(rowHeight-ROW)/2f,LABEL-106,13,VelaTheme.MUTED,Ui.medium);
+            boolean quality=!qualities[i].isEmpty();
+            float middle=top+rowHeight/2f;
+            label(c,names[i],80,middle+(quality||secondLines[i]!=null?-8:3),LABEL-106,21,VelaTheme.WHITE,Ui.medium);
+            if(quality)label(c,qualities[i],80,middle+18,LABEL-106,15,VelaTheme.SECONDARY,Ui.medium);
+            else if(secondLines[i]!=null)label(c,secondLines[i],80,middle+16,LABEL-106,21,VelaTheme.WHITE,Ui.medium);
             c.save();c.clipRect(LABEL,top,w,top+rowHeight-2);
             for(ProgrammeSchedule.Slot slot:rowSlots.get(i)){
                 block(c,Math.max(start,slot.start),Math.min(start+SECONDS,slot.end),top,slot.programme,focused);
@@ -216,21 +246,30 @@ final class TvTimelineView extends FrameLayout {
             if(focused&&cursor>=from&&cursor<to){paint.setColor(focusColor);float mid=(left+right)/2;c.drawRect(mid-1,top+8,mid+1,top+rowHeight-16,paint);}
             return;
         }
-        paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x10455B65:0x076B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
+        paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x1C667D7D:0x096B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
         if(!chosen){paint.setColor(0x10FFFFFF);c.drawRect(right,top+15,right+1,top+rowHeight-22,paint);}
         if(right-left<104)return;
-        float reading=textScale,titleBaseline=top+31+(rowHeight-ROW)/2f,timingBaseline=top+rowHeight-20,lineStep=23*reading;
+        int subtitleSize=rowHeight<84&&textScale>1.1f?14:16;
+        float reading=textScale,titleBaseline=top+rowHeight/2f-10,timingBaseline=top+rowHeight/2f+19,lineStep=23*reading;
         if(chosen&&p==null){
             label(c,time(cursor),left+14,titleBaseline,right-left-28,21,VelaTheme.INK,Ui.medium);
-            label(c,gapLabel(),left+14,timingBaseline,right-left-28,14,0xFF4F5857,Ui.regular);
+            label(c,gapLabel(),left+14,timingBaseline,right-left-28,subtitleSize,0xFF4F5857,Ui.regular);
             return;
         }
         String title=p==null?gapLabel():p.title;
-        paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);float descent=paint.descent();paint.setTextSize(14*reading);float timingTop=timingBaseline+paint.ascent();
-        boolean expanded=chosen&&p!=null&&right-left>=180*reading&&titleBaseline+lineStep+descent<=timingTop-4;
+        boolean expanded=false;
+        if(chosen&&p!=null&&right-left>=180*reading){
+            paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);
+            float descent=paint.descent();
+            boolean needsWrap=paint.measureText(title)>right-left-28;
+            paint.setTextSize(subtitleSize*reading);
+            float timingTop=timingBaseline+paint.ascent();
+            expanded=needsWrap&&top+30+lineStep+descent<=timingTop-4;
+        }
+        if(expanded)titleBaseline=top+30;
         if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,21,VelaTheme.INK,Ui.medium);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,21,VelaTheme.INK,Ui.medium);}
         else label(c,title,left+14,titleBaseline,right-left-28,21,chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,Ui.medium);
-        if(p!=null&&right-left>=180*reading){String timing=time(p.start)+"–"+time(p.end);if(p.current(now)){String remaining=LiveTvActivity.remainingText(p.remainingMinutes(now));timing=right-left<330*reading?remaining:timing+"  ·  "+remaining;}label(c,timing,left+14,timingBaseline,right-left-28,14,chosen?0xFF4F5857:VelaTheme.SECONDARY,Ui.regular);}
+        if(p!=null&&right-left>=180*reading){String timing=time(p.start)+"–"+time(p.end);if(p.current(now)){String remaining=LiveTvActivity.remainingText(p.remainingMinutes(now));timing=right-left<330*reading?remaining:timing+"  ·  "+remaining;}label(c,timing,left+14,timingBaseline,right-left-28,subtitleSize,chosen?0xFF4F5857:VelaTheme.SECONDARY,Ui.regular);}
         if(chosen&&p!=null&&p.current(now)&&right-left>=180*reading){paint.setColor(0x28626773);c.drawRoundRect(left+14,top+rowHeight-13,right-14,top+rowHeight-10,1.5f,1.5f,paint);paint.setColor(VelaTheme.INK);c.drawRoundRect(left+14,top+rowHeight-13,left+14+(right-left-28)*p.progress(now)/1000f,top+rowHeight-10,1.5f,1.5f,paint);}
     }
     @Override public boolean onKeyDown(int key,KeyEvent event){

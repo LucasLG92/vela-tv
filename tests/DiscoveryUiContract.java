@@ -17,7 +17,7 @@ public abstract class DiscoveryUiContract extends Instrumentation {
     interface Ready{boolean ready()throws Exception;}
     protected void await(Ready r)throws Exception{long until=SystemClock.elapsedRealtime()+18000;while(SystemClock.elapsedRealtime()<until){waitForIdleSync();if(r.ready())return;Thread.sleep(60);}throw new AssertionError("Timeout: "+phase);}
     protected View text(View v,String value){if(v instanceof TextView&&((TextView)v).getText().toString().equals(value))return v;if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View found=text(((ViewGroup)v).getChildAt(i),value);if(found!=null)return found;}return null;}
-    protected Rect rect(View v){Rect r=new Rect();check(v.getGlobalVisibleRect(r),"Expected visible control");return r;}
+    protected Rect rect(View v){Rect r=new Rect();check(v.getGlobalVisibleRect(r),"Expected visible control "+v);return r;}
     protected void key(int k){sendKeyDownUpSync(k);waitForIdleSync();}
     protected void verifyLoadingNavigation()throws Exception{}
     protected void verifyGuideEntry()throws Exception{}
@@ -29,7 +29,17 @@ public abstract class DiscoveryUiContract extends Instrumentation {
         java.util.concurrent.atomic.AtomicBoolean slowStart=new java.util.concurrent.atomic.AtomicBoolean(true);
         RefinementHttp.install(url->{String path=url.getPath();if(path.equals("/art/sintel.jpg")&&slowStart.getAndSet(false))throw new java.net.SocketTimeoutException("First picture request timed out");return path.equals("/art/sintel.jpg")?RefinementHttp.asset(getContext(),"sintel-guide.jpg"):path.startsWith("/logo/")?RefinementHttp.asset(getContext(),path.substring(6)):null;});
         previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"TV demo");VelaWorkspace.select(context,profile);L10n.choose(context,arguments.getString("language","es"));Ui.init(context);context.getSharedPreferences("updates",0).edit().putBoolean("automatic",false).commit();VelaWorkspace.prefs(context,"lite_updates").edit().putBoolean("automatic",false).commit();activity=launch();ui(()->{check(L10n.choose(activity,arguments.getString("language","es")),"Could not select the fixture language");Ui.init(activity);television();});verifyLoadingNavigation();await(()->discoverButton()!=null&&discoverButton().isShown()&&activity.hasWindowFocus());
-        phase="real-header-and-toolbar";for(String[] selected:new String[][]{{"clock"},{"clock","weather"},{"programme","weather","date","clock"}}){VelaWidgets.State state=new VelaWidgets.State();state.items.addAll(Arrays.asList(selected));state.format=1;ui(()->VelaWidgets.save(context,state));await(()->((Map<?,?>)field(widgets(),"cards")).size()==selected.length);Rect header=rect(widgets()),entry=rect(discoverButton());check(!Rect.intersects(header,entry)&&entry.top>=header.bottom,"Widgets overlap What to watch");Rect guide=rect(timeline());check(entry.bottom<guide.top,"TV actions overlap the guide time scale");for(Object card:((Map<?,?>)field(widgets(),"cards")).values()){Rect bounds=rect((View)card);check(header.contains(bounds),"Widget escaped its header bounds");}}
+        phase="real-header-and-toolbar";for(String[] selected:new String[][]{{"clock"},{"clock","weather"},{"programme","weather","date","clock"}}){VelaWidgets.State state=new VelaWidgets.State();state.items.addAll(Arrays.asList(selected));state.format=1;ui(()->VelaWidgets.save(context,state));await(()->{
+            Map<?,?> cards=(Map<?,?>)field(widgets(),"cards");
+            if(cards.size()!=selected.length)return false;
+            for(View v:new View[]{widgets(),discoverButton(),timeline()})
+                if(v==null||v.isLayoutRequested()||!v.isLaidOut()||!v.getGlobalVisibleRect(new Rect()))return false;
+            for(Object card:cards.values()){
+                View v=(View)card;
+                if(v.isLayoutRequested()||!v.isLaidOut()||!v.getGlobalVisibleRect(new Rect()))return false;
+            }
+            return true;
+        });Rect header=rect(widgets()),entry=rect(discoverButton());check(!Rect.intersects(header,entry)&&entry.top>=header.bottom,"Widgets overlap What to watch");Rect guide=rect(timeline());check(entry.bottom<guide.top,"TV actions overlap the guide time scale");for(Object card:((Map<?,?>)field(widgets(),"cards")).values()){Rect bounds=rect((View)card);check(header.contains(bounds),"Widget escaped its header bounds");}}
         verifyGuideEntry();View entry=discoverButton();ui(entry::requestFocus);key(KeyEvent.KEYCODE_DPAD_UP);check(widgets().hasFocus(),"TV toolbar Up does not reach widgets");key(KeyEvent.KEYCODE_DPAD_DOWN);check(entry.hasFocus(),"Widget Down did not restore the TV action");shot("header-four-widgets");
         if("sections".equals(arguments.getString("fixture")))captureGuideViews(entry);
         key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->currentHub()!=null&&currentHub().page()==8);VelaHub real=currentHub();await(()->field(real,"discovery")!=null);check(((View[])field(real,"categories"))[8].getVisibility()!=View.VISIBLE,"Discovery still displays the settings menu");check(!Rect.intersects(rect(widgets()),rect((View)field(field(real,"discovery"),"back"))),"Discovery Back intersects widgets");ui(real::close);

@@ -84,8 +84,9 @@ final class InputsScreen extends VelaScreen {
         open=action("",()->launch(heroEntry));place(root,open,86,238,allHidden?570:270,60);open.setOnLongClickListener(v->{if(heroEntry!=null){consumeConfirmUp=true;choose(heroEntry);}return true;});
         open.setOnFocusChangeListener((v,f)->{open.setBackground(rounded(f?VelaTheme.pearl(Appearance.accent(this)):VelaTheme.CARD,30));open.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);VelaFocus.card(open,f);});open.setBackground(rounded(VelaTheme.CARD,30));
         heroWell=new FrameLayout(this);place(root,heroWell,1050,10,520,360);heroIcon=new DeviceIcons.Artwork(this,"other");place(heroWell,heroIcon,70,16,380,328);
-        if(!entries.isEmpty())place(root,text(t("Suas conexões","Your connections","Tus conexiones"),29,VelaTheme.WHITE),64,386,1000,54);
-        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setFillViewport(false);LinearLayout strip=new LinearLayout(this);strip.setClipChildren(false);strip.setClipToPadding(false);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setPadding(24,20,24,20);scroll.addView(strip);place(root,scroll,40,448,1704,334);
+        if(!entries.isEmpty())place(root,text(t("Suas conexões","Your connections","Tus conexiones"),29,VelaTheme.WHITE),84,386,1000,54);
+        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setFillViewport(false);LinearLayout strip=new LinearLayout(this);strip.setClipChildren(false);strip.setClipToPadding(false);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setPadding(24,20,24,20);scroll.addView(strip);scroll.setFocusable(false);scroll.setDefaultFocusHighlightEnabled(false);
+        if(!entries.isEmpty())place(root,scroll,60,448,1684,334);
         scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(icons!=null)icons.refreshVisible();});
         View restore=null;TvInputs.Entry initial=entries.isEmpty()?null:entries.get(0);for(TvInputs.Entry e:entries)if(e.state==TvInputs.CONNECTED&&!e.model.equals("other")){initial=e;break;}
         for(int i=0;i<entries.size();i++){

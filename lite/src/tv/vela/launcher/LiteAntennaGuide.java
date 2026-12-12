@@ -62,11 +62,11 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
             for(int i=0;i<visible.size();i++){LiveTvData.Channel ch=visible.get(i);Logo logo=new Logo(c,ch);logo.setTag(ch.id);logo.bitmap(pageLogos.get(ch.id));put(body,logo,406,TIMELINE_TOP+timeline.logoY(i),60,60);logoViews.add(logo);}
         }
         if(grid){View rule=new View(c);rule.setBackgroundColor(0x29FFFFFF);put(body,rule,396,805,1332,1);}
-        timing=text(c,"",18,VelaTheme.SECONDARY);put(body,timing,grid?508:128,grid?816:78,750,32);
+        timing=text(c,"",20,VelaTheme.SECONDARY);put(body,timing,grid?508:128,grid?816:78,750,32);
         title=text(c,"",grid?34:48,VelaTheme.WHITE);title.setTypeface(grid?Ui.displaySemibold:Ui.displayMedium);put(body,title,grid?508:82,grid?844:112,grid?755:860,grid?43:64);
-        remaining=text(c,"",17,VelaTheme.SECONDARY);put(body,remaining,grid?508:82,grid?897:179,755,27);
+        remaining=text(c,"",19,VelaTheme.SECONDARY);put(body,remaining,grid?508:82,grid?897:179,755,27);
         progress=new Progress(c);put(body,progress,grid?508:82,grid?930:213,grid?748:306,4);
-        nextWhen=text(c,"",17,VelaTheme.SECONDARY);put(body,nextWhen,grid?1316:82,grid?815:230,grid?409:224,32);
+        nextWhen=text(c,"",19,VelaTheme.SECONDARY);put(body,nextWhen,grid?1316:82,grid?815:230,grid?409:224,32);
         nextTitle=text(c,"",24,VelaTheme.WHITE);put(body,nextTitle,grid?1316:315,grid?844:227,grid?410:580,38);
         if(grid){
             TextView before=button(c,"‹",()->page(-1));
@@ -81,6 +81,7 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
         boolean future=p!=null&&p.start>now;
         nextWhen.setText(future?"OK  ·  "+L10n.text("Programme details"):next==null?"":L10n.text("Coming up")+"  ·  "+time(next.start));
         nextTitle.setText(future?L10n.text("Switch when it starts"):next==null?"":next.programme.title);
+        if(!grid)TvTimelineView.alignNext(nextWhen,nextTitle,942);
         progress.setVisibility(p!=null&&p.current(now)?VISIBLE:INVISIBLE);progress.value(p==null?0:p.progress(now));
         if(detailLogo!=null&&ch.id.equals(detailLogo.getTag()))return;
         if(detailLogo!=null){body.removeView(detailLogo);logoViews.remove(detailLogo);detailLogo.clear();}detailLogo=new Logo(getContext(),ch);detailLogo.setTag(ch.id);detailLogo.bitmap(pageLogos.get(ch.id));put(body,detailLogo,grid?406:82,grid?829:78,grid?82:34,grid?82:34);logoViews.add(detailLogo);}

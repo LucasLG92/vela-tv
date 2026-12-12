@@ -48,6 +48,10 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         check(current!=null,"Missing live selection");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(()->grid.programme()!=null&&grid.programme().start>=current.end);await(()->art.getDrawable()==null);shot("guia-despues");
+        android.widget.TextView hint=(android.widget.TextView)field(tv,"guideNextWhen");
+        android.widget.TextView action=(android.widget.TextView)field(tv,"guideNext");
+        check(hint.getLineCount()==1&&hint.getLayout().getEllipsisCount(0)==0&&hint.getLayout().getHeight()<=hint.getHeight(),"Future programme prompt clipped");
+        check(hint.getRight()<action.getLeft()&&action.getLineCount()==1&&action.getLayout().getEllipsisCount(0)==0,"Future programme action overlaps prompt");
         key(KeyEvent.KEYCODE_BACK);
         await(()->grid.hasFocus()&&grid.programme()!=null&&grid.programme().start==current.start&&grid.followsNow());
         android.view.ViewGroup pane=(android.view.ViewGroup)field(tv,"guidePane");
@@ -59,7 +63,10 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         key(KeyEvent.KEYCODE_BACK);
         await(()->grid.hasFocus()&&grid.followsNow()&&grid.programme()!=null&&grid.programme().start==current.start);
         checkDrawerSwitch((HomeLiveTvView)tv,grid);
-        ui(()->galleryTvMode(false));await(()->!guide.isShown());shot("canales");
+        ui(()->galleryTvMode(false));await(()->!guide.isShown());
+        check(L10n.text("Live TV").contentEquals(((android.widget.TextView)field(scene,"pageTitle")).getText()),"Channel layout kept the guide heading");
+        check(!((View)field(tv,"pages")).isShown(),"Single channel page still displays pagination");
+        shot("canales");
         ui(()->galleryTvMode(true));await(guide::isShown);ui(entry::requestFocus);
     }
     private void checkDrawerSwitch(HomeLiveTvView tv,TvTimelineView grid)throws Exception{
@@ -79,7 +86,7 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         await(()->player.selected!=null&&"Antena 3".equals(player.selected.name)&&!(Boolean)field(tv,"guideLoading"));
         ui(()->call(tv,"updateProgrammes",new Class<?>[0]));
         check("La ruleta de la suerte".contentEquals(info.title.getText()),
-            "Channel drawer tuned Antena 3 but the player shows "+info.title.getText());
+            "Channel drawer tuned Antena 3 but the player shows "+info.title.getText()+" (channel="+player.selected.id+", cached="+((Map<?,?>)field(tv,"guide")).keySet()+", drawer="+player.pickerGuide.keySet()+")");
         check(text(info.next,"Antena 3 Noticias")!=null,"Up next belongs to the previous channel");
         Object loaded=field(tv,"guide");
         ui(()->{
