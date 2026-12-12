@@ -1,5 +1,7 @@
 # Settings that belong in Vela
 
+[Remote and display guide](INTERFACE.md) · [Settings screenshots](../gallery/README.md#settings-that-stay-in-vela) · [All guides](README.md)
+
 Vela's configuration shares Home's sidebar, header, clock and chosen accent. Plex/Jellyfin accounts, M3U/Xtream sources, updates, apps and inputs live in the same space.
 
 - **OK on a pinned app:** launch the app.

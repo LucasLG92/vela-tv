@@ -1,51 +1,37 @@
-# Vela Lite, in pictures
+# A tour of Vela Lite
 
-**Native captures from the unified app, including antenna Multiview in Vela 2.7.49 Preview.** The same APK and design as Full, focused on HDMI, antenna television and apps.
+[About Lite](../README.md) · [Install Vela](../../guide/INSTALL.md) · [Full gallery](../../gallery/README.md)
 
-**[Download Vela — choose Lite](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview)** · [About Lite](../README.md) · [Install](../INSTALL.md) · [Full gallery](../../gallery/README.md)
+These native screenshots show the unified app on `main`. Select any image to open it at full resolution.
 
-These are production Android views in an owned emulator. HDMI connections, tuner channels and programmes are demonstration fixtures, with original device and channel symbols. They illustrate the interface, not a physical signal or a broadcaster's actual schedule. All menus are in English. [Credits](../../gallery/CREDITS.md) · [Current capture records](../../gallery/index.json).
+## Start with the device you use most
 
-## Put your devices first
+[![Lite Home with HDMI inputs and app shortcuts](../../gallery/previews/190-lite-home.webp)](../../gallery/190-lite-home.webp)
 
-Open your box, console or computer from a calm HDMI Home. Connection state still comes from the television; manual profiles do not create a signal.
+Press **OK** to open an input. Hold **OK** to change its name or device profile. If Android cannot share a live preview, the input can still be opened when supported.
 
-[![Lite HDMI Home](../../gallery/previews/127-lite-home.webp)](../../gallery/127-lite-home.webp)
-
-## Give your tuned channels a proper guide
-
-Channel logos, programmes, remaining time, progress and upcoming broadcasts in one place. The television's tuner provides playback.
-
-[![Lite antenna programme guide](../../gallery/previews/128-lite-guide.webp)](../../gallery/128-lite-guide.webp)
-
-| Keep channels in your order | Find a programme |
+| Choose Lite | Preview the Home layout |
 | --- | --- |
-| [![Lite channel organisation with demo favourites](../../gallery/previews/131-lite-organizer.webp)](../../gallery/131-lite-organizer.webp) | [![Lite programme discovery](../../gallery/previews/132-lite-discovery.webp)](../../gallery/132-lite-discovery.webp) |
+| [![Choose Full or Lite at first launch](../../gallery/previews/187-modes.webp)](../../gallery/187-modes.webp) | [![Preview the HDMI and apps Home layout in Lite](../../gallery/previews/188-layouts.webp)](../../gallery/188-layouts.webp) |
 
-Select a future programme to follow it, save it or ask Vela to switch when it starts while Vela is open.
+## Choose the order of the sections
 
-[![Future programme actions in Lite](../../gallery/previews/133-lite-programme.webp)](../../gallery/133-lite-programme.webp)
+Hold **OK** on HDMI in the sidebar to open the editor. Move antenna TV above apps, change the card size or hide an unused section. Save to apply the layout to the current profile.
 
-### Antenna Multiview
+[![Home editor with Lite sections](../../gallery/previews/198-lite-editor.webp)](../../gallery/198-lite-editor.webp)
 
-[![Lite with two antenna windows and the selected audio](../../gallery/previews/166-lite-antenna-multiview.webp)](../../gallery/166-lite-antenna-multiview.webp)
+## Tune in and adjust the display
 
-This Vela 2.7.49-preview screenshot uses a demonstration two-tuner input. Availability on a physical television depends on the tuner capacity that Android reports for the selected input. [Multiview controls](../../guide/IPTV.md#multiview).
-
-## Keep Home personal
-
-Rename, size, reorder or hide Inputs, Television and Apps. Save applies your choices; Cancel keeps your current setup. Settings stays accessible.
-
-[![Lite Home editor](../../gallery/previews/142-lite-home-editor.webp)](../../gallery/142-lite-home-editor.webp)
-
-| Apps you recognise | Settings in the same theme |
+| Antenna guide and channel setup | Display and reading preferences |
 | --- | --- |
-| [![Lite app drawer with original icons](../../gallery/previews/130-lite-apps.webp)](../../gallery/130-lite-apps.webp) | [![Integrated Lite settings](../../gallery/previews/129-lite-settings.webp)](../../gallery/129-lite-settings.webp) |
+| [![Antenna and guide settings in Lite](../../gallery/previews/191-lite-tv.webp)](../../gallery/191-lite-tv.webp) | [![Appearance, reading and language in Lite](../../gallery/previews/192-lite-appearance.webp)](../../gallery/192-lite-appearance.webp) |
 
-Widgets, remote shortcuts, profiles, phone setup, backups and compatible preference sync use Vela's shared tools. [Explore personalisation](../../guide/YOUR-VELA.md).
+## Change modes later
 
----
+On Android 11 or later, **Settings → System → Launcher mode** lets you switch without installing another package.
 
-[Previous standalone Lite gallery](ARCHIVE.md) and its [legacy manifest](index.json) remain available as a record of earlier releases. New users install unified Vela and choose Lite. [Migration from the old package](../../guide/UNIFIED.md#moving-from-the-old-standalone-lite-app).
+[![Change launcher mode from Lite System settings](../../gallery/previews/193-lite-system.webp)](../../gallery/193-lite-system.webp)
 
-[Back to Lite](../README.md) · [Hardware limits](../../guide/COMPATIBILITY.md) · [Full gallery](../../gallery/README.md)
+These are emulator captures with simulated devices. Actual HDMI previews and antenna features depend on the TV. [Hardware limits](../../guide/COMPATIBILITY.md) · [Credits](../../gallery/CREDITS.md) · [Capture manifest](../../gallery/index.json)
+
+[Previous unified gallery](previous-tour.md) · [Standalone Lite archive](ARCHIVE.md) · [Migration instructions](../../guide/UNIFIED.md#moving-from-the-old-standalone-lite-app)

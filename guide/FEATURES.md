@@ -1,5 +1,7 @@
 # Explore Vela
 
+[Guide index](README.md) · [Using your remote](INTERFACE.md) · [Release history](../CHANGELOG.md)
+
 [Español](FEATURES.es.md) · [Install and update](INSTALL.md) · [Full and Lite](UNIFIED.md) · [Gallery](../gallery/README.md)
 
 ## Library
@@ -35,7 +37,7 @@
 ## Personalisation
 
 - Shared graphite design, accent colours, poster sizes and background intensity.
-- Full Home-row order, names, visibility, size and library source; independent Continue watching services; Cinema, Compact and Rows-only presentation. Lite Inputs/TV/Apps destination order, names, visibility and size.
+- Full Home-row order, names, visibility, size and library source; independent Continue watching services; Night cinema, Cinema, Compact and Rows only presentations. Lite Inputs/TV/Apps destination order, names, visibility and size.
 - Text size, guide density, higher contrast, screen margins and reduced motion.
 - Up to six local profiles; Full Plex/Jellyfin accounts are independent per profile.
 - Settings PIN and guest space, own Watch later list, voice search through Android and a compatibility assistant.
