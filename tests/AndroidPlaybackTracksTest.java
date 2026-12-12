@@ -71,6 +71,39 @@ public final class AndroidPlaybackTracksTest extends Instrumentation {
         }
         activity.setContentView(player);player.requestFocus();
     }
+    private Field member(String name)throws ReflectiveOperationException{
+        Field field=player.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+    private void tunerRecovery(){
+        // Inject a timeout without asking the host device to open a real broadcast.
+        try{
+            if(!liteMode)full.active=true;
+            Field blocked=member(liteMode?"blocked":"tunerBlocked");
+            Field failed=member(liteMode?"failed":"weakSignal");
+            Field retried=member(liteMode?"retried":"tunerRetried");
+            Runnable timeout=(Runnable)member("timeout").get(player);
+            Runnable retry=(Runnable)member(liteMode?"retryTuner":"retry").get(player);
+            android.os.Handler handler=(android.os.Handler)member("main").get(player);
+            handler.removeCallbacks(timeout);handler.removeCallbacks(retry);
+            retried.setBoolean(player,false);failed.setBoolean(player,false);
+            blocked.setBoolean(player,true);
+            timeout.run();
+            check(!retried.getBoolean(player),"Parental block retried");
+            blocked.setBoolean(player,false);failed.setBoolean(player,true);
+            timeout.run();
+            check(!retried.getBoolean(player),"Weak reception retried");
+            failed.setBoolean(player,false);
+            timeout.run();
+            check(retried.getBoolean(player),"Tuner timeout not retried");
+            if(android.os.Build.VERSION.SDK_INT>=29)check(handler.hasCallbacks(retry),"Retune not scheduled");
+            handler.removeCallbacks(retry);
+            if(!liteMode)full.tuner=tuner;
+            timeout.run();
+            if(android.os.Build.VERSION.SDK_INT>=29)check(!handler.hasCallbacks(retry),"Unbounded tuner retry");
+        }catch(ReflectiveOperationException error){throw new AssertionError(error);}
+    }
     private void key(int code){
         runOnMainSync(()->{
             long time=SystemClock.uptimeMillis();
@@ -131,7 +164,8 @@ public final class AndroidPlaybackTracksTest extends Instrumentation {
             key(KeyEvent.KEYCODE_BACK);check(player.hasFocus()&&focused().isEmpty(),"Back did not return to the player");
             check(result.getInt("overlap_px")==0,"Long selected title overlaps the checkmark");
             check(result.getInt("hidden_characters")==0,"The track's distinguishing suffix is hidden");
-            result.putString("result","PASS active track beyond first page, last option, all eight choices, selection, return to group and player, long title and checkmark");
+            runOnMainSync(this::tunerRecovery);
+            result.putString("result","PASS one bounded tuner retry, no retry when blocked or without signal, active track beyond first page, last option, all eight choices, selection, return to group and player, long title and checkmark");
         }catch(Throwable failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
         finally{
             if(activity!=null)runOnMainSync(()->{if(lite!=null)lite.close();if(full!=null)full.pause();activity.finish();});

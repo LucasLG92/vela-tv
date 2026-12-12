@@ -32,7 +32,8 @@ final class VelaStartApps extends LinearLayout {
         super(context);
         setOrientation(HORIZONTAL);
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
-        addShortcut(L10n.text("All apps"), null, 212, showApps);
+        setWeightSum(MAX_SHORTCUTS);
+        addShortcut(L10n.text("All apps"), null, showApps);
         update(apps);
     }
 
@@ -41,7 +42,7 @@ final class VelaStartApps extends LinearLayout {
         Object selected = focus == null ? null : focus.getTag();
         if (getChildCount() > 1) removeViews(1, getChildCount() - 1);
         Context context = getContext();
-        for (LiteCatalog.App app : apps) addShortcut(app.title, app, 270, () -> {
+        for (LiteCatalog.App app : apps) addShortcut(app.title, app, () -> {
             try {
                 context.startActivity(app.intent());
             } catch (RuntimeException unavailable) {
@@ -54,18 +55,26 @@ final class VelaStartApps extends LinearLayout {
         }
     }
 
-    private void addShortcut(String title, LiteCatalog.App app, int width, Runnable open) {
+    private void addShortcut(String title, LiteCatalog.App app, Runnable open) {
         TextView button = new TextView(getContext());
         button.setText(title);
         VelaReading.textSize(button,20);
         button.setTypeface(Ui.medium);
         button.setGravity(Gravity.CENTER_VERTICAL);
         button.setSingleLine();
+        button.setHorizontallyScrolling(false);
         button.setEllipsize(TextUtils.TruncateAt.END);
         button.setPadding(16, 0, 14, 0);
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
         button.setDefaultFocusHighlightEnabled(false);
+        Drawable grid = app == null ? getContext().getDrawable(R.drawable.nav_apps).mutate() : null;
+        if (grid != null) {
+            grid.setBounds(0, 0, 26, 26);
+            grid.setTint(VelaTheme.WHITE);
+            button.setCompoundDrawablePadding(12);
+            button.setCompoundDrawablesRelative(grid, null, null, null);
+        }
         if (app != null) {
             button.setTag(app.key);
             try {
@@ -81,11 +90,16 @@ final class VelaStartApps extends LinearLayout {
         button.setTextColor(VelaTheme.WHITE);
         button.setBackground(VelaTheme.row(false, accent));
         button.setOnFocusChangeListener((view, focused) -> {
+            if (grid != null) grid.setTint(focused ? VelaTheme.INK : VelaTheme.WHITE);
             button.setTextColor(focused ? VelaTheme.INK : VelaTheme.WHITE);
             button.setBackground(VelaTheme.row(focused, accent));
         });
         button.setOnClickListener(view -> open.run());
-        LayoutParams params = new LayoutParams(width, LayoutParams.MATCH_PARENT);
+        // Let TextView lay out its label and relative drawable together, once direction is resolved.
+        if (grid != null) button.setMinWidth(198);
+        LayoutParams params = app == null
+                ? new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+                : new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
         params.rightMargin = 14;
         addView(button, params);
     }

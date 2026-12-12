@@ -44,6 +44,14 @@ final class TvSignalFallback {
         }
         return null;
     }
+    boolean hasAlternative(boolean sameVariantOnly){
+        if(attempts>=MAX_SIGNALS)return false;
+        for(int i=index;i<urls.size();i++){
+            String url=urls.get(i);
+            if(LiveTvData.httpUrl(url)&&!tried.contains(LiveTvData.hash(url)))return true;
+        }
+        return !sameVariantOnly&&variant<channels.size();
+    }
     int attempts(){return attempts;}
 
     /** Monotonic media position checks, suspended by explicit pause; no frame-by-frame polling. */

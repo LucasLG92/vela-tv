@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
-**30 native screenshots** from the unified Android app on `main`. Open any image for the full capture. The [signed preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview) predates the latest visual refinements.
+**42 native screenshots** from [Vela 2.7.50 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.50-preview). Select a picture to open it at full resolution. Start with Home or go straight to [live playback](#inside-a-channel).
 
 [Home layouts](#your-own-home) · [Library](#your-library) · [Live TV](#television-in-the-same-home) · [Search and apps](#apps-and-hdmi) · [Editor](#the-details-that-make-it-yours) · [Settings](#settings-that-stay-in-vela) · [Lite](#full-or-lite-from-one-app)
 
@@ -38,6 +38,10 @@ Start in Movies or Series. Pick a server library and sort order, then open a tit
 
 [![Movie details and player handoff](previews/175-details.webp)](175-details.webp)
 
+| Browse seasons | Choose an episode |
+| --- | --- |
+| [![Season list for Stranger Things](previews/209-season-picker.webp)](209-season-picker.webp) | [![Individual episodes with runtime and playback actions](previews/207-episode-picker.webp)](207-episode-picker.webp) |
+
 ## Television in the same Home
 
 The guide lines up channel logos with the schedule. The top area shows the selected broadcast, its timing and the next programme. Artwork appears when the guide provides it.
@@ -48,9 +52,25 @@ The guide lines up channel logos with the schedule. The top area shows the selec
 | --- | --- |
 | [![Live TV channel cards](previews/177-channels.webp)](177-channels.webp) | [![What to watch by time and genre](previews/178-discover.webp)](178-discover.webp) |
 
+**What to watch** groups matching broadcasts. See the picture, logo and remaining time together. Select a shared programme to choose a channel. Artwork depends on your guide.
+
+[![Programme details with channel choice and watch later](previews/203-details-tv.webp)](203-details-tv.webp)
+
 **Planning ahead.** Select a future broadcast to switch when it starts. Vela needs to be on screen at that time. [How scheduled switches work](../guide/IPTV.md#switch-to-an-upcoming-programme).
 
-[![Future broadcast and scheduled switch action](previews/179-upcoming.webp)](179-upcoming.webp)
+| Schedule a switch | Review or cancel it |
+| --- | --- |
+| [![Future broadcast and scheduled switch action](previews/179-upcoming.webp)](179-upcoming.webp) | [![A switch scheduled for a future programme](previews/208-scheduled.webp)](208-scheduled.webp) |
+
+## Inside a channel
+
+Press **OK** to check progress and the next programme. With the controls hidden, **Left** opens playback options and **Right** brings up the channel list. **Back** closes the overlay.
+
+[![Current and next programmes over the playing film](previews/200-player.webp)](200-player.webp)
+
+| Audio, subtitles and picture | Channel drawer |
+| --- | --- |
+| [![Playback controls over the programme](previews/204-controls.webp)](204-controls.webp) | [![Programme names and time left beside the video](previews/205-live-channels.webp)](205-live-channels.webp) |
 
 <a id="multiview"></a>
 
@@ -70,6 +90,8 @@ Search brings titles, channels and programmes together. The app drawer marks fav
 
 [![Device cards in Full with a console and computer](previews/189-inputs.webp)](189-inputs.webp)
 
+[![HDMI layout options including device cards, preview window and cinema backdrop](previews/206-hdmi-styles.webp)](206-hdmi-styles.webp)
+
 ## The details that make it yours
 
 Hold **OK** on Home to open the editor. Move shelves, choose content sources or add a new section. The Continue watching tab has independent service choices. Use **Save layout** to keep your changes.
@@ -79,6 +101,8 @@ Hold **OK** on Home to open the editor. Move shelves, choose content sources or 
 | [![Home editor with row order and source controls](previews/194-editor.webp)](194-editor.webp) | [![Adding a new shelf from Home](previews/197-add-section.webp)](197-add-section.webp) |
 
 [![Choosing Continue watching services independently](previews/195-services.webp)](195-services.webp)
+
+[![Choose the library that supplies Home](previews/211-sources.webp)](211-sources.webp)
 
 ## Settings that stay in Vela
 
@@ -113,10 +137,16 @@ Select a mode, then choose what the TV should open first. On Android 8–10 the 
 | --- | --- |
 | [![Appearance, reading and language in Lite](previews/192-lite-appearance.webp)](192-lite-appearance.webp) | [![Change launcher mode from Lite System settings](previews/193-lite-system.webp)](193-lite-system.webp) |
 
+| Antenna schedule | What to watch in Lite |
+| --- | --- |
+| [![Antenna channels in the guide](previews/201-guide-lite.webp)](201-guide-lite.webp) | [![Lite programme cards with artwork](previews/202-discovery-lite.webp)](202-discovery-lite.webp) |
+
+[![Lite sidebar with HDMI, TV, apps and settings](previews/210-lite-sidebar.webp)](210-lite-sidebar.webp)
+
 [Explore Lite](../lite/README.md) · [HDMI layouts](../guide/HDMI.md) · [Hardware requirements](../guide/COMPATIBILITY.md)
 
 ---
 
-**About these captures.** The app ran in Android 16 emulators with English menus. Profiles, libraries, progress, programme listings, weather, speech input and HDMI states use demonstration data. Original media titles and channel names keep their own language. The captures show interface behaviour, not a live schedule or HDMI signal. There are 25 native 4K captures and five Full HD captures. Inline previews are 1280 × 720.
+**About these captures.** The app ran in Android 16 emulators with English menus. Profiles, libraries, progress, programme listings, weather, speech input and HDMI states use demonstration data. Original media titles and channel names keep their own language. The captures show interface behaviour, not a live schedule or HDMI signal. The 39 native 4K captures and three Full HD player views use the original aspect ratio. The player shows a local clip of *Sintel* by the Blender Foundation. Inline previews are 1280 × 720.
 
 [Credits](CREDITS.md) · [Dimensions and hashes](index.json) · [Previous tour](previous-tour.md) · [Older captures](ARCHIVE.md)

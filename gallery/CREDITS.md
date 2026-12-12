@@ -1,8 +1,8 @@
 # Images and credits
 
-## Unified app on main · captures 170–199
+## Vela 2.7.50 Preview · captures 170–211
 
-The [current tour](README.md) uses native Android 16 emulator captures in English. Twenty-five are 3840 × 2160 and five are 1920 × 1080. Each capture has a 1280 × 720 preview. The [inventory](index.json) records the full-size WebP dimensions and checksum. Interface shots are from the development branch following 2.7.49 Preview. The app’s version label still reflects the last release.
+The [current tour](README.md) uses native Android 16 emulator captures in English. Thirty-nine are 3840 × 2160 and three are 1920 × 1080. Each capture has a 1280 × 720 preview. The [inventory](index.json) records the full-size WebP dimensions and checksum. The playback views use a local excerpt of [Sintel](https://durian.blender.org/) © Blender Foundation, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with Vela’s player controls overlaid.
 
 Library names, playback history, programmes, times, city and weather, HDMI connections and speech events are test data. These screenshots do not document live broadcasts or a personal viewing account. The interface renders the original posters and app, service, channel and device marks described below. They remain the property of their respective owners.
 

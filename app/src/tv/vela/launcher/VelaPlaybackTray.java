@@ -2,7 +2,6 @@ package tv.vela.launcher;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -61,10 +60,10 @@ final class VelaPlaybackTray extends FrameLayout {
             ImageView image=new ImageView(c);image.setImageDrawable(art.newDrawable(getResources()));
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);put(canvas,image,100,817,54,54);titleX=176;
         }
-        TextView title=label(34,VelaTheme.WHITE);
+        TextView title=label(38,VelaTheme.WHITE);
         title.setText(TextUtils.isEmpty(programme)?channel:programme);title.setTypeface(Ui.displaySemibold);put(canvas,title,titleX,806,990,69);
-        breadcrumb=label(20,VelaTheme.SECONDARY);breadcrumb.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(canvas,breadcrumb,1185,817,635,52);
-        View rule=new View(c);rule.setBackgroundColor(0x48FFFFFF);put(canvas,rule,100,894,1720,1);
+        breadcrumb=label(20,VelaTheme.cue(VelaReading.accent(c)));breadcrumb.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(canvas,breadcrumb,1185,817,635,52);
+        View rule=new View(c);rule.setBackgroundColor(0x3DF4F6F5);put(canvas,rule,100,894,1720,1);
         row=new LinearLayout(c);put(canvas,row,100,921,1720,103);
         render(focused);
     }
@@ -127,9 +126,9 @@ final class VelaPlaybackTray extends FrameLayout {
             name.setSingleLine(false);
             name.setMaxLines(2);
             put(tile,name,left,4,width-(checked?59:11)-left,95);
-        }else put(tile,name,left,detail.isEmpty()?12:8,405-left,detail.isEmpty()?77:50);
-        if(!detail.isEmpty())put(tile,value,left,54,405-left,34);
-        TextView tick=label(27,0xFF8AB6A9);if(checked){tick.setText("✓");put(tile,tick,width-49,29,38,40);}
+        }else put(tile,name,left,detail.isEmpty()?12:8,405-left,detail.isEmpty()?77:46);
+        if(!detail.isEmpty())put(tile,value,left,55,405-left,36);
+        TextView tick=label(27,VelaTheme.cue(VelaReading.accent(c)));if(checked){tick.setText("✓");put(tile,tick,width-49,29,38,40);}
         tile.setFocusable(true);tile.setFocusableInTouchMode(true);tile.setDefaultFocusHighlightEnabled(false);
         tile.setContentDescription(title+(detail.isEmpty()?"":", "+detail));tile.setSelected(checked);
         tile.setOnFocusChangeListener((v,f)->{
@@ -144,11 +143,12 @@ final class VelaPlaybackTray extends FrameLayout {
         style(tile,name,value,tick,available,false);if(focus)tile.requestFocus();
     }
     private void style(View tile,TextView name,TextView value,TextView tick,boolean available,boolean focused){
-        GradientDrawable shape=new GradientDrawable();shape.setCornerRadius(px(19));shape.setColor(focused?0xFFE8EBE7:0x00000000);tile.setBackground(shape);
+        int accent=VelaReading.accent(getContext()),cue=VelaTheme.cue(accent);
+        tile.setBackground(focused?VelaTheme.shape(VelaTheme.pearl(accent),px(26)):null);
         View first=((FrameLayout)tile).getChildAt(0);
-        if(first instanceof Symbol)((Symbol)first).tint(focused?VelaTheme.INK:VelaTheme.WHITE);
+        if(first instanceof Symbol)((Symbol)first).tint(focused?VelaTheme.INK:available?cue:VelaTheme.MUTED);
         name.setTextColor(focused?VelaTheme.INK:available?VelaTheme.WHITE:VelaTheme.SECONDARY);
-        value.setTextColor(focused?0xFF464E50:VelaTheme.SECONDARY);tick.setTextColor(focused?0xFF24644F:0xFF8AB6A9);
+        value.setTextColor(focused?0xFF393F40:VelaTheme.SECONDARY);tick.setTextColor(focused?VelaTheme.INK:cue);
     }
     /** Four small line symbols in the same coordinate space as their focus tile. */
     private static final class Symbol extends View {

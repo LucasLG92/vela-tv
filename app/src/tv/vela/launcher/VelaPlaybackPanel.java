@@ -2,7 +2,6 @@ package tv.vela.launcher;
 
 import android.content.*;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.media.*;
 import android.media.tv.*;
 import android.os.SystemClock;
@@ -38,9 +37,33 @@ final class VelaPlaybackPanel extends FrameLayout {
     interface Model {List<Item> items();}
     private final Context context;private final Model model;private final Runnable exit;private final LinearLayout list;private final List<View> buttons=new ArrayList<>();private boolean closed;
     VelaPlaybackPanel(Context c,String channel,Model m,Runnable close){this(c,channel,m,close,L10n.text("Playback controls"),L10n.text("Back · Return to programme"));}
-    VelaPlaybackPanel(Context c,String channel,Model m,Runnable close,String heading,String footer){super(c);context=c;model=m;exit=close;setBackgroundColor(0x19000000);VelaReading.Stage stage=new VelaReading.Stage(c,1920,1080);addView(stage,new LayoutParams(-1,-1));FrameLayout canvas=new FrameLayout(c);stage.addView(canvas);FrameLayout panel=new FrameLayout(c);panel.setBackground(VelaPlayerUi.wing());put(canvas,panel,1162,0,758,1080);TextView title=text(heading,44),subtitle=text(channel,22);title.setTypeface(Ui.displaySemibold);put(panel,title,48,46,660,74);subtitle.setTextColor(VelaTheme.SECONDARY);put(panel,subtitle,48,125,660,40);ScrollView scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);list=new LinearLayout(c);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(0,0,0,20);scroll.addView(list,new ScrollView.LayoutParams(-1,-2));put(panel,scroll,38,198,673,748);TextView hint=text(footer,20);hint.setTextColor(VelaTheme.MUTED);put(panel,hint,48,984,660,40);refresh(0);}
-    private TextView text(String s,int size){TextView v=new TextView(context);v.setText(s);VelaReading.textSize(v,size);v.setTextColor(VelaTheme.WHITE);v.setTypeface(Ui.medium);v.setGravity(Gravity.CENTER_VERTICAL);v.setIncludeFontPadding(false);return v;}
-    private static GradientDrawable round(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(VelaTheme.PANEL_RADIUS);return d;}
+    VelaPlaybackPanel(Context c,String channel,Model m,Runnable close,String heading,String footer){
+        super(c);context=c;model=m;exit=close;setBackgroundColor(0x24090A0D);
+        VelaReading.Stage stage=new VelaReading.Stage(c,1920,1080);
+        addView(stage,new LayoutParams(-1,-1));
+        FrameLayout canvas=new FrameLayout(c);stage.addView(canvas);
+        FrameLayout panel=new FrameLayout(c);
+        panel.setBackground(VelaPlayerUi.wing());put(canvas,panel,1162,0,758,1080);
+        int cue=VelaTheme.cue(VelaReading.accent(c));
+        TextView title=text(heading,40),subtitle=text(channel,22);
+        title.setTypeface(Ui.displaySemibold);
+        put(panel,title,54,46,646,74);
+        subtitle.setTextColor(cue);
+        put(panel,subtitle,54,122,646,40);
+        View rule=new View(c);rule.setBackgroundColor(VelaTheme.LINE);put(panel,rule,54,180,646,1);
+        ScrollView scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);
+        list=new LinearLayout(c);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(0,0,0,20);
+        scroll.addView(list,new ScrollView.LayoutParams(-1,-2));put(panel,scroll,32,198,690,748);
+        TextView hint=text(footer,20);hint.setTextColor(VelaTheme.SECONDARY);
+        put(panel,hint,54,976,646,44);
+        refresh(0);
+    }
+    private TextView text(String s,int size){
+        TextView v=new TextView(context);v.setText(s);VelaReading.textSize(v,size);
+        v.setTextColor(VelaTheme.WHITE);v.setTypeface(Ui.medium);v.setGravity(Gravity.CENTER_VERTICAL);
+        v.setIncludeFontPadding(false);v.setSingleLine();v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return v;
+    }
     private void put(FrameLayout p,View v,int x,int y,int w,int h){LayoutParams lp=new LayoutParams(w,h);lp.leftMargin=x;lp.topMargin=y;p.addView(v,lp);}
     private long nextDetailUpdate;
     private final Runnable updateDetails=this::updateDetails;
@@ -113,12 +136,21 @@ final class VelaPlaybackPanel extends FrameLayout {
         void bind(Item value){
             boolean sameTitle=item!=null&&item.title.equals(value.title);
             if(isPressed()&&!sameTitle){cancelPendingInputEvents();setPressed(false);}
-            boolean changed=!sameTitle||!item.detail.equals(value.detail);
+            boolean changed=!sameTitle||!item.detail.equals(value.detail)||item.selected!=value.selected;
             item=value;
             setFocusable(value.action!=null);setFocusableInTouchMode(value.action!=null);setClickable(value.action!=null);
             if(changed)style();
         }
-        private void style(){if(item==null)return;VelaTheme.rowText(this,item.title,item.detail,hasFocus());setBackground(VelaTheme.row(hasFocus(),VelaReading.accent(context)));}
+        private void style(){
+            if(item==null)return;
+            int accent=VelaReading.accent(context);
+            VelaTheme.rowText(this,item.title,item.detail,hasFocus());
+            if(item.selected&&!hasFocus()){
+                int cue=VelaTheme.cue(accent);
+                setTextColor(cue);
+                setBackground(VelaTheme.shape(VelaTheme.tint(cue,32),VelaTheme.CONTROL_RADIUS));
+            }else setBackground(VelaTheme.row(hasFocus(),accent));
+        }
     }
     boolean remote(KeyEvent e){int k=e.getKeyCode();if(k==KeyEvent.KEYCODE_MENU){if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)close();return true;}if(k==KeyEvent.KEYCODE_BACK||k==KeyEvent.KEYCODE_DPAD_LEFT){if(e.getAction()==KeyEvent.ACTION_UP&&!e.isCanceled())close();return true;}if(k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_DPAD_UP){if(e.getAction()==KeyEvent.ACTION_DOWN&&!buttons.isEmpty()){int at=buttons.indexOf(findFocus());buttons.get(Math.max(0,Math.min(buttons.size()-1,at+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))).requestFocus();}return true;}return false;}
     void close(){if(closed)return;closed=true;removeCallbacks(updateDetails);buttons.clear();list.removeAllViews();if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);exit.run();}

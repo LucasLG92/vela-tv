@@ -2,6 +2,7 @@ package tv.vela.launcher;
 
 import android.app.*;
 import android.content.*;
+import android.database.sqlite.SQLiteDatabase;
 import android.os.*;
 import android.graphics.*;
 import java.util.concurrent.FutureTask;
@@ -26,12 +27,130 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
     void tune(LiveTvData.Channel channel){ui(()->{player.pause();player.select(channel);player.resume();});}
     void decoded()throws Exception{await(()->player.rendered);check((player.dvr==null)!=(player.player==null),"Two playback engines are active");}
     void stop(){ui(player::pause);check(player.dvr==null&&player.player==null,"Pause retained a decoder");}
+    void cachedChannels(String mode,String source)throws Exception{
+        File file=new File(context.getCacheDir(),"tv-catalogs/channels.db");
+        String active=LiveTvData.source(context);
+        try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(
+                file.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)){
+            db.execSQL("UPDATE catalogs SET updated=? WHERE source=?",new Object[]{System.currentTimeMillis()-5*3600_000L,source});
+            TvCatalogCache.Page saved=TvPlayerCatalog.warmPage(context,mode,active,"@all",0);
+            check(saved!=null&&!saved.channels.isEmpty()&&saved.channels.get(0).playable(),"No warm "+mode+" channels");
+            check(TvPlayerCatalog.warmPage(context,mode,active+"-other","@all",0)==null,"Mismatched provider opened");
+            db.execSQL("UPDATE catalogs SET updated=0 WHERE source=?",new Object[]{source});
+            check(TvPlayerCatalog.warmPage(context,mode,active,"@all",0)==null,"Expired provider opened");
+            db.execSQL("UPDATE catalogs SET updated=? WHERE source=?",new Object[]{System.currentTimeMillis(),source});
+        }
+    }
+    void stability()throws Exception{
+        phase="cached guide during a slow refresh";
+        XmlTvGuide guide=new XmlTvGuide(context);
+        String url="https://vela-fixture.invalid/slow.xml";
+        LiveTvData.Channel sample=channel("station","/plain.ts");
+        long now=System.currentTimeMillis()/1000;
+        java.text.SimpleDateFormat time=new java.text.SimpleDateFormat("yyyyMMddHHmmss Z",Locale.ROOT);
+        String xml="<tv><channel id='demo'><display-name>Fixture FHD</display-name></channel>"
+            +"<programme channel='demo' start='"+time.format(new Date((now-60)*1000))+"' stop='"
+            +time.format(new Date((now+3600)*1000))+"'><title>In progress</title></programme></tv>";
+        guide.configure(url);
+        guide.importGuide(new ByteArrayInputStream(xml.getBytes("UTF-8")),LiveTvData.hash(url),now);
+        java.util.concurrent.CountDownLatch entered=new java.util.concurrent.CountDownLatch(1);
+        FutureTask<Void> refresh=new FutureTask<>(()->{
+            synchronized(XmlTvGuide.class){
+                File file=new File(context.getCacheDir(),"tv-guide/xmltv.db");
+                try(SQLiteDatabase db=SQLiteDatabase.openDatabase(file.getPath(),null,
+                        SQLiteDatabase.OPEN_READWRITE|SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)){
+                    db.beginTransactionNonExclusive();
+                    try{
+                        db.delete("programmes",null,null);
+                        entered.countDown();
+                        SystemClock.sleep(2200);
+                    }finally{db.endTransaction();} // Roll back the incomplete import.
+                }
+            }
+            return null;
+        });
+        new Thread(refresh).start();
+        check(entered.await(5,java.util.concurrent.TimeUnit.SECONDS),"No concurrent writer");
+        long begin=SystemClock.elapsedRealtime();
+        List<LiveTvData.Programme> programmes=guide.window(Collections.singletonList(sample),now).get(sample.id);
+        long elapsed=SystemClock.elapsedRealtime()-begin;
+        result.putLong("cached_window_ms",elapsed);
+        refresh.get();guide.configure("");
+        check(programmes!=null&&!programmes.isEmpty()&&"In progress".equals(programmes.get(0).title),"Cached window empty");
+        phase="warm M3U and Xtream pages";
+        M3uClient m3u=new M3uClient(context);
+        m3u.configure(base+"/warm.m3u","",true);
+        String catalog=M3uClient.identity(context);
+        try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(catalog)){
+            writer.add(sample,false);
+            writer.commit(new JSONObject().put("headersVersion",1).toString());
+        }
+        cachedChannels("m3u",catalog);
+        XtreamClient xc=new XtreamClient(context);
+        XtreamClient.Account account=xc.login(base,"bare","fixture",true);
+        xc.save(account);
+        List<XtreamClient.Category> labels=xc.browseCategories();
+        check(labels.isEmpty(),"Fixture should have no categories");
+        LiveTvData.Channel first=TvPlayerCatalog.page(context,"xtream","@all","Fixture","",0,null,labels).channels.get(0);
+        check(metrics().getJSONObject("hits").optInt("bare-categories")==1,"Duplicate category request");
+        cachedChannels("xtream","xc:"+account.id+":*");
+        XtreamClient.Page fallback=xc.page("*","Fixture",0,"",true);
+        check(metrics().getJSONObject("hits").optInt("bare-streams")==2&&fallback.channels.size()==1
+            &&fallback.channels.get(0).id.equals(first.id),"Empty refresh replaced the working catalogue");
+        LiveTvData.Channel second=new LiveTvData.Channel("xc-102","Slow","Fixture","",Collections.emptyList(),"102",account.id);
+        phase="progressive Xtream listings";
+        long[] firstAt={0};
+        Map<String,LiveTvData.Guide> all=TvPlayerCatalog.cachedGuide(context,Arrays.asList(first,second),
+            missing->{throw new AssertionError("Wrong guide source");},xc,partial->{
+                if(firstAt[0]==0&&partial.containsKey(first.id))firstAt[0]=SystemClock.elapsedRealtime();
+            });
+        check(all.size()==2&&firstAt[0]>0,"Missing partial guide");
+        long lead=SystemClock.elapsedRealtime()-firstAt[0];
+        result.putLong("xtream_first_row_lead_ms",lead);
+        check(lead>=500,"Fast channel waited for slow neighbour");
+        xc.disconnect();
+        phase="finite HLS played repeatedly as a live signal";
+        LiveTvData.Channel live=new LiveTvData.Channel("loop","Loop FHD","Fixture",base+"/logo.png",
+            Arrays.asList(base+"/ended.m3u8",base+"/alternate.m3u8"));
+        int attempts=metrics().getJSONObject("hits").optInt("/ended.m3u8");
+        tune(live);decoded();
+        long until=SystemClock.elapsedRealtime()+14500;
+        while(SystemClock.elapsedRealtime()<until){
+            Thread.sleep(200);
+            if(player.rendered&&((TvSignalFallback.Signal)field(player,"signal")).url.endsWith("/alternate.m3u8"))break;
+        }
+        int requests=metrics().getJSONObject("hits").optInt("/ended.m3u8")-attempts;
+        boolean switched=player.rendered&&((TvSignalFallback.Signal)field(player,"signal")).url.endsWith("/alternate.m3u8");
+        stop();
+        result.putInt("ended_playlist_requests",requests);
+        result.putBoolean("live_alternative_rendered",switched);
+        check(requests==1&&switched,"Repeated completed broadcast instead of advancing");
+        check(elapsed<1800,"Reading an indexed guide waited for a remote refresh");
+        phase="zapping away from an unresponsive provider";
+        tune(channel("loading","/late.m3u8"));
+        await(()->metrics().getJSONObject("hits").optInt("/late.m3u8")>0);
+        LiveTvData.Channel replacement=channel("replacement","/alternate.m3u8");
+        ui(()->player.select(replacement));
+        decoded();
+        Thread.sleep(1500);
+        check(player.selected==replacement&&player.rendered&&player.dvr!=null,
+            "An old startup response disturbed the current signal");
+        check(metrics().getJSONObject("hits").optInt("/late.m3u8")==1,"Obsolete signal was retried");
+        stop();
+    }
     void policy()throws Exception{
         phase="bounded recovery policy";
         for(int p=0;p<3;p++)for(boolean light:new boolean[]{false,true}){VelaPlaybackPolicy.Buffer b=new VelaPlaybackPolicy.Buffer(p,light);check(b.bytes<=(light?4:8)*1024*1024&&b.startMs<=b.minMs&&b.rebufferMs<=b.minMs&&b.minMs<=b.maxMs,"Buffer profile escaped its bounds");}
         VelaPlaybackRecovery r=new VelaPlaybackRecovery();check(r.start("a",1,0),"Initial start refused");check(r.failed(VelaPlaybackRecovery.Failure.NETWORK,1,true)==VelaPlaybackRecovery.Action.RETRY,"Network fault changed decoder immediately");r.start("a",1,1000);check(r.failed(VelaPlaybackRecovery.Failure.NETWORK,1,true)==VelaPlaybackRecovery.Action.NEXT_SIGNAL,"Network retries are unbounded");
         r=new VelaPlaybackRecovery();r.start("a",1,0);check(r.failed(VelaPlaybackRecovery.Failure.DECODER,1,true)==VelaPlaybackRecovery.Action.OTHER_ENGINE,"Codec failure did not offer compatibility");r.start("a",2,1);check(r.failed(VelaPlaybackRecovery.Failure.DECODER,2,true)==VelaPlaybackRecovery.Action.NEXT_SIGNAL,"Codec fallback loops");
         r=new VelaPlaybackRecovery();r.start("a",1,0);r.failed(VelaPlaybackRecovery.Failure.ACCESS,1,true);check(r.sameVariantOnly(),"Denied access would probe other channel qualities");check(!r.start("b",1,90000),"Recovery time budget escaped");r.stable(1);check(r.start("b",1,90001),"A later interruption cannot recover after stable playback");
+        r=new VelaPlaybackRecovery();r.start("a",1,0);r.playing(1000,1);
+        r.progress(1,9000,200,false);
+        check(r.starts()==1&&r.failed(VelaPlaybackRecovery.Failure.ENDED,1,true)==VelaPlaybackRecovery.Action.NEXT_SIGNAL,"Short clip renewed retries");
+        r.progress(1,150000,200,true);
+        check(r.start("b",1,151000),"A user pause expired the retry budget");
+        r.playing(152000,1000);r.progress(1,212000,2000,false);
+        check(r.starts()==0,"Healthy playback did not renew the retry budget");
         r=new VelaPlaybackRecovery();for(int i=0;i<10;i++)check(r.start("a"+i,1,i),"Early attempt budget");check(!r.start("overflow",1,11),"Attempt budget escaped");
     }
     void m3u()throws Exception{
@@ -157,7 +276,11 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         base=args.getString("fixture","");URI uri=new URI(base);check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getRawPath().isEmpty(),"Owned loopback fixture required");
         check(!new XtreamClient(context).connected()&&!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts are not allowed");previous=VelaWorkspace.active(context);mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,"full");profile=VelaWorkspace.create(context,"Playback fixture");VelaWorkspace.select(context,profile);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();new XmlTvGuide(context).configure("");Ui.init(context);VelaFrameRate.mode(context,0);VelaPlaybackPanel.prefs(context).edit().putInt("buffer",0).commit();policy();
         activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
-        bitmapPresentation();m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, visible PGS pixels in Fit, Crop and Stretch, timed bitmap clearing, styled WebVTT, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");
+        boolean focused="stability".equals(uri.getQuery());
+        if(focused)base=base.substring(0,base.indexOf('?'));
+        stability();
+        if(focused)result.putString("result","PASS cached guide and live fallback");
+        else{bitmapPresentation();m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, visible PGS pixels in Fit, Crop and Stretch, timed bitmap clearing, styled WebVTT, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");}
     }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}finally{try{if(player!=null)ui(player::pause);if(profile!=null)new XtreamClient(context).disconnect();if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(mode!=null){if(mode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,mode);}}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
     }

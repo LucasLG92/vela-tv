@@ -3,7 +3,6 @@ package tv.vela.launcher;
 import android.app.Activity;
 import android.content.*;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -16,12 +15,18 @@ import java.util.concurrent.*;
 final class HomeLiveTvView extends FrameLayout {
     private static final int GUIDE_TOP=194, TIMELINE_TOP=226;
     interface Host {void focusNavigation();void contentFocused(View view);void modal(boolean open);default void guide(){}default void guideMode(boolean showing){}default boolean ownsFocus(){return true;}default boolean header(View from){focusNavigation();return true;}}
-    private static final int BG=0xFF090A0D,WHITE=0xFFF7F7FA,DIM=0xFFB0B2BC;
+    private static final int BG=VelaTheme.BACKGROUND,WHITE=VelaTheme.WHITE,DIM=VelaTheme.SECONDARY;
     private static final String ALL="@all",FAVORITES="@favorites";
     private TextView organizeAction,discoverAction,homeGuide,homePrevious;
     private final boolean startPage,forceGuide;private TvChannelOrganizer organizer;private final List<TvCatalogCache.Group> allGroups=new ArrayList<>();
     private final Activity activity;private final FrameLayout videoHost;private final Host host;
-    private final Handler main=new Handler(Looper.getMainLooper());private final ExecutorService io=Visuals.worker(2);
+    private final Handler main=new Handler(Looper.getMainLooper());private final ThreadPoolExecutor io=Visuals.worker(2);
+    private final ThreadPoolExecutor indexWorker=Visuals.worker(1);
+    private Future<?> refreshJob;
+    private long checkedIndexAt=-1;
+    private int indexEpoch;
+    private Map<String,List<LiveTvData.Programme>> indexedRows=Collections.emptyMap();
+    private boolean rowsReady;
     private final XtreamClient xtream;private final M3uClient m3u;private final AntennaClient antenna;
     private final VelaGuideBackdrop guideBackdrop;
     private final FrameLayout hero,channelPane,guidePane,sheet;private final LinearLayout channelRow;
@@ -39,7 +44,7 @@ final class HomeLiveTvView extends FrameLayout {
     private boolean firstHomeCategory;
     private int preferredSlot=-1,categoryColumn;private boolean categoryPending;private final Runnable switchCategory=()->load(0,true);
     private final TextView title,station,when,nextShow,watch,favorite,section,category,origin,previous,next,pages,status,guideDetail,guideStation,guideTiming,guideNext,guideNextWhen;
-    private final LiveTvLogos.LogoView heroLogo,detailLogo;private final ProgressBar detailProgress;private String detailLogoId="";private LiveTvData.Programme detailProgramme;
+    private final LiveTvLogos.LogoView heroLogo,detailLogo;private final ProgressBar detailProgress,heroProgress;private String detailLogoId="";private LiveTvData.Programme detailProgramme;
     private final List<View> cards=new ArrayList<>();private final List<ImageView> logosOnScreen=new ArrayList<>();
     private final List<ImageView> timelineLogos=new ArrayList<>();
     private final List<TextView> programmeLabels=new ArrayList<>(),times=new ArrayList<>();private final List<ProgressBar> bars=new ArrayList<>();
@@ -55,43 +60,56 @@ final class HomeLiveTvView extends FrameLayout {
     HomeLiveTvView(Activity activity,FrameLayout videoHost,Host host){this(activity,videoHost,host,false,false);}
     HomeLiveTvView(Activity activity,FrameLayout videoHost,Host host,boolean startPage,boolean forceGuide){
         super(activity);this.startPage=startPage;this.forceGuide=forceGuide;this.activity=activity;this.videoHost=videoHost;this.host=host;xtream=new XtreamClient(activity);m3u=new M3uClient(activity);antenna=new AntennaClient(activity);setClipChildren(false);
+        int cue=VelaTheme.cue(Appearance.accent(activity));
         guideBackdrop=new VelaGuideBackdrop(activity);put(this,guideBackdrop,0,0,1920,GUIDE_TOP+TIMELINE_TOP+TvTimelineView.HEADER);
-        origin=button("",19);put(this,origin,194,138,138,46);origin.setOnClickListener(v->sourcePicker());TextView organize=button(t("Organizar","Organize","Organizar"),19);organizeAction=organize;put(this,organize,344,138,200,46);organize.setOnClickListener(v->organize());
+        origin=button("",19);put(this,origin,194,138,178,46);origin.setOnClickListener(v->sourcePicker());TextView organize=tool(t("Organizar","Organize","Organizar"),20);organizeAction=organize;put(this,organize,384,138,200,46);organize.setOnClickListener(v->organize());
         hero=new FrameLayout(activity);put(this,hero,194,220,1646,448);
-        TextView live=text(t("EM DIRETO","LIVE NOW","EN DIRECTO"),16,VelaTheme.SECONDARY);live.setLetterSpacing(.15f);put(hero,live,0,0,900,30);
-        title=text(t("Sua televisão, aqui.","Your TV, right here.","Tu televisión, aquí."),57,WHITE);title.setTypeface(Ui.displayMedium);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);title.setLineSpacing(0,.96f);put(hero,title,0,58,1010,146);
-        station=text("",22,DIM);station.setSingleLine();station.setEllipsize(TextUtils.TruncateAt.END);put(hero,station,0,220,960,36);
-        when=text("",21,0xFFD5D7E0);put(hero,when,0,268,1010,34);
-        nextShow=text("",20,DIM);nextShow.setSingleLine();nextShow.setEllipsize(TextUtils.TruncateAt.END);put(hero,nextShow,0,314,1010,32);
-        watch=button(t("▶  Ver agora","▶  Watch now","▶  Ver ahora"),21);put(hero,watch,0,374,252,60);watch.setOnClickListener(v->play(selected));
-        favorite=button("☆",27);favorite.setContentDescription(t("Favorito","Favorite","Favorito"));put(hero,favorite,270,374,64,60);favorite.setOnClickListener(v->toggleFavorite());
-        heroLogo=new LiveTvLogos.LogoView(activity,"");heroLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);heroLogo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);put(hero,heroLogo,1142,56,414,254);
+        TextView live=text(t("EM DIRETO","LIVE NOW","EN DIRECTO"),18,cue);
+        live.setLetterSpacing(.11f);live.setTypeface(Ui.semibold);
+        live.setSingleLine();
+        int liveWidth=(int)Math.ceil(live.getPaint().measureText(live.getText().toString())*1.3f)+8;
+        put(hero,live,24,0,liveWidth,36);
+        View liveDot=new View(activity);liveDot.setBackground(VelaTheme.shape(cue,6));put(hero,liveDot,0,12,12,12);
+        title=text(t("Sua televisão, aqui.","Your TV, right here.","Tu televisión, aquí."),60,WHITE);title.setTypeface(Ui.displaySemibold);title.setLetterSpacing(-.022f);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);title.setLineSpacing(0,.96f);put(hero,title,0,43,1078,154);
+        station=text("",23,WHITE);station.setSingleLine();station.setEllipsize(TextUtils.TruncateAt.END);
+        put(hero,station,liveWidth+40,0,1040-liveWidth,36);
+        when=text("",24,cue);when.setSingleLine();when.setEllipsize(TextUtils.TruncateAt.END);put(hero,when,0,201,1010,38);
+        heroProgress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);
+        heroProgress.setMax(1000);
+        heroProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(cue));
+        heroProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));
+        heroProgress.setVisibility(INVISIBLE);put(hero,heroProgress,0,253,460,5);
+        nextShow=text("",21,DIM);nextShow.setSingleLine();nextShow.setEllipsize(TextUtils.TruncateAt.END);put(hero,nextShow,0,276,1010,36);
+        watch=button(t("▶  Ver agora","▶  Watch now","▶  Ver ahora"),21);put(hero,watch,0,350,270,64);watch.setOnClickListener(v->play(selected));
+        favorite=button("☆",27);favorite.setPadding(0,0,0,0);favorite.setContentDescription(t("Favorito","Favorite","Favorito"));put(hero,favorite,284,350,64,64);favorite.setOnClickListener(v->toggleFavorite());
+        heroLogo=new LiveTvLogos.LogoView(activity,"");heroLogo.onFilm();
+        heroLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);heroLogo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);put(hero,heroLogo,1200,82,284,190);
         channelPane=new FrameLayout(activity);put(this,channelPane,182,690,1658,390);
-        section=text(t("Seus canais","Your channels","Tus canales"),27,WHITE);section.setTypeface(Ui.displaySemibold);put(channelPane,section,12,0,740,44);TextView discover=button(L10n.text("What to watch"),20);discoverAction=discover;put(this,discover,568,138,290,46);discover.setOnClickListener(v->{if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).tools(8);});
+        section=text(t("Seus canais","Your channels","Tus canales"),30,WHITE);section.setTypeface(Ui.displaySemibold);section.setSingleLine();section.setEllipsize(TextUtils.TruncateAt.END);put(channelPane,section,12,0,740,44);TextView discover=tool(L10n.text("What to watch"),20);discoverAction=discover;put(this,discover,596,138,262,46);discover.setOnClickListener(v->{if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).tools(8);});
         if(startPage){
-            homeGuide=button(L10n.text("Programme guide"),20);
-            homePrevious=button(L10n.text("Previous channel"),20);
-            put(this,homeGuide,878,138,260,46);
-            put(this,homePrevious,1158,138,250,46);
+            homeGuide=tool(L10n.text("Programme guide"),20);
+            homePrevious=tool(L10n.text("Previous channel"),20);
+            put(this,homeGuide,870,138,326,46);
+            put(this,homePrevious,1208,138,296,46);
             homeGuide.setOnClickListener(v->host.guide());
             homePrevious.setOnClickListener(v->recentChannel(false));
         }
-        category=text(t("CATEGORIAS","CATEGORIES","CATEGORÍAS"),16,DIM);category.setLetterSpacing(.1f);put(this,category,194,418,264,42);
+        category=text(t("CATEGORIAS","CATEGORIES","CATEGORÍAS"),19,cue);category.setLetterSpacing(.075f);category.setTypeface(Ui.semibold);put(this,category,194,422,264,42);
         categoryViewport=new FrameLayout(activity){@Override protected void dispatchDraw(Canvas canvas){int save=canvas.save();canvas.clipRect(0,0,getWidth(),getHeight());super.dispatchDraw(canvas);canvas.restoreToCount(save);}};categoryViewport.setClipChildren(true);categoryViewport.setClipToPadding(true);put(this,categoryViewport,182,478,288,528);
         categoryList=new ListView(activity);categoryList.setFocusableInTouchMode(true);categoryList.setId(View.generateViewId());categoryList.setDivider(null);categoryList.setVerticalScrollBarEnabled(false);categoryList.setOverScrollMode(OVER_SCROLL_NEVER);categoryList.setCacheColorHint(Color.TRANSPARENT);categoryList.setSelector(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));categoryList.setChoiceMode(ListView.CHOICE_MODE_SINGLE);put(categoryViewport,categoryList,0,0,288,528);
-        categoryAdapter=new BaseAdapter(){public int getCount(){return groups.size();}public Object getItem(int i){return groups.get(i);}public long getItemId(int i){return groups.get(i).id.hashCode();}public View getView(int i,View recycled,ViewGroup parent){TextView row=recycled instanceof TextView?(TextView)recycled:text("",20,WHITE);row.setText(displayGroup(groups.get(i).name));row.setContentDescription(groups.get(i).name);row.setSingleLine();row.setEllipsize(TextUtils.TruncateAt.END);row.setPadding(16,0,12,0);row.setLayoutParams(new AbsListView.LayoutParams(-1,528/VelaReading.rows(activity)));boolean focused=categoryList.hasFocus()&&categoryList.getSelectedItemPosition()==i;row.setTextColor(focused?VelaTheme.INK:WHITE);row.setBackground(focused?round(Appearance.accent(activity),18):groups.get(i).id.equals(group)?round(VelaTheme.SELECTED,18):null);return row;}};categoryList.setAdapter(categoryAdapter);
+        categoryAdapter=new BaseAdapter(){public int getCount(){return groups.size();}public Object getItem(int i){return groups.get(i);}public long getItemId(int i){return groups.get(i).id.hashCode();}public View getView(int i,View recycled,ViewGroup parent){TextView row=recycled instanceof TextView?(TextView)recycled:text("",22,WHITE);row.setText(displayGroup(groups.get(i).name));row.setContentDescription(groups.get(i).name);row.setSingleLine();row.setEllipsize(TextUtils.TruncateAt.END);row.setPadding(16,0,12,0);row.setLayoutParams(new AbsListView.LayoutParams(-1,528/VelaReading.rows(activity)));boolean focused=categoryList.hasFocus()&&categoryList.getSelectedItemPosition()==i;TvTimelineView.category(row,focused,groups.get(i).id.equals(group));return row;}};categoryList.setAdapter(categoryAdapter);
         categoryList.setOnItemClickListener((parent,view,index,id)->chooseCategory(index,false));categoryList.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int n,long id){styleCategories();}public void onNothingSelected(AdapterView<?> p){styleCategories();}});categoryList.setOnFocusChangeListener((v,focused)->{if(focused)host.contentFocused(v);styleCategories();});categoryList.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.focusNavigation();return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT){chooseCategory(categoryList.getSelectedItemPosition(),false);consumeUp=key;return true;}return false;});
-        categoryHelp=text(t("↑ ↓ Categorias\n→ Canais · OK Escolher","↑ ↓ Categories\n→ Channels · OK Choose","↑ ↓ Categorías\n→ Canales · OK Elegir"),16,DIM);categoryHelp.setGravity(Gravity.TOP);categoryHelp.setMaxLines(3);put(this,categoryHelp,194,1012,278,58);category.setVisibility(GONE);categoryViewport.setVisibility(GONE);categoryHelp.setVisibility(GONE);
+        categoryHelp=text(t("↑ ↓ Categorias\n→ Canais · OK Escolher","↑ ↓ Categories\n→ Channels · OK Choose","↑ ↓ Categorías\n→ Canales · OK Elegir"),18,DIM);categoryHelp.setGravity(Gravity.TOP);categoryHelp.setMaxLines(3);put(this,categoryHelp,194,1012,298,58);category.setVisibility(GONE);categoryViewport.setVisibility(GONE);categoryHelp.setVisibility(GONE);
         emptyChannels=text("",23,DIM);emptyChannels.setFocusable(true);emptyChannels.setId(View.generateViewId());emptyChannels.setMaxLines(3);emptyChannels.setVisibility(GONE);emptyChannels.setOnFocusChangeListener((v,focused)->{if(focused)host.contentFocused(v);});put(channelPane,emptyChannels,12,88,1280,156);
-        rail=new HorizontalScrollView(activity){@Override public int getSolidColor(){return BG;}};rail.setHorizontalScrollBarEnabled(false);rail.setClipToPadding(false);rail.setClipChildren(false);rail.setPadding(12,8,20,4);rail.setHorizontalFadingEdgeEnabled(true);rail.setFadingEdgeLength(64);put(channelPane,rail,0,65,1658,325);
+        rail=new HorizontalScrollView(activity){@Override public int getSolidColor(){return BG;}};rail.setHorizontalScrollBarEnabled(false);rail.setClipToPadding(false);rail.setClipChildren(false);rail.setPadding(5,6,5,4);rail.setHorizontalFadingEdgeEnabled(true);rail.setFadingEdgeLength(64);put(channelPane,rail,0,65,1658,325);
         channelRow=new LinearLayout(activity);channelRow.setOrientation(LinearLayout.HORIZONTAL);channelRow.setClipChildren(false);rail.addView(channelRow,new HorizontalScrollView.LayoutParams(-2,310));
         guidePane=new FrameLayout(activity);guidePane.setVisibility(GONE);put(this,guidePane,182,GUIDE_TOP,1658,872);
-        detailLogo=new LiveTvLogos.LogoView(activity,"");detailLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);detailLogo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);put(guidePane,detailLogo,12,14,34,34);
-        guideDetail=text("",48,WHITE);guideDetail.setTypeface(Ui.displayMedium);guideDetail.setSingleLine();guideDetail.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideDetail,12,51,880,67);
-        guideStation=text("",20,VelaTheme.SECONDARY);guideStation.setSingleLine();guideStation.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideStation,58,14,805,34);
-        guideTiming=text("",19,VelaTheme.SECONDARY);guideTiming.setSingleLine();guideTiming.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideTiming,12,123,668,27);
-        detailProgress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);detailProgress.setMax(1000);detailProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(Appearance.accent(activity)));detailProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));put(guidePane,detailProgress,12,161,306,3);
-        guideNextWhen=text("",19,VelaTheme.SECONDARY);guideNextWhen.setSingleLine();guideNextWhen.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideNextWhen,12,176,232,32);
+        detailLogo=new LiveTvLogos.LogoView(activity,"");detailLogo.onFilm();detailLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);detailLogo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);put(guidePane,detailLogo,12,10,42,42);
+        guideDetail=text("",50,WHITE);guideDetail.setTypeface(Ui.displaySemibold);guideDetail.setLetterSpacing(-.022f);guideDetail.setSingleLine();guideDetail.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideDetail,12,51,880,67);
+        guideStation=text("",22,WHITE);guideStation.setTypeface(Ui.semibold);guideStation.setSingleLine();guideStation.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideStation,68,13,824,36);
+        guideTiming=text("",22,cue);guideTiming.setSingleLine();guideTiming.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideTiming,12,121,880,32);
+        detailProgress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);detailProgress.setMax(1000);detailProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(cue));detailProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));put(guidePane,detailProgress,12,160,368,4);
+        guideNextWhen=text("",20,VelaTheme.SECONDARY);guideNextWhen.setSingleLine();guideNextWhen.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideNextWhen,12,176,232,32);
         guideNext=text("",24,WHITE);guideNext.setTypeface(Ui.medium);guideNext.setSingleLine();guideNext.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideNext,246,173,620,38);
         timeline=new TvTimelineView(activity,new TvTimelineView.Actions(){public void selected(LiveTvData.Channel ch,LiveTvData.Programme p){if(player!=null)return;selected=ch;detailProgramme=p;updateDetail();}public void activate(LiveTvData.Channel ch,LiveTvData.Programme p){if(p==null||p.current(System.currentTimeMillis()/1000))play(ch);else upcoming(ch,p);}public void options(LiveTvData.Channel ch){selected=ch;channelOptions(ch);}public boolean history(){return VelaReplay.available(selected);}public void correction(LiveTvData.Channel ch){if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).toolsGuide(ch.name);}public boolean channels(int direction){return guideMove(direction);}public void time(int direction,long cursor){moveTime(TvTimelineView.windowFor(guideStart,direction,cursor),cursor);}});timeline.rowHeight(TvTimelineView.GUIDE_ROWS_HEIGHT/VelaReading.rows(activity));put(guidePane,timeline,326,TIMELINE_TOP,1332,TvTimelineView.HEADER+TvTimelineView.GUIDE_ROWS_HEIGHT);
         origin.setNextFocusRightId(organizeAction.getId());organizeAction.setNextFocusLeftId(origin.getId());organizeAction.setNextFocusRightId(discoverAction.getId());discoverAction.setNextFocusLeftId(organizeAction.getId());for(View control:new View[]{origin,organizeAction,discoverAction})control.setOnKeyListener((v,k,e)->{if(k!=KeyEvent.KEYCODE_DPAD_UP)return false;if(e.getAction()==KeyEvent.ACTION_DOWN)return host.header(v);return true;});watch.setNextFocusUpId(origin.getId());favorite.setNextFocusUpId(organizeAction.getId());
@@ -103,16 +121,18 @@ final class HomeLiveTvView extends FrameLayout {
         }
         timeline.setNextFocusLeftId(categoryList.getId());timeline.setNextFocusUpId(origin.getId());timeline.setNextFocusDownId(timeline.getId());
         previous=button("‹",23);previous.setContentDescription(t("Página anterior","Previous page","Página anterior"));put(this,previous,1612,618,64,44);previous.setOnClickListener(v->load(page-1,true));next=button("›",23);next.setContentDescription(t("Próxima página","Next page","Página siguiente"));put(this,next,1776,618,64,44);next.setOnClickListener(v->load(page+1,true));pages=text("",17,DIM);pages.setGravity(Gravity.CENTER);put(this,pages,1676,618,100,44);
-        status=text("",18,DIM);status.setSingleLine();status.setEllipsize(TextUtils.TruncateAt.END);put(this,status,194,654,1646,30);
-        sheet=new FrameLayout(activity);sheet.setBackgroundColor(0xFF101219);sheet.setVisibility(GONE);put(this,sheet,112,116,1790,940);applyView();
+        status=text("",20,VelaTheme.SECONDARY);status.setSingleLine();status.setEllipsize(TextUtils.TruncateAt.END);
+        status.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(this,status,962,690,878,44);
+        sheet=new FrameLayout(activity);sheet.setBackgroundColor(VelaTheme.BACKGROUND);sheet.setVisibility(GONE);put(this,sheet,112,116,1790,940);applyView();
     }
     private TextView text(String value,int size,int color){TextView v=new TextView(activity);v.setText(value);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(color);v.setTypeface(Ui.medium);v.setGravity(Gravity.CENTER_VERTICAL);v.setIncludeFontPadding(false);return v;}
     private void put(FrameLayout parent,View view,int x,int y,int w,int h){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;parent.addView(view,p);}
-    private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
-    private TextView button(String value,int size){TextView v=text(value,size,WHITE);v.setId(View.generateViewId());v.setFocusable(true);v.setFocusableInTouchMode(true);v.setDefaultFocusHighlightEnabled(false);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setGravity(Gravity.CENTER);v.setPadding(16,0,16,0);v.setBackground(round(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));v.setOnFocusChangeListener((view,focus)->{v.setTextColor(focus?BG:WHITE);v.setBackground(round(focus?Appearance.accent(activity):v.isSelected()?Appearance.tint(activity,0x25):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));if(focus)host.contentFocused(v);});return v;}
-    private void styleCategories(){for(int i=0;i<categoryList.getChildCount();i++){View view=categoryList.getChildAt(i);int index=categoryList.getFirstVisiblePosition()+i;if(!(view instanceof TextView)||index>=groups.size())continue;boolean focus=categoryList.hasFocus()&&categoryList.getSelectedItemPosition()==index;((TextView)view).setTextColor(focus?VelaTheme.INK:WHITE);view.setBackground(focus?round(Appearance.accent(activity),18):groups.get(index).id.equals(group)?round(VelaTheme.SELECTED,18):null);}}
+    private TextView tool(String value,int size){return button(value,size,true);}
+    private TextView button(String value,int size){return button(value,size,false);}
+    private TextView button(String value,int size,boolean quiet){TextView v=text(value,size,WHITE);v.setId(View.generateViewId());v.setFocusable(true);v.setFocusableInTouchMode(true);v.setDefaultFocusHighlightEnabled(false);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setGravity(Gravity.CENTER);v.setPadding(16,0,16,0);VelaPlayerUi.control(v,false,quiet);v.setOnFocusChangeListener((view,focus)->{VelaPlayerUi.control(v,v.isSelected(),quiet);if(focus)host.contentFocused(v);});return v;}
+    private void styleCategories(){for(int i=0;i<categoryList.getChildCount();i++){View view=categoryList.getChildAt(i);int index=categoryList.getFirstVisiblePosition()+i;if(!(view instanceof TextView)||index>=groups.size())continue;boolean focus=categoryList.hasFocus()&&categoryList.getSelectedItemPosition()==index;TvTimelineView.category((TextView)view,focus,groups.get(index).id.equals(group));}}
     private void save(){if(displayedGroup.isEmpty()||startPage)return;SharedPreferences.Editor e=LiveTvData.prefs(activity).edit().putString("tv-group-"+LiveTvData.hash(source),displayedGroup).putInt("tv-page-"+LiveTvData.hash(source),page);if(selected!=null)e.putString("last-"+LiveTvData.hash(source),selected.id).putString("last-family-"+LiveTvData.hash(source),TvChannelNames.family(selected));e.apply();}
-    void resume(){if(closed)return;boolean wantedView=!startPage&&(forceGuide||LiveTvData.guideView(activity));if(guideMode!=wantedView){guideMode=wantedView;host.guideMode(guideMode);applyView();}active=true;String identity=LiveTvData.source(activity);if(!source.equals(identity)){if(player!=null){player.pause();videoHost.removeView(player);player=null;}source=identity;
+    void resume(){if(closed)return;boolean wantedView=!startPage&&(forceGuide||LiveTvData.guideView(activity));if(guideMode!=wantedView){guideMode=wantedView;host.guideMode(guideMode);applyView();}active=true;String identity=LiveTvData.source(activity);if(!source.equals(identity)){if(player!=null){player.pause();videoHost.removeView(player);player=null;}source=identity;stopRefresh();
             pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);pendingZap=0;externalPlayback=false;
             channels=Collections.emptyList();guide=Collections.emptyMap();favorites=Collections.emptySet();
             groups.clear();allGroups.clear();guideOffset=0;selected=null;total=0;
@@ -126,8 +146,8 @@ final class HomeLiveTvView extends FrameLayout {
             }
             load(page,!enteringGuide&&!categoryList.hasFocus());
         }main.removeCallbacks(tick);tick.run();}
-    void pause(){guideBackdrop.release();if(organizer!=null||sheet.getVisibility()==VISIBLE)closeSheet();save();active=false;pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);epoch++;guideEpoch++;timelineEpoch++;guideLoading=false;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);main.removeCallbacks(tick);main.removeCallbacks(switchCategory);categoryPending=false;if(player!=null)player.pause();if(logos!=null){logos.close();logos=null;}heroLogo.setImageDrawable(null);detailLogo.setImageDrawable(null);detailLogoId="";for(ImageView i:logosOnScreen)i.setImageDrawable(null);}
-    void destroy(){if(closed)return;pause();closed=true;if(player!=null){videoHost.removeView(player);player=null;}closeSheet();io.shutdownNow();main.removeCallbacksAndMessages(null);}
+    void pause(){stopRefresh();guideBackdrop.release();if(organizer!=null||sheet.getVisibility()==VISIBLE)closeSheet();save();active=false;pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);epoch++;guideEpoch++;timelineEpoch++;guideLoading=false;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);main.removeCallbacks(tick);main.removeCallbacks(switchCategory);categoryPending=false;if(player!=null)player.pause();if(logos!=null){logos.close();logos=null;}heroLogo.setImageDrawable(null);detailLogo.setImageDrawable(null);detailLogoId="";for(ImageView i:logosOnScreen)i.setImageDrawable(null);}
+    void destroy(){if(closed)return;pause();closed=true;if(player!=null){videoHost.removeView(player);player=null;}closeSheet();indexWorker.shutdownNow();io.shutdownNow();main.removeCallbacksAndMessages(null);}
     private String groupName(List<TvCatalogCache.Group> values,String id){for(TvCatalogCache.Group g:values)if(g.id.equals(id))return g.name;return "";}
     private List<TvCatalogCache.Group> baseGroups(){
         List<TvCatalogCache.Group> options=new ArrayList<>();
@@ -135,6 +155,22 @@ final class HomeLiveTvView extends FrameLayout {
         options.add(new TvCatalogCache.Group(FAVORITES,"★ "+t("Favoritos","Favorites","Favoritos"),0));
         options.add(new TvCatalogCache.Group(TvChannelLibrary.RECENT,t("Recentes","Recent","Recientes"),0));
         return options;
+    }
+    private void warmStart(int token,String mode,String scope,String group,int requested,String selectedId,boolean focus){
+        try{
+            TvCatalogCache.Page warm=TvPlayerCatalog.warmPage(activity,mode,scope,group,requested);
+            if(warm==null||warm.channels.isEmpty())return;
+            Set<String> stars=mode.equals("xtream")?xtream.favoriteIds():LiveTvData.favorites(activity,scope);
+            main.post(()->{
+                if(!active||closed||token!=epoch||player!=null||!scope.equals(LiveTvData.source(activity)))return;
+                channels=warm.channels;page=warm.page;total=warm.total;favorites=stars;
+                displayedGroup=group;selected=channels.get(0);loading=false;
+                for(LiveTvData.Channel item:channels)if(item.id.equals(selectedId)){selected=item;break;}
+                int rows=VelaReading.rows(activity);
+                guideOffset=channels.indexOf(selected)/rows*rows;
+                render(focus);
+            });
+        }catch(Exception unavailable){/* Continue with a regular import. */}
     }
     private void load(int requested,boolean focus){load(requested,focus,null);}
     private void load(int requested,boolean focus,String returnChannel){
@@ -144,25 +180,32 @@ final class HomeLiveTvView extends FrameLayout {
         final int requestedSlot=restore==null?preferredSlot:restore.column;
         final boolean homeFallback=firstHomeCategory;
         final int initialPicker=pickerEpoch;
+        final boolean firstPage=player==null&&channels.isEmpty()&&returnChannel==null;
         categoryPending=false;preferredSlot=-1;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);loading=true;catalogFailed=false;guideLoading=false;int token=++epoch;guideEpoch++;timelineEpoch++;String wantedMode=mode,wantedSource=source,wantedGroup=group,selectedId=restore!=null?restore.channel:selected==null?LiveTvData.prefs(activity).getString("last-"+LiveTvData.hash(source),""):selected.id;
-        status.setText(t("Carregando canais…","Loading channels…","Cargando canales…"));if(channels.isEmpty())updateDetail();catalogJob=io.submit(()->{try{
+        status.setText(t("Carregando canais…","Loading channels…","Cargando canales…"));if(channels.isEmpty())updateDetail();io.purge();catalogJob=io.submit(()->{try{
+            if(firstPage)warmStart(token,wantedMode,wantedSource,wantedGroup,requestedPage,selectedId,focus);
             List<TvCatalogCache.Group> options=baseGroups();
-            Set<String> saved;if(wantedMode.equals("xtream")){for(XtreamClient.Category g:xtream.categories(false))options.add(new TvCatalogCache.Group("@xc:"+g.id,g.name,0));saved=xtream.favoriteIds();}else{saved=LiveTvData.favorites(activity,wantedSource);if(wantedMode.equals("m3u")){m3u.refresh(false);for(TvCatalogCache.Group g:m3u.groups())options.add(new TvCatalogCache.Group("@m3u:"+g.id,g.name,g.count));}}
+            List<XtreamClient.Category> labels=wantedMode.equals("xtream")?xtream.browseCategories():null;
+            Set<String> saved;if(wantedMode.equals("xtream")){for(XtreamClient.Category g:labels)options.add(new TvCatalogCache.Group("@xc:"+g.id,g.name,0));saved=xtream.favoriteIds();}else{saved=LiveTvData.favorites(activity,wantedSource);if(wantedMode.equals("m3u")){m3u.refresh(false);for(TvCatalogCache.Group g:m3u.groups())options.add(new TvCatalogCache.Group("@m3u:"+g.id,g.name,g.count));}}
             List<TvCatalogCache.Group> complete=new ArrayList<>(options);TvPersonalization personal=new TvPersonalization(activity,wantedSource);Set<String> hiddenGroups=new HashSet<>();for(TvPersonalization.Item item:personal.groups())hiddenGroups.add(item.key);options.removeIf(g->hiddenGroups.contains(g.id)&&!g.id.equals(ALL));String chosen=groupName(options,wantedGroup).isEmpty()?ALL:wantedGroup;
             // Categories stay usable while a large first-time provider import is indexed.
             main.post(()->{if(!active||closed||token!=epoch||!wantedSource.equals(LiveTvData.source(activity)))return;allGroups.clear();allGroups.addAll(complete);groups.clear();groups.addAll(options);syncCategories();});
-            TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,chosen,groupName(options,chosen),"",requestedPage);
+            TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,chosen,groupName(options,chosen),"",requestedPage,m3u,labels);
             if(homeFallback&&FAVORITES.equals(chosen)&&result.total==0){
                 chosen=ALL;
-                result=TvPlayerCatalog.page(activity,wantedMode,ALL,groupName(options,ALL),"",0);
+                result=TvPlayerCatalog.page(activity,wantedMode,ALL,groupName(options,ALL),"",0,m3u,labels);
             }
             TvCatalogCache.Page loaded=result;
-            String actualGroup=chosen;main.post(()->{if(!active||closed||token!=epoch||!wantedSource.equals(LiveTvData.source(activity)))return;loading=false;allGroups.clear();allGroups.addAll(complete);groups.clear();groups.addAll(options);channels=loaded.channels;total=loaded.total;page=loaded.page;group=actualGroup;displayedGroup=actualGroup;pendingPosition=null;firstHomeCategory=false;
+            String actualGroup=chosen;main.post(()->{if(!active||closed||token!=epoch||!wantedSource.equals(LiveTvData.source(activity)))return;
+            boolean warmed=firstPage&&!loading&&!channels.isEmpty();
+            if(warmed&&player!=null){loadGuide();return;}
+            String keep=warmed&&selected!=null?selected.id:selectedId;
+            loading=false;allGroups.clear();allGroups.addAll(complete);groups.clear();groups.addAll(options);channels=loaded.channels;total=loaded.total;page=loaded.page;group=actualGroup;displayedGroup=actualGroup;pendingPosition=null;firstHomeCategory=false;
                 favorites=saved;guide=Collections.emptyMap();selected=null;
                 if(!channels.isEmpty()){
                     selected=channels.get(Math.min(Math.max(0,requestedSlot),channels.size()-1));
-                    if(requestedSlot<0||restore!=null)
-                        for(LiveTvData.Channel ch:channels)if(ch.id.equals(selectedId)){selected=ch;break;}
+                    if(warmed||requestedSlot<0||restore!=null)
+                        for(LiveTvData.Channel ch:channels)if(ch.id.equals(keep)){selected=ch;break;}
                 }
                 String playingId=player!=null&&externalPlayback&&player.selected!=null?player.selected.id:returnChannel;
                 if(playingId!=null)for(LiveTvData.Channel ch:channels)if(ch.id.equals(playingId)){selected=ch;break;}
@@ -178,7 +221,7 @@ final class HomeLiveTvView extends FrameLayout {
                     setPlayerPage();
                 }
                 save();loadGuide();});
-        }catch(Exception error){main.post(()->{if(!active||closed||token!=epoch)return;loading=false;catalogFailed=true;status.setText(t("Não foi possível carregar. Confira a fonte em Ajustes → TV em direto.","Could not load channels. Check your source in Settings → Live TV.","No se han podido cargar los canales. Revisa la fuente en Ajustes → TV en directo."));if(channels.isEmpty())updateDetail();watch.setEnabled(false);if(cards.isEmpty()&&!guideMode&&host.ownsFocus()&&!headerFocused())origin.requestFocus();});}});
+        }catch(Exception error){main.post(()->{if(!active||closed||token!=epoch)return;if(firstPage&&!loading&&!channels.isEmpty()){loadGuide();return;}loading=false;catalogFailed=true;status.setText(t("Não foi possível carregar. Confira a fonte em Ajustes → TV em direto.","Could not load channels. Check your source in Settings → Live TV.","No se han podido cargar los canales. Revisa la fuente en Ajustes → TV en directo."));if(channels.isEmpty())updateDetail();watch.setEnabled(false);if(cards.isEmpty()&&!guideMode&&host.ownsFocus()&&!headerFocused())origin.requestFocus();});}});
     }
     private boolean headerFocused(){return origin.hasFocus()||organizeAction.hasFocus()||discoverAction.hasFocus()||startPage&&(homeGuide.hasFocus()||homePrevious.hasFocus());}
     private void render(boolean focus){
@@ -191,21 +234,32 @@ final class HomeLiveTvView extends FrameLayout {
         status.setText(channels.isEmpty()?t("Não há canais nesta seleção. Escolha outra categoria.","No channels in this selection. Choose another category.","No hay canales en esta selección. Elige otra categoría."):t("↑ ↓ Categoria   ·   OK Ver   ·   Manter OK Favorito","↑ ↓ Category   ·   OK Watch   ·   Hold OK Favorite","↑ ↓ Categoría   ·   OK Ver   ·   Mantener OK Favorito"));
         if(guideMode){loadTimeline(focus&&!headerFocused());return;}
         for(int index=0;index<channels.size();index++){
-            LiveTvData.Channel ch=channels.get(index);FrameLayout card=new FrameLayout(activity);card.setId(View.generateViewId());card.setFocusable(true);card.setClickable(true);card.setDefaultFocusHighlightEnabled(false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(220,304);p.rightMargin=14;channelRow.addView(card,p);cards.add(card);
-            TvLogoTile tile=new TvLogoTile(activity);put(card,tile,8,0,204,172);LiveTvLogos.LogoView logo=new LiveTvLogos.LogoView(activity,TvChannelNames.display(ch.name));logo.setColorListener(tile::color);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);put(tile,logo,24,24,156,124);logosOnScreen.add(logo);logos.load(ch,logo);
-            TextView name=text((TvChannelNames.favorite(ch,favorites)?"★ ":"")+TvChannelNames.display(ch.name),21,WHITE);name.setTag("channel-name");name.setGravity(Gravity.CENTER);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);put(card,name,0,184,220,30);
-            TextView programme=text("",18,VelaTheme.SECONDARY);programme.setGravity(Gravity.CENTER);programme.setSingleLine();programme.setEllipsize(TextUtils.TruncateAt.END);put(card,programme,0,224,220,26);programmeLabels.add(programme);
-            TextView remaining=text("",17,VelaTheme.SECONDARY);remaining.setGravity(Gravity.CENTER);remaining.setSingleLine();remaining.setEllipsize(TextUtils.TruncateAt.END);put(card,remaining,0,255,220,23);times.add(remaining);
-            ProgressBar progress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Appearance.accent(activity)));progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));put(card,progress,18,290,184,3);bars.add(progress);
-            int slot=index;card.setOnFocusChangeListener((v,has)->{tile.focused(has);if(has){host.contentFocused(v);select(ch);card.requestRectangleOnScreen(new Rect(-32,0,252,304),true);}});card.setOnClickListener(v->play(ch));card.setOnLongClickListener(v->{selected=ch;channelOptions(ch);return true;});TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){press.cancel();}});card.setNextFocusUpId(watch.getId());card.setOnKeyListener((v,key,event)->{if(press.key(event))return true;if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT&&slot==0){focusCategories();consumeUp=key;return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&slot==cards.size()-1&&(page+1)*12<total){if(!loading)load(page+1,true);return true;}return false;});
+            LiveTvData.Channel ch=channels.get(index);FrameLayout card=new FrameLayout(activity);card.setId(View.generateViewId());card.setFocusable(true);card.setClickable(true);card.setDefaultFocusHighlightEnabled(false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(256,304);p.rightMargin=18;channelRow.addView(card,p);cards.add(card);
+            TvLogoTile tile=new TvLogoTile(activity);put(card,tile,0,0,256,172);LiveTvLogos.LogoView logo=new LiveTvLogos.LogoView(activity,TvChannelNames.display(ch.name));logo.onFilm();logo.setScaleType(ImageView.ScaleType.FIT_CENTER);put(tile,logo,42,30,172,112);logosOnScreen.add(logo);logos.load(ch,logo);
+            TextView name=text((TvChannelNames.favorite(ch,favorites)?"★ ":"")+TvChannelNames.display(ch.name),23,WHITE);name.setTag("channel-name");name.setGravity(Gravity.CENTER_VERTICAL);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);put(card,name,8,175,240,35);
+            TextView programme=text("",20,VelaTheme.SECONDARY);programme.setGravity(Gravity.CENTER_VERTICAL);programme.setSingleLine();programme.setEllipsize(TextUtils.TruncateAt.END);put(card,programme,8,212,240,32);programmeLabels.add(programme);
+            TextView remaining=text("",19,VelaTheme.SECONDARY);remaining.setGravity(Gravity.CENTER_VERTICAL);remaining.setSingleLine();remaining.setEllipsize(TextUtils.TruncateAt.END);put(card,remaining,8,248,240,29);times.add(remaining);
+            ProgressBar progress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(VelaTheme.cue(Appearance.accent(activity))));progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));put(card,progress,8,285,240,4);bars.add(progress);
+            int slot=index;card.setOnFocusChangeListener((v,has)->{tile.focused(has);name.setTypeface(has?Ui.semibold:Ui.medium);name.setTextColor(has?VelaTheme.cue(Appearance.accent(activity)):WHITE);if(has){host.contentFocused(v);select(ch);card.requestRectangleOnScreen(new Rect(-18,0,274,304),true);}});card.setOnClickListener(v->play(ch));card.setOnLongClickListener(v->{selected=ch;channelOptions(ch);return true;});TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){press.cancel();}});card.setNextFocusUpId(watch.getId());card.setOnKeyListener((v,key,event)->{if(press.key(event))return true;if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT&&slot==0){focusCategories();consumeUp=key;return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&slot==cards.size()-1&&(page+1)*12<total){if(!loading)load(page+1,true);return true;}return false;});
         }
         select(selected);if(focusChannelsAfterRender)focusChannels();
     }
     private void select(LiveTvData.Channel channel){selected=channel;updateHero();if(!guideMode&&logos!=null&&channel!=null)logos.load(channel,heroLogo);}
-    private static String clock(long seconds){return Ui.time(seconds*1000);}
+    private static String clock(long seconds){return VelaPlayerUi.time(seconds);}
     private void updateHero(){
-        if(selected==null){title.setText(t("Sua televisão, aqui.","Your TV, right here.","Tu televisión, aquí."));station.setText("");when.setText("");nextShow.setText("");return;}
-        LiveTvData.Guide g=guide.get(selected.id);LiveTvData.Programme p=g==null?null:g.current(System.currentTimeMillis()/1000);title.setText(p==null?TvChannelNames.display(selected.name):p.title);station.setText(TvChannelNames.display(selected.name)+"  ·  "+(selected.group.isEmpty()?t("Em direto","Live TV","TV en directo"):selected.group));when.setText(p==null?t("Programação não disponível","Programme guide unavailable","Programación no disponible"):clock(p.start)+"–"+clock(p.end)+"   ·   "+LiveTvActivity.remainingText(p.remainingMinutes(System.currentTimeMillis()/1000)));nextShow.setText(g==null||g.next==null?"":t("A seguir · ","Up next · ","A continuación · ")+clock(g.next.start)+"  "+g.next.title);favorite.setText(TvChannelNames.favorite(selected,favorites)?"★":"☆");
+        if(selected==null){heroProgress.setVisibility(INVISIBLE);title.setText(t("Sua televisão, aqui.","Your TV, right here.","Tu televisión, aquí."));station.setText("");when.setText("");nextShow.setText("");return;}
+        long now=System.currentTimeMillis()/1000;
+        LiveTvData.Guide g=guide.get(selected.id);
+        LiveTvData.Programme p=g==null?null:g.current(now);
+        String channel=TvChannelNames.display(selected.name);
+        title.setText(p==null?channel:p.title);
+        station.setText(p==null?selected.group:channel+(selected.group.isEmpty()?"":"  ·  "+selected.group));
+        when.setText(p==null?t("Programação não disponível","Programme guide unavailable","Programación no disponible"):
+            clock(p.start)+"–"+clock(p.end)+"   ·   "+LiveTvActivity.remainingText(p.remainingMinutes(now)));
+        heroProgress.setVisibility(p==null?INVISIBLE:VISIBLE);
+        if(p!=null)heroProgress.setProgress(p.progress(now));
+        nextShow.setText(g==null||g.next==null?"":t("A seguir · ","Up next · ","A continuación · ")+clock(g.next.start)+"  "+g.next.title);
+        favorite.setText(TvChannelNames.favorite(selected,favorites)?"★":"☆");
     }
     private void updateProgrammes(){
         if(player!=null){updatePlayerMetadata();return;}
@@ -214,16 +268,81 @@ final class HomeLiveTvView extends FrameLayout {
         timeline.minute(now);
         if(active&&timeline.followsNow()&&guideStart!=TvTimelineView.present(now)){guideStart=TvTimelineView.present(now);loadTimeline(false);timeline.followNow(now);}
         updateDetail();}
+    private void stopRefresh(){
+        indexEpoch++;checkedIndexAt=-1;
+        if(refreshJob!=null)refreshJob.cancel(true);
+        refreshJob=null;indexWorker.purge();
+    }
+    private void refreshIndex(){
+        if(refreshJob!=null&&!refreshJob.isDone())return;
+        long now=SystemClock.elapsedRealtime();
+        if(checkedIndexAt>=0&&now-checkedIndexAt<60_000)return;
+        checkedIndexAt=now;
+        int token=++indexEpoch;
+        String scope=source;
+        refreshJob=indexWorker.submit(()->{
+            try{
+                if(!new XmlTvGuide(activity).refresh())return;
+                main.post(()->{
+                    if(!active||closed||token!=indexEpoch||!scope.equals(LiveTvData.source(activity))||loading)return;
+                    if(guideJob!=null)guideJob.cancel(true);
+                    guideLoading=false;guideEpoch++;
+                    if(guideMode&&player==null)loadTimeline(false);
+                    loadGuide();
+                });
+            }catch(Exception unavailable){/* The last complete index stays usable. */}
+        });
+    }
+    private Map<String,LiveTvData.Guide> readPage(String current,List<LiveTvData.Channel> snapshot,
+            java.util.function.Consumer<Map<String,LiveTvData.Guide>> partial){
+        return TvPlayerCatalog.cachedGuide(activity,snapshot,
+            missing->current.equals("antenna")?antenna.guide(missing):m3u.guide(missing),
+            current.equals("xtream")?xtream:null,partial);
+    }
     private void loadGuide(){
         if(!active||closed||guideLoading)return;
         List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);
-        if(externalPlayback&&player!=null&&player.selected!=null&&snapshot.stream().noneMatch(ch->ch.id.equals(player.selected.id))){
-            snapshot.clear();snapshot.add(player.selected);
+        LiveTvData.Channel priority=player!=null?player.selected:selected;
+        if(externalPlayback&&priority!=null&&snapshot.stream().noneMatch(ch->ch.id.equals(priority.id))){
+            snapshot.clear();snapshot.add(priority);
         }
         if(snapshot.isEmpty())return;
-        guideLoading=true;if(guideJob!=null)guideJob.cancel(true);int token=++guideEpoch,generation=epoch;String current=mode;VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);guideJob=io.submit(()->{Map<String,LiveTvData.Guide> result=TvPlayerCatalog.guide(activity,snapshot,
-                missing->current.equals("xtream")?xtream.guide(missing):current.equals("antenna")?antenna.guide(missing):m3u.guide(missing));
-            main.post(()->{if(!active||closed||token!=guideEpoch||generation!=epoch)return;TvPlayerCatalog.updateSwitches(switches,LiveTvData.source(activity),result);guideLoading=false;guide=result;guideAt=SystemClock.elapsedRealtime();updateProgrammes();if(guideMode&&player==null)loadTimeline(false);});});
+        if(guideMode&&player==null&&guideOffset>0&&guideOffset<snapshot.size())Collections.rotate(snapshot,-guideOffset);
+        if(priority!=null&&snapshot.remove(priority))snapshot.add(0,priority);
+        refreshIndex();
+        guideLoading=true;
+        if(guideJob!=null)guideJob.cancel(true);
+        int token=++guideEpoch,generation=epoch;
+        String current=mode,scope=source;
+        VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,scope);
+        io.purge();
+        guideJob=io.submit(()->{
+            Map<String,LiveTvData.Guide> result=readPage(current,snapshot,
+                partial->main.post(()->applyGuide(partial,token,generation,scope,null)));
+            if(!Thread.currentThread().isInterrupted())
+                main.post(()->applyGuide(result,token,generation,scope,switches));
+        });
+    }
+    private void applyGuide(Map<String,LiveTvData.Guide> result,int token,int generation,String scope,
+                            VelaAutoTune.GuideRead finished){
+        if(!active||closed||token!=guideEpoch||generation!=epoch||!scope.equals(LiveTvData.source(activity)))return;
+        if(finished!=null){
+            TvPlayerCatalog.updateSwitches(finished,scope,result);
+            guideLoading=false;guideAt=SystemClock.elapsedRealtime();
+        }
+        if(finished==null){
+            Map<String,LiveTvData.Guide> merged=new HashMap<>(guide);
+            merged.putAll(result);guide=merged;
+        }else guide=result;
+        if(player!=null&&channels.equals(player.pickerChannels))player.channelGuide(guide);
+        updateProgrammes();
+        if(guideMode&&player==null&&rowsReady)showRows();
+    }
+    private void showRows(){
+        // Reuse the visible window. A short EPG response must not re-query the tuner or restart artwork.
+        Map<String,List<LiveTvData.Programme>> rows=TvPlayerCatalog.supplement(
+            guideChannels,guideStart,indexedRows,guide,Collections.emptyMap());
+        timeline.data(guideChannels,rows,guideStart,selected,false);
     }
     private void updateChannelPager(){
         int visibility=!guideMode&&total>LiveTvData.PAGE_SIZE?VISIBLE:GONE;
@@ -293,7 +412,7 @@ final class HomeLiveTvView extends FrameLayout {
     private void loadTimeline(boolean focus){
         if(!active||closed||!guideMode||player!=null)return;
         if(timelineJob!=null)timelineJob.cancel(true);
-        int timelineToken=++timelineEpoch;
+        int timelineToken=++timelineEpoch;rowsReady=false;indexedRows=Collections.emptyMap();io.purge();
         int rows=VelaReading.rows(activity);
         guideOffset=Math.min(guideOffset,Math.max(0,(channels.size()-1)/rows*rows));
         List<LiveTvData.Channel> visible=channels.subList(guideOffset,Math.min(channels.size(),guideOffset+rows));
@@ -309,6 +428,7 @@ final class HomeLiveTvView extends FrameLayout {
             guideChannels=new ArrayList<>(visible);
             for(int i=0;i<guideChannels.size();i++){
                 LiveTvLogos.LogoView logo=new LiveTvLogos.LogoView(activity,TvChannelNames.display(guideChannels.get(i).name));
+                logo.onFilm();
                 logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 put(timeline,logo,10,timeline.logoY(i),60,60);
                 logosOnScreen.add(logo);
@@ -316,11 +436,11 @@ final class HomeLiveTvView extends FrameLayout {
             }
         }
         for(int i=0;i<guideChannels.size();i++)logos.load(guideChannels.get(i),timelineLogos.get(i));
-        Set<String> starred=new HashSet<>();for(LiveTvData.Channel c:guideChannels)if(TvChannelNames.favorite(c,favorites))starred.add(c.id);timeline.favorites(starred);timeline.data(guideChannels,Collections.emptyMap(),guideStart,selected,true);updateDetail();if(focus&&!guideChannels.isEmpty()&&host.ownsFocus()&&!headerFocused())timeline.requestFocus();int generation=epoch;long from=guideStart;List<LiveTvData.Channel> snapshot=new ArrayList<>(guideChannels);Map<String,LiveTvData.Guide> fallback=new HashMap<>(guide);
+        Set<String> starred=new HashSet<>();for(LiveTvData.Channel c:guideChannels)if(TvChannelNames.favorite(c,favorites))starred.add(c.id);timeline.favorites(starred);timeline.data(guideChannels,Collections.emptyMap(),guideStart,selected,true);updateDetail();if(focus&&!guideChannels.isEmpty()&&host.ownsFocus()&&!headerFocused())timeline.requestFocus();int generation=epoch;long from=guideStart;List<LiveTvData.Channel> snapshot=new ArrayList<>(guideChannels);
         final boolean tuner="antenna".equals(mode);VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);
         timelineJob=io.submit(()->{
-            Map<String,List<LiveTvData.Programme>> result=TvPlayerCatalog.window(activity,snapshot,from,fallback,tuner?antenna:null);
-            main.post(()->{if(!active||closed||!guideMode||generation!=epoch||timelineToken!=timelineEpoch||from!=guideStart)return;switches.apply(LiveTvData.source(activity),result,null);timeline.data(snapshot,result,from,selected,false);});
+            Map<String,List<LiveTvData.Programme>> result=TvPlayerCatalog.window(activity,snapshot,from,Collections.emptyMap(),tuner?antenna:null);
+            main.post(()->{if(!active||closed||!guideMode||generation!=epoch||timelineToken!=timelineEpoch||from!=guideStart)return;switches.apply(LiveTvData.source(activity),result,null);indexedRows=result;rowsReady=true;showRows();});
         });
     }
     private void toggleFavorite(){toggleFavorite(selected);}
@@ -393,7 +513,14 @@ final class HomeLiveTvView extends FrameLayout {
     private void loadPlayerChannels(int requested,boolean onlyFavorites){
         if(!active||closed||player==null)return;if(pickerJob!=null)pickerJob.cancel(true);int token=++pickerEpoch,zap=pendingZap;pendingZap=0;LiveTvPlayer target=player;String wantedSource=source,wantedMode=mode,wantedGroup=player.pickerRecent?TvChannelLibrary.RECENT:onlyFavorites?FAVORITES:playerGroup,label=displayGroup(groupName(groups,player.pickerRecent?TvChannelLibrary.RECENT:onlyFavorites?FAVORITES:playerGroup));
         VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(activity,source);
-        pickerJob=io.submit(()->{try{TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,wantedGroup,label,"",requested);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){target.channels(result.channels,Collections.emptyMap(),label,result.page,result.total);if(zap!=0&&!result.channels.isEmpty())choosePlayerChannel(result.channels.get(zap>0?0:result.channels.size()-1),false);}});Map<String,LiveTvData.Guide> programmes=TvPlayerCatalog.guide(activity,wantedMode,result.channels);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){TvPlayerCatalog.updateSwitches(switches,wantedSource,programmes);target.channelGuide(programmes);}});}catch(Exception unavailable){main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target)target.channelError();});}});
+        pickerJob=io.submit(()->{try{TvCatalogCache.Page result=TvPlayerCatalog.page(activity,wantedMode,wantedGroup,label,"",requested);main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){target.channels(result.channels,Collections.emptyMap(),label,result.page,result.total);if(zap!=0&&!result.channels.isEmpty())choosePlayerChannel(result.channels.get(zap>0?0:result.channels.size()-1),false);}});
+            // choosePlayerChannel already starts a guide read with the new channel first.
+            if(zap!=0||Thread.currentThread().isInterrupted())return;
+            Map<String,LiveTvData.Guide> programmes=readPage(wantedMode,result.channels,
+                partial->main.post(()->{
+                    if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity)))
+                        target.channelGuide(partial);
+                }));main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target&&wantedSource.equals(LiveTvData.source(activity))){TvPlayerCatalog.updateSwitches(switches,wantedSource,programmes);target.channelGuide(programmes);}});}catch(Exception unavailable){main.post(()->{if(active&&!closed&&token==pickerEpoch&&player==target)target.channelError();});}});
     }
     private void browse(){
         pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);
@@ -403,7 +530,7 @@ final class HomeLiveTvView extends FrameLayout {
         if(!source.equals(LiveTvData.source(activity))){resume();return;}
         load(page,true,returnChannel);
     }
-    private void openSheet(String name){sheet.setBackgroundColor(0xFF101219);if(programmeArt!=null){programmeArt.close();programmeArt=null;}host.modal(true);sheet.removeAllViews();sheet.setVisibility(VISIBLE);TextView heading=text(name,40,WHITE);put(sheet,heading,82,54,1500,78);}
+    private void openSheet(String name){sheet.setBackgroundColor(VelaTheme.BACKGROUND);if(programmeArt!=null){programmeArt.close();programmeArt=null;}host.modal(true);sheet.removeAllViews();sheet.setVisibility(VISIBLE);TextView heading=text(name,40,WHITE);put(sheet,heading,82,54,1500,78);}
     private void closeSheet(){if(programmeArt!=null){programmeArt.close();programmeArt=null;}if(organizer!=null){organizer.close();organizer=null;organizerChrome(false);}if(sheet.getVisibility()==VISIBLE){sheet.setVisibility(GONE);sheet.removeAllViews();host.modal(false);updateDetail();}}
     private void action(String name,int y,Runnable run){TextView b=button(name,24);put(sheet,b,82,y,980,70);b.setOnClickListener(v->{closeSheet();run.run();});if(y==174)b.requestFocus();}
     private String displayGroup(String value){return value.replaceFirst("(?i)^ES\\s*[|:]\\s*","");}
@@ -484,7 +611,7 @@ final class HomeLiveTvView extends FrameLayout {
     }
     private void sourcePicker(){openSheet(t("Sua televisão","Your television","Tu televisión"));int y=174;for(String choice:new String[]{"m3u","xtream","antenna"}){action(choice.equals("m3u")?"M3U":choice.equals("xtream")?"Xtream":t("Antena","Antenna","Antena"),y,()->{if(choice.equals("xtream")&&!xtream.connected()){activity.startActivity(new Intent(activity,XtreamLinkActivity.class));return;}save();LiveTvData.select(activity,choice);source="";resume();});y+=94;}}
     private void channelOptions(LiveTvData.Channel ch){LiveTvData.Programme p=detailProgramme;LiveTvData.Guide g=guide.get(ch.id);if(p==null&&g!=null)p=g.current(System.currentTimeMillis()/1000);VelaShows.Airing airing=p==null?null:new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch));if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).channelOptions(ch.name,()->{selected=ch;toggleFavorite();},airing);else{selected=ch;toggleFavorite();}}
-    private void upcoming(LiveTvData.Channel ch,LiveTvData.Programme p){openSheet("");VelaContentDetails card=new VelaContentDetails(activity,p.title,TvChannelNames.display(ch.name)+" · "+clock(p.start)+"–"+clock(p.end)+" · "+(p.end<=System.currentTimeMillis()/1000?L10n.text("Ended"):L10n.text("Upcoming")),p.description,-1);String artwork=VelaProgrammeArt.url(p.image.isEmpty()?ch.logo:p.image);card.broadcast(!artwork.isEmpty());sheet.removeAllViews();sheet.setBackground(VelaContentDetails.programmeScrim());put(sheet,card,200,120,1390,660);if(!artwork.isEmpty()){programmeArt=new VelaProgrammeArt(activity,sheet);programmeArt.bind(card.image,artwork);}VelaAutoTune.action(card,activity,source,ch.id,TvChannelNames.display(ch.name),p);TextView watch=card.action(L10n.text("Watch channel live"),"",()->play(ch));card.action(VelaShows.follows(activity,p.title)?L10n.text("✓ Stop following"):L10n.text("+ Follow programme"),"",()->{VelaShows.toggle(activity,p.title);VelaShows.remember(activity,Arrays.asList(new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch))));upcoming(ch,p);});VelaShows.Airing airing=new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch));card.action(VelaWatchlist.contains(activity,VelaWatchlist.airingId(airing))?L10n.text("Remove from Watch later"):L10n.text("Save for later"),"",()->{try{VelaWatchlist.toggle(activity,VelaWatchlist.airing(airing));upcoming(ch,p);}catch(Exception error){Toast.makeText(activity,L10n.text("Could not save this item."),0).show();}});if(VelaReplay.supports(ch,p,System.currentTimeMillis()/1000))card.action(L10n.text("Watch past programme"),"",()->{replayRequest=p;play(ch);});card.action(L10n.text("Back to guide"),"",()->{closeSheet();timeline.requestFocus();});if(p.start>System.currentTimeMillis()/1000)card.actions.getChildAt(0).requestFocus();else watch.requestFocus();}
+    private void upcoming(LiveTvData.Channel ch,LiveTvData.Programme p){openSheet("");VelaContentDetails card=new VelaContentDetails(activity,p.title,TvChannelNames.display(ch.name)+" · "+clock(p.start)+"–"+clock(p.end)+" · "+(p.end<=System.currentTimeMillis()/1000?L10n.text("Ended"):L10n.text("Upcoming")),p.description,-1);String artwork=VelaProgrammeArt.url(p.image.isEmpty()?ch.logo:p.image);card.broadcast(!artwork.isEmpty());if(p.image.isEmpty())card.image.setPadding(34,24,34,24);sheet.removeAllViews();sheet.setBackground(VelaContentDetails.programmeScrim());put(sheet,card,200,120,1390,660);if(!artwork.isEmpty()){programmeArt=new VelaProgrammeArt(activity,sheet);programmeArt.bind(card.image,artwork);}VelaAutoTune.action(card,activity,source,ch.id,TvChannelNames.display(ch.name),p);TextView watch=card.action(L10n.text("Watch channel live"),"",()->play(ch));card.action(VelaShows.follows(activity,p.title)?L10n.text("✓ Stop following"):L10n.text("+ Follow programme"),"",()->{VelaShows.toggle(activity,p.title);VelaShows.remember(activity,Arrays.asList(new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch))));upcoming(ch,p);});VelaShows.Airing airing=new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,source,TvChannelLibrary.key(ch));card.action(VelaWatchlist.contains(activity,VelaWatchlist.airingId(airing))?L10n.text("Remove from Watch later"):L10n.text("Save for later"),"",()->{try{VelaWatchlist.toggle(activity,VelaWatchlist.airing(airing));upcoming(ch,p);}catch(Exception error){Toast.makeText(activity,L10n.text("Could not save this item."),0).show();}});if(VelaReplay.supports(ch,p,System.currentTimeMillis()/1000))card.action(L10n.text("Watch past programme"),"",()->{replayRequest=p;play(ch);});card.action(L10n.text("Back to guide"),"",()->{closeSheet();timeline.requestFocus();});if(p.start>System.currentTimeMillis()/1000)card.actions.getChildAt(0).requestFocus();else watch.requestFocus();}
     boolean onKey(KeyEvent event){int key=event.getKeyCode();if(player!=null&&player.pairedKey(key)){if(event.getAction()==KeyEvent.ACTION_UP&&key==consumeUp)consumeUp=-1;return player.key(event);}if(event.getAction()==KeyEvent.ACTION_UP&&key==consumeUp){consumeUp=-1;return true;}if(player!=null){boolean handled=player.key(event);if(handled&&event.getAction()==KeyEvent.ACTION_DOWN)consumeUp=key;return handled;}if(sheet.getVisibility()==VISIBLE){if(organizer!=null&&key==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP)organizer.back();return true;}if(key==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP){closeSheet();if(guideMode)timeline.requestFocus();else emptyChannels.requestFocus();}return true;}return false;}
         if(guideMode&&key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_DOWN){
             if(consumeUp==key)return true;

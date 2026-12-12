@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.7.50-preview
 
 - Full and Lite settings use a clearer category selection, aligned values and consistent focus states. Reading options stay reachable with the remote.
 - Home keeps the selected title, playback action and shelf progress together. Movies, Series, title details, search, apps and inputs use more consistent spacing.
 - The guide separates the future programme prompt from its action. Channel cards and the guide now show their own headings when switching views.
-- [Explore the updated interface](gallery/README.md) or [learn the remote controls](guide/INTERFACE.md). These changes are on `main` and are not part of the signed 2.7.49 APK.
+- What to watch pairs programme artwork with channel logos, schedules and progress. When the provider omits a poster, Vela can use a tuner thumbnail.
+- The guide keeps its last complete schedule during refreshes. The Full player limits recovery attempts on stalled streams and can show recently cached channels while the provider responds.
+- [Explore the updated interface](gallery/README.md) · [Remote controls](guide/INTERFACE.md) · [Release notes](guide/releases/2.7.50-preview.md)
 
 ## 2.7.49-preview
 

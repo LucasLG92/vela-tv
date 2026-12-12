@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.CancellationSignal;
 import java.io.InterruptedIOException;
 import java.util.*;
+import java.util.concurrent.*;
 
 /** Read-only tuner metadata. Never scans, changes favourites or reorders the manufacturer's database. */
 class LiteAntennaData {
@@ -18,6 +19,36 @@ class LiteAntennaData {
     boolean permitted(){return context.checkSelfPermission("android.permission.READ_TV_LISTINGS")==PackageManager.PERMISSION_GRANTED;}
     void invalidateGuide(){new LiteXmlTvGuide(context).invalidate();}
     boolean refreshGuide(List<LiveTvData.Channel> channels,CancellationSignal cancel)throws Exception{return new LiteXmlTvGuide(context).refresh(channels,cancel);}
+    // Page turns and zapping cancel native queries, not the one bounded online import.
+    static final class Updates implements AutoCloseable {
+        private final ThreadPoolExecutor worker=new ThreadPoolExecutor(0,1,10,TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(1),r->new Thread(()->{
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                r.run();
+            },"vela-antenna-guide"));
+        private final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
+        private final CancellationSignal signal=new CancellationSignal();
+        private Future<?> job;
+        private long checked=-1;
+        private List<LiveTvData.Channel> last;
+        void check(LiteAntennaData source,List<LiveTvData.Channel> channels,Runnable changed){
+            if(signal.isCanceled()||channels.isEmpty()||job!=null&&!job.isDone())return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(last==channels&&checked>=0&&now-checked<60_000)return;
+            checked=now;last=channels;
+            List<LiveTvData.Channel> snapshot=new ArrayList<>(channels);
+            job=worker.submit(()->{
+                try{
+                    if(source.refreshGuide(snapshot,signal)&&!signal.isCanceled())
+                        main.post(()->{if(!signal.isCanceled())changed.run();});
+                }catch(Exception offline){/* Leave cached and tuner data on screen. */}
+            });
+        }
+        public void close(){
+            signal.cancel();if(job!=null)job.cancel(true);
+            worker.shutdownNow();last=null;main.removeCallbacksAndMessages(null);
+        }
+    }
     List<LiveTvData.Channel> channels(CancellationSignal cancel)throws Exception {
         if(!permitted())throw new SecurityException("TV listings permission required");
         TvInputManager manager=(TvInputManager)context.getSystemService(Context.TV_INPUT_SERVICE);Set<String> tuners=new HashSet<>();

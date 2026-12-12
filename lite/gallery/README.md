@@ -2,7 +2,7 @@
 
 [About Lite](../README.md) · [Install Vela](../../guide/INSTALL.md) · [Full gallery](../../gallery/README.md)
 
-These native screenshots show the unified app on `main`. Select any image to open it at full resolution.
+These native screenshots show Lite in Vela 2.7.50 Preview. Select any image to open it at full resolution.
 
 ## Start with the device you use most
 
@@ -19,6 +19,16 @@ Press **OK** to open an input. Hold **OK** to change its name or device profile.
 Hold **OK** on HDMI in the sidebar to open the editor. Move antenna TV above apps, change the card size or hide an unused section. Save to apply the layout to the current profile.
 
 [![Home editor with Lite sections](../../gallery/previews/198-lite-editor.webp)](../../gallery/198-lite-editor.webp)
+
+## From the aerial to the guide
+
+[![Navigation for antenna, inputs and installed apps](../../gallery/previews/210-lite-sidebar.webp)](../../gallery/210-lite-sidebar.webp)
+
+Browse the schedule by channel or use **What to watch** to browse programmes by time and genre. The guide can supply photos when available. Lite uses the TV’s tuner.
+
+| Programme guide | What to watch |
+| --- | --- |
+| [![Antenna schedule with programme artwork](../../gallery/previews/201-guide-lite.webp)](../../gallery/201-guide-lite.webp) | [![Programme cards with channel logos](../../gallery/previews/202-discovery-lite.webp)](../../gallery/202-discovery-lite.webp) |
 
 ## Tune in and adjust the display
 

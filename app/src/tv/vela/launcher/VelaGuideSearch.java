@@ -51,6 +51,20 @@ final class VelaGuideSearch {
         List<VelaShows.Airing> out=new ArrayList<>();
         if(names.isEmpty()||genre>0&&!VelaDiscovery.categoryColumn(db,""))return out;
         JSONObject fixes=context==null?new JSONObject():VelaGuideFix.all(context);
+        // TEMP tables are connection-local. Pin creation, inserts and the query to
+        // one connection even when the XMLTV database has concurrent WAL readers.
+        db.beginTransactionNonExclusive();
+        try{
+            List<VelaShows.Airing> matches=matchedWindow(context,db,names,aliasColumn,fallback,titles,signal,from,to,genre,fixes);
+            db.setTransactionSuccessful();
+            return matches;
+        }finally{db.endTransaction();}
+    }
+
+    private static List<VelaShows.Airing> matchedWindow(Context context,SQLiteDatabase db,Map<String,String> names,
+            String aliasColumn,Function<String,String> fallback,Titles titles,CancellationSignal signal,
+            long from,long to,int genre,JSONObject fixes){
+        List<VelaShows.Airing> out=new ArrayList<>();
         int skip=titles.skip;
         db.execSQL("CREATE TEMP TABLE IF NOT EXISTS vela_search_channels(alias TEXT PRIMARY KEY, name TEXT NOT NULL, fixed TEXT, fallback TEXT, offset INTEGER NOT NULL)");
         db.execSQL("DELETE FROM vela_search_channels");

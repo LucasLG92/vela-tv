@@ -168,7 +168,7 @@ public class LiveTvActivity extends Activity {
         for(int i=0;i<pageChannels.size();i++){
             LiveTvData.Channel ch=pageChannels.get(i);FrameLayout card=new FrameLayout(this);card.setId(View.generateViewId());card.setFocusable(true);card.setClickable(true);card.setDefaultFocusHighlightEnabled(false);card.setClipChildren(false);put(grid,card,(i%6)*234,(i/6)*306,216,286);cards.add(card);
             TvLogoTile tile=new TvLogoTile(this);put(card,tile,16,0,184,184);
-            LiveTvLogos.LogoView logo=new LiveTvLogos.LogoView(this,displayName(ch.name));logo.setColorListener(tile::color);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);put(tile,logo,16,28,152,128);images.add(logo);if(playback==null)logos.load(ch,logo);
+            LiveTvLogos.LogoView logo=new LiveTvLogos.LogoView(this,displayName(ch.name));logo.onFilm();logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);put(tile,logo,16,28,152,128);images.add(logo);if(playback==null)logos.load(ch,logo);
             TextView badge=text(ch.antenna()?ch.number:quality(ch.name),12,0xFFC4CEDD,Ui.semibold);badge.setGravity(Gravity.RIGHT);put(tile,badge,102,10,66,20);
             if(TvChannelNames.favorite(ch,favorites)){TextView star=text("★",16,Appearance.accent(this),Ui.semibold);put(tile,star,14,10,40,24);}
             TextView title=text(displayName(ch.name),22,WHITE,Ui.medium);title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);title.setGravity(Gravity.CENTER);put(card,title,0,194,216,29);

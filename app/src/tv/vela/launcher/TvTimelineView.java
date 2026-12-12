@@ -27,7 +27,7 @@ final class TvTimelineView extends FrameLayout {
         }
     }
     static final int HEADER=58, GUIDE_ROWS_HEIGHT=576;
-    private static final int LABEL=222,ROW=88;
+    private static final int LABEL=222,ROW=88,CHANNEL_X=80,CHANNEL_WIDTH=LABEL-CHANNEL_X-12,TITLE_SIZE=22;
     interface Actions {
         void selected(LiveTvData.Channel channel,LiveTvData.Programme programme);
         void activate(LiveTvData.Channel channel,LiveTvData.Programme programme);
@@ -76,9 +76,9 @@ final class TvTimelineView extends FrameLayout {
                 qualities[i]=channel.antenna()?channel.number:TvChannelNames.quality(channel.name);
                 secondLines[i]=null;
                 if(qualities[i].isEmpty()){
-                    paint.setTypeface(Ui.medium);
-                    paint.setTextSize(21*VelaReading.scale(getContext()));
-                    int fit=paint.breakText(names[i],true,LABEL-106,null);
+                    paint.setTypeface(Ui.semibold);
+                    paint.setTextSize(22*VelaReading.scale(getContext()));
+                    int fit=paint.breakText(names[i],true,CHANNEL_WIDTH,null);
                     if(fit<names[i].length()){
                         int split=names[i].lastIndexOf(' ',fit);
                         if(split>0){
@@ -180,7 +180,25 @@ final class TvTimelineView extends FrameLayout {
     }
     private float x(long value){return LABEL+(getWidth()-LABEL)*(value-start)/(float)SECONDS;}
     private float textScale=1f;
-    private int focusColor;
+    private int focusColor,cue;
+    static void category(TextView label,boolean focus,boolean selected){
+        int accent=VelaReading.accent(label.getContext()),cue=VelaTheme.cue(accent);
+        label.setTextColor(focus?VelaTheme.INK:selected?VelaTheme.WHITE:VelaTheme.SECONDARY);
+        label.setTypeface(focus||selected?Ui.semibold:Ui.medium);
+        label.setBackground(focus?VelaTheme.shape(VelaTheme.pearl(accent),24):selected?new Selection(cue):null);
+    }
+    private static final class Selection extends android.graphics.drawable.Drawable {
+        private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Selection(int color){pen.setColor(color);}
+        public void draw(Canvas canvas){
+            Rect b=getBounds();
+            float middle=b.exactCenterY();
+            canvas.drawRoundRect(0,middle-15,4,middle+15,2,2,pen);
+        }
+        public void setAlpha(int a){pen.setAlpha(a);}
+        public void setColorFilter(ColorFilter f){pen.setColorFilter(f);}
+        public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
     private static final class Label {
         String value,display;float width,size;Typeface font;
     }
@@ -199,21 +217,43 @@ final class TvTimelineView extends FrameLayout {
         c.drawText(cached.display,x,baseline,paint);
     }
     @Override protected void onDraw(Canvas c){
-        super.onDraw(c);textScale=VelaReading.scale(getContext());focusColor=VelaTheme.pearl(Appearance.accent(getContext()));int w=getWidth();
-        labelCursor=0;label(c,dateLabel,12,31,LABEL-24,18,VelaTheme.SECONDARY,Ui.medium);
+        super.onDraw(c);
+        textScale=VelaReading.scale(getContext());
+        int accent=Appearance.accent(getContext()),w=getWidth();
+        focusColor=VelaTheme.pearl(accent);
+        cue=VelaTheme.cue(accent);
+        labelCursor=0;
+        label(c,dateLabel,12,31,LABEL-24,20,VelaTheme.WHITE,Ui.semibold);
         boolean onAir=now>=start&&now<start+SECONDS&&!channels.isEmpty();
         float hand=onAir?x(now):-200;
-        float tag=Math.min(w-88,Math.max(LABEL+4,hand-40));
-        for(int i=0;i<6;i++){float px=LABEL+(w-LABEL)*i/6f;if(!onAir||px+76<tag||px+6>tag+84)label(c,time(start+i*1800),px+10,31,(w-LABEL)/6f-20,18,VelaTheme.SECONDARY,Ui.medium);paint.setColor(0x08FFFFFF);c.drawRect(px,HEADER,px+1,HEADER+channels.size()*rowHeight,paint);}
+        float tagWidth=22+62*textScale;
+        float tag=Math.min(w-tagWidth-4,Math.max(LABEL+4,hand-tagWidth/2));
+        for(int i=0;i<6;i++){
+            float px=LABEL+(w-LABEL)*i/6f;
+            if(!onAir||px+12+64*textScale<tag||px+6>tag+tagWidth){
+                label(c,time(start+i*1800),px+10,31,(w-LABEL)/6f-20,20,VelaTheme.SECONDARY,Ui.medium);
+                paint.setColor(0x35FFFFFF);
+                c.drawRect(px,HEADER-14,px+2,HEADER-5,paint);
+            }
+        }
         for(int i=0;i<channels.size();i++){
-            float top=HEADER+i*rowHeight;boolean focused=hasFocus()&&row==i;paint.setColor(0x16FFFFFF);c.drawRect(0,top+rowHeight-4,w,top+rowHeight-3,paint);
-            if(focused){paint.setColor(0x13FFFFFF);c.drawRoundRect(0,top,LABEL-7,top+rowHeight-8,12,12,paint);paint.setColor(focusColor);c.drawRoundRect(0,top+18,3,top+rowHeight-24,1.5f,1.5f,paint);}
-            if(favoriteIds.contains(channels.get(i).id))label(c,"★",LABEL-31,top+22,22,12,VelaTheme.SECONDARY,Ui.medium);
+            float top=HEADER+i*rowHeight;
+            boolean focused=hasFocus()&&row==i;
+            paint.setColor(VelaTheme.LINE);
+            c.drawRect(0,top-5,w,top-4,paint);
+            if(focused){
+                paint.setColor(cue);
+                c.drawRoundRect(0,top+21,4,top+rowHeight-29,2,2,paint);
+            }
+            boolean favorite=favoriteIds.contains(channels.get(i).id);
+            if(favorite)label(c,"★",LABEL-27,top+24,24,16,cue,Ui.medium);
             boolean quality=!qualities[i].isEmpty();
             float middle=top+rowHeight/2f;
-            label(c,names[i],80,middle+(quality||secondLines[i]!=null?-8:3),LABEL-106,21,VelaTheme.WHITE,Ui.medium);
-            if(quality)label(c,qualities[i],80,middle+18,LABEL-106,15,VelaTheme.SECONDARY,Ui.medium);
-            else if(secondLines[i]!=null)label(c,secondLines[i],80,middle+16,LABEL-106,21,VelaTheme.WHITE,Ui.medium);
+            float lineOffset=14*textScale;
+            float width=favorite?CHANNEL_WIDTH-18:CHANNEL_WIDTH;
+            label(c,names[i],CHANNEL_X,middle+3-(quality||secondLines[i]!=null?lineOffset:0),width,22,VelaTheme.WHITE,Ui.semibold);
+            if(quality)label(c,qualities[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,18,focused?cue:VelaTheme.SECONDARY,Ui.medium);
+            else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,22,VelaTheme.WHITE,Ui.semibold);
             c.save();c.clipRect(LABEL,top,w,top+rowHeight-2);
             for(ProgrammeSchedule.Slot slot:rowSlots.get(i)){
                 block(c,Math.max(start,slot.start),Math.min(start+SECONDS,slot.end),top,slot.programme,focused);
@@ -222,11 +262,17 @@ final class TvTimelineView extends FrameLayout {
         }
         if(onAir){
             float px=hand;
-            paint.setColor(0xFF334749);c.drawRoundRect(tag,5,tag+84,41,18,18,paint);
-            label(c,time(now),tag+12,30,64,17,VelaTheme.WHITE,Ui.semibold);
-            paint.setColor(0xFF97C7BC);
-            c.drawRect(px-1,40,px+1,HEADER-4,paint);c.drawCircle(px,HEADER-5,3.5f,paint);
-            paint.setColor(0x5897C7BC);
+            paint.setColor(VelaTheme.RAISED);
+            c.drawRoundRect(tag,4,tag+tagWidth,42,19,19,paint);
+            paint.setColor(cue);
+            c.drawRect(px-1,42,px+1,HEADER-5,paint);
+            c.drawCircle(px,HEADER-5,3,paint);
+            String currentTime=time(now);
+            paint.setTextSize(20*textScale);
+            paint.setTypeface(Ui.semibold);
+            paint.setColor(VelaTheme.WHITE);
+            c.drawText(currentTime,tag+(tagWidth-paint.measureText(currentTime))/2,23-(paint.ascent()+paint.descent())/2,paint);
+            paint.setColor(VelaTheme.tint(cue,0x80));
             for(int i=1;i<=channels.size();i++){
                 float bottom=HEADER+i*rowHeight;
                 c.drawRect(px-1,bottom-7,px+1,bottom-1,paint);
@@ -246,31 +292,53 @@ final class TvTimelineView extends FrameLayout {
             if(focused&&cursor>=from&&cursor<to){paint.setColor(focusColor);float mid=(left+right)/2;c.drawRect(mid-1,top+8,mid+1,top+rowHeight-16,paint);}
             return;
         }
-        paint.setColor(chosen?focusColor:p==null?0x044A5558:p.current(now)?0x1C667D7D:0x096B7B88);c.drawRoundRect(left,top,right,top+rowHeight-8,12,12,paint);
-        if(!chosen){paint.setColor(0x10FFFFFF);c.drawRect(right,top+15,right+1,top+rowHeight-22,paint);}
-        if(right-left<104)return;
-        int subtitleSize=rowHeight<84&&textScale>1.1f?14:16;
-        float reading=textScale,titleBaseline=top+rowHeight/2f-10,timingBaseline=top+rowHeight/2f+19,lineStep=23*reading;
+        boolean live=p!=null&&from<=now&&now<to;
+        int color=chosen?focusColor:live?VelaTheme.tint(cue,13):Color.TRANSPARENT;
+        if(!chosen){
+            paint.setColor(VelaTheme.LINE);
+            c.drawRect(left-3,top+14,left-2,top+rowHeight-22,paint);
+        }
+        paint.setColor(color);
+        c.drawRoundRect(left,top,right,top+rowHeight-8,16,16,paint);
+        if(right-left<96)return;
+        int subtitleSize=19;
+        float reading=textScale,titleBaseline=top+rowHeight/2f-10,timingBaseline=top+Math.min(rowHeight-18-5*reading,rowHeight/2f+23*reading),lineStep=27*reading;
+        float firstLine=top+23*reading;
+        boolean showTime=right-left>=180*reading;
+        if((p==null&&!chosen)||(p!=null&&!showTime))titleBaseline=top+rowHeight/2f+3;
         if(chosen&&p==null){
-            label(c,time(cursor),left+14,titleBaseline,right-left-28,21,VelaTheme.INK,Ui.medium);
-            label(c,gapLabel(),left+14,timingBaseline,right-left-28,subtitleSize,0xFF4F5857,Ui.regular);
+            label(c,time(cursor),left+14,titleBaseline,right-left-28,TITLE_SIZE,VelaTheme.INK,Ui.medium);
+            label(c,gapLabel(),left+14,timingBaseline,right-left-28,subtitleSize,0xFF393F40,Ui.regular);
             return;
         }
         String title=p==null?gapLabel():p.title;
         boolean expanded=false;
-        if(chosen&&p!=null&&right-left>=180*reading){
-            paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);
+        if(chosen&&p!=null&&showTime){
+            paint.setTypeface(Ui.semibold);paint.setTextSize(TITLE_SIZE*reading);
             float descent=paint.descent();
             boolean needsWrap=paint.measureText(title)>right-left-28;
             paint.setTextSize(subtitleSize*reading);
             float timingTop=timingBaseline+paint.ascent();
-            expanded=needsWrap&&top+30+lineStep+descent<=timingTop-4;
+            expanded=needsWrap&&firstLine+lineStep+descent<=timingTop-3;
+            if(expanded)titleBaseline=firstLine;
         }
-        if(expanded)titleBaseline=top+30;
-        if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.medium);paint.setTextSize(21*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,21,VelaTheme.INK,Ui.medium);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,21,VelaTheme.INK,Ui.medium);}
-        else label(c,title,left+14,titleBaseline,right-left-28,21,chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,Ui.medium);
-        if(p!=null&&right-left>=180*reading){String timing=time(p.start)+"–"+time(p.end);if(p.current(now)){String remaining=LiveTvActivity.remainingText(p.remainingMinutes(now));timing=right-left<330*reading?remaining:timing+"  ·  "+remaining;}label(c,timing,left+14,timingBaseline,right-left-28,subtitleSize,chosen?0xFF4F5857:VelaTheme.SECONDARY,Ui.regular);}
-        if(chosen&&p!=null&&p.current(now)&&right-left>=180*reading){paint.setColor(0x28626773);c.drawRoundRect(left+14,top+rowHeight-13,right-14,top+rowHeight-10,1.5f,1.5f,paint);paint.setColor(VelaTheme.INK);c.drawRoundRect(left+14,top+rowHeight-13,left+14+(right-left-28)*p.progress(now)/1000f,top+rowHeight-10,1.5f,1.5f,paint);}
+        if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.semibold);paint.setTextSize(TITLE_SIZE*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);}
+        else label(c,title,left+14,titleBaseline,right-left-28,TITLE_SIZE,chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,chosen?Ui.semibold:Ui.medium);
+        if(p!=null&&showTime){
+            String timing;
+            if(live){
+                String remaining=LiveTvActivity.remainingText(p.remainingMinutes(now));
+                timing=right-left<350*reading?remaining:time(p.start)+"–"+time(p.end)+"  ·  "+remaining;
+            }else timing=time(p.start)+"–"+time(p.end);
+            label(c,timing,left+14,timingBaseline,right-left-28,subtitleSize,chosen?0xFF393F40:live?cue:VelaTheme.SECONDARY,Ui.regular);
+        }
+        if(live&&chosen){
+            float bottom=top+rowHeight-12;
+            paint.setColor(0x30171819);
+            c.drawRoundRect(left+14,bottom-4,right-14,bottom,2,2,paint);
+            paint.setColor(VelaTheme.INK);
+            c.drawRoundRect(left+14,bottom-4,left+14+(right-left-28)*p.progress(now)/1000f,bottom,2,2,paint);
+        }
     }
     @Override public boolean onKeyDown(int key,KeyEvent event){
         if(key==KeyEvent.KEYCODE_INFO&&!channels.isEmpty()){if(event.getRepeatCount()==0)actions.correction(channels.get(row));return true;}
@@ -283,5 +351,5 @@ final class TvTimelineView extends FrameLayout {
     @Override protected void onDetachedFromWindow(){remote.cancel();super.onDetachedFromWindow();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(!focus)remote.cancel();}
     @Override public boolean onKeyUp(int key,KeyEvent event){if(remote.key(event))return true;if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)return true;return super.onKeyUp(key,event);}
-    int logoY(int index){return HEADER+index*rowHeight+(rowHeight-60)/2;}
+    int logoY(int index){return HEADER+index*rowHeight+(rowHeight-60)/2-4;}
 }

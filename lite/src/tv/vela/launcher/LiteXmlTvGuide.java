@@ -39,12 +39,7 @@ final class LiteXmlTvGuide {
     private boolean enabled(){return VelaWorkspace.prefs(context,"lite_tv").getBoolean("online_guide",true);}
     void invalidate(){context.getSharedPreferences("lite_xmltv",0).edit().remove("attempt").putBoolean("refresh",true).apply();}
     private SQLiteDatabase open(){
-        SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(file,null);
-        try{
-            db.setMaximumSize(MAX_DB);
-            VelaDatabase.ensureSchema(db,2,LiteXmlTvGuide::migrate);
-            return db;
-        }catch(RuntimeException error){db.close();throw error;}
+        return VelaDatabase.guide(file,MAX_DB,2,LiteXmlTvGuide::migrate);
     }
     private static void migrate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, catalog TEXT, updated INTEGER)");
@@ -114,7 +109,7 @@ final class LiteXmlTvGuide {
                 }
             }
             Store store=new Store();
-            db.beginTransaction();try{db.delete("aliases",null,null);db.delete("logos",null,null);db.delete("guide_options",null,null);db.delete("programmes",null,null);String id="",kind="",image="",title="",description="",eventId="",eventSystem="",eventValue="";XmlTvCategories categories=new XmlTvCategories();StringBuilder value=new StringBuilder();Set<String> names=new HashSet<>();boolean inName=false,inTitle=false,inDescription=false,inCategory=false,inEvent=false,keep=false,complete=false;long from=0,to=0;int events=0,declared=0,scanned=0;
+            db.setMaximumSize(MAX_DB);db.beginTransactionNonExclusive();try{db.delete("aliases",null,null);db.delete("logos",null,null);db.delete("guide_options",null,null);db.delete("programmes",null,null);String id="",kind="",image="",title="",description="",eventId="",eventSystem="",eventValue="";XmlTvCategories categories=new XmlTvCategories();StringBuilder value=new StringBuilder();Set<String> names=new HashSet<>();boolean inName=false,inTitle=false,inDescription=false,inCategory=false,inEvent=false,keep=false,complete=false;long from=0,to=0;int events=0,declared=0,scanned=0;
                 for(int event=xml.nextToken();event!=XmlPullParser.END_DOCUMENT;event=xml.nextToken()){check(signal);if(++events>8_000_000||event==XmlPullParser.DOCDECL)throw new IOException("Unsupported XMLTV");
                     if(event==XmlPullParser.START_TAG){String tag=xml.getName();if(xml.getDepth()>32||xml.getDepth()==1&&!tag.equals("tv"))throw new IOException("Unsupported XMLTV root");if(tag.equals("channel")&&xml.getDepth()==2){if(++declared>8192)throw new IOException("Channel limit");id=xml.getAttributeValue(null,"id");if(id==null||id.length()>256||id.trim().isEmpty())throw new IOException("Channel ID limit");
                             stations.add(id);if(stations.size()>8192)throw new IOException("Channel limit");kind="channel";names.clear();names.add(match(id));image="";}

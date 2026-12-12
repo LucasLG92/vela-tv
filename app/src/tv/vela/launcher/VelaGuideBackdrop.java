@@ -45,7 +45,9 @@ final class VelaGuideBackdrop extends ImageView {
         if(w<=0||h<=0)return;
         leftShade=new LinearGradient(0,0,w,0,new int[]{0xf7090a0d,0xe5090a0d,0xc5090a0d,0x40090a0d,0x08090a0d},
             new float[]{0,.21f,.47f,.70f,1},Shader.TileMode.CLAMP);
-        topShade=new LinearGradient(0,0,0,h*.38f,0xb0090a0d,Color.TRANSPARENT,Shader.TileMode.CLAMP);
+        // The clock and antenna controls can sit over a very bright sky.
+        topShade=new LinearGradient(0,0,0,h*.5f,
+                new int[]{0xb0090a0d,0x80090a0d,0x91090a0d,0x00090a0d},new float[]{0,.24f,.66f,1},Shader.TileMode.CLAMP);
         fade = new LinearGradient(0, 0, 0, h,
             new int[]{0xffffffff, 0xeeffffff, 0xabffffff, 0x4fffffff, 0x12ffffff, 0x00ffffff},
             new float[]{FADE_START, .62f, .73f, .84f, .93f, .985f}, Shader.TileMode.CLAMP);

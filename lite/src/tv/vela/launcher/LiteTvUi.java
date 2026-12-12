@@ -23,11 +23,11 @@ final class LiteTvUi {
     static LiveTvData.Programme next(Map<String,List<LiveTvData.Programme>> data,LiveTvData.Channel channel,long now){LiveTvData.Programme current=current(data,channel,now),next=null;long threshold=current==null?now+1:current.end;for(LiveTvData.Programme p:data.getOrDefault(channel.id,Collections.emptyList()))if(p.start>=threshold&&p.start>now&&p.end>p.start&&!p.title.trim().isEmpty()&&(next==null||p.start<next.start))next=p;return next;}
     static Map<String,List<LiveTvData.Programme>> nowNext(Map<String,List<LiveTvData.Programme>> data,List<LiveTvData.Channel> channels,long now){Map<String,List<LiveTvData.Programme>> result=new HashMap<>();for(LiveTvData.Channel channel:channels){List<LiveTvData.Programme> pair=new ArrayList<>(2);LiveTvData.Programme current=current(data,channel,now),next=next(data,channel,now);if(current!=null)pair.add(current);if(next!=null)pair.add(next);result.put(channel.id,pair);}return result;}
     static final class Progress extends View {
-        private final Paint paint=new Paint(3);private int value;private boolean light;
+        private final Paint paint=new Paint(3);private int value;private boolean light;private final int cue;
         void onLight(boolean value){light=value;invalidate();}
-        Progress(Context c){super(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        Progress(Context c){super(c);cue=VelaTheme.cue(VelaReading.accent(c));setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         void value(int value){this.value=Math.max(0,Math.min(1000,value));invalidate();}
-        protected void onDraw(Canvas c){paint.setColor(light?0x2817181E:0x30FFFFFF);c.drawRoundRect(0,0,getWidth(),getHeight(),3,3,paint);paint.setColor(light?VelaTheme.INK:VelaTheme.WHITE);c.drawRoundRect(0,0,getWidth()*value/1000f,getHeight(),3,3,paint);}
+        protected void onDraw(Canvas c){paint.setColor(light?0x2817181E:0x30FFFFFF);c.drawRoundRect(0,0,getWidth(),getHeight(),3,3,paint);paint.setColor(light?VelaTheme.INK:cue);c.drawRoundRect(0,0,getWidth()*value/1000f,getHeight(),3,3,paint);}
     }
     static final class Logo extends FrameLayout {
         final ImageView image;final TextView fallback;private boolean plated;

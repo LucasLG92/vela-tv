@@ -3,85 +3,129 @@
   "releases": [
     {
       "package": "tv.vela.launcher",
-      "version": "2.7.49-preview",
-      "code": 147,
-      "tag": "v2.7.49-preview",
-      "title": "Vela 2.7.49 Preview \u2014 Multivista IPTV con selecci\u00f3n de formato",
-      "file": "Vela-2.7.49-preview.apk",
-      "size": 3259251,
-      "sha256": "7c4913b5efd75e4f09243947a3c6e1fa38ea980d20bc58b748d5c2f771bb5139",
-      "blob_sha": "d38f710e7a3731d12b10e1dfaa308976aa2c6217",
+      "version": "2.7.50-preview",
+      "code": 148,
+      "tag": "v2.7.50-preview",
+      "title": "Vela 2.7.50 Preview \u2014 A closer look at live TV",
+      "file": "Vela-2.7.50-preview.apk",
+      "size": 5409649,
+      "sha256": "ef7607ad9a6fbe2bddfd2a3ed8f45875e886dbcc9100f87d4c148017192383b1",
+      "blob_sha": "adbaf12170f14e3caa9f9b4769735ba3df8936c2",
       "chunks": [
         {
-          "sha": "55407f85952c87b71b9f462d075fd9847892f771",
+          "sha": "66a329529fe7480bbe911de07dc6901a466a007a",
           "size": 196608
         },
         {
-          "sha": "3690d7f003acdfd1757f2a9c684986a69dace124",
+          "sha": "cb5f9dd2fc5637cdcb4069b66454a11a99106f55",
           "size": 196608
         },
         {
-          "sha": "1d64f26177a121faa86ce517f598488a93fde06b",
+          "sha": "a9bf3f5666edaedd1d793f97663e8f53f89990c7",
           "size": 196608
         },
         {
-          "sha": "d9085199510ffd6d8771685746f4bb147bda4f98",
+          "sha": "5b3a6fdd4b48014aa7907ae5e42ba539a4706ff3",
           "size": 196608
         },
         {
-          "sha": "e631cccbb5e85d79a2daff9bff118813a4661bc5",
+          "sha": "4004dd0710ae0f71fa83a2902cbb1dd44cdd558f",
           "size": 196608
         },
         {
-          "sha": "30a13c6618de82710f54fa5ab6bd1bf8b3ced87e",
+          "sha": "a98db4aa1fcb5b8cdce1f31dfa1367d35da6ecb9",
           "size": 196608
         },
         {
-          "sha": "51e73a033a6ec42f7439cbc260a89b861a0a2b3d",
+          "sha": "14ecb8027a69215e3c76d3f06c66536dac0d80c6",
           "size": 196608
         },
         {
-          "sha": "bc03064774fa3b6fc2b8ad6bfa3df6435a5e36e5",
+          "sha": "f97761bda6060dcc207f31ea59c2d3d1130a1422",
           "size": 196608
         },
         {
-          "sha": "99eec8cf24c956ea99b65230a8ca3995a50c5842",
+          "sha": "78bfe15ba8bbe003438d4537c886767fa183a1c6",
           "size": 196608
         },
         {
-          "sha": "c62b5ad8d16b000725102bd339f56f4f1b409541",
+          "sha": "e744e59846fb2ed4dc6765c63be36260f295d6a5",
           "size": 196608
         },
         {
-          "sha": "8d087d10d1f24b46df9f8d610d7ff3dba1790175",
+          "sha": "f5f2c8b0c282915cf98909418e1cd22588750816",
           "size": 196608
         },
         {
-          "sha": "3a0b328cedbd820bd86bda9a4168fdc23744210d",
+          "sha": "9bcd5af983556298623148b32ec863e9e95be748",
           "size": 196608
         },
         {
-          "sha": "aabc3012364ab59b1930a0d6c1e3ac23a7f84a42",
+          "sha": "653684be7534c07a6905550c06ae336c1af396c5",
           "size": 196608
         },
         {
-          "sha": "5b2a9e1b048304795a352d1db8af4266cd40bdf9",
+          "sha": "1b269257aa343c9827071e0665acc95716633ed8",
           "size": 196608
         },
         {
-          "sha": "9a2e1cd3022a2d8027e110a83695ccc71e704aa3",
+          "sha": "265fd9770d05fd3b3e294df0152f3077c5d58e90",
           "size": 196608
         },
         {
-          "sha": "c35c6164cb2d6d0c8de6c8be695c6f368bcea220",
+          "sha": "93173f800ad69da0dd5378f24762156a190b09ef",
           "size": 196608
         },
         {
-          "sha": "7f4bfb8a733958a7ce04955b9099d6b48c571658",
-          "size": 113523
+          "sha": "d3f659f5d1d7e6cd6a7d6ee5b6c8128ca3a52d09",
+          "size": 196608
+        },
+        {
+          "sha": "ca1b97e40e091b5dcbf5e410661b8d3850ffca30",
+          "size": 196608
+        },
+        {
+          "sha": "43ba7914411f614422da4e4463824fc9d85a08fd",
+          "size": 196608
+        },
+        {
+          "sha": "619bb5b8ce2b39385f9e8d59ad51dbc814ac6948",
+          "size": 196608
+        },
+        {
+          "sha": "92d030fc84704419cfcb3757576d438a41e40fdc",
+          "size": 196608
+        },
+        {
+          "sha": "93f2bd8a96e815834dd23a9b845adead4f62f77e",
+          "size": 196608
+        },
+        {
+          "sha": "9d37c05f9002356ecd30bcf9f27e805f3a645efe",
+          "size": 196608
+        },
+        {
+          "sha": "05cf4861cb6c107eff7c971fba3ac956fcd11407",
+          "size": 196608
+        },
+        {
+          "sha": "24cc107b8ab1855d2d3acbb978331650d5a716a4",
+          "size": 196608
+        },
+        {
+          "sha": "7ee916aac14507461647874838c0a749a6929e31",
+          "size": 196608
+        },
+        {
+          "sha": "0e91ed86ab36e1b1cb3d3821f83d32567430fb50",
+          "size": 196608
+        },
+        {
+          "sha": "5efa77765987414b19ae5b88ddaf40d5fd5b054c",
+          "size": 101233
         }
       ],
-      "notes": "guide/releases/2.7.49-preview.md"
+      "notes": "guide/releases/2.7.50-preview.md"
     }
   ]
 }

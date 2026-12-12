@@ -17,7 +17,7 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
     private LiveTvPlayer player;
     private Activity activity;
     private boolean tour;
-    private String previousLanguage,previousMode,previousProfile,profile;
+    private String previousLanguage,previousMode,previousProfile,profile,language;
     private final List<LiveTvData.Channel> lineup=new ArrayList<>();
     private final Map<String,LiveTvData.Guide> listings=new HashMap<>();
     private static final String origin="http://127.0.0.1:38421/";
@@ -169,7 +169,7 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
         });
         check("commentary".equals(chosen[0]),"The focused track changed after the provider reordered the list: "+chosen[0]);
     }
-    public void onCreate(Bundle args){super.onCreate(args);tour="true".equals(args.getString("tour"));start();}
+    public void onCreate(Bundle args){super.onCreate(args);language=args.getString("language","es");tour="true".equals(args.getString("tour"));start();}
     public void onStart(){
         Bundle result=new Bundle();
         try{
@@ -180,19 +180,19 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             setInTouchMode(false);Context c=getTargetContext();
             Ui.init(c);previousLanguage=L10n.choice();previousMode=VelaEdition.mode(c);
             previousProfile=VelaWorkspace.active(c);profile=VelaWorkspace.create(c,"Broadcast fixture");
-            VelaWorkspace.select(c,profile);VelaEdition.select(c,"full");L10n.choose(c,"es");Ui.init(c);
+            VelaWorkspace.select(c,profile);VelaEdition.select(c,"full");L10n.choose(c,language);Ui.init(c);
             String[] names={"La 1","La 2","Antena 3","Cuatro","laSexta","24h"},logos={"tve-1-es","tve-2-es","antena-3-es","cuatro-es","lasexta-es","24h-es"};
             String[] titles={"El viaje del agua","Sintel","Una noche en el museo","Horizontes","El mundo en imágenes","Diario 24"};
             long now=System.currentTimeMillis()/1000;
             for(int i=0;i<names.length;i++){
                 LiveTvData.Channel ch=new LiveTvData.Channel("demo-"+i,names[i],"Televisión",origin+logos[i]+".png",Collections.singletonList(origin+"cine.mp4"));lineup.add(ch);
-                LiveTvData.Guide guide=new LiveTvData.Guide();guide.now=new LiveTvData.Programme(now-420-i*60,now+360+i*60,titles[i]);guide.next=new LiveTvData.Programme(guide.now.end,guide.now.end+1800,"El arte de la animación");listings.put(ch.id,guide);
+                LiveTvData.Guide guide=new LiveTvData.Guide();guide.now=new LiveTvData.Programme(now-420-i*60,now+360+i*60,titles[i]);guide.next=new LiveTvData.Programme(guide.now.end,guide.now.end+1800,"en".equals(language)?"The Art of Animation":"El arte de la animación");listings.put(ch.id,guide);
             }
             activity=startActivitySync(new Intent(c,SettingsActivity.class).putExtra("fromSetup",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            runOnMainSync(()->{L10n.choose(activity,"es");Ui.init(activity);FrameLayout root=new FrameLayout(activity);activity.setContentView(root);player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){
+            runOnMainSync(()->{L10n.choose(activity,language);Ui.init(activity);FrameLayout root=new FrameLayout(activity);activity.setContentView(root);player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){
                 public void back(){}public void zap(int n){}public void choose(LiveTvData.Channel ch){}
-                public void channels(int page){player.channels(lineup,listings,"Todos los canales",0,lineup.size());}
-            });root.addView(player,new FrameLayout.LayoutParams(-1,-1));player.select(lineup.get(1));LiveTvData.Guide g=listings.get(lineup.get(1).id);player.metadata(g.now,g.next);player.channels(lineup,listings,"Todos los canales",0,lineup.size());player.resume();});
+                public void channels(int page){player.channels(lineup,listings,"en".equals(language)?"All channels":"Todos los canales",0,lineup.size());}
+            });root.addView(player,new FrameLayout.LayoutParams(-1,-1));player.select(lineup.get(1));LiveTvData.Guide g=listings.get(lineup.get(1).id);player.metadata(g.now,g.next);player.channels(lineup,listings,"en".equals(language)?"All channels":"Todos los canales",0,lineup.size());player.resume();});
             long until=SystemClock.elapsedRealtime()+22000;while(!player.rendered&&SystemClock.elapsedRealtime()<until){waitForIdleSync();Thread.sleep(60);}
             check(player.rendered,"The fixture must render a video frame");
             Thread.sleep(420);
@@ -201,7 +201,7 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             photo("01-entrada");
             until=SystemClock.elapsedRealtime()+7500;while(view("panel").isShown()&&SystemClock.elapsedRealtime()<until)Thread.sleep(100);
             check(!view("panel").isShown()&&!view("intro").isShown(),"The video should be clear");photo("02-emision");if(tour)Thread.sleep(1400);
-            key(KeyEvent.KEYCODE_DPAD_CENTER);check(view("panel").isShown(),"OK should restore programme information");photo("03-informacion");if(tour)Thread.sleep(2400);
+            key(KeyEvent.KEYCODE_DPAD_CENTER);check(view("panel").isShown(),"OK should restore programme information");Thread.sleep(350);photo("03-informacion");if(tour)Thread.sleep(2400);
             key(KeyEvent.KEYCODE_DPAD_LEFT);check(view("controls")!=null&&!view("panel").isShown(),"Playback controls should replace the programme HUD");photo("04-controles");if(tour)Thread.sleep(2200);
             key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
             VelaPlaybackTray activeTray=(VelaPlaybackTray)view("controls");
@@ -226,7 +226,9 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             key(KeyEvent.KEYCODE_BACK);
             check(view("controls")!=null,"Back from advanced must restore the strip");
             key(KeyEvent.KEYCODE_BACK);
-            key(KeyEvent.KEYCODE_DPAD_RIGHT);check(view("quickDrawer").isShown(),"Right should open channel surfing");key(KeyEvent.KEYCODE_DPAD_DOWN);android.widget.ListView rows=(android.widget.ListView)view("quickList");check(rows.hasFocus()&&rows.getSelectedItemPosition()==2&&player.selected==lineup.get(1),"Browsing should move focus without changing the film");photo("05-canales");if(tour)Thread.sleep(2400);key(KeyEvent.KEYCODE_BACK);
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);check(view("quickDrawer").isShown(),"Right should open channel surfing");key(KeyEvent.KEYCODE_DPAD_DOWN);android.widget.ListView rows=(android.widget.ListView)view("quickList");check(rows.hasFocus()&&rows.getSelectedItemPosition()==2&&player.selected==lineup.get(1),"Browsing should move focus without changing the film");// Wait out the transient toast from the unsupported test picture option.
+            Thread.sleep(2400);
+            photo("05-canales");if(tour)Thread.sleep(2400);key(KeyEvent.KEYCODE_BACK);
             check(!view("quickDrawer").isShown()&&player.rendered,"Back should return to the same playing channel");
             if(recorder!=null){try(InputStream stdout=new ParcelFileDescriptor.AutoCloseInputStream(recorder)){byte[] buffer=new byte[256];while(stdout.read(buffer)!=-1){}}}
             heldPlayPause();

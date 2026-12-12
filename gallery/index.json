@@ -2027,331 +2027,463 @@
   {
     "file": "170-home.webp",
     "title": "Home with Continue watching and Recently added",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "a4595edbfa7e0fd00fa2a05041996738647363e58fcff2e77493a0b73cf39421"
+    "version": "2.7.50-preview",
+    "sha256": "ac68c9d3075514e100ac8560fda6d9e270ec3f7e2d07f8e92609f1c2372b781e"
   },
   {
     "file": "171-recent.webp",
     "title": "Recently added with Gladiator II selected",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "f5af7d9749d7004adbc8de9ec17e06ef8494795c8ba7def7ad6d0df2f7d496e3"
+    "version": "2.7.50-preview",
+    "sha256": "85523b4d441af2dcaec17c7956f6ee99324b54440a5d7fe1fec519fab1412de7"
   },
   {
     "file": "172-sidebar.webp",
     "title": "Expanded sidebar and pinned apps",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "6a57aba3fbbbbe1a2f9fd6230935e70b351f8d0fa89b197d9741aa0801df0a04"
+    "version": "2.7.50-preview",
+    "sha256": "ec8d5e76f0391e63a82024959425f5e7d434dc7ef26fdb0aaaac247838cf5b7b"
   },
   {
     "file": "173-movies.webp",
     "title": "Movies with server filters and Oppenheimer selected",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "0ec9e7f197eb402e7e375dfcfbe3909718f7a93d70e1ebda3b060dd17a6ad4a6"
+    "version": "2.7.50-preview",
+    "sha256": "816021fefa35245fd36ed346484126d136a94b49d5ab45bd281a66fe1cc5f6b1"
   },
   {
     "file": "174-series.webp",
     "title": "Series with The Last of Us selected",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "09ca135dc34bfc99d542131495a782d0b4ec1b02c50a237ddb84b1baa079a655"
+    "version": "2.7.50-preview",
+    "sha256": "1b0145bb19bbba081c9b4d6894aa904a3a76e4d12afe58d3318cb521c80b7859"
   },
   {
     "file": "175-details.webp",
     "title": "Movie details and player handoff",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "650e5be6bd6063dd6376327eaf652264759ff6c03cbc24b9520cf27dfa5cb7a5"
+    "version": "2.7.50-preview",
+    "sha256": "f8fe645e7ab431575327575cc9a12fe4d3d43db87d4c605ea5593e072ebdbd92"
   },
   {
     "file": "176-guide.webp",
     "title": "Programme guide with artwork and the next broadcast",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
-    "width": 1920,
-    "height": 1080,
-    "version": "main after 2.7.49-preview",
-    "sha256": "538e9171d7411e1afd25c8facaadb5bf6f353d36c36480941ba34b49dd1c6887"
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "6fc02ed685ef0edae31cae1491682a8fe431beccb79c49905a130a1b48bd1fb1"
   },
   {
     "file": "177-channels.webp",
     "title": "Live TV channel cards",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
-    "width": 1920,
-    "height": 1080,
-    "version": "main after 2.7.49-preview",
-    "sha256": "c68c39192d1a017acc56702ab3169f106a5986da4f86316aab4372bdae631c31"
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "681630e00ad56fd693e8b68e9c0f038086504b503766729cd877a6e31d85efd4"
   },
   {
     "file": "178-discover.webp",
     "title": "What to watch by time and genre",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
-    "width": 1920,
-    "height": 1080,
-    "version": "main after 2.7.49-preview",
-    "sha256": "e84b4287d87c9fe0e170bf95260d9d40759aad734d9d19b134c032e4409737c8"
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "2bbb456d2f6e8ea1d6b9160672f6689330615a7eec9ebe549077c7cebb0e43e0"
   },
   {
     "file": "179-upcoming.webp",
     "title": "Future broadcast and scheduled switch action",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
-    "width": 1920,
-    "height": 1080,
-    "version": "main after 2.7.49-preview",
-    "sha256": "251908b21fb3ea0844b593c96848483ccd50748544152aa84cf54ddafc49cc98"
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "1589c21af64aaa334b0d9eaadda3266730670ae1d0d39efa9ce28dfdfea7311c"
   },
   {
     "file": "180-search.webp",
     "title": "Search results across channels, programmes and movies",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
-    "width": 1920,
-    "height": 1080,
-    "version": "main after 2.7.49-preview",
-    "sha256": "ced36e5b85802a8c74ef0fcfded82b2acdf3fb724f33de05e3abb6df910f3ff4"
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "a0eebc0b286f462c6ecc2f6cb720b1168cf1dc27bfdb87194ed96a924dae94b2"
   },
   {
     "file": "181-television.webp",
     "title": "Television settings in Full mode",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "2f25daf8bd39303a5ca01d132adb7fbb741abdd51f8bbe4b0df95e143a788de7"
+    "version": "2.7.50-preview",
+    "sha256": "f502ad32c2e63beab313c8c0e5438934ee2a25002ab11f0387172c49b20401b8"
   },
   {
     "file": "182-appearance.webp",
     "title": "Appearance settings in Full mode",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "10661a34a5d52a903104b79858482bf4f5d3b5e6f47c499e37f4a2b826ad87b5"
+    "version": "2.7.50-preview",
+    "sha256": "cd25644599164d75c4ab3eb410de3a38b77db7aaac07d49f6a236c29198d0668"
   },
   {
     "file": "183-reading.webp",
     "title": "Reading size, guide density and margins",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "441da1ba0ffcfe0c44b63bbf7e20fac4f9d14de3d14f532df21204ae9887a668"
+    "version": "2.7.50-preview",
+    "sha256": "7cb6daac7439f81b3fce0ebe9e3d92b55b57e5a6d1574018af365daa6e247036"
   },
   {
     "file": "184-apps.webp",
     "title": "Apps with pinned favourites marked by a star",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "3d19568dede223da0c9aa01246a739d86ff7579069eaf9be3856e8ebb6a3e1f7"
+    "version": "2.7.50-preview",
+    "sha256": "5c9940e0dbfbe7f3758720c85defa5c567fbac0b54f4ddf2d29fe1573a876e7e"
   },
   {
     "file": "185-compact.webp",
     "title": "Compact Home with a smaller backdrop",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "00f3d83a677e72068a8de56122fecc811be80c58554d4c0a617d32a509705292"
+    "version": "2.7.50-preview",
+    "sha256": "d3decfcffd723b09f50d5ec32d57548784248b73370c8e71093f135e72f4146c"
   },
   {
     "file": "186-minimal.webp",
     "title": "Minimal Home with posters and no backdrop",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "365eb25c06f54f9b6a37c1baa8e0a8a1f9f16d13b28d37173658cc5ac05d1d35"
+    "version": "2.7.50-preview",
+    "sha256": "ba3513009481d54006b60823fe246ee558fc3c7d67a24a263e04748f941f9deb"
   },
   {
     "file": "187-modes.webp",
     "title": "Choose Full or Lite at first launch",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "783f38baeaa4a8ba4da4ba420cef77800700f9975b82dd9cf33199e941f2f876"
+    "version": "2.7.50-preview",
+    "sha256": "783924a4f6742e0bf5c5c283146df709993d28319b14546dc999bff2cd596727"
   },
   {
     "file": "188-layouts.webp",
     "title": "Preview the HDMI and apps Home layout in Lite",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "4c538b08eebbf5ad7a660de334137a6747916436a4b390a561edc311bcdf385b"
+    "version": "2.7.50-preview",
+    "sha256": "0c7baf71f5c9bcef5c94c7aabb520ced6e5f194c68df3aa1e80de46f127178cc"
   },
   {
     "file": "189-inputs.webp",
     "title": "Device cards in Full with a console and computer",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "e5fbfda06c3fd057823704fe66e0bb59396211c5eb21ca0498854f01c8920dbc"
+    "version": "2.7.50-preview",
+    "sha256": "7825a147f05bfad27146711ae67ce2b9e39f900ca420f2f6c293d7a19f32ba4f"
   },
   {
     "file": "190-lite-home.webp",
     "title": "Lite Home with HDMI inputs and app shortcuts",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "bbd7a1be23083d90dc23289970ffdae43b91354d1fb0f3aa6b2e6f4f6a1526c0"
+    "version": "2.7.50-preview",
+    "sha256": "bcf5aaa4644f7449b36c2e9e9111a11cd0dcb3da3fefd235ae26c62bd8be3557"
   },
   {
     "file": "191-lite-tv.webp",
     "title": "Antenna and guide settings in Lite",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "83e8b588808ebfa62ae8ab32c55b68daf8f33e48936e8776125b95bee61d65cf"
+    "version": "2.7.50-preview",
+    "sha256": "cd80081c552883b271314fde19ddc7e7312a3186bc80ac1fca55c0c962a2cce5"
   },
   {
     "file": "192-lite-appearance.webp",
     "title": "Appearance, reading and language in Lite",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "e2ac3b22fea20675b1e7da5a51e9b71c00126901b4792b381a9861be93222c6e"
+    "version": "2.7.50-preview",
+    "sha256": "fa463972a72e2c7e967683adb96cd14c182660c51842ae40c88d91432e588964"
   },
   {
     "file": "193-lite-system.webp",
     "title": "Change launcher mode from Lite System settings",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "b0d6061633994a933efead03f14d8bcdcbe5f7a8e283be7c2411fe51568427d7"
+    "version": "2.7.50-preview",
+    "sha256": "8b1e5d9f859ea51990d938c4d0ae90d82423498db12283910296375883d519e8"
   },
   {
     "file": "194-editor.webp",
     "title": "Home editor with row order and source controls",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "d711e3217d9b7ea91b3c0c875767ae31647bb88bdbf40070404d58db020a81c5"
+    "version": "2.7.50-preview",
+    "sha256": "31f6c12c46a638cf509666322eed64d71391c881a7a1ef30ed7ea6e39328b99d"
   },
   {
     "file": "195-services.webp",
     "title": "Choosing Continue watching services independently",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "1c03472d4c7c56232a9e8d75f1f22cd759dcddac212efd72ee53c0ed053e56c7"
+    "version": "2.7.50-preview",
+    "sha256": "f836ad75b48271f00b56d18ff1943c321bb7b836b620eacc93dfb686429a6c3d"
   },
   {
     "file": "196-voice.webp",
     "title": "Voice indicator on the Home sidebar",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown. Simulated speech input.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "0f7beb689eb95a732a209cd0659084fbb875c6c069b076fb61205764bc123c54"
+    "version": "2.7.50-preview",
+    "sha256": "35d3b6213652953b6b4418d5bd99440c84fcb24e07b7fb4df3ab333f82a3a2e3"
   },
   {
     "file": "197-add-section.webp",
     "title": "Adding a new shelf from Home",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "9b997a7f355f7f33aec10b76b595ddc01cbbf0133b6f5842f9ea8e25cbb0eeb8"
+    "version": "2.7.50-preview",
+    "sha256": "fd96d78a5955512c8c757f47e8ce4eb4471b50d7a4c25eae48df5922ba05993e"
   },
   {
     "file": "198-lite-editor.webp",
     "title": "Home editor with Lite sections",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "59843c1dbd2f309dfb6e43486dd894e0ae7913ef4f161d1c1647ed189f49cea9"
+    "version": "2.7.50-preview",
+    "sha256": "b0b27eb941091ef61f790eb3aba566628bf041553e4c1e691c9f205ec02dbc7d"
   },
   {
     "file": "199-continue.webp",
     "title": "Continue watching with a YouTube trailer selected",
-    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and data, including simulated services, devices or programmes where shown.",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
     "language": "en",
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "main after 2.7.49-preview",
-    "sha256": "cc3b47ac0e876ce8abe57faff48179a10ecddaade585cdbecb8bf29ea50b56e1"
+    "version": "2.7.50-preview",
+    "sha256": "3b68eef7eefd0e75bae48c8239efd42718934617c48488456782e3a3d41a2b77"
+  },
+  {
+    "file": "200-player.webp",
+    "title": "Live playback with progress and the next programme",
+    "source": "Native Android player showing a local Sintel clip by Blender Foundation with a simulated channel schedule. See CREDITS.md.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.50-preview",
+    "sha256": "78fb6d035317a0ff7b392f427bfb2be48465e7384cd405c92bb7c04130da0798"
+  },
+  {
+    "file": "201-guide-lite.webp",
+    "title": "Antenna schedule in Lite",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "10cf691a7e4c5dc4dfc086f2ab4f6cb124ecd2b56bedfe5d2d50becdfbb20243"
+  },
+  {
+    "file": "202-discovery-lite.webp",
+    "title": "What to watch in Lite",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "b10ce78f216dc4c762d9ec60ae591921c5e3c85cd9cb63b1e8d2cb5c7489a5ae"
+  },
+  {
+    "file": "203-details-tv.webp",
+    "title": "A programme offered by multiple channels",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "effc84a9e34ba2195e8631140f38904506dbd39346fac6202e87b40b9ba043df"
+  },
+  {
+    "file": "204-controls.webp",
+    "title": "Audio, subtitles and picture controls",
+    "source": "Native Android player showing a local Sintel clip by Blender Foundation with a simulated channel schedule. See CREDITS.md.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.50-preview",
+    "sha256": "d23e1b0d39162ba3f17024ebb01acb37ac57216ef84c47bd0f1559d55e618a86"
+  },
+  {
+    "file": "205-live-channels.webp",
+    "title": "Browse channels without leaving playback",
+    "source": "Native Android player showing a local Sintel clip by Blender Foundation with a simulated channel schedule. See CREDITS.md.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "2.7.50-preview",
+    "sha256": "6d075b57769d0fecf4a86300402a8d1c35a5c49bcd3aa42fefa0d52dcd9bf2fd"
+  },
+  {
+    "file": "206-hdmi-styles.webp",
+    "title": "HDMI layout options",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "9971e4354cf1ba6318b048c3209097dc98ee3cc07016970cd845c0af1f763a2b"
+  },
+  {
+    "file": "207-episode-picker.webp",
+    "title": "Select an episode from a season",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "a5f5b42e714797347027b1f04153157527169b2a5ad3b87c7d1aa8f3ac97bf13"
+  },
+  {
+    "file": "208-scheduled.webp",
+    "title": "Review a scheduled channel switch",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "85917bff946ccf8a440932094d585bcfbf6ac5c3e28a172aad721d9eb67aa9d0"
+  },
+  {
+    "file": "209-season-picker.webp",
+    "title": "Choose a season in a series",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "686a5e9403d7905cbc46e891df5754f903e31f061464019c91aa93e4c0369c82"
+  },
+  {
+    "file": "210-lite-sidebar.webp",
+    "title": "Lite sidebar and HDMI inputs",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "62c687d9ec33ae232059f05b904a10e1f447ea28af8cd56b6cd48e20428595f4"
+  },
+  {
+    "file": "211-sources.webp",
+    "title": "Choose a source for the Home library",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.50-preview",
+    "sha256": "5ac37f4a4f03e21bfa29e0ad7963e2ebca45deee9faa70d6a838f470e676151c"
   }
 ]

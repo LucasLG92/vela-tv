@@ -1,6 +1,8 @@
 # Vela guide
 
-[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.50-preview) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+
+**[Vela 2.7.50 Preview — A closer look at live TV](releases/2.7.50-preview.md)**
 
 ## First evening with Vela
 
@@ -32,7 +34,7 @@
 
 - **An HDMI input or antenna channel** — check the TV’s input selector and tuning menu. An external box and a TV have separate Android environments.
 - **A title in Continue watching** — check which services the current profile includes and whether the app shares its progress with Android TV.
-- **An option from a screenshot** — check your launcher mode and installed version. The gallery follows `main`. The [changelog](../CHANGELOG.md) distinguishes unreleased changes.
+- **An option from a screenshot** — check your launcher mode and installed version. The [changelog](../CHANGELOG.md) lists changes by release.
 - **A button shortcut** — try another key. Android or the manufacturer may reserve some buttons before they reach Vela.
 
 [Features](FEATURES.md) · [Privacy](PRIVACY.md) · [Support](https://github.com/LucasLG92/vela-tv/issues/new/choose) · [Build and test](BUILD.md) · [Contributing](../CONTRIBUTING.md) · [Media kit](MEDIA-KIT.md)

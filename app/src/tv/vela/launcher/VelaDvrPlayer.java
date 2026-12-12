@@ -65,6 +65,11 @@ final class VelaDvrPlayer {
         if(error instanceof PlaybackException){int code=((PlaybackException)error).errorCode;if(code>=4000&&code<6000)return VelaPlaybackRecovery.Failure.DECODER;if(code>=2000&&code<3000||code==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW||code==PlaybackException.ERROR_CODE_TIMEOUT)return VelaPlaybackRecovery.Failure.NETWORK;if(code>=3000&&code<4000)return VelaPlaybackRecovery.Failure.DECODER;}
         return error instanceof java.io.IOException?VelaPlaybackRecovery.Failure.NETWORK:VelaPlaybackRecovery.Failure.UNKNOWN;
     }
+    // A media playlist with an end marker cannot advance when reopened at its beginning.
+    boolean finitePlaylist(){
+        return !engine.getCurrentTimeline().isEmpty()&&!engine.isCurrentMediaItemDynamic()
+            &&engine.getCurrentManifest() instanceof androidx.media3.exoplayer.hls.HlsManifest;
+    }
     long progress(){DecoderCounters counters=engine.getVideoDecoderCounters();if(counters!=null){counters.ensureUpdated();if(counters.renderedOutputBufferCount>0)return counters.renderedOutputBufferCount;}return engine.getCurrentPosition();}
     private void postRate(float rate){main.post(()->{if(!closed)frameRate.rate(rate);});}
     private void matchingState(){if(closed||frameRate==null)return;int state=engine.getPlaybackState();frameRate.playing(ready&&engine.getPlayWhenReady()&&(state==Player.STATE_READY||state==Player.STATE_BUFFERING));}
