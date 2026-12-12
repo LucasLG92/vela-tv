@@ -1,10 +1,14 @@
 # Your channels, inside Vela
 
-Full Vela brings **M3U, Xtream and antenna** into the Home interface. Live TV sits directly below Home in the sidebar, with the shared clock and weather. The header changes source; Settings → Television holds source configuration and the preferred Guide/Channels view. Vela remembers navigation and starts video only when you choose a channel.
+[Guide index](README.md) · [Screenshots](../gallery/README.md#television-in-the-same-home) · [Remote controls](INTERFACE.md)
+
+Open **Live TV** below Home in the sidebar. In Full, choose **Guide** or **Channels** in **Settings → Television**. Open **Playlists and settings** there to connect M3U, Xtream or antenna. In Lite, open **Settings → Television → Channels and tuning** for antenna TV.
+
+[![Programme guide with current and upcoming broadcasts](../gallery/previews/176-guide.webp)](../gallery/176-guide.webp)
 
 ## M3U playlists
 
-Open Settings → Television → Configure M3U playlist. Enter the playlist URL and optional XMLTV address. An EPG declared in the playlist header can be used automatically. Choose Save and use M3U.
+Open **Playlists and settings → Configure M3U playlist**. Enter the playlist URL and optional XMLTV address. An EPG declared in the playlist header can be used automatically. Choose Save and use M3U.
 
 HTTPS is preferred. An explicit HTTP option is available for playlists/signals that require it; HTTP traffic is not encrypted. Private URLs are entered in protected forms and stored encrypted on the device.
 
@@ -12,7 +16,7 @@ EXTINF metadata, EXTGRP categories, original logos, guide IDs and up to four dir
 
 ## Xtream
 
-Open Settings → Television → Xtream account. Enter server, username and password, connect, then open your channels. Each installation uses its own account; no personal account is bundled.
+Open **Playlists and settings → Xtream account**. Enter server, username and password, connect, then open your channels. Each installation uses its own account; no personal account is bundled.
 
 Use HTTPS when offered. HTTP requires an explicit choice. The account is validated before saving. Live categories and programmes depend on the server. Provider film/series VOD libraries are not imported. Compatible advertised catch-up archives are supported separately; Vela does not record the provider's channels.
 

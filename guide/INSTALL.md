@@ -1,10 +1,12 @@
 # Install Vela
 
+[Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
+
 **One APK supports Android TV and Google TV from Android 8.0.** Choose **Lite** for HDMI, antenna and apps, or **Full** for Plex, Jellyfin and IPTV as well. Full requires Android 11+. Non-Android Samsung/LG televisions still need an external Android TV device.
 
 ## Install or update
 
-1. Download the newest **Vela-<version>-preview.apk** from [Vela Releases](https://github.com/LucasLG92/vela-tv/releases). The unified APK is the one listed as **Vela**, without the **Lite** prefix.
+1. Download the newest **`Vela-<version>-preview.apk`** from [Vela Releases](https://github.com/LucasLG92/vela-tv/releases). The unified APK is the one listed as **Vela**, without the **Lite** prefix.
 2. Transfer it to the television and open it with your usual file manager. Allow installation from that manager if Android asks.
 3. Open Vela, choose Full or Lite and preview a Home layout. Press OK to apply it. You can link services, add TV sources and set the weather later. Android 8–10 offers Lite. You can change the choice in **Settings → System → Launcher mode**; profiles and accounts remain saved.
 4. Existing Full users can install over their current signed app or use its updater. Their configured Full mode is preserved automatically.
@@ -24,14 +26,14 @@ Public builds do not disable packages. The change does not automatically alter p
 
 ## Choose your language
 
-Open **Settings → Appearance → Customize appearance → Language** in Full Vela, or **Settings → Appearance → Language** in Lite. Choose English, Español, Português, Français, Deutsch, Italiano or System language. This changes Vela's menus, not Android or another app. Unsupported system languages use English. Accounts, channel names and library titles keep their original text.
+Open **Settings → Appearance → Language** in either mode. Choose English, Español, Português, Français, Deutsch, Italiano or System language. This changes Vela's menus, not Android or another app. Unsupported system languages use English. Accounts, channel names and library titles keep their original text.
 
 ## Connect your sources
 
 - **Plex:** authorise the device code at `plex.tv/link`, then choose a server.
 - **Jellyfin:** open Accounts → Jellyfin, enter the full server address and use Quick Connect or username/password. Install the official Jellyfin Android TV app with the same server and user for title playback. [Jellyfin guide](JELLYFIN.md).
 - **YouTube and Prime Video:** sign in inside their own apps. Vela launches those sessions; shared Android TV rows depend on the service.
-- **Live TV:** configure your M3U list, Xtream account or native antenna from Television → Playlists and settings. The initial public list is TDTChannels; the external EPG is dobleM. [Live TV guide](IPTV.md).
+- **Live TV:** in Full, open **Settings → Television → Playlists and settings** for M3U, Xtream or antenna. In Lite, open **Settings → Television → Channels and tuning** for the antenna. The initial public list is TDTChannels; the external EPG is dobleM. [Live TV guide](IPTV.md).
 - **Weather:** allow approximate location or search for a city. No personal city is bundled.
 
 ## Remote controls

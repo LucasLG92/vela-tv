@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Full and Lite settings use a clearer category selection, aligned values and consistent focus states. Reading options stay reachable with the remote.
+- Home keeps the selected title, playback action and shelf progress together. Movies, Series, title details, search, apps and inputs use more consistent spacing.
+- The guide separates the future programme prompt from its action. Channel cards and the guide now show their own headings when switching views.
+- [Explore the updated interface](gallery/README.md) or [learn the remote controls](guide/INTERFACE.md). These changes are on `main` and are not part of the signed 2.7.49 APK.
+
 ## 2.7.49-preview
 
 - Xtream Multiview can prefer MPEG-TS or HLS when the account offers those formats.

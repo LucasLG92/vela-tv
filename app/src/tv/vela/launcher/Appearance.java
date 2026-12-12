@@ -10,7 +10,8 @@ final class Appearance {
     static int colorIndex(Context c){return choice(c,"color",0,COLORS.length);}
     static int sizeIndex(Context c){return choice(c,"size",1,3);}
     static int backdropIndex(Context c){return choice(c,"backdrop",1,3);}
-    static int accent(Context c){return COLORS[colorIndex(c)];}
+    static int accent(Context c){return colorAt(colorIndex(c));}
+    static int colorAt(int index){return COLORS[index];}
     static int tint(Context c,int alpha){return (accent(c)&0xFFFFFF)|(alpha<<24);}
     static int posterWidth(Context c){return new int[]{144,168,196}[sizeIndex(c)];}
     static int posterHeight(Context c){return posterWidth(c)*3/2;}

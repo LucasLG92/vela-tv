@@ -29,15 +29,15 @@ final class VelaSearchView extends FrameLayout {
     private final String[] kinds={"All results","Library","Television","Apps","HDMI"};
     VelaSearchView(Activity a,Host host,String query){
         super(a);activity=a;this.host=host;pageSize=VelaReading.scale(a)>1.12f?4:6;setBackground(VelaTheme.canvas());
-        input=new EditText(a);input.setText(query);input.setSingleLine();input.setTextSize(TypedValue.COMPLEX_UNIT_PX,32*VelaReading.scale(a));input.setTypeface(Ui.medium);input.setTextColor(VelaTheme.WHITE);input.setHintTextColor(VelaTheme.SECONDARY);input.setHint(L10n.text("What do you want to find?"));input.setPadding(28,10,28,10);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});input.setBackground(VelaTheme.shape(VelaTheme.PANEL,22));input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);input.setOnEditorActionListener((v,action,e)->{host.search(input.getText().toString().trim());return true;});input.setOnFocusChangeListener((v,f)->{if(f)host.focused();input.setBackground(VelaTheme.shape(f?VelaTheme.RAISED:VelaTheme.PANEL,22));});put(this,input,44,24,1280,84);
-        TextView search=button(L10n.text("Search"),()->host.search(input.getText().toString().trim()));put(this,search,1344,24,180,84);
-        TextView voice=button(L10n.text("Speak"),host::voice);put(this,voice,1544,24,200,84);
-        for(int i=0;i<filters.length;i++){final int at=i;TextView v=button(L10n.text(kinds[i]),()->chooseFilter(at));v.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*VelaReading.scale(a));put(this,v,44+i*226,142,210,58);filters[i]=v;v.setOnKeyListener((view,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_DOWN){if(tiles.isEmpty())focusFooter();else focusFirst();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP){input.requestFocus();return true;}if(key==KeyEvent.KEYCODE_DPAD_LEFT&&at==0){host.navigation();return true;}return false;});}
-        TextView prefs=button(L10n.text("Voice and search"),host::settings);prefs.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*VelaReading.scale(a));put(this,prefs,1394,142,350,58);
-        cards=new FrameLayout(a);put(this,cards,44,232,1700,596);
-        empty=label(L10n.text("Search your library, channels, apps and inputs."),28,VelaTheme.SECONDARY);empty.setMaxLines(3);empty.setGravity(Gravity.CENTER);put(cards,empty,160,120,1380,200);
-        count=label("",20,VelaTheme.SECONDARY);put(this,count,44,856,970,60);
-        previous=button("‹  "+L10n.text("Previous"),()->move(-1));next=button(L10n.text("Next")+"  ›",()->move(1));back=button(L10n.text("Back"),host::close);put(this,back,1064,856,200,60);put(this,previous,1284,856,210,60);put(this,next,1514,856,230,60);
+        input=new EditText(a);input.setText(query);input.setSingleLine();input.setTextSize(TypedValue.COMPLEX_UNIT_PX,32*VelaReading.scale(a));input.setTypeface(Ui.medium);input.setTextColor(VelaTheme.WHITE);input.setHintTextColor(VelaTheme.SECONDARY);input.setHint(L10n.text("What do you want to find?"));input.setPadding(28,10,28,10);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});input.setBackground(VelaTheme.shape(VelaTheme.PANEL,22));input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);input.setOnEditorActionListener((v,action,e)->{host.search(input.getText().toString().trim());return true;});input.setOnFocusChangeListener((v,f)->{if(f)host.focused();input.setBackground(VelaTheme.shape(f?VelaTheme.RAISED:VelaTheme.PANEL,22));});put(this,input,82,24,1224,84);
+        TextView search=button(L10n.text("Search"),()->host.search(input.getText().toString().trim()));put(this,search,1326,24,180,84);
+        TextView voice=button(L10n.text("Speak"),host::voice);put(this,voice,1526,24,200,84);
+        for(int i=0;i<filters.length;i++){final int at=i;TextView v=button(L10n.text(kinds[i]),()->chooseFilter(at));v.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*VelaReading.scale(a));put(this,v,82+i*226,142,210,58);filters[i]=v;v.setOnKeyListener((view,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_DOWN){if(tiles.isEmpty())focusFooter();else focusFirst();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP){input.requestFocus();return true;}if(key==KeyEvent.KEYCODE_DPAD_LEFT&&at==0){host.navigation();return true;}return false;});}
+        TextView prefs=button(L10n.text("Voice and search"),host::settings);prefs.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*VelaReading.scale(a));put(this,prefs,1376,142,350,58);
+        cards=new FrameLayout(a);put(this,cards,82,232,1644,596);
+        empty=label(L10n.text("Search your library, channels, apps and inputs."),28,VelaTheme.SECONDARY);empty.setMaxLines(3);empty.setGravity(Gravity.CENTER);put(cards,empty,132,120,1380,200);
+        count=label("",20,VelaTheme.SECONDARY);put(this,count,82,856,940,60);
+        previous=button("‹  "+L10n.text("Previous"),()->move(-1));next=button(L10n.text("Next")+"  ›",()->move(1));back=button(L10n.text("Back"),host::close);put(this,back,1046,856,200,60);put(this,previous,1266,856,210,60);put(this,next,1496,856,230,60);
         for(View action:new View[]{back,previous,next})action.setOnKeyListener((v,key,event)->{
             if(key!=KeyEvent.KEYCODE_DPAD_UP||!tiles.isEmpty())return false;
             if(event.getAction()==KeyEvent.ACTION_DOWN)filters[filter].requestFocus();
@@ -78,7 +78,7 @@ final class VelaSearchView extends FrameLayout {
         releaseCards();int start=localPage*pageSize;
         for(int i=start;i<Math.min(start+pageSize,visible.size());i++)addCard(visible.get(i),i-start);
         empty.setVisibility(tiles.isEmpty()?VISIBLE:GONE);empty.setText(all.isEmpty()?L10n.text("No matches. Try another name."):L10n.text("No matches in this category."));
-        count.setText(visible.isEmpty()?L10n.text("No results"):L10n.text("Results")+" "+(start+1)+"–"+Math.min(start+pageSize,visible.size())+" / "+visible.size()+"  ·  "+L10n.text("Page ")+(backendPage+1));pager();if(focus&&!tiles.isEmpty()&&isShown())tiles.get(0).requestFocus();
+        count.setText(visible.isEmpty()?L10n.text("No results"):L10n.text("Results")+" "+(start+1)+"–"+Math.min(start+pageSize,visible.size())+" / "+visible.size()+(backendPage>0||more?"  ·  "+L10n.text("Page ")+(backendPage+1):""));pager();if(focus&&!tiles.isEmpty()&&isShown())tiles.get(0).requestFocus();
     }
     private void addCard(VelaHub.Hit hit,int i){
         FrameLayout tile=new FrameLayout(activity);tile.setFocusable(true);tile.setFocusableInTouchMode(true);tile.setDefaultFocusHighlightEnabled(false);tile.setBackground(VelaTheme.shape(VelaTheme.PANEL,20));tile.setClipToOutline(true);tile.setPadding(0,0,0,0);
@@ -93,7 +93,7 @@ final class VelaSearchView extends FrameLayout {
         if(hit.value instanceof LiveTvData.Channel){if(programmeArt==null)programmeArt=new VelaProgrammeArt(activity,this);programmeArt.bind(icon,((LiveTvData.Channel)hit.value).logo,artWidth,artHeight);}
         else if(hit.value instanceof VelaShows.Airing){VelaShows.Airing airing=(VelaShows.Airing)hit.value;if(programmeArt==null)programmeArt=new VelaProgrammeArt(activity,this);programmeArt.bind(icon,airing.image.isEmpty()?airing.logo:airing.image,artWidth,artHeight);}
         else if(library){Runnable cancel=host.artwork(hit,icon,artWidth,artHeight);if(cancel!=null)imageRequests.add(cancel);}
-        int textLeft=Math.max(156,24+artWidth+24),textWidth=812-textLeft;
+        int textLeft=artWidth+32,textWidth=784-textLeft;
         TextView type=label(hit.kind,18,VelaTheme.MUTED);type.setSingleLine();type.setEllipsize(TextUtils.TruncateAt.END);put(tile,type,textLeft,21,textWidth,28);
         TextView name=label(hit.title,29,VelaTheme.WHITE);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);name.setTypeface(Ui.displaySemibold);put(tile,name,textLeft,52,textWidth,pageSize==4?154:90);
         TextView detail=label(hit.detail,20,VelaTheme.SECONDARY);detail.setSingleLine();detail.setEllipsize(TextUtils.TruncateAt.END);put(tile,detail,textLeft,pageSize==4?232:146,textWidth,pageSize==4?38:30);
@@ -104,9 +104,15 @@ final class VelaSearchView extends FrameLayout {
             if(key==KeyEvent.KEYCODE_DPAD_UP){if(index>=2)tiles.get(index-2).requestFocus();else filters[filter].requestFocus();return true;}
             if(key==KeyEvent.KEYCODE_DPAD_RIGHT){if(index%2==0&&index+1<tiles.size()){tiles.get(index+1).requestFocus();return true;}return true;}
             if(index%2==1){tiles.get(index-1).requestFocus();return true;}host.navigation();return true;
-        });put(cards,tile,(i%2)*860,(i/2)*(pageSize==4?308:200),840,pageSize==4?280:184);tiles.add(tile);
+        });put(cards,tile,(i%2)*832,(i/2)*(pageSize==4?308:200),812,pageSize==4?280:184);tiles.add(tile);
     }
-    private void pager(){previous.setEnabled(!loading&&(localPage>0||backendPage>0));next.setEnabled(!loading&&((localPage+1)*pageSize<visible.size()||more));previous.setAlpha(previous.isEnabled()?1:.35f);next.setAlpha(next.isEnabled()?1:.35f);}
+    private void pager(){previous.setEnabled(!loading&&(localPage>0||backendPage>0));next.setEnabled(!loading&&((localPage+1)*pageSize<visible.size()||more));previous.setAlpha(previous.isEnabled()?1:.35f);next.setAlpha(next.isEnabled()?1:.35f);
+        boolean paging=previous.isEnabled()||next.isEnabled();
+        previous.setVisibility(paging?VISIBLE:GONE);next.setVisibility(paging?VISIBLE:GONE);
+        LayoutParams p=(LayoutParams)back.getLayoutParams();
+        int left=paging?1046:1526;
+        if(p.leftMargin!=left){p.leftMargin=left;back.setLayoutParams(p);}
+    }
     private void move(int direction){if(loading)return;if(direction<0&&localPage>0||direction>0&&(localPage+1)*pageSize<visible.size()){localPage+=direction;render(true);}else if(direction<0&&backendPage>0||direction>0&&more)host.next(direction);}
     private void focusFooter(){
         if(next.isEnabled())next.requestFocus();

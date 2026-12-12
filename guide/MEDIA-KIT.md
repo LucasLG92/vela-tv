@@ -1,47 +1,47 @@
 # Vela media kit
 
-**A personal home for Android TV and Google TV.** Vela brings Plex/Jellyfin libraries, live television, apps and HDMI devices into one remote-first interface. One APK offers Full and Lite modes.
+[Project](https://github.com/LucasLG92/vela-tv) · [Official downloads](https://github.com/LucasLG92/vela-tv/releases) · [Screenshot tour](../gallery/README.md) · [Version history](../CHANGELOG.md)
 
-[Project](https://github.com/LucasLG92/vela-tv) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview) · [Current screenshots](../gallery/README.md) · [Lite screenshots](../lite/gallery/README.md) · [Real TCL walkthrough](../media/tcl/README.md)
+## In one sentence
 
-## Short description
+Vela is a free, open-source Android TV launcher that brings personal media libraries, live channels, favourite apps and HDMI inputs to one Home screen.
 
-Vela is a free, open-source Android TV launcher for your own entertainment. Bring Plex or Jellyfin, live channels, apps and HDMI together; choose a simpler Lite mode when your television mainly serves a box or console.
+## In a paragraph
 
-## What to show first
+Vela lets you choose what you see when the television comes on. Continue an episode from Plex or Jellyfin, check tonight’s programme guide or open a console from the sidebar. Each local profile can have its own layout, shortcuts and viewing preferences. One APK includes Full for libraries and live TV, and Lite for televisions used mainly with HDMI devices, antenna channels and apps.
 
-1. **Your collection on Home.** Original artwork, Continue watching with remaining time, recently added films/series, and an editor for row order, names, sizes and sources.
-2. **Live TV inside the launcher.** A horizontal guide, favourites, programme discovery and channel browsing without leaving playback. Full accepts M3U, Xtream and antenna; Lite uses the television's antenna.
-3. **Multiview.** Two to four IPTV windows in Full. Full and Lite also support antenna Multiview when Android reports compatible tuners.
-4. **One app, two useful modes.** Full for a personal entertainment home; Lite for HDMI, antenna and apps. Both keep the sidebar, integrated settings and custom remote actions.
+## Selected screenshots
 
-## A ready-to-use introduction
+Open an image to view the full capture. Use the original dimensions for publication wherever possible.
 
-> Turn on your TV. Feel at home. Vela brings your Plex/Jellyfin library, live channels, apps and HDMI devices into one personal Android TV home. Arrange your own shelves, pick your Continue watching services, or choose Lite for a television used with a box or console. Free, open source and currently in preview.
+| Home · 4K | Programme guide · Full HD |
+| --- | --- |
+| [![Home with Continue watching and Recently added](../gallery/previews/170-home.webp)](../gallery/170-home.webp) | [![Programme guide with artwork and the next broadcast](../gallery/previews/176-guide.webp)](../gallery/176-guide.webp) |
 
-## A short social post
+| Movie library · 4K | Lite with HDMI · 4K |
+| --- | --- |
+| [![Movies with server filters and Oppenheimer selected](../gallery/previews/173-movies.webp)](../gallery/173-movies.webp) | [![Lite Home with HDMI inputs and app shortcuts](../gallery/previews/190-lite-home.webp)](../gallery/190-lite-home.webp) |
 
-> Your TV, your Home. Vela brings Plex/Jellyfin, live TV, apps and HDMI together, with custom shelves and a Lite mode in one APK. Free and open source for Android TV / Google TV. Try the preview: https://github.com/LucasLG92/vela-tv
+| Appearance · 4K | Home editor · 4K |
+| --- | --- |
+| [![Appearance settings in Full mode](../gallery/previews/182-appearance.webp)](../gallery/182-appearance.webp) | [![Home editor with row order and source controls](../gallery/previews/194-editor.webp)](../gallery/194-editor.webp) |
 
-## Facts at a glance
+These are native captures from the development branch. For coverage of the signed 2.7.49 preview, see the [previous tour](../gallery/previous-tour.md#multiview). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
+
+## Project facts
 
 | | |
 | --- | --- |
-| Name | Vela |
-| Platform | Android TV / Google TV |
-| Full | Android 11+; library Home, M3U/Xtream/antenna, apps and HDMI |
-| Lite | Android 8.0+; HDMI, native antenna and apps |
-| Languages | English, Spanish, Portuguese, French, German, Italian |
-| Distribution | Official GitHub APK; in-app update check/download, Android installation confirmation |
-| Status | Preview; device-dependent HDMI, Home-button and tuner support |
-| Code licence | MIT; original and third-party notices preserved |
-| Account | No Vela account required; users connect their own services |
-| Support | [GitHub issues](https://github.com/LucasLG92/vela-tv/issues) |
+| Platforms | Android TV and Google TV |
+| Full | Android 11+, Plex, Jellyfin, M3U, Xtream, antenna, apps and HDMI |
+| Lite | Android 8.0+, antenna, apps and HDMI |
+| Menus | English, Spanish, Portuguese, French, German and Italian |
+| Distribution | GitHub preview APK with in-app update checks and Android installation confirmation |
+| Accounts | No Vela account required. Users supply their own services. |
+| Source licence | [MIT](../LICENSE) with [original notices](../NOTICE.md) |
 
-## Images and accuracy
+## Capture context
 
-Use the [current gallery](../gallery/README.md) for an accurate product tour. Captures show native Vela screens, including demonstration streams from Android TV emulators and settings from a physical Mecool. The [manifest](../gallery/index.json) records version, dimensions and file digests. An emulator HDMI/tuner fixture illustrates the interface, not physical reception or universal hardware support.
+The [capture inventory](../gallery/index.json) records dimensions, language and SHA-256 checksums. The current tour uses demonstration libraries, playback progress, simulated voice input, schedules and devices. HDMI, tuner access and remote functions depend on hardware. Vela supplies no subscription or paid channel access.
 
-Film posters, programme artwork and app/channel/device marks remain the property of their owners. The code licence does not grant rights to reuse those assets independently; preserve the context and consult the [image credits](../gallery/CREDITS.md) and [notices](../NOTICE.md). The physical-TV walkthrough was recorded on an earlier release and is labelled separately.
-
-Please do not describe Vela as a streaming subscription, a source of paid channels, an official Plex/Jellyfin/Google product, a silent installer or a proven “lowest RAM” launcher. The [compatibility guide](COMPATIBILITY.md) explains the practical limits.
+Posters, programme artwork and brand marks belong to their owners. The [code licence](../LICENSE) does not grant separate rights to those assets. Keep them in their original product context and review the [image credits](../gallery/CREDITS.md).

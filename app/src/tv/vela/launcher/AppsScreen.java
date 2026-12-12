@@ -23,7 +23,9 @@ final class AppsScreen extends VelaScreen {
         status.setDefaultFocusHighlightEnabled(false);
         TextView count=label("",22);
         count.setGravity(Gravity.CENTER_VERTICAL);
-        place(count,28,16,142,62);
+        count.setSingleLine();count.setAutoSizeTextTypeUniformWithConfiguration(16,22,1,android.util.TypedValue.COMPLEX_UNIT_PX);
+        place(count,82,16,90,62);
+        View rule=new View(this);rule.setBackgroundColor(VelaTheme.LINE);place(rule,82,107,1646,1);
         TextView organize=headerButton("Organize");
         TextView visibility=headerButton("Visible apps");
         TextView history=headerButton("Recent apps");
@@ -90,10 +92,9 @@ final class AppsScreen extends VelaScreen {
         TextView button=label(L10n.text(title),22);
         button.setGravity(Gravity.CENTER);button.setId(View.generateViewId());button.setFocusable(true);button.setFocusableInTouchMode(true);
         button.setDefaultFocusHighlightEnabled(false);
-        button.setBackground(VelaTheme.shape(VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));
+        button.setBackground(VelaTheme.category(Appearance.accent(this)));
         button.setOnFocusChangeListener((v,focused)->{
             button.setTextColor(focused?VelaTheme.INK:VelaTheme.SECONDARY);
-            button.setBackground(VelaTheme.shape(focused?Appearance.accent(this):VelaTheme.CARD,VelaTheme.CONTROL_RADIUS));
         });
         return button;
     }

@@ -1,165 +1,122 @@
-# See Vela in action
+# Vela in pictures
 
-Native captures across Vela Full, Lite and shared tools. Open an image to see it at its original resolution.
+[Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
-**[Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview)** · [Home](#your-own-home) · [Library](#your-library) · [Television](#television-in-the-same-home) · [Multiview](#multiview) · [Personalisation](#the-details-that-make-it-yours) · **[Lite gallery](../lite/gallery/README.md)**
+**30 native screenshots** from the unified Android app on `main`. Open any image for the full capture. The [signed preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.49-preview) predates the latest visual refinements.
 
-The gallery includes real screens from Android TV emulators and a physical Mecool box. The emulator showcases use demonstration profiles, progress, schedules, devices and sources. The manifest records the language, version and dimensions of each capture. No private account, provider credential or personal location is shown. [Credits](CREDITS.md) · [Capture manifest](index.json).
+[Home layouts](#your-own-home) · [Library](#your-library) · [Live TV](#television-in-the-same-home) · [Search and apps](#apps-and-hdmi) · [Editor](#the-details-that-make-it-yours) · [Settings](#settings-that-stay-in-vela) · [Lite](#full-or-lite-from-one-app)
+
+[![Home with Continue watching and Recently added](previews/170-home.webp)](170-home.webp)
 
 <a id="make-home-yours"></a>
 
 ## Your own Home
 
-| Night cinema | The expanded sidebar |
+Move across a row to change the title in focus. Move down to see the next shelf. The sidebar expands over the scene and lets you jump straight to a pinned app.
+
+| Continue watching | Recently added |
 | --- | --- |
-| [![Night cinema Home with real library posters](previews/157-night-cinema.webp)](157-night-cinema.webp) | [![Live TV focused in the graphite sidebar](previews/158-navigation-capsule.webp)](158-navigation-capsule.webp) |
+| [![Continue watching with a YouTube trailer selected](previews/199-continue.webp)](199-continue.webp) | [![Recently added with Gladiator II selected](previews/171-recent.webp)](171-recent.webp) |
 
-Preview your Home with the remote. Choose the Library layout in Full, or start in Television or HDMI and apps in either mode. [Watch the 29-second setup walkthrough](../media/home/vela-home-layouts.mp4).
-
-| Library | Television | HDMI and apps |
-| --- | --- | --- |
-| [![Library layout preview](previews/153-home-layout-library.webp)](153-home-layout-library.webp) | [![Television layout preview](previews/154-home-layout-television.webp)](154-home-layout-television.webp) | [![HDMI and apps layout preview](previews/155-home-layout-hdmi.webp)](155-home-layout-hdmi.webp) |
-
-Your library becomes part of the screen you see when the TV opens. Continue watching keeps the platform, time left and progress inside each image, with recently added posters visible below.
-
-[![A personal cinema Home](previews/112-home.webp)](112-home.webp)
-
-| Pick up your story | Navigation with context |
+| Pinned apps and destinations | Voice search in progress |
 | --- | --- |
-| [![Continue watching, with time remaining](previews/147-continue-watching.webp)](147-continue-watching.webp) | [![Expanded sidebar over the same Home](previews/119-navigation.webp)](119-navigation.webp) |
+| [![Expanded sidebar and pinned apps](previews/172-sidebar.webp)](172-sidebar.webp) | [![Voice indicator on the Home sidebar](previews/196-voice.webp)](196-voice.webp) |
 
-Choose the shelves, their order, names, size and source. Continue watching services have their own selection, independent of the rest of Home.
+**More space for posters.** Compact reduces the backdrop. Minimal leaves the shelves on a plain background.
 
-| Arrange your shelves | Choose your services |
+| Compact | Minimal |
 | --- | --- |
-| [![Integrated Home editor](previews/113-home-editor.webp)](113-home-editor.webp) | [![Continue watching service selection](previews/114-resume-services.webp)](114-resume-services.webp) |
-
-| Keep it compact | Give the screen to your rows |
-| --- | --- |
-| [![Compact Home presentation](previews/115-compact-home.webp)](115-compact-home.webp) | [![Rows-only Home presentation](previews/116-rows-home.webp)](116-rows-home.webp) |
-
-[Home setup and voice guide](../guide/HOME-AND-VOICE.md).
+| [![Compact Home with a smaller backdrop](previews/185-compact.webp)](185-compact.webp) | [![Minimal Home with posters and no backdrop](previews/186-minimal.webp)](186-minimal.webp) |
 
 ## Your library
 
-Browse original posters in a paged catalogue. Full Vela connects Plex and Jellyfin, supports combined libraries and uses server-backed filters. These title, season and episode records are demonstration data passed through the actual Android views.
+Start in Movies or Series. Pick a server library and sort order, then open a title to see its synopsis or save it for later. Playback opens in the corresponding Plex or Jellyfin app.
 
-[![The library catalogue](previews/120-library.webp)](120-library.webp)
-
-| Open a title's details | Explore its seasons |
+| Movies | Series |
 | --- | --- |
-| [![Movie information and actions](previews/121-movie-details.webp)](121-movie-details.webp) | [![Series season selection](previews/145-series-seasons.webp)](145-series-seasons.webp) |
+| [![Movies with server filters and Oppenheimer selected](previews/173-movies.webp)](173-movies.webp) | [![Series with The Last of Us selected](previews/174-series.webp)](174-series.webp) |
 
-[![A season's episodes and actions](previews/146-series-episodes.webp)](146-series-episodes.webp)
-
-Titles open in their Plex or Jellyfin app. Other apps contribute only the compatible Android TV information they publish. [Library filters](../guide/LIBRARY-FILTERS.md) · [Service compatibility](../guide/COMPATIBILITY.md#libraries-and-service-apps).
-
-## Playback that adapts
-
-Choose automatic playback or a compatibility engine, and balance startup against buffering in the existing Television settings. Vela keeps only the working format hints it needs. [Options and limits](../guide/PLAYBACK.md).
-
-[![Playback engine and buffering profiles](previews/152-playback-settings.webp)](152-playback-settings.webp)
+[![Movie details and player handoff](previews/175-details.webp)](175-details.webp)
 
 ## Television in the same Home
 
-Programme names and times in this tour are synthetic, with original channel logos. The screenshots demonstrate Vela's interface; they do not represent a broadcaster's real schedule or certify physical antenna reception.
+The guide lines up channel logos with the schedule. The top area shows the selected broadcast, its timing and the next programme. Artwork appears when the guide provides it.
 
-[![Artwork from the selected programme in the TV guide](previews/159-programme-art-guide.webp)](159-programme-art-guide.webp)
+[![Programme guide with artwork and the next broadcast](previews/176-guide.webp)](176-guide.webp)
 
-| On air and coming up | Audio, subtitles and picture |
+| Browse channels | Browse by time and genre |
 | --- | --- |
-| [![Channel information over the live picture](previews/160-on-air.webp)](160-on-air.webp) | [![Playback controls](previews/161-live-controls.webp)](161-live-controls.webp) |
+| [![Live TV channel cards](previews/177-channels.webp)](177-channels.webp) | [![What to watch by time and genre](previews/178-discover.webp)](178-discover.webp) |
 
-The guide opens on categories. When a listing has artwork, the guide shows the complete photo beside the programme details. Colours from the picture fade behind the time ruler and into the first channel row. Browse programmes with **Left** and **Right**. **Back** returns to live on the same channel. Press **OK** inside a channel for its schedule, **Left** for playback controls and **Right** for the channel list. Demo footage and stills from *Sintel* by the Blender Foundation. [Film](https://durian.blender.org/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+**Planning ahead.** Select a future broadcast to switch when it starts. Vela needs to be on screen at that time. [How scheduled switches work](../guide/IPTV.md#switch-to-an-upcoming-programme).
 
-| Your channel order | Something to watch now |
-| --- | --- |
-| [![Channel organisation with demo favourites](previews/124-channel-organizer.webp)](124-channel-organizer.webp) | [![Programme discovery from guide data](previews/125-what-to-watch.webp)](125-what-to-watch.webp) |
+[![Future broadcast and scheduled switch action](previews/179-upcoming.webp)](179-upcoming.webp)
 
-Select a future programme to schedule a switch while Vela remains open, follow it or save it for later.
+<a id="multiview"></a>
 
-[![Actions for an upcoming programme](previews/126-programme-actions.webp)](126-programme-actions.webp)
+**Watching more than one channel?** See the [Multiview controls and requirements](../guide/IPTV.md#multiview) and the [2.7.49 Multiview captures](previous-tour.md#multiview).
 
-Full accepts your M3U, Xtream and antenna sources. Lite uses the TV's own tuned channels. [Live TV setup](../guide/IPTV.md) · [Playback and remote controls](../guide/PLAYER.md).
+<a id="playback-that-adapts"></a>
 
-## Multiview
-
-In Full, open two, three or four IPTV channels. The remote chooses which tile plays audio. The captures use synthetic video on Android TV.
-
-| Two IPTV channels | Three IPTV channels | Four IPTV channels |
-| --- | --- | --- |
-| [![Two IPTV windows with audio on the first](previews/162-multiview-two.webp)](162-multiview-two.webp) | [![Three IPTV windows with audio on the second](previews/163-multiview-three.webp)](163-multiview-three.webp) | [![Four IPTV windows with one audio selection](previews/164-multiview-four.webp)](164-multiview-four.webp) |
-
-| Xtream format preference in Full | Antenna Multiview in Lite |
-| --- | --- |
-| [![MPEG-TS selected in the More menu](previews/165-multiview-format.webp)](165-multiview-format.webp) | [![Two antenna tiles using a demonstration tuner](previews/166-lite-antenna-multiview.webp)](166-lite-antenna-multiview.webp) |
-
-The Lite screenshot uses a demonstration input with two tuners. On a television, Android must report compatible tuners for the current antenna input. [Controls and compatibility](../guide/IPTV.md#multiview).
+[Playback options](../guide/PLAYER.md) · [Earlier player captures](previous-tour.md#playback-that-adapts)
 
 ## Apps and HDMI
 
-The app drawer keeps each original icon with its name. In Full, a star marks your sidebar favorites and a fine outline follows the remote. The unified Lite mode uses the same compact layout. [See the Lite app drawer](130-lite-apps.webp).
+Search brings titles, channels and programmes together. The app drawer marks favourites with a star. In HDMI inputs, the TV determines which ports and connection states Vela can show.
 
-| Your apps | Your devices |
+| Results with artwork | App drawer |
 | --- | --- |
-| [![App drawer with original icons](previews/117-apps.webp)](117-apps.webp) | [![HDMI input cards and brand symbols](previews/122-inputs.webp)](122-inputs.webp) |
+| [![Search results across channels, programmes and movies](previews/180-search.webp)](180-search.webp) | [![Apps with pinned favourites marked by a star](previews/184-apps.webp)](184-apps.webp) |
 
-A manual HDMI profile changes its presentation, not the signal or connection state. [HDMI detection](../guide/HDMI.md).
+[![Device cards in Full with a console and computer](previews/189-inputs.webp)](189-inputs.webp)
 
 ## The details that make it yours
 
-| Appearance | Widgets |
+Hold **OK** on Home to open the editor. Move shelves, choose content sources or add a new section. The Continue watching tab has independent service choices. Use **Save layout** to keep your changes.
+
+| Reorder a shelf | Add a section |
 | --- | --- |
-| [![Appearance settings inside Vela](previews/143-appearance.webp)](143-appearance.webp) | [![Choose and arrange Home widgets](previews/134-widgets.webp)](134-widgets.webp) |
+| [![Home editor with row order and source controls](previews/194-editor.webp)](194-editor.webp) | [![Adding a new shelf from Home](previews/197-add-section.webp)](197-add-section.webp) |
 
-| Remote shortcuts | Voice search feedback |
-| --- | --- |
-| [![Short-press and long-press button actions](previews/135-remote-shortcuts.webp)](135-remote-shortcuts.webp) | [![The voice-responsive light around the sidebar](previews/136-voice.webp)](136-voice.webp) |
-
-| Search with real artwork | Voice without the sidebar |
-| --- | --- |
-| [![Posters, channel logos and programme images in search](previews/145-search-artwork.webp)](145-search-artwork.webp) | [![Compact voice search with the sidebar hidden](previews/146-voice-no-sidebar.webp)](146-voice-no-sidebar.webp) |
-
-Find films by their posters and channels by their logos. When the sidebar is hidden or unavailable behind a modal, a compact microphone capsule replaces the tall outline; when navigation is visible, the exterior light follows its real bounds.
-
-The voice capture uses a simulated recognition callback: no physical microphone or private speech was recorded. Remote mappings work for keys delivered to Vela while it is in the foreground. [Voice and remote limits](../guide/HOME-AND-VOICE.md).
+[![Choosing Continue watching services independently](previews/195-services.webp)](195-services.webp)
 
 ## Settings that stay in Vela
 
-| Integrated settings | Your media accounts |
+Move up or down to switch categories. Press Right to enter the options, then Left to return. Your last focused control remains within reach.
+
+| Television | Appearance |
 | --- | --- |
-| [![Settings with the shared sidebar](previews/118-settings.webp)](118-settings.webp) | [![Account connection settings](previews/138-accounts.webp)](138-accounts.webp) |
+| [![Television settings in Full mode](previews/181-television.webp)](181-television.webp) | [![Appearance settings in Full mode](previews/182-appearance.webp)](182-appearance.webp) |
 
-[![Update settings and the installed preview version](previews/139-updates.webp)](139-updates.webp)
+[![Reading size, guide density and margins](previews/183-reading.webp)](183-reading.webp)
 
-Vela checks and can download its signed GitHub update; Android confirms installation. Accounts shown in this tour are unlinked or synthetic. [Installation](../guide/INSTALL.md) · [Privacy](../guide/PRIVACY.md).
+<a id="on-a-mecool-android-tv-box"></a>
+<a id="when-you-step-away"></a>
 
-### On a Mecool Android TV box
-
-These settings captures show the installed **2.7.49-preview** with Spanish menus.
-
-| Updates | System and shortcuts | Version and device |
-| --- | --- | --- |
-| [![Updates on a Mecool Android TV box](previews/167-mecool-updates.webp)](167-mecool-updates.webp) | [![System settings and Bluetooth and Wi-Fi shortcuts](previews/168-mecool-system.webp)](168-mecool-system.webp) | [![Vela version and Android information](previews/169-mecool-about.webp)](169-mecool-about.webp) |
-
-## When you step away
-
-Choose aerial scenes or artwork from your library, with optional time and weather. This capture uses real library artwork and a demonstration weather location.
-
-| Choose your screensaver | See it on screen |
-| --- | --- |
-| [![Screensaver settings](previews/140-screensaver-settings.webp)](140-screensaver-settings.webp) | [![Library artwork screensaver](previews/144-library-screensaver.webp)](144-library-screensaver.webp) |
+[Earlier captures on a physical Mecool](previous-tour.md#on-a-mecool-android-tv-box) · [Screensavers](previous-tour.md#when-you-step-away)
 
 ## Full or Lite, from one app
 
-[![First-launch mode choice](previews/141-choose-mode.webp)](141-choose-mode.webp)
+Select a mode, then choose what the TV should open first. On Android 8–10 the available mode is Lite. Android 11 and above supports both.
 
-Full needs Android 11+; Lite needs Android 8.0+. Both modes share the same APK and update feed. A box cannot expose a separate television's tuner or HDMI inputs.
+| Launcher mode | Home layout preview |
+| --- | --- |
+| [![Choose Full or Lite at first launch](previews/187-modes.webp)](187-modes.webp) | [![Preview the HDMI and apps Home layout in Lite](previews/188-layouts.webp)](188-layouts.webp) |
 
-**[Continue to the Lite tour →](../lite/gallery/README.md)** · [Mode and migration guide](../guide/UNIFIED.md)
+[![Lite Home with HDMI inputs and app shortcuts](previews/190-lite-home.webp)](190-lite-home.webp)
+
+| Lite Home editor | Antenna and programme guide |
+| --- | --- |
+| [![Home editor with Lite sections](previews/198-lite-editor.webp)](198-lite-editor.webp) | [![Antenna and guide settings in Lite](previews/191-lite-tv.webp)](191-lite-tv.webp) |
+
+| Lite appearance | System and launcher mode |
+| --- | --- |
+| [![Appearance, reading and language in Lite](previews/192-lite-appearance.webp)](192-lite-appearance.webp) | [![Change launcher mode from Lite System settings](previews/193-lite-system.webp)](193-lite-system.webp) |
+
+[Explore Lite](../lite/README.md) · [HDMI layouts](../guide/HDMI.md) · [Hardware requirements](../guide/COMPATIBILITY.md)
 
 ---
 
-[Previous gallery](ARCHIVE.md) preserves earlier published captures and their version records. [Real TCL video walkthrough](../media/tcl/README.md) shows an earlier release on physical hardware. Neither is presented as a recording of the updated gallery.
+**About these captures.** The app ran in Android 16 emulators with English menus. Profiles, libraries, progress, programme listings, weather, speech input and HDMI states use demonstration data. Original media titles and channel names keep their own language. The captures show interface behaviour, not a live schedule or HDMI signal. There are 25 native 4K captures and five Full HD captures. Inline previews are 1280 × 720.
 
-[Back to Vela](../README.md) · [All features](../guide/FEATURES.md) · [Image credits](CREDITS.md)
+[Credits](CREDITS.md) · [Dimensions and hashes](index.json) · [Previous tour](previous-tour.md) · [Older captures](ARCHIVE.md)

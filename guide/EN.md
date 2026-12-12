@@ -1,6 +1,6 @@
 # Welcome to Vela
 
-The main documentation and public galleries are now in English.
+[Browse the guide by task](README.md) · [Learn the remote](INTERFACE.md) · [Take the screenshot tour](../gallery/README.md)
 
 - [Feature reference in Spanish](FEATURES.es.md)
 - [Full Vela](../README.md)

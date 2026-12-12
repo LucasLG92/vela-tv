@@ -28,6 +28,18 @@ final class VelaTheme {
     }
     /** Generous hit areas; focus has one meaning throughout the interface. */
     static Drawable row(boolean focus,int accent){return new Row(focus,accent);}
+    static Drawable option(int accent){
+        StateListDrawable states=new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused},row(true,accent));
+        states.addState(android.util.StateSet.WILD_CARD,row(false,accent));
+        return states;
+    }
+    static Drawable category(int accent){
+        StateListDrawable states=new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused},shape(pearl(accent),CONTROL_RADIUS));
+        states.addState(new int[]{android.R.attr.state_activated},shape(SELECTED,CONTROL_RADIUS));
+        return states;
+    }
     private static final class Row extends Drawable {
         final boolean focus;final int accent;final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final RectF rect=new RectF();
         Row(boolean f,int color){focus=f;accent=color;}

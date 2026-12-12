@@ -18,9 +18,9 @@ final class VelaContentDetails extends FrameLayout {
         setBackground(null);
         move(image,0,10,408,612);
         heading.setAutoSizeTextTypeUniformWithConfiguration(36,64,2,android.util.TypedValue.COMPLEX_UNIT_PX);
-        move(heading,474,4,1016,140);move(metadata,476,154,1006,53);
-        move(synopsis,464,225,1018,156);if(progressBar!=null)move(progressBar,476,396,990,5);
-        move(scroll,472,426,838,298);
+        move(heading,474,4,1016,140);move(metadata,476,144,1006,58);
+        move(synopsis,464,208,1018,156);if(progressBar!=null)move(progressBar,476,378,990,5);
+        move(scroll,472,398,838,326);
     }
     /** Guide detail, in the same canvas: two primary controls and one quiet secondary row. */
     void broadcast(boolean artwork){
@@ -51,8 +51,8 @@ final class VelaContentDetails extends FrameLayout {
     TextView action(String title,String detail,Runnable click){Action v=new Action(getContext(),title,detail,actions.getChildCount());v.setOnClickListener(w->{if(ready.getAsBoolean())click.run();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=4;actions.addView(v,lp);return v;}
     private final class Action extends TextView {
         String title,detail;boolean clock;final boolean primary;
-        Action(Context c,String title,String detail,int index){super(c);this.title=title;this.detail=detail;primary=index<2;setTypeface(Ui.medium);setIncludeFontPadding(false);setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,(broadcast&&!primary?20:22)*VelaReading.scale(c));setPadding(20,broadcast?12:15,20,broadcast?12:15);setMinHeight(broadcast?(primary?72:62):72);setGravity(broadcast?Gravity.CENTER:Gravity.CENTER_VERTICAL);if(broadcast){setMaxLines(2);setEllipsize(TextUtils.TruncateAt.END);}setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);setId(View.generateViewId());setOnFocusChangeListener((v,f)->paintFocus(f));paintFocus(false);}
-        void paintFocus(boolean focused){if(broadcast){setText(title);setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);setBackground(focused?VelaTheme.shape(Appearance.accent(getContext()),18):primary?VelaTheme.shape(VelaTheme.RAISED,18):VelaTheme.row(false,Appearance.accent(getContext())));if(clock){setCompoundDrawablePadding(12);setCompoundDrawablesRelative(new ClockMark(focused?VelaTheme.INK:VelaTheme.WHITE),null,null,null);}}else{VelaTheme.rowText(this,title,detail,focused);setBackground(VelaTheme.row(focused,Appearance.accent(getContext())));}setContentDescription(title);}
+        Action(Context c,String title,String detail,int index){super(c);this.title=title;this.detail=detail;primary=index<2;setTypeface(Ui.medium);setIncludeFontPadding(false);setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,(broadcast&&!primary?20:22)*VelaReading.scale(c));setPadding(20,broadcast?12:15,20,broadcast?12:15);setMinHeight(broadcast?(primary?72:62):72);setGravity(broadcast?Gravity.CENTER:Gravity.CENTER_VERTICAL);if(broadcast){setMaxLines(2);setEllipsize(TextUtils.TruncateAt.END);}setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);setId(View.generateViewId());if(!broadcast)setBackground(VelaTheme.option(Appearance.accent(c)));setOnFocusChangeListener((v,f)->paintFocus(f));paintFocus(false);}
+        void paintFocus(boolean focused){if(broadcast){setText(title);setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);setBackground(focused?VelaTheme.shape(Appearance.accent(getContext()),18):primary?VelaTheme.shape(VelaTheme.RAISED,18):VelaTheme.row(false,Appearance.accent(getContext())));if(clock){setCompoundDrawablePadding(12);setCompoundDrawablesRelative(new ClockMark(focused?VelaTheme.INK:VelaTheme.WHITE),null,null,null);}}else{VelaTheme.rowText(this,title,detail,focused);}setContentDescription(title);}
     }
     private static final class ClockMark extends Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final int color;

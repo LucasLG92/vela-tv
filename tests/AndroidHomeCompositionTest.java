@@ -65,6 +65,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         shot("continue");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(activity.getCurrentFocus()==recentCards.get(1)&&!remaining.isShown()&&!progress.isShown(),"Down skipped the matching Recently added column");
+        PlexClient.Film latest=(PlexClient.Film)field(home,"selected");
+        await(()->field(home,"heroKey").equals(latest.provider+latest.key)&&field(home,"heroBitmap")!=null);
         shot("latest");
         key(KeyEvent.KEYCODE_DPAD_UP);
         check(activity.getCurrentFocus()==resumeCards.get(1),"Up did not return to the same Continue watching column");
