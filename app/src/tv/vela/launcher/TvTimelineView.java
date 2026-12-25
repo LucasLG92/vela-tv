@@ -54,7 +54,7 @@ final class TvTimelineView extends FrameLayout {
     private Set<String> favoriteIds=Collections.emptySet();
     void favorites(Set<String> ids){favoriteIds=new HashSet<>(ids);invalidate();describe();}
     TvTimelineView(Context context,Actions actions){
-        super(context);this.actions=actions;setWillNotDraw(false);setFocusableInTouchMode(true);setFocusable(false);setClickable(true);setId(View.generateViewId());setDefaultFocusHighlightEnabled(false);
+        super(context);this.actions=actions;refreshStyle();setWillNotDraw(false);setFocusableInTouchMode(true);setFocusable(false);setClickable(true);setId(View.generateViewId());setDefaultFocusHighlightEnabled(false);
         remote=new TvRemotePress(this,()->performClick(),()->performLongClick());
         setOnClickListener(v->{if(!channels.isEmpty())actions.activate(channels.get(row),programme());});
         setOnLongClickListener(v->{if(!channels.isEmpty())actions.options(channels.get(row));return true;});
@@ -64,12 +64,13 @@ final class TvTimelineView extends FrameLayout {
         long offset=TimeZone.getDefault().getOffset(now*1000)/1000;
         return now-Math.floorMod(now+offset,1800L);
     }
-    void rowHeight(int pixels){rowHeight=Math.max(ROW,Math.min(180,pixels));requestLayout();invalidate();}
+    void rowHeight(int pixels){refreshStyle();rowHeight=Math.max(ROW,Math.min(180,pixels));requestLayout();invalidate();}
     void data(List<LiveTvData.Channel> visible,Map<String,List<LiveTvData.Programme>> values,long from,LiveTvData.Channel selected,boolean waiting){
+        float oldScale=textScale;refreshStyle();
         int count=Math.min(VelaReading.rows(getContext()),visible.size());boolean pageChanged=channels.size()!=count,sameRecords=!pageChanged;for(int i=0;i<Math.min(channels.size(),count);i++){pageChanged|=!channels.get(i).id.equals(visible.get(i).id);sameRecords&=channels.get(i)==visible.get(i);}
         boolean changed=from!=start;
         updateDate(from,changed);
-        if(!sameRecords){
+        if(!sameRecords||oldScale!=textScale){
             for(int i=0;i<count;i++){
                 LiveTvData.Channel channel=visible.get(i);
                 names[i]=LiveTvActivity.displayName(channel.name);
@@ -77,7 +78,7 @@ final class TvTimelineView extends FrameLayout {
                 secondLines[i]=null;
                 if(qualities[i].isEmpty()){
                     paint.setTypeface(Ui.semibold);
-                    paint.setTextSize(22*VelaReading.scale(getContext()));
+                    paint.setTextSize(22*textScale);
                     int fit=paint.breakText(names[i],true,CHANNEL_WIDTH,null);
                     if(fit<names[i].length()){
                         int split=names[i].lastIndexOf(' ',fit);
@@ -113,7 +114,7 @@ final class TvTimelineView extends FrameLayout {
     private void setCursor(long value,boolean live){followClock=live;cursor=Math.max(start,Math.min(start+SECONDS-1,value));invalidate();notifySelection();}
     long cursorTime(){return cursor;}
     void minute(long value){
-        now=value;
+        refreshStyle();now=value;
         updateDate(start,false);
         if(followClock&&value>=start&&value<start+SECONDS){cursor=value;notifySelection();}
         else if(hasFocus())notifySelection();
@@ -133,11 +134,11 @@ final class TvTimelineView extends FrameLayout {
         setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+LiveTvActivity.displayName(channels.get(row).name)+" · "+detail);
     }
     private void notifySelection(){describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
-    private final android.util.LruCache<Long,String> times=new android.util.LruCache<>(96);
+    private final android.util.LongSparseArray<String> times=new android.util.LongSparseArray<>(48);
     private final Date stamp=new Date();
     private String time(long value){
         long minute=value/60;String cached=times.get(minute);
-        if(cached==null){stamp.setTime(value*1000);cached=clock.format(stamp);times.put(minute,cached);}
+        if(cached==null){stamp.setTime(value*1000);cached=clock.format(stamp);if(times.size()>=96)times.clear();times.put(minute,cached);}
         return cached;
     }
     private void updateDate(long from,boolean changed){
@@ -145,7 +146,7 @@ final class TvTimelineView extends FrameLayout {
         if(!clock.getTimeZone().equals(zone)){
             clock.setTimeZone(zone);
             date.setTimeZone(zone);
-            times.evictAll();
+            times.clear();timings.clear();
             changed=true;
         }
         if(changed||dateLabel.isEmpty()){
@@ -216,13 +217,35 @@ final class TvTimelineView extends FrameLayout {
         }
         c.drawText(cached.display,x,baseline,paint);
     }
-    @Override protected void onDraw(Canvas c){
-        super.onDraw(c);
+    // Only keep strings for visible time labels. No programme or channel objects survive a page change.
+    private static final class Timing {
+        long start,end,minutes;
+        boolean compact;
+        String display;
+    }
+    private final ArrayList<Timing> timings=new ArrayList<>();
+    private int timingCursor;
+    private String timing(LiveTvData.Programme p,boolean live,boolean compact){
+        long minutes=live?p.remainingMinutes(now):-1;
+        if(timingCursor==timings.size())timings.add(new Timing());
+        Timing saved=timings.get(timingCursor++);
+        if(saved.display==null||saved.start!=p.start||saved.end!=p.end||saved.minutes!=minutes||saved.compact!=compact){
+            saved.start=p.start;saved.end=p.end;saved.minutes=minutes;saved.compact=compact;
+            String remaining=live?LiveTvActivity.remainingText(minutes):"";
+            saved.display=live&&compact?remaining:time(p.start)+"–"+time(p.end)+(live?"  ·  "+remaining:"");
+        }
+        return saved.display;
+    }
+    private void refreshStyle(){
         textScale=VelaReading.scale(getContext());
-        int accent=Appearance.accent(getContext()),w=getWidth();
+        int accent=Appearance.accent(getContext());
         focusColor=VelaTheme.pearl(accent);
         cue=VelaTheme.cue(accent);
-        labelCursor=0;
+    }
+    @Override protected void onDraw(Canvas c){
+        super.onDraw(c);
+        int w=getWidth();
+        labelCursor=timingCursor=0;
         label(c,dateLabel,12,31,LABEL-24,20,VelaTheme.WHITE,Ui.semibold);
         boolean onAir=now>=start&&now<start+SECONDS&&!channels.isEmpty();
         float hand=onAir?x(now):-200;
@@ -255,7 +278,9 @@ final class TvTimelineView extends FrameLayout {
             if(quality)label(c,qualities[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,18,focused?cue:VelaTheme.SECONDARY,Ui.medium);
             else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,22,VelaTheme.WHITE,Ui.semibold);
             c.save();c.clipRect(LABEL,top,w,top+rowHeight-2);
-            for(ProgrammeSchedule.Slot slot:rowSlots.get(i)){
+            List<ProgrammeSchedule.Slot> slots=rowSlots.get(i);
+            for(int j=0;j<slots.size();j++){
+                ProgrammeSchedule.Slot slot=slots.get(j);
                 block(c,Math.max(start,slot.start),Math.min(start+SECONDS,slot.end),top,slot.programme,focused);
             }
             c.restore();
@@ -278,6 +303,7 @@ final class TvTimelineView extends FrameLayout {
                 c.drawRect(px-1,bottom-7,px+1,bottom-1,paint);
             }
         }
+        while(timings.size()>timingCursor)timings.remove(timings.size()-1);
         while(labels.size()>labelCursor)labels.remove(labels.size()-1);
     }
     private void block(Canvas c,long from,long to,float top,LiveTvData.Programme p,boolean focused){
@@ -325,11 +351,7 @@ final class TvTimelineView extends FrameLayout {
         if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.semibold);paint.setTextSize(TITLE_SIZE*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);}
         else label(c,title,left+14,titleBaseline,right-left-28,TITLE_SIZE,chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,chosen?Ui.semibold:Ui.medium);
         if(p!=null&&showTime){
-            String timing;
-            if(live){
-                String remaining=LiveTvActivity.remainingText(p.remainingMinutes(now));
-                timing=right-left<350*reading?remaining:time(p.start)+"–"+time(p.end)+"  ·  "+remaining;
-            }else timing=time(p.start)+"–"+time(p.end);
+            String timing=timing(p,live,right-left<350*reading);
             label(c,timing,left+14,timingBaseline,right-left-28,subtitleSize,chosen?0xFF393F40:live?cue:VelaTheme.SECONDARY,Ui.regular);
         }
         if(live&&chosen){

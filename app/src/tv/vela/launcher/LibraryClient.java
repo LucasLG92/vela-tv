@@ -85,8 +85,12 @@ final class LibraryClient {
     PlexClient.Film detail(PlexClient.Film item)throws Exception{String identity=identityFor(item);PlexClient.Film fresh=jf(item)?jellyfin.item(item.key):plex.item(item.key);if(!identity.equals(identityFor(item)))throw new IOException("Library account changed");if(fresh!=null)decorate(Arrays.asList(fresh));return fresh;}
     PlexClient.LibraryPage children(PlexClient.Film parent,int offset)throws Exception{String identity=identityFor(parent);PlexClient.LibraryPage page=jf(parent)?jellyfin.children(parent,offset):plex.children(parent,offset);if(!identity.equals(identityFor(parent)))throw new IOException("Library account changed");return new PlexClient.LibraryPage(decorate(page.films),page.offset,page.total,page.received);}
     String imageIdentity(String path){boolean jf=path.startsWith("vela-jellyfin:")||!path.startsWith("vela-plex:")&&isJellyfin();return jf?"Jellyfin|"+jellyfin.identity():"Plex|"+plex.identity();}
-    byte[] image(String path,int w,int h)throws IOException{return image(path,w,h,false);}
-    byte[] image(String path,int w,int h,boolean transparent)throws IOException{if(path.startsWith("vela-jellyfin:"))return jellyfin.image(path.substring(14),w,h,transparent);if(path.startsWith("vela-plex:"))return plex.image(path.substring(10),w,h,transparent);return isJellyfin()?jellyfin.image(path,w,h,transparent):plex.image(path,w,h,transparent);}
+    void writeImage(String path,int w,int h,boolean transparent,OutputStream out)throws IOException{
+        if(path.startsWith("vela-jellyfin:"))jellyfin.writeImage(path.substring(14),w,h,transparent,out);
+        else if(path.startsWith("vela-plex:"))plex.writeImage(path.substring(10),w,h,transparent,out);
+        else if(isJellyfin())jellyfin.writeImage(path,w,h,transparent,out);
+        else plex.writeImage(path,w,h,transparent,out);
+    }
     byte[] avatar()throws Exception{return isJellyfin()?jellyfin.avatar():plex.avatarImage(plex.prefs.getString("accountToken",""));}
     boolean canMarkWatched(PlexClient.Film f){return f!=null&&f.continuing&&!f.tvSource&&("movie".equals(f.type)||"episode".equals(f.type))&&(jf(f)?jellyfin.connected():f.packageName.equals("com.plexapp.android")&&plex.connected());}
     void markWatched(PlexClient.Film f,String expected)throws Exception{String source=identityFor(f);if(!canMarkWatched(f)||!expected.equals(source)&&!(expected.equals(identity())&&uses(f.packageName)))throw new IOException("Library account changed");if(jf(f))jellyfin.markWatched(f.key,source.substring("Jellyfin|".length()));else plex.markWatched(f.key,source.substring("Plex|".length()));}

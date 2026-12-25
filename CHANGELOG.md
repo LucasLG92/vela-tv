@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.52-preview
+
+- Stream Plex, Jellyfin and Android TV artwork into the disk cache in small blocks. Avoid holding multiple full-size copies of downloads in memory.
+- Reuse visible programme timings on guide redraws in both modes. Update the countdown when the minute or programme changes.
+- Add a repeatable large-image allocation test alongside the existing navigation and guide checks.
+
+[Release notes](guide/releases/2.7.52-preview.md)
+
 ## 2.7.51-preview
 
 - Schedule and cancel a channel switch directly from What to watch. Pick a station for a shared broadcast. Live details show the end time, remaining minutes and progress.
