@@ -443,20 +443,22 @@ class PlexClient {
         if(version==null)return true;java.util.regex.Matcher year=java.util.regex.Pattern.compile("^([0-9]{4})\\.").matcher(version);
         return year.find()?Integer.parseInt(year.group(1))>=2025:!version.matches("^[0-9]{1,2}\\..*");
     }
-    byte[] image(String path, int width, int height) throws IOException {
-        return image(path,width,height,false);
-    }
-    byte[] image(String path, int width, int height, boolean transparent) throws IOException {
+    void writeImage(String path,int width,int height,boolean transparent,OutputStream output)throws IOException {
         if (!connected() || path == null || !path.startsWith("/") || path.startsWith("//")) throw new IOException("Imagen no disponible.");
         String url = prefs.getString("serverUri", "") + "/photo/:/transcode?width=" + width + "&height=" + height
                 + "&minSize="+(transparent?"0":"1")+"&upscale=0"+(transparent?"&format=png":"")+"&url=" + encode(path);
-        return bytes(url, prefs.getString("serverToken", ""), null, 12000, 4 * 1024 * 1024);
+        transfer(url,prefs.getString("serverToken",""),null,12000,4*1024*1024,"GET",output);
     }
     private String request(String url, String token, String body, int timeout) throws IOException {
         return new String(bytes(url, token, body, timeout, 4 * 1024 * 1024), StandardCharsets.UTF_8);
     }
     private byte[] bytes(String url,String token,String body,int timeout,int limit)throws IOException{return bytes(url,token,body,timeout,limit,body==null?"GET":"POST");}
     private byte[] bytes(String url, String token, String body, int timeout, int limit,String method) throws IOException {
+        ByteArrayOutputStream result=new ByteArrayOutputStream();
+        transfer(url,token,body,timeout,limit,method,result);
+        return result.toByteArray();
+    }
+    private void transfer(String url,String token,String body,int timeout,int limit,String method,OutputStream output)throws IOException {
         URL address = new URL(url);
         if (!address.getProtocol().equals("https")) throw new IOException(Ui.problem("The connection must use HTTPS.","La conexión debe usar HTTPS."));
         HttpURLConnection connection = (HttpURLConnection) address.openConnection();
@@ -479,15 +481,9 @@ class PlexClient {
             int status = connection.getResponseCode();
             if (status == 401) throw new IOException(Ui.problem("Your Plex session has expired. Connect again.","La sesión de Plex ha caducado. Vuelve a vincularla."));
             if (status != 200 && status != 201 && status != 204) throw new IOException(Ui.problem("Plex is unavailable (","Plex no está disponible (") + status + ").");
-            if(status==204)return new byte[0];
-            try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[8192]; int read;
-                while ((read = in.read(buffer)) != -1) {
-                    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-                    if (out.size() + read > limit) throw new IOException("La respuesta de Plex es demasiado grande.");
-                    out.write(buffer, 0, read);
-                }
-                return out.toByteArray();
+            if(status==204)return;
+            try(InputStream in=connection.getInputStream()){
+                BoundedResponse.copy(in,output,limit,0,"La respuesta de Plex es demasiado grande.");
             }
         } finally { connection.disconnect(); }
     }

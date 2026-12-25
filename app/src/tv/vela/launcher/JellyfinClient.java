@@ -197,20 +197,27 @@ final class JellyfinClient {
         }
     }
     List<PlexClient.Film> cached(){try{JSONArray items=new JSONArray(prefs.getString("cache","[]"));List<PlexClient.Film> out=new ArrayList<>();for(int i=0;i<Math.min(24,items.length());i++){JSONObject o=items.getJSONObject(i);PlexClient.Film f=new PlexClient.Film();f.key=id(o.optString("k"));if(f.key.isEmpty())continue;f.provider="Jellyfin";f.packageName=PACKAGE;f.title=o.optString("t");f.summary=o.optString("s");f.thumb=o.optString("p");f.art=o.optString("a");f.logo=o.optString("l");f.meta=o.optString("m");f.type=o.optString("y");f.episodeLabel=o.optString("e");f.detailTitle=o.optString("episodeTitle");f.durationMs=o.optLong("d");f.positionMs=o.optLong("v",-1);f.continuing=o.optBoolean("r");f.recentlyAdded=o.optBoolean("n");f.addedAtMs=o.optLong("at");f.lastPlayedMs=o.optLong("last");f.nextEpisode=o.optBoolean("next");f.seriesKey=id(o.optString("series"));readCachedIds(f,o);f.progress=f.durationMs>0&&f.positionMs>=0?Math.min(1,(float)f.positionMs/f.durationMs):-1;out.add(f);}return out;}catch(Exception invalid){return Collections.emptyList();}}
-    byte[] image(String path,int width,int height,boolean transparent)throws IOException{
+    void writeImage(String path,int width,int height,boolean transparent,OutputStream output)throws IOException{
         if(!connected()||path==null||!path.matches("/Items/[a-f0-9]{32}/Images/(Primary|Backdrop|Logo)\\?tag=[A-Za-z0-9_-]{1,128}"))throw new IOException("Invalid Jellyfin image");
-        Session scope=stored();return bytes(scope.server.base,path+"&maxWidth="+Math.min(1920,Math.max(1,width))+"&maxHeight="+Math.min(1080,Math.max(1,height))+"&quality=88"+(transparent?"&format=png":""),scope.token,null,4*1024*1024,true);
+        Session scope=stored();transfer(scope.server.base,path+"&maxWidth="+Math.min(1920,Math.max(1,width))+"&maxHeight="+Math.min(1080,Math.max(1,height))+"&quality=88"+(transparent?"&format=png":""),scope.token,null,4*1024*1024,true,output);
     }
     byte[] avatar()throws IOException{Session scope=stored();if(scope.token.isEmpty()||scope.imageTag.isEmpty())throw new IOException("No avatar");String base=scope.server.base,token=scope.token;try{return bytes(base,"/UserImage?userId="+scope.userId+"&maxWidth=96&maxHeight=96",token,null,1024*1024,true);}catch(Status error){if(error.status!=404)throw error;return bytes(base,"/Users/"+scope.userId+"/Images/Primary?maxWidth=96&maxHeight=96",token,null,1024*1024,true);}}
     static final class Status extends IOException{final int status;Status(int value){super("Jellyfin request failed ("+value+")");status=value;}}
     private JSONObject json(String base,String path,String token,JSONObject body)throws Exception{byte[] bytes=bytes(base,path,token,body,2*1024*1024,false);return bytes.length==0?new JSONObject():new JSONObject(new String(bytes,StandardCharsets.UTF_8));}
     private byte[] bytes(String base,String path,String token,JSONObject body,int limit,boolean image)throws IOException{
+        ByteArrayOutputStream result=new ByteArrayOutputStream();
+        transfer(base,path,token,body,limit,image,result);
+        return result.toByteArray();
+    }
+    private void transfer(String base,String path,String token,JSONObject body,int limit,boolean image,OutputStream output)throws IOException{
         validateAddress(base);if(!path.startsWith("/")||path.startsWith("//")||path.contains("..")||path.contains("\\")||path.matches(".*[\\r\\n].*"))throw new IOException("Invalid Jellyfin endpoint");if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
         HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("Accept",image?"image/*":"application/json");
         c.setRequestProperty("Authorization","MediaBrowser Client=\"Vela\", Device=\"Android TV\", DeviceId=\""+prefs.getString("device","")+"\", Version=\"1.16.0\""+(token.isEmpty()?"":", Token=\""+token+"\""));
         try{if(body!=null){byte[] encoded=body.toString().getBytes(StandardCharsets.UTF_8);c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(encoded.length);c.setRequestProperty("Content-Type","application/json");try(OutputStream out=c.getOutputStream()){out.write(encoded);}}
             int status=c.getResponseCode();if(status!=200&&status!=204)throw new Status(status);if(c.getContentLengthLong()>limit)throw new IOException("Jellyfin response too large");String mime=c.getContentType();if(image&&(mime==null||!mime.toLowerCase(Locale.ROOT).startsWith("image/")))throw new IOException("Not an image");
-            try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] block=new byte[8192];int count;long start=System.nanoTime();while((count=in.read(block))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(out.size()+count>limit||System.nanoTime()-start>20_000_000_000L)throw new IOException("Jellyfin response limit");out.write(block,0,count);}return out.toByteArray();}
+            try(InputStream in=c.getInputStream()){
+                BoundedResponse.copy(in,output,limit,20_000_000_000L,"Jellyfin response limit");
+            }
         }finally{c.disconnect();}
     }
     private static String encode(String s)throws UnsupportedEncodingException{return URLEncoder.encode(s,"UTF-8");}

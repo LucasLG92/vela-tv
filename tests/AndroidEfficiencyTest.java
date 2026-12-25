@@ -184,8 +184,29 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         if(android.os.Build.VERSION.SDK_INT<30){programmeRebind();clockFit();result.putString("result",baseline?"BASELINE shared programme/clock behaviour recorded":"PASS shared programme rebinding and six-language clock bounds on Android "+android.os.Build.VERSION.SDK_INT);finish(-1,result);return;}
         check(!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Synthetic test requires an account-free emulator");
         CinemaImages.purgeDisk(context);poster=png(2048,3072,false);panorama=png(4096,256,false);alpha=png(2000,400,true);
-        RefinementHttp.install(u->{String path=u.getPath();calls.computeIfAbsent(path,k->new AtomicInteger()).incrementAndGet();if(path.contains("/block/")){entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IOException("Controlled download timed out");}if(path.endsWith("/concurrent")){concurrent.countDown();if(!concurrent.await(10,TimeUnit.SECONDS))throw new IOException("Independent writers did not overlap");}return path.endsWith("panorama")?panorama:path.endsWith("alpha")?alpha:poster;});
-        sizing();cancellation();corruptCache();if(!baseline)sharedDisk();programmeRebind();clockFit();result.putString("result",baseline?"BASELINE recorded":"PASS bounded hardware decode, alpha/aspect, queue cancellation, coalesced consumers, clear isolation, corrupt-cache recovery, independent disk writers, shared programme rebinding and six-language clock bounds");
+        // Allocate the source outside the measurement. Padding simulates a large network response
+        // without changing the decoded image or introducing compression noise into the comparison.
+        final byte[] padded=Arrays.copyOf(poster,3*1024*1024);
+        RefinementHttp.install(u->{String path=u.getPath();if(path.endsWith("/large-photo"))return padded;calls.computeIfAbsent(path,k->new AtomicInteger()).incrementAndGet();if(path.contains("/block/")){entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IOException("Controlled download timed out");}if(path.endsWith("/concurrent")){concurrent.countDown();if(!concurrent.await(10,TimeUnit.SECONDS))throw new IOException("Independent writers did not overlap");}return path.endsWith("panorama")?panorama:path.endsWith("alpha")?alpha:poster;});
+        sizing();
+        phase="response bounds";
+        ByteArrayOutputStream copy=new ByteArrayOutputStream();
+        BoundedResponse.copy(new ByteArrayInputStream(poster),copy,poster.length,0,"over limit");
+        check(Arrays.equals(poster,copy.toByteArray()),"Exact-limit response changed");
+        copy.reset();
+        try{BoundedResponse.copy(new ByteArrayInputStream(poster),copy,poster.length-1,0,"over limit");throw new AssertionError("Oversized response accepted");}
+        catch(IOException expected){check(copy.size()<poster.length,"Wrote beyond response limit");}
+        phase="streamed art";
+        CinemaImages large=loader();
+        long allocated=Long.parseLong(android.os.Debug.getRuntimeStat("art.gc.bytes-allocated"));
+        Bitmap scaled=load(large,"large-photo",180,270);
+        allocated=Long.parseLong(android.os.Debug.getRuntimeStat("art.gc.bytes-allocated"))-allocated;
+        result.putLong("large_photo_allocated_bytes",allocated);
+        if(!baseline){
+            check(scaled.getWidth()==180&&scaled.getHeight()==270,"Streamed art changed size");
+            check(allocated<padded.length,"Artwork buffered a full response");
+        }
+        cancellation();corruptCache();if(!baseline)sharedDisk();programmeRebind();clockFit();result.putString("result",baseline?"BASELINE recorded":"PASS bounded hardware decode, alpha/aspect, queue cancellation, coalesced consumers, clear isolation, corrupt-cache recovery, independent disk writers, shared programme rebinding and six-language clock bounds");
     }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));}finally{release.countDown();for(CinemaImages images:loaders)ui(images::close);}
         finish(result.containsKey("error")?1:-1,result);
     }

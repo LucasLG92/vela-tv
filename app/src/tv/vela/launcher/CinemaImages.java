@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 /** Coalesced, cancellable requests with bounded memory, disk and work queues. */
 final class CinemaImages {
     interface Ready { void accept(Bitmap image); }
-    private interface Download { byte[] get() throws Exception; }
+    private interface Download { void write(OutputStream out) throws Exception; }
     final class Request {
         private Ready ready;
         private Work owner;
@@ -56,44 +56,40 @@ final class CinemaImages {
     Request load(String path,int width,int height,Ready ready) {
         if(path==null||path.isEmpty())return new Request(null);
         return enqueue(plex.imageIdentity(path)+path+":"+width+"x"+height,
-            width,height,()->plex.image(path,width,height),ready);
+            width,height,out->plex.writeImage(path,width,height,false,out),ready);
     }
     Request loadLogo(String path,Ready ready) {
         if(path==null||path.isEmpty())return new Request(null);
         return enqueue(plex.imageIdentity(path)+path+":logo:650x182",650,182,
-            ()->plex.image(path,650,182,true),ready);
+            out->plex.writeImage(path,650,182,true,out),ready);
     }
     Request loadAvatar(Ready ready) {
         String key=plex.profileKey();if(key.isEmpty())return new Request(null);
-        return enqueue("library-avatar:"+key,96,96,()->plex.avatar(),ready);
+        return enqueue("library-avatar:"+key,96,96,out->out.write(plex.avatar()),ready);
     }
     Request loadTv(String path,Ready ready) {
         return loadTv(path,352,198,ready);
     }
     Request loadTv(String path,int width,int height,Ready ready) {
         if(path==null||path.isEmpty())return new Request(null);
-        return enqueue("tv:"+path+":"+width+"x"+height,width,height,()->{
+        return enqueue("tv:"+path+":"+width+"x"+height,width,height,out->{
             android.net.Uri uri=android.net.Uri.parse(path);
             InputStream input;java.net.HttpURLConnection connection=null;
-            if("content".equals(uri.getScheme()))input=context.getContentResolver().openInputStream(uri);
-            else {
-                String host=uri.getHost();
-                if(!"https".equals(uri.getScheme())||host==null||uri.getUserInfo()!=null||
-                    (uri.getPort()!=-1&&uri.getPort()!=443))
-                    throw new IOException("Origen de imagen no admitido.");
-                connection=(java.net.HttpURLConnection)new java.net.URL(path).openConnection();
-                connection.setConnectTimeout(8000);connection.setReadTimeout(8000);connection.setInstanceFollowRedirects(false);
-                input=connection.getInputStream();
-            }
-            try(InputStream in=input;ByteArrayOutputStream out=new ByteArrayOutputStream()) {
-                if(in==null)throw new IOException("Imagen no disponible.");
-                byte[] buffer=new byte[8192];int size;
-                while((size=in.read(buffer))!=-1) {
-                    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-                    if(out.size()+size>4*1024*1024)throw new IOException("Imagen demasiado grande.");
-                    out.write(buffer,0,size);
+            try {
+                if("content".equals(uri.getScheme()))input=context.getContentResolver().openInputStream(uri);
+                else {
+                    String host=uri.getHost();
+                    if(!"https".equals(uri.getScheme())||host==null||uri.getUserInfo()!=null||
+                        (uri.getPort()!=-1&&uri.getPort()!=443))
+                        throw new IOException("Origen de imagen no admitido.");
+                    connection=(java.net.HttpURLConnection)new java.net.URL(path).openConnection();
+                    connection.setConnectTimeout(8000);connection.setReadTimeout(8000);connection.setInstanceFollowRedirects(false);
+                    input=connection.getInputStream();
                 }
-                return out.toByteArray();
+                try(InputStream in=input) {
+                    if(in==null)throw new IOException("Imagen no disponible.");
+                    BoundedResponse.copy(in,out,4*1024*1024,0,"Imagen demasiado grande.");
+                }
             } finally { if(connection!=null)connection.disconnect(); }
         },ready);
     }
@@ -138,7 +134,7 @@ final class CinemaImages {
                 if(decoded==null) {
                     if(!wanted())return;
                     temporary=File.createTempFile(new String(name)+"-",".part",folder);
-                    try(FileOutputStream out=new FileOutputStream(temporary)){out.write(download.get());}
+                    try(FileOutputStream out=new FileOutputStream(temporary)){download.write(out);}
                     if(!wanted())return;
                     // Validate before replacing a cache entry; independent loaders never share a temporary file.
                     decoded=decode(temporary,width,height);
