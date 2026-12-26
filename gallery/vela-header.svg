@@ -1,36 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 422" width="1600" height="422" role="img" aria-labelledby="name description">
-  <title id="name">Vela</title>
-  <desc id="description">Your library. Live TV. One remote. A home screen for Android TV and Google TV.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="424" viewBox="0 0 1600 424" role="img" aria-labelledby="name description">
+  <title id="name">Vela 3.0.1</title>
+  <desc id="description">Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.</desc>
   <defs>
-    <linearGradient id="base" x2="1" y2=".16">
-      <stop stop-color="#090a0d"/><stop offset=".58" stop-color="#171a1c"/><stop offset="1" stop-color="#0b1014"/>
-    </linearGradient>
-    <radialGradient id="glow">
-      <stop stop-color="#e0f6ee" stop-opacity=".85"/><stop offset=".35" stop-color="#a9b8b9" stop-opacity=".45"/><stop offset="1" stop-color="#33434f" stop-opacity="0"/>
+    <radialGradient id="sky" cx="77%" cy="36%" r="65%">
+      <stop stop-color="#404346"/><stop offset=".46" stop-color="#191a1f"/><stop offset="1" stop-color="#090a0d"/>
     </radialGradient>
-    <linearGradient id="sat" x1="0" x2=".42" y1=".98" y2="0">
-      <stop stop-color="#14191e"/><stop offset=".38" stop-color="#414c50"/><stop offset=".58" stop-color="#d5e0dc"/><stop offset=".6" stop-color="#829091"/><stop offset=".81" stop-color="#22282e"/><stop offset="1" stop-color="#111519"/>
+    <linearGradient id="silver" x1=".2" y1=".1" x2=".7" y2=".88">
+      <stop stop-color="#fff"/><stop offset=".38" stop-color="#d1d6de"/><stop offset=".82" stop-color="#686d79"/><stop offset="1" stop-color="#363a41"/>
     </linearGradient>
-    <linearGradient id="fold" x1=".2" y1=".28" x2=".4" y2=".96">
-      <stop stop-color="#d8e8df"/><stop offset=".2" stop-color="#455557"/><stop offset=".65" stop-color="#141b1f"/><stop offset="1" stop-color="#06080a"/>
+    <linearGradient id="light" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fbf8f2"/><stop offset=".49" stop-color="#b9c9d2"/><stop offset="1" stop-color="#64737e"/>
     </linearGradient>
-    <linearGradient id="shade">
-      <stop stop-color="#090a0d"/><stop offset=".42" stop-color="#101214" stop-opacity="1"/><stop offset=".72" stop-color="#101214" stop-opacity="0"/>
+    <linearGradient id="horizon" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#dadce0" stop-opacity="0"/><stop offset=".53" stop-color="#ecdbbe"/><stop offset=".86" stop-color="#a1b6c4"/><stop offset="1" stop-color="#718591" stop-opacity=".18"/>
     </linearGradient>
+    <linearGradient id="base" x2="0" y2="1">
+      <stop stop-color="#2f333b"/><stop offset="1" stop-color="#08090c"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop stop-color="#ffe4bf" stop-opacity=".54"/><stop offset=".46" stop-color="#d9b795" stop-opacity=".16"/><stop offset="1" stop-color="#edd3ad" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="1600" height="422" fill="url(#base)"/>
-  <ellipse cx="1268" cy="158" rx="620" ry="356" fill="url(#glow)"/>
-  <path d="M470 -70 C960 -125 1010 525 1380 103 Q1530 -60 1680 -104 V460 H440Z" fill="url(#sat)"/>
-  <path d="M490 299 C1240 570 1338 -76 1690 18 L1680 485 H490Z" fill="url(#fold)" stroke="#daede4" stroke-width="1.5"/>
-  <path d="M770 425 C1340 596 1380 118 1670 95 L1660 450Z" fill="#121619" fill-opacity=".72"/>
-  <rect width="1600" height="422" fill="url(#shade)"/>
-  <g transform="translate(48 46) scale(1.11)">
-    <path fill="#f4f6fa" d="M42,48 C40,44 43,40 47,40 H62 C65,40 68,42 69,45 L93,108 L116,45 C117,42 120,40 123,40 H138 C142,40 145,44 143,48 L106,143 C101,155 85,155 80,143 Z"/>
-    <path fill="#adc4d0" d="M116,45 C117,42 120,40 123,40 H138 C142,40 145,44 143,48 L106,143 C104,148 100,151 95,152 L85,129 Z"/>
+  <rect width="1600" height="424" fill="url(#sky)"/>
+  <ellipse cx="1130" cy="374" rx="395" ry="192" fill="url(#sun)"/>
+  <path d="M715 425Q1130 218 1620 300V425Z" fill="url(#base)"/>
+  <path d="M715 425Q1130 218 1620 300" fill="none" stroke="url(#horizon)" stroke-width="2.5"/>
+  <path d="M724 425Q1144 228 1620 309M749 425Q1150 236 1620 314M774 425Q1160 244 1620 322" fill="none" stroke="url(#horizon)" opacity=".28"/>
+  <g transform="translate(1010 -41) scale(2.42)">
+    <path d="M42 48C40 44 43 40 47 40H62C65 40 68 42 69 45L93 108L116 45C117 42 120 40 123 40H138C142 40 145 44 143 48L106 143C101 155 85 155 80 143Z" fill="url(#silver)"/>
+    <path d="M116 45C117 42 120 40 123 40H138C142 40 145 44 143 48L106 143C104 148 100 151 95 152L85 129Z" fill="url(#light)"/>
   </g>
   <g font-family="Arial, Helvetica, sans-serif">
-    <text x="251" y="215" font-weight="700" font-size="168" fill="#f4f6fa" letter-spacing="-8">Vela</text>
-    <text x="97" y="293" font-size="46" font-weight="500" letter-spacing="-1.7" fill="#f1f3f5">Your library. Live TV. One remote.</text>
-    <text x="99" y="349" font-size="27" letter-spacing=".1" fill="#b5bfbe">Open-source launcher for Android TV and Google TV</text>
+    <text x="88" y="185" fill="#fafafa" font-size="152" letter-spacing="-8" font-weight="700">Vela</text>
+    <rect x="429" y="123" width="120" height="53" rx="26.5" stroke="#505359" fill="#202228"/>
+    <text x="489" y="159" text-anchor="middle" fill="#e1e4e6" font-size="28" font-weight="600">3.0.1</text>
+    <text x="96" y="272" font-size="51" fill="#f3f4f5" letter-spacing="-1.7">Your library. Live TV. One remote.</text>
+    <text x="98" y="338" font-size="29" fill="#b9bbc4">Open-source launcher for Android TV and Google TV</text>
   </g>
 </svg>

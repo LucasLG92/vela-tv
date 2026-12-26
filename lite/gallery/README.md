@@ -2,11 +2,13 @@
 
 [About Lite](../README.md) · [Install Vela](../../guide/INSTALL.md) · [Full gallery](../../gallery/README.md)
 
-These native screenshots show Lite in Vela 2.7.55 Preview. Select any image to open it at full resolution.
+These native screenshots show Lite in Vela 3.0.1. Select any image to open it at full resolution.
 
 ## Start with the device you use most
 
 [![Lite Home with HDMI inputs and app shortcuts](../../gallery/previews/190-lite-home.webp)](../../gallery/190-lite-home.webp)
+
+[Compare the three HDMI layouts](../../gallery/README.md#apps-and-hdmi). On the TCL, the ports remain visible even with no active signal.
 
 Press **OK** to open an input. Hold **OK** to change its name or device profile. If Android cannot share a live preview, the input can still be opened when supported.
 
@@ -29,6 +31,8 @@ Browse the schedule by channel or use **What to watch** to browse programmes by 
 | Programme guide | What to watch |
 | --- | --- |
 | [![Antenna schedule with programme artwork](../../gallery/previews/201-guide-lite.webp)](../../gallery/201-guide-lite.webp) | [![Programme cards with channel logos](../../gallery/previews/202-discovery-lite.webp)](../../gallery/202-discovery-lite.webp) |
+
+[![Antenna actions in Lite](../../gallery/previews/213-lite-options.webp)](../../gallery/213-lite-options.webp)
 
 ## Tune in and adjust the display
 

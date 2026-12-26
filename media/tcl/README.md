@@ -4,7 +4,13 @@ A **5-minute continuous walkthrough** of Vela Full on a TCL Android TV: Home, Co
 
 **[Watch or download the full video](vela-continuous.mp4)** · [Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.1) · [Vela Lite](../../lite/README.md)
 
-[![Vela running on a real TCL](preview.jpg)](vela-continuous.mp4)
+## On the same TV today
+
+[![Live guide on the TCL in Vela 3.0.1](preview.jpg)](../../gallery/README.md#on-a-tcl-with-android-11)
+
+The still above shows **Vela 3.0.1**. The video below preserves the earlier interface.
+
+## [Play the original walkthrough](vela-continuous.mp4)
 
 This is one real-time screen recording of the installed **1.38.2-preview** release, with Spanish menus. It has no cuts, slides, added soundtrack or speed changes. The [current screenshot gallery](../../gallery/README.md) shows newer versions of Vela.
 

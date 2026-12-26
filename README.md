@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
 
-**[Download Vela 3.0.1](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.1/Vela-3.0.1.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 55 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download Vela 3.0.1](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.1/Vela-3.0.1.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 59 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -22,7 +22,7 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 [![Airing now on La 1 in the programme guide](gallery/previews/219-tcl-live.webp)](gallery/219-tcl-live.webp)
 
-**See the programme as you browse.** Version 3.0.1 restores guide photos on affected Android TVs. We checked the fix on a TCL running Android 11. [Explore six captures from the TV](gallery/README.md#on-a-tcl-with-android-11).
+**See the programme as you browse.** Version 3.0.1 restores guide photos on affected Android TVs. We checked the fix on a TCL running Android 11. [Explore the TCL and emulator gallery](gallery/README.md#on-a-tcl-with-android-11).
 
 **Browse without leaving the picture.** Press **Right** while watching to check what’s on other channels and what starts next. The list opens on demand. **OK** brings back the programme title, time left and next show.
 
@@ -68,7 +68,7 @@ On Android 11 or later, switch in **Settings → System → Launcher mode**. You
 
 **Looking for a film tonight?** Open **What to watch → Tonight → Movies** to compare films across channels. Each card shows the station, airtime and live progress. Programme photos and genres come from your TV guide.
 
-[![What to watch with programme photos, channel logos, time remaining and live progress](gallery/previews/178-discover.webp)](gallery/178-discover.webp)
+[![What to watch on a TCL with movie artwork, channels and time remaining](gallery/previews/178-discover.webp)](gallery/178-discover.webp)
 
 Found something for later? Open a future broadcast in **What to watch** or the **programme guide** and choose **Switch when it starts**. If several channels carry the same event, pick your station first. Keep Vela on screen for the switch.
 
@@ -98,6 +98,10 @@ Bring **Plex and Jellyfin** together in Full. Give each service a shelf, pin a f
 | --- | --- |
 | [![Movies with server filters and sorting controls](gallery/previews/173-movies.webp)](gallery/173-movies.webp) | [![Series library with a selected show and its artwork](gallery/previews/174-series.webp)](gallery/174-series.webp) |
 
+| Open a movie | Browse search results |
+| --- | --- |
+| [![Open a movie](gallery/previews/175-details.webp)](gallery/175-details.webp) | [![Browse search results](gallery/previews/228-search-posters.webp)](gallery/228-search-posters.webp) |
+
 Use your server’s filters to narrow down the library. Select a title to open it in its player app. Hold <kbd>OK</kbd> in Continue watching to mark an episode as watched. When the next one is available, Vela can show it in the same row.
 
 [Library filters](guide/LIBRARY-FILTERS.md) · [Continue watching](guide/CONTINUE-WATCHING.md) · [Connect Jellyfin](guide/JELLYFIN.md)
@@ -109,6 +113,8 @@ Use your server’s filters to narrow down the library. Select a title to open i
 In **Lite**, start on your inputs and keep the antenna guide and apps in the sidebar. Vela leaves the media library and IPTV player inactive.
 
 [![Lite Home with HDMI devices and their connection state](gallery/previews/190-lite-home.webp)](gallery/190-lite-home.webp)
+
+[Compare HDMI layouts and see the TCL with no signal](gallery/README.md#apps-and-hdmi) · [See the Lite controls](lite/gallery/README.md)
 
 Install Vela on the TV itself to access its inputs and tuner. Available controls and previews depend on the manufacturer. A separate Android box can only see its own hardware.
 
@@ -170,4 +176,4 @@ If Vela has earned a place on your TV, **star this repository** to help others f
 
 ---
 
-Vela is an independent, MIT-licensed project derived from [Free My TV](https://github.com/simbasjungles/free-my-tv). Original notices are preserved. Screenshots use demonstration data. Third-party marks and artwork belong to their respective owners. [Credits and notices](NOTICE.md) · [Image credits](gallery/CREDITS.md)
+Vela is an independent, MIT-licensed project derived from [Free My TV](https://github.com/simbasjungles/free-my-tv). Original notices are preserved. Screenshots combine a TCL running Android 11 with Android 16 emulators using demonstration data. Third-party marks and artwork belong to their respective owners. [Credits and notices](NOTICE.md) · [Image credits](gallery/CREDITS.md)

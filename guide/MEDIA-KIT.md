@@ -14,23 +14,23 @@ Vela lets you choose what you see when the television comes on. Continue an epis
 
 Open an image to view the full capture. Use the original dimensions for publication wherever possible.
 
-| Home · 4K | Programme guide · 4K |
+| Home · 4K | Programme guide · Full HD |
 | --- | --- |
 | [![Home with Continue watching and Recently added](../gallery/previews/170-home.webp)](../gallery/170-home.webp) | [![Programme guide with artwork and the next broadcast](../gallery/previews/176-guide.webp)](../gallery/176-guide.webp) |
 
-| Movie library · 4K | Lite with HDMI · 4K |
+| Movie library · Full HD | Lite with HDMI · 4K |
 | --- | --- |
-| [![Movies with server filters and Oppenheimer selected](../gallery/previews/173-movies.webp)](../gallery/173-movies.webp) | [![Lite Home with HDMI inputs and app shortcuts](../gallery/previews/190-lite-home.webp)](../gallery/190-lite-home.webp) |
+| [![Movies with El poder de la red selected](../gallery/previews/173-movies.webp)](../gallery/173-movies.webp) | [![Lite Home with HDMI inputs and app shortcuts](../gallery/previews/190-lite-home.webp)](../gallery/190-lite-home.webp) |
 
 | Appearance · 4K | Home editor · 4K |
 | --- | --- |
 | [![Appearance settings in Full mode](../gallery/previews/182-appearance.webp)](../gallery/182-appearance.webp) | [![Home editor with row order and source controls](../gallery/previews/194-editor.webp)](../gallery/194-editor.webp) |
 
-| What to watch · 4K | Live playback · Full HD |
+| What to watch · Full HD | Live playback · Full HD |
 | --- | --- |
-| [![Programme cards with artwork and station logos](../gallery/previews/178-discover.webp)](../gallery/178-discover.webp) | [![Progress and next show over the player](../gallery/previews/200-player.webp)](../gallery/200-player.webp) |
+| [![What to watch on the TCL, filtered to movies](../gallery/previews/178-discover.webp)](../gallery/178-discover.webp) | [![Progress and next show over the player](../gallery/previews/200-player.webp)](../gallery/200-player.webp) |
 
-These native captures show Vela 2.7.55 Preview. For coverage of the signed 2.7.49 preview, see the [previous tour](../gallery/previous-tour.md#multiview). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
+These images show **Vela 3.0.1**. For 18 shots from a physical TV, look for the Spanish menus in the [gallery](../gallery/README.md). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
 
 ## Project facts
 
@@ -40,12 +40,12 @@ These native captures show Vela 2.7.55 Preview. For coverage of the signed 2.7.4
 | Full | Android 11+, Plex, Jellyfin, M3U, Xtream, antenna, apps and HDMI |
 | Lite | Android 8.0+, antenna, apps and HDMI |
 | Menus | English, Spanish, Portuguese, French, German and Italian |
-| Distribution | GitHub preview APK with in-app update checks and Android installation confirmation |
+| Distribution | Signed GitHub APK with in-app update checks and Android installation confirmation |
 | Accounts | No Vela account required. Users supply their own services. |
 | Source licence | [MIT](../LICENSE) with [original notices](../NOTICE.md) |
 
 ## Capture context
 
-The [capture inventory](../gallery/index.json) records dimensions, language and SHA-256 checksums. The current tour uses demonstration libraries, playback progress, simulated voice input, schedules and devices. HDMI, tuner access and remote functions depend on hardware. Vela supplies no subscription or paid channel access.
+The [capture inventory](../gallery/index.json) records dimensions, language and SHA-256 checksums. The TCL shows real programme listings and server artwork. The emulator uses demonstration libraries, playback progress, simulated voice input, schedules and devices. HDMI, tuner access and remote functions depend on hardware. Vela supplies no subscription or paid channel access.
 
 Posters, programme artwork and brand marks belong to their owners. The [code licence](../LICENSE) does not grant separate rights to those assets. Keep them in their original product context and review the [image credits](../gallery/CREDITS.md).

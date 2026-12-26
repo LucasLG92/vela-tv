@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
-**55 native screenshots** from Vela 3.0.1, 3.0.0 and the 2.7.55 and 2.7.58 previews. Select a picture to open it at full resolution.
+**Vela 3.0.1 in 59 screenshots.** Explore 18 captures from a TCL running Android 11 and 41 from Android 16 emulators. Select any picture for the original resolution.
 
 ### On a TCL with Android 11
 
@@ -20,7 +20,7 @@ Vela 3.0.1 · Spanish · 1920 × 1080. Captured directly on a TV with a generic 
 | --- | --- |
 | [![Live TV settings](previews/223-tcl-settings.webp)](223-tcl-settings.webp) | [![Appearance](previews/224-tcl-appearance.webp)](224-tcl-appearance.webp) |
 
-### Live TV in 3.0.0
+### From Cuatro to the evening news
 
 | See what’s on | Schedule a switch |
 | --- | --- |
@@ -38,7 +38,7 @@ Move across a row to change the title in focus. Move down to see the next shelf.
 
 | Continue watching | Recently added |
 | --- | --- |
-| [![Continue watching with a YouTube trailer selected](previews/199-continue.webp)](199-continue.webp) | [![Recently added with Gladiator II selected](previews/171-recent.webp)](171-recent.webp) |
+| [![Continue watching with a YouTube trailer selected](previews/199-continue.webp)](199-continue.webp) | [![Recently added with Frisco King selected](previews/171-recent.webp)](171-recent.webp) |
 
 | Pinned apps and destinations | Voice search in progress |
 | --- | --- |
@@ -60,9 +60,9 @@ Start in Movies or Series. Pick a server library and sort order, then open a tit
 
 | Movies | Series |
 | --- | --- |
-| [![Movies with server filters and Oppenheimer selected](previews/173-movies.webp)](173-movies.webp) | [![Series with The Last of Us selected](previews/174-series.webp)](174-series.webp) |
+| [![Movies with El poder de la red selected](previews/173-movies.webp)](173-movies.webp) | [![Series with The Rings of Power selected](previews/174-series.webp)](174-series.webp) |
 
-[![Movie details and player handoff](previews/175-details.webp)](175-details.webp)
+[![Oppenheimer details and player handoff](previews/175-details.webp)](175-details.webp)
 
 | Browse seasons | Choose an episode |
 | --- | --- |
@@ -76,7 +76,7 @@ The guide lines up channel logos with the schedule. The top area shows the selec
 
 | Browse channels | Browse by time and genre |
 | --- | --- |
-| [![Live TV channel cards](previews/177-channels.webp)](177-channels.webp) | [![What to watch by time and genre](previews/178-discover.webp)](178-discover.webp) |
+| [![Live TV channel cards](previews/177-channels.webp)](177-channels.webp) | [![What to watch on the TCL, filtered to movies](previews/178-discover.webp)](178-discover.webp) |
 
 **What to watch** groups matching broadcasts. See the picture, logo and remaining time together. Select a shared programme to choose a channel. Artwork depends on your guide.
 
@@ -90,7 +90,7 @@ The guide lines up channel logos with the schedule. The top area shows the selec
 
 **Look ahead.** Move right from the current show to explore a wider schedule. Press Back to return to the current time.
 
-[![Programme guide expanded across the categories column](previews/216-expanded.webp)](216-expanded.webp)
+[![Expanded schedule on laSexta](previews/216-expanded.webp)](216-expanded.webp)
 
 ## Inside a channel
 
@@ -118,9 +118,19 @@ Search brings titles, channels and programmes together. The app drawer marks fav
 | --- | --- |
 | [![Search results across channels, programmes and movies](previews/180-search.webp)](180-search.webp) | [![Apps with pinned favourites marked by a star](previews/184-apps.webp)](184-apps.webp) |
 
+[![Browse matching films by poster](previews/228-search-posters.webp)](228-search-posters.webp)
+
 [![Device cards in Full with a console and computer](previews/189-inputs.webp)](189-inputs.webp)
 
 [![HDMI layout options including device cards, preview window and cinema backdrop](previews/206-hdmi-styles.webp)](206-hdmi-styles.webp)
+
+| Preview window | Cinema backdrop |
+| --- | --- |
+| [![Preview window](previews/225-hdmi-monitor.webp)](225-hdmi-monitor.webp) | [![Cinema backdrop](previews/226-hdmi-cinema.webp)](226-hdmi-cinema.webp) |
+
+Both layouts fall back to the device icon when the TV cannot supply a preview. With no signal, the TV can still show its physical ports.
+
+[![HDMI 1, 2 and 3 on the TCL without an active signal](previews/227-tcl-hdmi.webp)](227-tcl-hdmi.webp)
 
 ## The details that make it yours
 
@@ -181,6 +191,6 @@ Select a mode, then choose what the TV should open first. On Android 8–10 the 
 
 ---
 
-**About these captures.** The app ran in Android 16 emulators with English menus. Profiles, libraries, progress, programme listings, weather, speech input and HDMI states use demonstration data. Original media titles and channel names keep their own language. The captures show interface behaviour, not a live schedule or HDMI signal. The 44 native 4K captures and three Full HD player views use the original aspect ratio. The player shows a local clip of *Sintel* by the Blender Foundation. Inline previews are 1280 × 720.
+**About these captures.** Spanish screens come from the TCL. English screens use demonstration profiles, libraries, voice input, a simulated tuner and HDMI devices. We recorded 30 views at 3840 × 2160 and 29 at 1920 × 1080. The player runs a local clip from *Sintel* by the Blender Foundation. Open the credits for sources and capture details.
 
 [Credits](CREDITS.md) · [Dimensions and hashes](index.json) · [Previous tour](previous-tour.md) · [Older captures](ARCHIVE.md)

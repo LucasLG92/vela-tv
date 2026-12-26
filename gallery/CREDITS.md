@@ -1,24 +1,20 @@
 # Images and credits
 
-## Vela 3.0.1 · captures 219–224
+## Vela 3.0.1 · captures 170–228
 
-These 1080p screenshots came directly from a TCL Smart TV Pro running Android 11. A capture build used a generic avatar and hid location and other widgets except the clock. The release keeps your chosen profile and widgets.
+The [current tour](README.md) contains 59 native screenshots of the unified app. The [inventory](index.json) records dimensions, source, language and SHA-256 for each full-size image. Open a preview to see its original frame.
 
-The guide shows live listings with programme art from [EPG_dobleM](https://github.com/davidmuma/EPG_dobleM). The Movies and Series screens show artwork supplied through Plex. Programme art, channel logos, posters and trademarks belong to their respective owners. Vela does not bundle the channels or media shown.
+### TCL Smart TV Pro · Android 11
 
-## Vela 3.0.0 · captures 217–218
+Captures 171–174, 178, 184, 203, 215–224 and 227 came directly from the TV at 1920 × 1080, as did the current still in the [TCL walkthrough](../media/tcl/README.md). A capture build used a generic avatar and showed only the clock. The release keeps your profile and selected widgets. The guide shows real listings with programme art from [EPG_dobleM](https://github.com/davidmuma/EPG_dobleM). The library uses artwork supplied through Plex.
 
-Native 4K screenshots from the Android emulator with simulated schedules. The still from [Sintel](https://www.sintel.org/) © Blender Foundation is used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped and shaded in the guide. The station marks identify sample channels. No personal accounts or viewing history were used.
+### Android 16 emulators
 
-## Vela 2.7.55 and 2.7.58 Preview · captures 170–216
+The remaining 41 views show the English interface with demonstration libraries, viewing progress, schedules, speech input, HDMI devices and antenna signals. Thirty are native 4K and eleven are Full HD. Device icons in the preview layouts illustrate what happens when the tuner or HDMI input cannot provide a live picture.
 
-Captures 176, 201 and 216 show the updated programme guide from Vela 2.7.58. The HD and 4K screenshots were captured separately, so times can differ. The guide uses a still from [Sintel](https://durian.blender.org/) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with Vela’s gradient and guide information over it.
+The guide uses [Sintel — screenshot 3](https://commons.wikimedia.org/wiki/File:Sintel-screenshot-3.jpg), © Blender Foundation, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Vela crops the still to its header and overlays a gradient and programme text. The player screens show a local clip of [Sintel](https://durian.blender.org/) © Blender Foundation, under the same licence, with Vela’s controls over the picture.
 
-The [current tour](README.md) uses native Android 16 emulator captures in English. Forty-four are 3840 × 2160 and three are 1920 × 1080. Each capture has a 1280 × 720 preview. The [inventory](index.json) records the full-size WebP dimensions and checksum. The playback views use a local excerpt of [Sintel](https://durian.blender.org/) © Blender Foundation, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with Vela’s player controls overlaid.
-
-Library names, playback history, programmes, times, city and weather, HDMI connections and speech events are test data. These screenshots do not document live broadcasts or a personal viewing account. The interface renders the original posters and app, service, channel and device marks described below. They remain the property of their respective owners.
-
-The programme guide uses [Sintel — screenshot 3](https://commons.wikimedia.org/wiki/File:Sintel-screenshot-3.jpg), © Blender Foundation, www.sintel.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Vela crops the still to its header and overlays a gradient and programme text.
+Programme artwork, posters, channel logos and trademarks belong to their respective owners. Vela does not bundle the channels or media shown.
 
 ## Vela 2.7.49 showcase
 
