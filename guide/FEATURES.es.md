@@ -1,6 +1,6 @@
 # Qué puedes hacer con Vela
 
-[Descargar Vela 2.7.56 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.56-preview) · [Reproducción en directo](PLAYBACK.md) · [Rendimiento de 2.7.55](RENDIMIENTO.es.md) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
+[Descargar Vela 2.7.57 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.57-preview) · [Reproducción en directo](PLAYBACK.md) · [Rendimiento de 2.7.55](RENDIMIENTO.es.md) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
 
 Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **Completa** desde Android 11 y **Lite** desde Android 8. Puedes cambiar de modo en **Ajustes → Sistema → Modo de Vela**.
 
@@ -25,6 +25,8 @@ Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **
 - Abre una emisión futura en **Qué ver** o en la guía y selecciona **Cambiar al empezar**. Si varias cadenas emiten lo mismo, elige una antes de programar el cambio. Mantén Vela en pantalla hasta que empiece. Para anularlo, vuelve a la ficha y pulsa **Cancelar cambio**.
 - También puedes guardar programas en **Ver más tarde** o seguirlos para recibir avisos. Los horarios dependen de los datos de la guía.
 - **Completa** reproduce listas M3U, Xtream y antena. El reproductor IPTV permite elegir pistas, ajustar la imagen y probar señales equivalentes cuando están disponibles. Algunas emisiones HLS claras admiten pausa local y rebobinado. Los programas anteriores requieren que la fuente ofrezca archivo.
+- **Recuperación automática.** Si falla una calidad, Vela puede recordar la alternativa durante diez minutos. Una selección manual tiene prioridad. Si la tele pierde la red, espera hasta un minuto para recuperar el canal.
+- **Mando y memoria.** Con pausa local o una antena compatible, usa los botones de reproducción, pausa, retroceso y avance para volver al directo. Al cerrar la lista, la caché de logos baja a un máximo de 96 KiB.
 - **Multivista IPTV en Completa** admite de dos a cuatro ventanas. En **Más → Multivista**, añade otro canal. Las flechas eligen qué ventana suena y **OK** permite añadir, quitar, ampliar o reintentar un canal IPTV que haya fallado. **Atrás** vuelve a un canal. En Xtream puedes preferir HLS o MPEG-TS en **Más → Formato de multivista**.
 - **Multivista de antena en Completa y Lite** requiere que Android anuncie al menos dos sintonizadores para la misma entrada. La capacidad del televisor y la disponibilidad de las emisiones determinan qué puedes ver simultáneamente.
 

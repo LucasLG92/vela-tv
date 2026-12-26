@@ -83,6 +83,11 @@ final class VelaHlsBuffer implements AutoCloseable {
     VelaHlsBuffer(Context c,String url)throws IOException{this(c,url,Collections.emptyMap());}
     VelaHlsBuffer(Context c,String url,Map<String,String> headers)throws IOException{this.headers=VelaStreamHeaders.transport(headers);File parent=new File(c.getCacheDir(),"live-buffer");parent.mkdirs();synchronized(ACTIVE){File[] abandoned=parent.listFiles();if(abandoned!=null)for(File dir:abandoned)if(dir.isDirectory()&&!ACTIVE.contains(dir.getName())&&dir.getName().matches("[a-f0-9-]{36}")){File[] files=dir.listFiles();if(files!=null)for(File f:files)if(f.isFile())f.delete();dir.delete();}}directory=new File(parent,UUID.randomUUID().toString());if(parent.getUsableSpace()<64L*1024*1024||!directory.mkdir())throw new IOException("Insufficient buffer storage");synchronized(ACTIVE){ACTIVE.add(directory.getName());}server=new ServerSocket();try{server.bind(new InetSocketAddress("127.0.0.1",0));server.setSoTimeout(1000);}catch(IOException failure){try{server.close();}catch(IOException ignored){}directory.delete();synchronized(ACTIVE){ACTIVE.remove(directory.getName());}throw failure;}network=new Thread(()->download(url),"vela-hls-disk-ring");local=new Thread(this::serve,"vela-hls-loopback");network.setPriority(Thread.MIN_PRIORITY);local.setPriority(Thread.MIN_PRIORITY);network.start();local.start();}
     String url(){return "http://127.0.0.1:"+server.getLocalPort()+"/"+token+"/index.m3u8";}
+    // A single download worker owns the transfer array. Segment metadata kept on
+    // disk needs durations and discontinuities only, never the upstream URLs.
+    private final byte[] transfer=new byte[8192];
+    private volatile boolean limited;
+    boolean providerLimited(){return limited;}
     synchronized double seconds(){return duration;}
     synchronized long bytes(){return bytes;}
     /** Media redirects are independent of account API transport; keep normal TLS validation. */
@@ -96,6 +101,10 @@ final class VelaHlsBuffer implements AutoCloseable {
             try{
                 int code=connection.getResponseCode();
                 if(code==200){keep=true;return connection;}
+                if(code==429||code==503&&connection.getHeaderField("Retry-After")!=null){
+                    limited=true;
+                    throw new IOException("Provider requested a pause");
+                }
                 String location=connection.getHeaderField("Location");
                 if(!(code==301||code==302||code==303||code==307||code==308)||location==null||redirects==MAX_REDIRECTS)throw new IOException("HLS resource unavailable");
                 try{address=new URI(LiveTvData.redirectAddress(address.toURL(),location));}catch(URISyntaxException bad){throw new IOException("Invalid HLS redirect");}
@@ -112,7 +121,7 @@ final class VelaHlsBuffer implements AutoCloseable {
         try{
             if(connection.getContentLengthLong()>limit)throw new IOException("HLS resource limit");
             try(InputStream in=connection.getInputStream()){
-                byte[] data=new byte[16*1024];int total=0;
+                byte[] data=transfer;int total=0;
                 for(int n;(n=in.read(data))!=-1;){if(closed||Thread.currentThread().isInterrupted())throw new InterruptedIOException();if((total+=n)>limit)throw new IOException("HLS resource limit");out.write(data,0,n);}
             }
             try{return connection.getURL().toURI();}catch(URISyntaxException bad){throw new IOException("Invalid HLS response address");}
@@ -147,17 +156,19 @@ final class VelaHlsBuffer implements AutoCloseable {
                         synchronized(this){
                             if(closed){dest.delete();return;}
                             initUri=list.init;
-                            parts.put(local,new Part(local,p.seconds,p.url,p.discontinuity||gap));
+                            parts.put(local,new Part(local,p.seconds,null,p.discontinuity||gap));
                             bytes+=dest.length();duration+=p.seconds;
                             lastSequence=p.sequence;lastLocalSequence=local;
                             prune();notifyAll();
                         }
                     }
-                    end=list.end;
-                    if(end)return;
+                    if(list.end){
+                        synchronized(this){end=true;notifyAll();}
+                        return;
+                    }
                     errors=0;
                 }catch(ChangedInit unsupported){throw unsupported;}
-                catch(IOException transientError){if(closed)return;if(++errors>3)throw transientError;}
+                catch(IOException transientError){if(closed)return;if(limited||++errors>3)throw transientError;}
                 list=null;
                 Thread.sleep(1500);
             }
@@ -176,8 +187,12 @@ final class VelaHlsBuffer implements AutoCloseable {
         }
     }
     private synchronized byte[] playlist()throws InterruptedException{
-        long until=System.currentTimeMillis()+12000;
-        while(parts.size()<2&&!end&&!failed&&!closed&&System.currentTimeMillis()<until)wait(250);
+        long until=android.os.SystemClock.elapsedRealtime()+12000;
+        while(parts.size()<2&&!end&&!failed&&!closed){
+            long remaining=until-android.os.SystemClock.elapsedRealtime();
+            if(remaining<=0)break;
+            wait(remaining);
+        }
         if(failed||parts.isEmpty())return null;
         double max=1;for(Part p:parts.values())max=Math.max(max,p.seconds);
         StringBuilder s=new StringBuilder("#EXTM3U\n#EXT-X-VERSION:"+(initUri!=null?6:3)+"\n#EXT-X-TARGETDURATION:")
@@ -192,6 +207,7 @@ final class VelaHlsBuffer implements AutoCloseable {
         return s.toString().getBytes(StandardCharsets.US_ASCII);
     }
     private void serve(){
+        byte[] b=new byte[8192];
         while(!closed){
             try{
                 Socket s=server.accept();client=s;
@@ -211,7 +227,7 @@ final class VelaHlsBuffer implements AutoCloseable {
                     }else if(path.equals("init.bin")||path.matches("[0-9]{1,19}\\.seg")){
                         File file=new File(directory,path);if(!file.isFile())continue;
                         try(InputStream in=new FileInputStream(file)){
-                            header(s,"video/mp2t",file.length());byte[] b=new byte[16384];
+                            header(s,"video/mp2t",file.length());
                             for(int n;(n=in.read(b))!=-1&&!closed;)s.getOutputStream().write(b,0,n);
                         }
                     }

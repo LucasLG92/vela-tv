@@ -8,6 +8,7 @@ import org.json.*;
 final class VelaPlaybackPolicy {
     static final int AUTO=0,MEDIA3=1,SYSTEM=2,FAST=0,BALANCED=1,STABLE=2,MAX_HINTS=32;
     static final long HINT_TTL=7*86400_000L;
+    static final long BACKUP_TTL=10*60_000L;
     static final class Buffer {
         final int profile,minMs,maxMs,startMs,rebufferMs,bytes;final long timeoutMs,stallMs;
         Buffer(int profile,boolean light){
@@ -41,11 +42,42 @@ final class VelaPlaybackPolicy {
     private static String key(Context c,LiveTvData.Channel channel){return LiveTvData.hash(LiveTvData.source(c)+"|"+channel.id);}
     private static JSONObject document(Context c){try{String raw=hints(c).getString("items","{}");return raw.length()<=16384?new JSONObject(raw):new JSONObject();}catch(JSONException|ClassCastException invalid){return new JSONObject();}}
     private static JSONObject hint(Context c,LiveTvData.Channel channel){JSONObject value=document(c).optJSONObject(key(c,channel));long now=System.currentTimeMillis(),at=value==null?0:value.optLong("at");return at>0&&at<=now&&now-at<HINT_TTL?value:null;}
-    static int chooseEngine(Context c,LiveTvData.Channel channel){int mode=engine(c);if(mode!=AUTO)return mode;JSONObject hint=hint(c,channel);return hint!=null&&hint.optInt("engine")==SYSTEM?SYSTEM:MEDIA3;}
+    /** One small snapshot per tune. Do not parse the profile again on every format retry. */
+    static final class Choice {
+        final String previous,format,backup;
+        final int engine;
+        Choice(JSONObject hint,long now){
+            previous=hint==null?"":hint.optString("signal");
+            format=hint==null?"":hint.optString("format");
+            engine=hint!=null&&hint.optInt("engine")==SYSTEM?SYSTEM:MEDIA3;
+            long at=hint==null?0:hint.optLong("backupAt");
+            backup=at>0&&at<=now&&now-at<BACKUP_TTL?hint.optString("backup"):"";
+        }
+        int rank(String url){
+            if(!previous.isEmpty()&&LiveTvData.hash(url).equals(previous))return 0;
+            return !format.isEmpty()&&format.equals(format(url))?1:2;
+        }
+        List<String> order(List<String> urls){
+            if(urls==null||urls.size()<2||previous.isEmpty()&&format.isEmpty())return urls;
+            List<String> out=new ArrayList<>(urls);
+            out.sort(Comparator.comparingInt(this::rank));
+            return out;
+        }
+    }
+    static final Choice EMPTY=new Choice(null,0);
+    static Choice choice(Context c,LiveTvData.Channel channel){
+        JSONObject value=hint(c,channel);
+        return value==null?EMPTY:new Choice(value,System.currentTimeMillis());
+    }
+    static int chooseEngine(Context c,Choice choice){
+        int mode=engine(c);
+        return mode==AUTO?choice.engine:mode;
+    }
     static List<String> order(Context c,LiveTvData.Channel selected,LiveTvData.Channel variant,List<String> urls){
-        if(urls==null||urls.size()<2)return urls;JSONObject hint=hint(c,selected);if(hint==null)return urls;
-        String previous=hint.optString("signal"),format=hint.optString("format");List<String> out=new ArrayList<>(urls);
-        out.sort(Comparator.comparingInt(u->LiveTvData.hash(u).equals(previous)?0:format(u).equals(format)&&!format.isEmpty()?1:2));return out;
+        return urls==null||urls.size()<2?urls:choice(c,selected).order(urls);
+    }
+    static String variantKey(LiveTvData.Channel item){
+        return LiveTvData.hash(item.xtreamAccount+"|"+item.id);
     }
     // Only explicit container hints. A signed URL may contain unrelated filenames and tokens.
     static String format(String url){
@@ -71,9 +103,23 @@ final class VelaPlaybackPolicy {
         return "";
     }
     static void success(Context c,LiveTvData.Channel channel,String url,int engine){
+        success(c,channel,url,engine,channel,false);
+    }
+    static void success(Context c,LiveTvData.Channel channel,String url,int engine,LiveTvData.Channel actual,boolean switched){
         try{JSONObject values=document(c);long now=System.currentTimeMillis();List<String> remove=new ArrayList<>();for(Iterator<String> keys=values.keys();keys.hasNext();){String k=keys.next();JSONObject v=values.optJSONObject(k);long at=v==null?0:v.optLong("at");if(at<=0||at>now||now-at>=HINT_TTL)remove.add(k);}for(String k:remove)values.remove(k);
             String wanted=key(c,channel);while(values.length()>=MAX_HINTS&&!values.has(wanted)){String oldest=null;long at=Long.MAX_VALUE;for(Iterator<String> keys=values.keys();keys.hasNext();){String k=keys.next();long t=values.getJSONObject(k).optLong("at");if(t<at){at=t;oldest=k;}}if(oldest==null)break;values.remove(oldest);}
-            values.put(wanted,new JSONObject().put("signal",LiveTvData.hash(url)).put("format",format(url)).put("engine",engine).put("at",now));hints(c).edit().putString("items",values.toString()).apply();
+            JSONObject item=new JSONObject().put("signal",LiveTvData.hash(url)).put("format",format(url)).put("engine",engine).put("at",now);
+            if(!actual.id.equals(channel.id)&&!TvChannelNames.pinned(c,channel)){
+                String backup=variantKey(actual);
+                JSONObject prior=values.optJSONObject(wanted);
+                if(switched)item.put("backup",backup).put("backupAt",now);
+                else if(prior!=null&&backup.equals(new Choice(prior,now).backup)){
+                    // A visit to a working fallback does not extend the grace period.
+                    item.put("backup",backup).put("backupAt",prior.optLong("backupAt"));
+                }
+            }
+            values.put(wanted,item);
+            hints(c).edit().putString("items",values.toString()).apply();
         }catch(JSONException ignored){}
     }
 }

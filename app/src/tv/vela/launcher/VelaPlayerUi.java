@@ -21,6 +21,43 @@ import android.widget.FrameLayout;
 final class VelaPlayerUi {
     static final int INFO_MS=4000,INTRO_MS=3000;
     private VelaPlayerUi(){}
+
+    /** Reuse the minute callback when a broadcast changes between clock minutes. */
+    static long boundaryDelay(long nowMs,LiveTvData.Programme current,LiveTvData.Programme next){
+        long now=nowMs/1000,boundary=now+60;
+        if(current!=null&&current.current(now))boundary=Math.min(boundary,current.end);
+        if(next!=null&&next.start>now&&next.end>next.start)boundary=Math.min(boundary,next.start);
+        return Math.min(60_000-nowMs%60_000,boundary*1000-nowMs);
+    }
+    static void alignTick(android.os.Handler handler,Runnable tick,LiveTvData.Programme current,LiveTvData.Programme next){
+        long now=System.currentTimeMillis();
+        long delay=boundaryDelay(now,current,next);
+        if(delay<60_000-now%60_000){
+            handler.removeCallbacks(tick);
+            handler.postDelayed(tick,delay);
+        }
+    }
+
+    /** Hold only the notice, never the tuner state, while reception settles. */
+    static final class ReceptionNotice implements Runnable {
+        private final android.os.Handler main;
+        private final Runnable show;
+        private boolean pending;
+        ReceptionNotice(android.os.Handler main,Runnable show){this.main=main;this.show=show;}
+        void request(boolean wasPlaying){
+            if(pending)return;
+            if(!wasPlaying){show.run();return;}
+            pending=true;
+            main.postDelayed(this,850);
+        }
+        boolean cancel(){
+            if(!pending)return false;
+            main.removeCallbacks(this);
+            pending=false;
+            return true;
+        }
+        @Override public void run(){if(pending){pending=false;show.run();}}
+    }
     static GradientDrawable shade(){
         // Equal stops also work on API 26. The upper half is completely clear.
         int clear=0x00090A0D;

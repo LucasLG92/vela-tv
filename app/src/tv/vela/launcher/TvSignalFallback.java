@@ -38,6 +38,29 @@ final class TvSignalFallback {
         final int preferred=height(channels.get(0).name);
         channels.subList(1,channels.size()).sort((a,b)->Integer.compare(order(a.name,preferred),order(b.name,preferred)));
     }
+    void preferRecent(String key,int maxHeight){
+        if(key.isEmpty())return;
+        for(int i=1;i<channels.size();i++){
+            LiveTvData.Channel c=channels.get(i);
+            if(height(c.name)<=maxHeight&&VelaPlaybackPolicy.variantKey(c).equals(key)){
+                channels.add(0,channels.remove(i));
+                return;
+            }
+        }
+    }
+
+    /** Reopen the fallback pool for the next incident without probing or restarting the active URL. */
+    void renew(Signal active){
+        if(attempts<2||active==null||current!=active.channel)return;
+        tried.clear();
+        tried.add(LiveTvData.hash(active.url));
+        channels.remove(current);
+        channels.add(0,current);
+        variant=1;
+        index=0;
+        attempts=1;
+    }
+
     /** Try the other format of this variant first, then the nearest lower quality. */
     private static int order(String name,int selected){int h=height(name);if(selected==0)return 100-TvChannelNames.rank(name);if(h==selected)return 0;if(h>0&&h<selected)return 10_000-h;if(h==0)return 20_000;return 30_000+h;}
     private static int height(String name){String q=TvChannelNames.quality(name);return q.equals("8K")?4320:q.equals("4K")||q.equals("UHD")?2160:q.equals("FHD")||q.startsWith("1080")?1080:q.equals("HD")||q.startsWith("720")?720:q.equals("SD")?480:0;}

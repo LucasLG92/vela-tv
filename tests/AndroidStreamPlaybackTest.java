@@ -88,6 +88,37 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         result.putLong("zap_median_ms",times[2]);result.putLong("video_pss_kib",pss[2]);
         stop();
     }
+    void memoryPressure()throws Exception{
+        phase="idle vs in-use Media3 pages";
+        Class<?> type=Class.forName("tv.vela.launcher.VelaLiveLoadControl");
+        Constructor<?> ctor=type.getDeclaredConstructor(VelaPlaybackPolicy.Buffer.class,boolean.class,boolean.class);
+        ctor.setAccessible(true);
+        Object load=ctor.newInstance(new VelaPlaybackPolicy.Buffer(1,false),false,true);
+        Object pool=field(load,"pool");
+        Class<?> allocator=pool.getClass();
+        Method allocate=allocator.getMethod("allocate");
+        Method unused=allocator.getMethod("getUnusedBytesAllocated");
+        Method page=allocator.getMethod("getIndividualAllocationLength");
+        Method reclaim=type.getDeclaredMethod("reclaim",long.class,boolean.class);
+        reclaim.setAccessible(true);
+        allocator.getMethod("setTargetBufferSize",int.class).invoke(pool,4*1024*1024);
+        Object playing=allocate.invoke(pool);
+        Method release=allocator.getMethod("release",playing.getClass());
+        Object[] pages=new Object[40];
+        for(int i=0;i<pages.length;i++)pages[i]=allocate.invoke(pool);
+        for(int i=0;i<pages.length;i++){release.invoke(pool,pages[i]);pages[i]=null;}
+        int before=(int)unused.invoke(pool);
+        reclaim.invoke(load,5000L,false);reclaim.invoke(load,24999L,false);
+        check((int)unused.invoke(pool)==before&&before==1280*1024,"Trim during a short burst");
+        reclaim.invoke(load,25000L,false);
+        int steady=(int)unused.invoke(pool);
+        check(steady==256*1024,"Unexpected spare pages after idle");
+        reclaim.invoke(load,26000L,true);
+        check((int)unused.invoke(pool)==0&&(int)page.invoke(pool)==32*1024,"Pressure retained spare pages");
+        release.invoke(pool,playing);
+        check((int)unused.invoke(pool)==32*1024,"Active page not returned after trim");
+        result.putString("pool_spare_kib",before/1024+" -> "+steady/1024+" -> 0");
+    }
     void stability()throws Exception{
         phase="cached guide during a slow refresh";
         XmlTvGuide guide=new XmlTvGuide(context);
@@ -185,6 +216,25 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         result.putLong("alternative_first_frame_ms",SystemClock.elapsedRealtime()-start);
         result.putInt("unhealthy_requests",hits);
         stop();
+        phase="remember a working backup without changing the guide identity";
+        LiveTvData.Channel primary=new LiveTvData.Channel("main-hint","Example HD","Test","",Collections.singletonList(base+"/broken.ts"));
+        LiveTvData.Channel backup=new LiveTvData.Channel("spare-hint","Example SD","Test","",Collections.singletonList(base+"/backup.m3u8"));
+        primary.variants=Arrays.asList(primary,backup);
+        tune(primary);decoded();
+        check(player.selected==primary&&((TvSignalFallback.Signal)field(player,"signal")).channel==backup,"Fallback replaced the selected channel");
+        int broken=metrics().getJSONObject("hits").optInt("/broken.ts");
+        check(broken>0,"Fixture skipped the first failure");
+        await(()->VelaPlaybackPolicy.choice(context,primary).backup.equals(VelaPlaybackPolicy.variantKey(backup)));
+        stop();
+        tune(primary);decoded();
+        check(player.selected==primary&&((TvSignalFallback.Signal)field(player,"signal")).channel==backup,"Working backup did not start");
+        check(metrics().getJSONObject("hits").optInt("/broken.ts")==broken,"Failed primary reopened on return");
+        result.putInt("dead_primary_requests_on_return",0);
+        stop();
+        TvChannelNames.prefer(context,LiveTvData.source(context),primary);
+        tune(primary);decoded();
+        check(metrics().getJSONObject("hits").optInt("/broken.ts")>broken,"A saved quality lost priority");
+        stop();
         phase="stale live playlist switches to moving alternative";
         LiveTvData.Channel frozen=new LiveTvData.Channel("frozen","Fixture","Fixture","",
             Arrays.asList(base+"/frozen.m3u8",base+"/alternate.m3u8"));
@@ -227,6 +277,14 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
     }
     void policy()throws Exception{
         phase="bounded recovery policy";
+        VelaPlaybackRecovery.LiveWindow window=new VelaPlaybackRecovery.LiveWindow();
+        check(window.claim()&&!window.claim(),"Unlimited live-edge jumps");
+        window.sample(1000,1,true);window.sample(61000,1,true);
+        check(!window.claim(),"Frozen frames renewed live-edge jump");
+        window.sample(62000,2,false);window.sample(125000,3,true);
+        check(!window.claim(),"Pause renewed live-edge jump");
+        window.sample(185000,4,true);
+        check(window.claim()&&!window.claim(),"Stable playback failed to renew one live-edge jump");
         check(VelaPlaybackPolicy.capHeight(2160,true)==720&&VelaPlaybackPolicy.capHeight(720,false)==720
             &&VelaPlaybackPolicy.capHeight(1080,false)==1080&&VelaPlaybackPolicy.capHeight(2160,false)==2160,
             "The player ignored the native screen or low RAM");
@@ -237,6 +295,26 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(new TvSignalFallback(uhd,1080).next(v->v.streams).channel==fhd,"Failed to choose 1080p");
         check(new TvSignalFallback(uhd,720).next(v->v.streams).channel==hd,"Failed to choose 720p");
         check(new TvSignalFallback(uhd).next(v->v.streams).channel==uhd,"Manual quality overridden");
+        JSONObject backupHint=new JSONObject().put("backup","test").put("backupAt",1000);
+        check(new VelaPlaybackPolicy.Choice(backupHint,999).backup.isEmpty()
+            &&!new VelaPlaybackPolicy.Choice(backupHint,600999).backup.isEmpty()
+            &&new VelaPlaybackPolicy.Choice(backupHint,601000).backup.isEmpty(),"Backup must expire after ten minutes");
+        TvSignalFallback capped=new TvSignalFallback(uhd,720);
+        capped.preferRecent(VelaPlaybackPolicy.variantKey(fhd),720);
+        check(capped.next(v->v.streams).channel==hd,"Recent backup bypassed display limit");
+        LiveTvData.Channel same=new LiveTvData.Channel("variants","Sports","Test","",Arrays.asList(base+"/a.ts",base+"/b.ts"));
+        TvSignalFallback pool=new TvSignalFallback(same);
+        pool.next(v->v.streams);
+        TvSignalFallback.Signal secondChoice=pool.next(v->v.streams);
+        check(!pool.hasAlternative(false),"Retry loop before stable playback");
+        pool.renew(secondChoice);
+        check(pool.hasAlternative(false)&&pool.next(v->v.streams).url.endsWith("/a.ts")&&pool.next(v->v.streams)==null,
+            "Stable playback must renew alternatives once and exclude the active URL");
+        TvSignalFallback multi=new TvSignalFallback(uhd);
+        multi.next(v->v.streams);
+        TvSignalFallback.Signal other=multi.next(v->v.streams);
+        multi.renew(other);
+        check(!multi.hasAlternative(true)&&multi.next(v->v.streams,true)==null,"Renewal ignored access restrictions");
         TvSignalFallback.Picture picture=new TvSignalFallback.Picture();
         check(!picture.frozen(0,125,0,true)&&!picture.frozen(5000,125,5000,true)
             &&picture.frozen(10000,125,10000,true),"Playing clock masked frozen video");
@@ -284,6 +362,41 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         phase="local pause after returning to the channel";
         ui(player::resume);decoded();
         check(field(player,"buffer")!=null&&player.dvr!=null,"Returning from the background lost local pause on the same working HLS signal");
+        phase="local pause transport buttons";
+        Object ring=field(player,"buffer");
+        synchronized(ring){
+            Map<?,?> parts=(Map<?,?>)field(ring,"parts");
+            check(!parts.isEmpty(),"Empty disk ring");
+            for(Object part:parts.values())check(field(part,"url")==null,"Upstream segment URL retained after download");
+        }
+        // Force the ordering where Media3 renders before STATE_READY on a fresh tune.
+        Field readyFlag=LiveTvPlayer.class.getDeclaredField("prepared");
+        readyFlag.setAccessible(true);
+        check(onPlayerThread(()->{
+            boolean before=readyFlag.getBoolean(player);
+            readyFlag.setBoolean(player,false);
+            try{return player.key(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MEDIA_PAUSE));}
+            finally{readyFlag.setBoolean(player,before);}
+        }),"Pause ignored between first frame and ready");
+        check((Boolean)field(player,"paused"),"First frame pause failed");
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        check((Boolean)field(player,"paused"),"Dedicated pause restarted the stream");
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PLAY);
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PLAY);
+        check(!(Boolean)field(player,"paused"),"Dedicated play paused the stream");
+        await(()->onPlayerThread(()->player.dvr.seekable()));
+        int seeks=player.dvr.seeks;
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_REWIND);
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        pressPlayerKey(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD);
+        await(()->onPlayerThread(()->player.dvr.seeks>=seeks+2&&player.dvr.playing()));
+        check(!(Boolean)field(player,"paused"),"Live shortcut did not resume");
+        stop();
+        phase="provider limit with local pause";
+        tune(channel("local-quota","/local-quota.m3u8"));
+        await(()->player.player==null&&player.dvr==null&&field(player,"lastFailure")==VelaPlaybackRecovery.Failure.BUSY);
+        Thread.sleep(1100);
+        check(metrics().getJSONObject("hits").optInt("/local-quota.m3u8")==1,"Local pause bypassed provider cooldown");
         stop();
         captionPresentation();
         subtitleChoices();
@@ -369,6 +482,61 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         await(()->{VelaPlaybackPanel.Item item=audio(spanish);return item!=null&&item.selected;});
         stop();prefs.edit().remove(key).putInt("engine",VelaPlaybackPolicy.AUTO).commit();
     }
+    void networkReturn()throws Exception{
+        phase="connection return, cancellation and timeout";
+        class Fake implements VelaNetworkReturn.Link{
+            boolean online;
+            android.net.ConnectivityManager.NetworkCallback listener;
+            int resumes,expired,removed;
+            public boolean connected(){return online;}
+            public void listen(android.net.ConnectivityManager.NetworkCallback callback,Handler main){listener=callback;}
+            public void remove(android.net.ConnectivityManager.NetworkCallback callback){check(listener==callback,"Wrong link listener");removed++;}
+        }
+        Fake link=new Fake();
+        VelaNetworkReturn wait=new VelaNetworkReturn(link,new Handler(Looper.getMainLooper()),()->link.resumes++,()->link.expired++);
+        Runnable deadline=(Runnable)field(wait,"deadline");
+        ui(()->{
+            link.online=true;
+            check(!wait.start()&&link.listener==null,"Wait while online");
+            link.online=false;
+            check(wait.start()&&!wait.start(),"Duplicate network listener");
+            link.listener.onAvailable(null);
+            wait.cancel();
+            link.listener.onAvailable(null);
+            deadline.run();
+            check(link.removed==1&&link.resumes+link.expired==0,"Callback after exit");
+            check(wait.start(),"Timeout listener");
+            deadline.run();deadline.run();
+            check(link.removed==2&&link.expired==1,"Deadline did not release listener");
+            check(wait.start(),"Reconnect listener");
+            link.online=true;
+            link.listener.onAvailable(null);link.listener.onAvailable(null);
+        });
+        Thread.sleep(950);waitForIdleSync();
+        check(link.resumes==1&&link.removed==3,"Repeated or lost reconnect");
+        VelaPlaybackRecovery r=new VelaPlaybackRecovery();
+        r.start("test",1,0);
+        check(!r.canWaitForLink(VelaPlaybackRecovery.Failure.ACCESS)&&r.canWaitForLink(VelaPlaybackRecovery.Failure.NETWORK),"Network classification");
+        r.linkReturned(50000);
+        check(r.start("test",1,100000)&&!r.canWaitForLink(VelaPlaybackRecovery.Failure.NETWORK),"Offline time consumed budget or repeated wait");
+        r.stable(1);
+        check(r.canWaitForLink(VelaPlaybackRecovery.Failure.STALLED),"Wait not renewed after stable reception");
+    }
+    void providerLimits()throws Exception{
+        phase="short provider delay";
+        tune(channel("brief","/brief.m3u8"));decoded();
+        // A live playlist can refresh again before the first frame. Measure the first retry at the server.
+        long elapsed=metrics().getLong("brief_delay_ms");
+        check(elapsed>=980,"Provider delay ignored: "+elapsed);
+        result.putLong("provider_backoff_ms",elapsed);stop();
+        phase="provider rate limit";
+        tune(new LiveTvData.Channel("quota","Quota FHD","Fixture","",Arrays.asList(base+"/quota.m3u8",base+"/quota-alt.m3u8")));
+        await(()->player.player==null&&player.dvr==null&&field(player,"lastFailure")==VelaPlaybackRecovery.Failure.BUSY);
+        Thread.sleep(1250);
+        JSONObject hits=metrics().getJSONObject("hits");
+        check(hits.optInt("/quota.m3u8")==1&&hits.optInt("/quota-alt.m3u8")==0,"Rate limit caused requests to other signals");
+        stop();
+    }
     void xtream()throws Exception{
         phase="Xtream format recovery";XtreamClient client=new XtreamClient(context);XtreamClient.Account account=client.login(base,"demo","fixture",true);client.save(account);
         LiveTvData.Channel c=new LiveTvData.Channel("format-fixture","Fixture FHD","Fixture",base+"/logo.png",Collections.emptyList(),"101",account.id);
@@ -391,14 +559,17 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         base=args.getString("fixture","");URI uri=new URI(base);if(uri.getQuery()!=null)base=base.substring(0,base.indexOf('?'));check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getRawPath().isEmpty(),"Owned loopback fixture required");
         check(!new XtreamClient(context).connected()&&!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts are not allowed");previous=VelaWorkspace.active(context);mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,"full");profile=VelaWorkspace.create(context,"Playback fixture");VelaWorkspace.select(context,profile);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();new XmlTvGuide(context).configure("");Ui.init(context);VelaFrameRate.mode(context,0);VelaPlaybackPanel.prefs(context).edit().putInt("buffer",0).commit();policy();
         activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
-        if("sports".equals(uri.getQuery())){
+        if("memory".equals(uri.getQuery())){
+            memoryPressure();
+            result.putString("result","PASS idle and pressure trim, live sample retained");
+        }else if("sports".equals(uri.getQuery())){
             sports();
             result.putString("result","PASS 50/60 fps, five channel changes and player PSS");
         }else{
         boolean focused="stability".equals(uri.getQuery());
         stability();
-        if(focused)result.putString("result","PASS cached guide and live fallback");
-        else{bitmapPresentation();m3u();audioChoices();xtream();hints();result.putString("result","PASS real protected HLS master/media/segments, visible PGS pixels in Fit, Crop and Stretch, timed bitmap clearing, styled WebVTT, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");}}
+        if(focused)result.putString("result","PASS cached guide, backup memory and live fallback");
+        else{networkReturn();providerLimits();bitmapPresentation();m3u();audioChoices();xtream();hints();result.putString("result","PASS live-edge recovery budget, transport keys, provider limits with and without local pause, protected HLS master/media/segments, visible PGS pixels in Fit, Crop and Stretch, timed bitmap clearing, styled WebVTT, disk-ring headers, explicit system TS, visible timed subtitles across playback controls and retunes, reordered same-language subtitles, independent channels, cross-engine and legacy audio choices, single-engine lifecycle, Xtream HLS-to-TS learning, bounded access/network recovery, buffer policy, per-signal headers, profile isolation and credential-free portable choices. Synthetic loopback media only.");}}
     }catch(Throwable failure){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(failure));}finally{try{if(player!=null)ui(player::pause);if(profile!=null)new XtreamClient(context).disconnect();if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(mode!=null){if(mode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,mode);}}catch(Exception ignored){}}
         finish(result.containsKey("error")?1:-1,result);
     }

@@ -804,7 +804,7 @@ final class CinemaHomeView extends FrameLayout {
         releaseAppsGrid();overlay.removeAllViews();overlay.setVisibility(GONE);overlayReturn=null;
         surface.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);sidebar.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);if(panels!=null)panels.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
     }
-    void trimMemory(){if(panels!=null){panels.trimMemory();releaseImages();return;}if(!active)releaseImages();else{images.trim();if(installedApps!=null)installedApps.trim();}}
+    void trimMemory(){if(liveTv!=null)liveTv.trimMemory();if(panels!=null){panels.trimMemory();releaseImages();return;}if(!active)releaseImages();else{images.trim();if(installedApps!=null)installedApps.trim();}}
     static int cardWidth(int width,int pixels){
         if(pixels<=0||pixels>=1920)return width;
         // Allow 8% above the physical width for focus zoom (up to 5.5%) and rounding.

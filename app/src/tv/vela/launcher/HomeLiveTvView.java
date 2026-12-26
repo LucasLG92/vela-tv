@@ -147,6 +147,10 @@ final class HomeLiveTvView extends FrameLayout {
             }
             load(page,!enteringGuide&&!categoryList.hasFocus());
         }main.removeCallbacks(tick);tick.run();}
+    void trimMemory(){
+        if(player!=null)player.trimMemory();
+        if(logos!=null)logos.trim();
+    }
     void pause(){stopRefresh();guideBackdrop.release();if(organizer!=null||sheet.getVisibility()==VISIBLE)closeSheet();save();active=false;pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);epoch++;guideEpoch++;timelineEpoch++;guideLoading=false;if(catalogJob!=null)catalogJob.cancel(true);if(guideJob!=null)guideJob.cancel(true);if(timelineJob!=null)timelineJob.cancel(true);main.removeCallbacks(tick);main.removeCallbacks(switchCategory);categoryPending=false;if(player!=null)player.pause();if(logos!=null){logos.close();logos=null;}heroLogo.setImageDrawable(null);detailLogo.setImageDrawable(null);detailLogoId="";for(ImageView i:logosOnScreen)i.setImageDrawable(null);}
     void destroy(){if(closed)return;pause();closed=true;if(player!=null){videoHost.removeView(player);player=null;}closeSheet();indexWorker.shutdownNow();io.shutdownNow();main.removeCallbacksAndMessages(null);}
     private String groupName(List<TvCatalogCache.Group> values,String id){for(TvCatalogCache.Group g:values)if(g.id.equals(id))return g.name;return "";}
@@ -486,7 +490,9 @@ final class HomeLiveTvView extends FrameLayout {
         player.favorites(favorites);
         long now=System.currentTimeMillis()/1000;
         LiveTvData.Guide g=guide.get(player.selected.id);
-        player.metadata(g==null?null:g.current(now),g==null?null:g.next);
+        LiveTvData.Programme on=g==null?null:g.current(now),next=g==null?null:g.next;
+        player.metadata(on,next);
+        if(active)VelaPlayerUi.alignTick(main,tick,on,next);
         if(g!=null&&g.next!=null&&g.next.start<=now&&!guideLoading&&SystemClock.elapsedRealtime()-guideAt>=15000)loadGuide();
     }
     private void choosePlayerChannel(LiveTvData.Channel channel,boolean alreadyPlaying){

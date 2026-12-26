@@ -135,6 +135,8 @@ final class LiveTvLogos {
         if(resized!=decoded)decoded.recycle();
         return resized;
     }
+    void drawer(boolean open){cache.resize(open?768:96);}
+    void trim(){cache.evictAll();}
     void page(){epoch++;for(Future<?> job:jobs.values())job.cancel(true);jobs.clear();bindings.clear();io.purge();}
     void close(){closed=true;page();io.shutdownNow();main.removeCallbacksAndMessages(null);cache.evictAll();}
     static synchronized void prune(Context c){
