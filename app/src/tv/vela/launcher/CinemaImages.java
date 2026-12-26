@@ -149,7 +149,9 @@ final class CinemaImages {
                     synchronized(pending) {
                         try {
                             if(!wanted()){bitmap.recycle();return;}
-                            if(bitmap.getAllocationByteCount()/1024<=images.maxSize()/2)images.put(key,bitmap);
+                            // Home already holds the visible backdrop. Keep past backdrops on disk
+                            // so a few swipes cannot evict the entire poster strip.
+                            if(!(width>=900&&height>=500)&&bitmap.getAllocationByteCount()/1024<=images.maxSize()/2)images.put(key,bitmap);
                             // Detach before callbacks: a callback may clear/reload the same uncached image.
                             pending.remove(key);
                             List<Request> recipients=new ArrayList<>(requests);requests.clear();

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.53-preview
+
+- Compact the Night Home header while browsing rows. Show available video, audio and rating details from Plex and Jellyfin.
+- Size backdrops for the display and reserve the in-memory artwork cache for smaller images.
+- Improve programme titles, countdowns and upcoming listings in both TV guides.
+- Show the source and guide status in Full settings, group playback controls and separate maintenance.
+- Add a manual HDMI rescan and a direct route to Apps in Lite when the TV reports no inputs.
+
+[Release notes](guide/releases/2.7.53-preview.md)
+
 ## 2.7.52-preview
 
 - Stream Plex, Jellyfin and Android TV artwork into the disk cache in small blocks. Avoid holding multiple full-size copies of downloads in memory.

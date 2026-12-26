@@ -121,7 +121,23 @@ class PlexClient {
         float progress = -1,thumbAspect;
         long durationMs,positionMs=-1,lastPlayedMs,addedAtMs;double homeRating;
         boolean continuing,tvSource,landscape,recentlyAdded,nextEpisode;
-        String seriesKey="";
+        String seriesKey="",videoQuality="",audioFormat="";
+        void formats(int height,String resolution,String codec,int channels){
+            if(height>=2000||"4k".equalsIgnoreCase(resolution)||"2160".equals(resolution))videoQuality="4K";
+            else if(height>=1000||"1080".equals(resolution))videoQuality="1080p";
+            else if(height>=700||"720".equals(resolution))videoQuality="720p";
+            String audio;
+            switch(codec.toLowerCase(java.util.Locale.ROOT)){
+                case "eac3":audio="Dolby Digital+";break;
+                case "ac3":audio="Dolby Digital";break;
+                case "truehd":audio="TrueHD";break;
+                case "dca":case "dts":audio="DTS";break;
+                case "aac":case "flac":case "opus":case "mp3":audio=codec.toUpperCase(java.util.Locale.ROOT);break;
+                default:audio="";
+            }
+            audioFormat=audio+(channels==6?" 5.1":channels==8?" 7.1":"");
+            audioFormat=audioFormat.trim();
+        }
         Film alternative;
         final Map<String,String> externalIds=new LinkedHashMap<>();
         // Provider IDs are populated while parsing. Row cards share that metadata.
@@ -388,6 +404,9 @@ class PlexClient {
         String type=item.optString("type"),key=item.optString("ratingKey");if(resume&&type.equals("season"))return null;
         if(key.isEmpty()||(!type.equals("movie")&&!type.equals("show")&&!type.equals("episode")&&!type.equals("season")))return null;
         Film film=new Film();film.key=key;film.type=type;film.continuing=resume;
+        JSONArray variants=item.optJSONArray("Media");
+        JSONObject media=variants==null?null:variants.optJSONObject(0);
+        if(media!=null)film.formats(media.optInt("height"),media.optString("videoResolution"),media.optString("audioCodec"),media.optInt("audioChannels"));
         JSONArray guids=item.optJSONArray("Guid");
         for(int i=0;guids!=null&&i<guids.length();i++){
             JSONObject guid=guids.optJSONObject(i);

@@ -125,6 +125,19 @@ final class TvTimelineView extends FrameLayout {
             if(slot.start<=cursor&&cursor<slot.end)return slot;
         return null;
     }
+    static void programmeTitle(TextView title){
+        title.setSingleLine(false);
+        title.setHorizontallyScrolling(false);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setAutoSizeTextTypeUniformWithConfiguration(26,48,2,android.util.TypedValue.COMPLEX_UNIT_PX);
+    }
+    private boolean fitsTiming(float width){return width>=180*textScale;}
+    boolean showsRemaining(){
+        ProgrammeSchedule.Slot slot=selectedSlot();
+        return slot!=null&&slot.start<=now&&now<slot.end&&
+                fitsTiming(Math.min(getWidth(),x(slot.end))-Math.max(LABEL,x(slot.start))-6);
+    }
     LiveTvData.Programme programme(){ProgrammeSchedule.Slot slot=selectedSlot();return slot==null?null:slot.programme;}
     private String gapLabel(){return loading?Ui.tr("Carregando…","Loading…","Cargando…"):Ui.tr("Sem programação","No programme information","Sin programación");}
     private void describe(){
@@ -326,11 +339,11 @@ final class TvTimelineView extends FrameLayout {
         }
         paint.setColor(color);
         c.drawRoundRect(left,top,right,top+rowHeight-8,16,16,paint);
-        if(right-left<96)return;
+        if(right-left<96||(p==null&&!chosen&&right-left<180*textScale))return;
         int subtitleSize=19;
         float reading=textScale,titleBaseline=top+rowHeight/2f-10,timingBaseline=top+Math.min(rowHeight-18-5*reading,rowHeight/2f+23*reading),lineStep=27*reading;
         float firstLine=top+23*reading;
-        boolean showTime=right-left>=180*reading;
+        boolean showTime=fitsTiming(right-left);
         if((p==null&&!chosen)||(p!=null&&!showTime))titleBaseline=top+rowHeight/2f+3;
         if(chosen&&p==null){
             label(c,time(cursor),left+14,titleBaseline,right-left-28,TITLE_SIZE,VelaTheme.INK,Ui.medium);

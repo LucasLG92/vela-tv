@@ -99,6 +99,28 @@ class SettingsScreen extends VelaScreen {
         private final String[] categoryTitles={Ui.tr("Televisão","Television","Televisión"),Ui.tr("Aspecto","Appearance","Aspecto"),Ui.tr("Protetor de tela","Screensaver","Salvapantallas"),Ui.tr("Contas","Accounts","Cuentas"),Ui.tr("Menu","Menu","Menú"),Ui.tr("Atualizações","Updates","Actualizaciones"),Ui.tr("Sistema","System","Sistema"),Ui.tr("Informações","Information","Información")};
         private boolean building=true,categoryBrowsing;private UpdatesScreen updates;private Bundle updateState;
         private FrameLayout rowHost;
+        private TextView sourceStatus;
+        private void refreshSource(){
+            TextView subtitle=sourceStatus;
+            if(page!=22||subtitle==null||io.isShutdown())return;
+            io.execute(()->{
+                try{
+                    String mode=LiveTvData.mode(activity);
+                    String source=mode.equals("antenna")?L10n.text("Antenna"):mode.equals("xtream")?"Xtream":"M3U";
+                    XmlTvGuide guide=new XmlTvGuide(activity);
+                    String url=guide.url();
+                    long stamp=url.isEmpty()?0:guide.lastUpdated(url);
+                    String info=url.isEmpty()?L10n.text("System guide"):stamp<=0?L10n.text("Guide pending"):
+                            L10n.text("Guide updated")+" "+new java.text.SimpleDateFormat("dd MMM · HH:mm",Ui.locale()).format(new java.util.Date(stamp));
+                    String message=source+"   ·   "+info;
+                    post(()->{
+                        if(sourceStatus!=subtitle||page!=22)return;
+                        subtitle.setText(message);
+                        rows.get(2).setContentDescription(labels.get(2).getText()+", "+message);
+                    });
+                }catch(Exception unavailable){/* Keep the neutral subtitle if storage is unavailable. */}
+            });
+        }
         private final TextView heading,detail,status;
         private String pageHelp="",optionHelp="";
         private final boolean largeText;
@@ -130,7 +152,7 @@ class SettingsScreen extends VelaScreen {
             put(stage,detail,80,102,428,106);
             surface=new FrameLayout(a);put(stage,surface,520,12,1218,904);
             pane=new FrameLayout(a);pane.setClipChildren(true);put(surface,pane,42,12,1176,800);
-            status=text("",24,DIM,Ui.regular);status.setMaxLines(3);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            status=text("",24,DIM,Ui.regular);status.setMaxLines(3);status.setHorizontallyScrolling(false);status.setAutoSizeTextTypeUniformWithConfiguration(22,largeText?30:24,1,android.util.TypedValue.COMPLEX_UNIT_PX);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
             put(surface,status,70,814,1074,100);
             for(int i=0;i<categories.length;i++){
                 final int index=i;FrameLayout row=new FrameLayout(a);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setDefaultFocusHighlightEnabled(false);row.setContentDescription(categoryTitles[i]);
@@ -221,6 +243,7 @@ class SettingsScreen extends VelaScreen {
             if(sub!=null){
                 sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 put(row,sub,28,58,width,40);
+                if(page==22&&rows.size()==2)sourceStatus=sub;
             }
             if(tvPreview)put(row,new VelaGuidePreview(activity,rows.isEmpty(),VelaTheme.cue(categoryAccent)),26,11,222,94);
             if(appearance&&rows.isEmpty())SettingsSample.attach(row,name,SettingsSample.STYLE,VelaStyle.selected(activity));
@@ -253,7 +276,7 @@ class SettingsScreen extends VelaScreen {
             boolean wasBuilding=building;building=true;
             if(page==10&&next!=10){searchGeneration++;if(searchJob!=null)searchJob.cancel(true);}
             Bundle previous=next==23&&updates!=null?updates.save():updateState;closeUpdates();updateState=previous;
-            page=next;pane.removeAllViews();rows.clear();labels.clear();values.clear();status.setText("");pageHelp=optionHelp="";pickerFocus=0;contentY=0;
+            sourceStatus=null;page=next;pane.removeAllViews();rows.clear();labels.clear();values.clear();status.setText("");pageHelp=optionHelp="";pickerFocus=0;contentY=0;
             scroll=new SettingsViewport(activity);
             put(pane,scroll,0,0,1176,LayoutParams.MATCH_PARENT);
             rowHost=new FrameLayout(activity);
@@ -426,13 +449,15 @@ class SettingsScreen extends VelaScreen {
                 row(Ui.tr("Guia","Guide","Guía"),guide?"✓":"",54,Ui.tr("Tudo em uma linha do tempo.","Your TV on a timeline.","Toda tu televisión, en una guía."),Ui.tr("Explore os canais e seus horários lado a lado. É a vista inicial do Vela.","Explore channels and their schedules side by side. This is Vela's default view.","Explora los canales y sus horarios en horizontal. Es la vista predeterminada de Vela."),()->{LiveTvData.guideView(activity,true);render(22);rows.get(0).requestFocus();});
                 row(Ui.tr("Canais","Channels","Canales"),guide?"":"✓",134,Ui.tr("Seus canais em destaque.","Your channels, front and center.","Tus canales, protagonistas."),Ui.tr("Logos grandes e o programa no ar. Use as setas para cima e para baixo para mudar de categoria.","Large logos and the current programme. Use Up and Down to change category.","Logos grandes y el programa en emisión. Usa las flechas arriba y abajo para cambiar de categoría."),()->{LiveTvData.guideView(activity,false);render(22);rows.get(1).requestFocus();});
                 section(Ui.tr("SUAS FONTES","YOUR SOURCES","TUS FUENTES"),300);
-                row(Ui.tr("Listas e ajustes","Playlists and settings","Listas y ajustes"),"›",342,Ui.tr("Seus canais, conectados.","Your channels, connected.","Tus canales, conectados."),Ui.tr("Configure suas listas M3U, conta Xtream, antena e guia de programação.","Configure your M3U playlists, Xtream account, antenna and programme guide.","Configura tus listas M3U, tu cuenta Xtream, la antena y la guía de programación."),()->activity.startActivity(new Intent(activity,LiveTvActivity.class).putExtra("sources",true)));
+                row(Ui.tr("Listas e ajustes","Playlists and settings","Listas y ajustes"),"›",L10n.text("Guide pending"),342,Ui.tr("Seus canais, conectados.","Your channels, connected.","Tus canales, conectados."),Ui.tr("Configure suas listas M3U, conta Xtream, antena e guia de programação.","Configure your M3U playlists, Xtream account, antenna and programme guide.","Configura tus listas M3U, tu cuenta Xtream, la antena y la guía de programación."),()->activity.startActivity(new Intent(activity,LiveTvActivity.class).putExtra("sources",true)));
+                refreshSource();
                 section(L10n.text("Playback controls"),1);
                 int engine=VelaPlaybackPolicy.engine(activity),buffer=VelaPlaybackPolicy.profile(activity);
-                row(L10n.text("Playback engine"),VelaPlaybackPolicy.engineName(engine),0,L10n.text("Automatic selection with one active player."),L10n.text("Media3 enables buffer profiles and frame-rate matching. The system player is available for compatibility."),()->{VelaPlaybackPanel.prefs(activity).edit().putInt("engine",(engine+1)%3).apply();render(22);rows.get(3).requestFocus();});
+                row(L10n.text("Playback engine"),VelaPlaybackPolicy.engineName(engine),0,L10n.text("Automatic selection with one active player."),engine==VelaPlaybackPolicy.AUTO?L10n.text("Vela remembers which player worked for each channel."):L10n.text("Media3 enables buffer profiles and frame-rate matching. The system player is available for compatibility."),()->{VelaPlaybackPanel.prefs(activity).edit().putInt("engine",(engine+1)%3).apply();render(22);rows.get(3).requestFocus();});
                 row(L10n.text("Buffering profile"),VelaPlaybackPolicy.profileName(buffer),0,VelaPlaybackPolicy.profileDetail(buffer),L10n.text("Buffer limits apply to Media3; system players manage their own buffer."),()->{VelaPlaybackPanel.prefs(activity).edit().putInt("buffer",(buffer+1)%3).apply();render(22);rows.get(4).requestFocus();});
-                row(L10n.text("Forget working signals"),"",0,L10n.text("Try the default format and player again."),L10n.text("Clears learned playback choices in this profile, keeping your sources and favourites."),()->{VelaWorkspace.prefs(activity,"vela-playback-hints").edit().clear().apply();render(22);rows.get(5).requestFocus();});
                 row(L10n.text("Match content frame rate"),VelaFrameRate.name(VelaFrameRate.mode(activity)),0,L10n.text("Smoother video on compatible displays."),L10n.text("Off, seamless changes, or allow display switching. Applies only while Vela plays a network channel."),()->open(25,0));
+                section(L10n.text("Maintenance"),1);
+                row(L10n.text("Forget working signals"),"",0,L10n.text("Try the default format and player again."),L10n.text("Clears learned playback choices in this profile, keeping your sources and favourites."),()->{VelaWorkspace.prefs(activity,"vela-playback-hints").edit().clear().apply();render(22);rows.get(6).requestFocus();});
                 note(Ui.tr("A vista escolhida é aplicada ao voltar à televisão.","Your chosen view applies when you return to TV.","La vista elegida se aplica al volver a la televisión."),470);
             }else if(page==21){
                 section(Ui.tr("BIBLIOTECA DO INÍCIO","HOME LIBRARY","BIBLIOTECA DE INICIO"),0);LibraryClient library=new LibraryClient(activity);PlexClient plex=new PlexClient(activity);JellyfinClient jellyfin=new JellyfinClient(activity);
@@ -535,7 +560,7 @@ class SettingsScreen extends VelaScreen {
             if(!busy()&&(personal!=isVela()||(!personal&&recovery))){HomeMode.request(activity,personal?HomeMode.FREE:HomeMode.ORIGINAL);pendingAt=SystemClock.uptimeMillis();observedBusy=false;}
             render(0);readState();
         }
-        void resume(){active=true;readState();if(updates!=null)updates.resume();}
+        void resume(){active=true;refreshSource();readState();if(updates!=null)updates.resume();}
         void pause(){active=false;if(updates!=null)updates.pause();searchGeneration++;if(searchJob!=null)searchJob.cancel(true);main.removeCallbacks(poll);}
         void destroy(){closed=true;pause();closeUpdates();io.shutdownNow();main.removeCallbacksAndMessages(null);}
         private void readState(){
@@ -569,7 +594,7 @@ class SettingsScreen extends VelaScreen {
             if(key==KeyEvent.KEYCODE_BACK&&root&&categories[categoryFor(page)].hasFocus()){if(e.getAction()==KeyEvent.ACTION_UP)activity.finish();return true;}
 
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&page==21){if(e.getAction()==KeyEvent.ACTION_UP)render(14);return true;}
-            if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&page==25){if(e.getAction()==KeyEvent.ACTION_UP){render(22);rows.get(6).requestFocus();}return true;}
+            if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&page==25){if(e.getAction()==KeyEvent.ACTION_UP){render(22);rows.get(5).requestFocus();}return true;}
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&(page==24||page==26)){if(e.getAction()==KeyEvent.ACTION_UP)returnToAppearance();return true;}
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&(page>=17&&page<=20)){if(e.getAction()==KeyEvent.ACTION_UP){if(page==17){render(2);rows.get(3).requestFocus();}else returnToAppearance();}return true;}
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&(activity.returnToSetup||activity.returnToCaller)&&page==activity.entryPage){if(e.getAction()==KeyEvent.ACTION_UP)activity.finish();return true;}

@@ -1,4 +1,12 @@
 {
+  "Live now": "In diretta",
+  "Scan again": "Cerca di nuovo",
+  "Maintenance": "Manutenzione",
+  "Guide updated": "Guida aggiornata",
+  "Guide pending": "Guida da aggiornare",
+  "System guide": "Guida di sistema",
+  "Automatic (player)": "Automatico",
+  "Vela remembers which player worked for each channel.": "Vela ricorda il lettore usato con successo per ogni canale.",
   "Multiview format": "Formato multivista",
   "Watch channels from this antenna input": "Guarda i canali di questo ingresso antenna",
   "Choose a TV channel from the same antenna input": "Scegli un canale TV dello stesso ingresso antenna",

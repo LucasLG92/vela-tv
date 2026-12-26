@@ -44,7 +44,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         PlexClient.Film hero=(PlexClient.Film)field(home,"selected");
         check(hero.continuing&&remaining.isShown()&&progress.isShown(),"Resume lacks actual playback progress");
         check(remaining.getText().toString().equals(ContinueWatching.remaining(hero)),"Wrong remaining time");
-        View service=(View)field(home,"providerMark"),info=(View)field(home,"meta");
+        View service=(View)field(home,"providerMark");TextView info=(TextView)field(home,"meta");
+        check(info.getText().toString().contains("4K")&&info.getText().toString().contains("5.1")&&info.getText().toString().contains("★")&&info.getLayout().getEllipsisCount(0)==0,"Missing or clipped media facts");
         check(service.getRight()<info.getLeft()&&info.getRight()<progress.getLeft()&&progress.getRight()<remaining.getLeft(),"Provider, details, progress or remaining time overlap");
         check(remaining.getBottom()<play.getTop()&&Math.abs(remaining.getTop()-info.getTop())<=2,"Resume time has drifted away from the metadata line");
         List<?> shelves=(List<?>)field(home,"shelves");
@@ -53,6 +54,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         TextView recentTitle=(TextView)field(recent,"headingLabel");
         check(recentTitle.getText().toString().equals(L10n.text("Recently added"))&&recentTitle.getGlobalVisibleRect(new Rect()),"Recently added is not visible below Resume");
         List<View> resumeCards=(List<View>)field(resume,"items"),recentCards=(List<View>)field(recent,"items");
+        int expandedTop=((View)field(home,"shelvesScroll")).getTop();
         View firstResume=resumeCards.get(0),poster=recentCards.get(0);
         check(films.get(0).continuing&&Math.abs(poster.getHeight()/(float)poster.getWidth()-1.5f)<.02f,"Opening rows lost their card formats");
         check(play.getBottom()<((ScrollView)field(home,"shelvesScroll")).getTop(),"The action overlaps the gallery");
@@ -67,7 +69,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         check(activity.getCurrentFocus()==play,"Closing the sidebar lost the primary action");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check(activity.getCurrentFocus()==firstResume&&remaining.isShown(),"Down did not reach Continue watching");
+        check(activity.getCurrentFocus()==firstResume&&!remaining.isShown()&&!progress.isShown(),"Focused card duplicates hero progress");
+        check(((View)field(home,"shelvesScroll")).getTop()<expandedTop&&play.getBottom()<((View)field(home,"shelvesScroll")).getTop(),"Compact header does not free room for the rows");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         PlexClient.Film video=(PlexClient.Film)field(home,"selected");
         check(activity.getCurrentFocus()==resumeCards.get(1)&&video.tvSource&&video.continuing,"The multi-service queue is not reachable");
@@ -111,7 +114,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         await(()->(Boolean)field(home,"livePage"));
     }
     void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()==3840,"Native 4K required");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"composition-"+fixture+"-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
-    JSONObject item(int id,boolean resume)throws Exception{JSONObject art=catalog.getJSONObject((id-101)%catalog.length());JSONObject j=new JSONObject().put("ratingKey",""+id).put("type",art.optString("type","movie")).put("title",art.getString("title")).put("summary",art.optString("summary")).put("year",art.optInt("year",2025)).put("duration",art.optInt("duration",120)*60000L).put("thumb","/library/metadata/"+id+"/thumb").put("art","/library/metadata/"+id+"/art").put("addedAt",1000+id);if(resume)j.put("viewOffset",35*60000L).put("lastViewedAt",5000);return j;}
+    JSONObject item(int id,boolean resume)throws Exception{JSONObject art=catalog.getJSONObject((id-101)%catalog.length());JSONObject j=new JSONObject().put("ratingKey",""+id).put("type",art.optString("type","movie")).put("title",art.getString("title")).put("summary",art.optString("summary")).put("year",art.optInt("year",2025)).put("duration",art.optInt("duration",120)*60000L).put("thumb","/library/metadata/"+id+"/thumb").put("art","/library/metadata/"+id+"/art").put("addedAt",1000+id).put("audienceRating",8.6).put("Media",new JSONArray().put(new JSONObject().put("videoResolution","4k").put("audioCodec","eac3").put("audioChannels",6)));if(resume)j.put("viewOffset",35*60000L).put("lastViewedAt",5000);return j;}
     byte[] container(JSONArray a)throws Exception{return RefinementHttp.text(new JSONObject().put("MediaContainer",new JSONObject().put("Metadata",a)).toString());}
     byte[] reply(URL u)throws Exception{String path=u.getPath();if(path.startsWith("/image/"))return RefinementHttp.asset(getContext(),path.substring(7));if(path.startsWith("/photo/")){String q=URLDecoder.decode(u.getQuery(),"UTF-8");java.util.regex.Matcher m=java.util.regex.Pattern.compile("/metadata/([0-9]+)/").matcher(q);int id=m.find()?Integer.parseInt(m.group(1)):101;return RefinementHttp.asset(getContext(),(q.contains("/art")?"backdrop-":"poster-")+((id-101)%catalog.length()+1)+".jpg");}if(path.equals("/hubs"))return RefinementHttp.text("{\"MediaContainer\":{\"Hub\":[]}}");if(path.equals("/hubs/continueWatching"))return container(new JSONArray().put(item(fixture.equals("night")?107:101,true)));if(path.equals("/library/recentlyAdded")){JSONArray a=new JSONArray();for(int i=102;i<113;i++)a.put(item(i,false));return container(a);}return null;}
     PlexClient.Film external(String title,String provider,String pkg,String image,long duration,long position,long played){PlexClient.Film f=new PlexClient.Film();f.key="demo-"+pkg;f.title=title;f.provider=provider;f.packageName=pkg;f.section=L10n.text("Continue watching");f.summary="";f.meta="";f.type="video";f.thumb=f.art="https://vela-fixture.invalid/image/"+image;f.durationMs=duration;f.positionMs=position;f.progress=(float)position/duration;f.lastPlayedMs=played;f.continuing=f.tvSource=f.landscape=true;f.thumbAspect=16f/9;return f;}

@@ -88,11 +88,11 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
         }
         if(grid){View rule=new View(c);rule.setBackgroundColor(0x29FFFFFF);put(body,rule,396,805,1332,1);}
         timing=text(c,"",22,VelaTheme.WHITE);timing.setTypeface(Ui.semibold);put(body,timing,grid?508:138,grid?812:76,750,35);
-        title=text(c,"",grid?34:48,VelaTheme.WHITE);title.setTypeface(Ui.displaySemibold);title.setLetterSpacing(-.022f);put(body,title,grid?508:82,grid?844:112,grid?755:860,grid?43:64);
+        title=text(c,"",grid?34:48,VelaTheme.WHITE);title.setTypeface(Ui.displaySemibold);title.setLetterSpacing(-.022f);if(!grid)TvTimelineView.programmeTitle(title);put(body,title,grid?508:82,grid?844:112,grid?755:860,grid?43:64);
         remaining=text(c,"",21,cue);put(body,remaining,grid?508:82,grid?897:179,grid?755:860,30);
         progress=new Progress(c);put(body,progress,grid?508:82,grid?930:213,grid?748:368,5);
-        nextWhen=text(c,"",20,VelaTheme.SECONDARY);put(body,nextWhen,grid?1316:82,grid?815:230,grid?409:224,32);
-        nextTitle=text(c,"",24,VelaTheme.WHITE);put(body,nextTitle,grid?1316:315,grid?844:227,grid?410:580,38);
+        nextWhen=text(c,"",grid?20:22,VelaTheme.SECONDARY);put(body,nextWhen,grid?1316:82,grid?815:230,grid?409:224,grid?32:36);
+        nextTitle=text(c,"",grid?24:28,VelaTheme.WHITE);put(body,nextTitle,grid?1316:315,grid?844:227,grid?410:580,grid?38:42);
         if(grid){
             TextView before=button(c,"‹",()->page(-1));
             TextView pageNumber=button(c,(page+1)+" / "+Math.max(1,(filtered.size()+11)/12),this::showPresent);
@@ -143,7 +143,7 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
             });
         }
     }
-    private void updateDetail(LiveTvData.Channel ch,LiveTvData.Programme p){if(title==null||ch==null)return;if(guideBackdrop!=null)guideBackdrop.show(p==null||modal!=null?"":p.image);title.setText(p==null?ch.name:p.title);timing.setText(ch.name+(p==null?"":" · "+time(p.start)+"–"+time(p.end)));long now=System.currentTimeMillis()/1000;remaining.setText(p==null?t("No programme information","Sin programación"):p.current(now)?t("On now","En emisión")+" · "+LiveTvActivity.remainingText(p.remainingMinutes(now)):p.start>now?TvTimelineView.startsIn(p.start-now)+(VelaAutoTune.scheduled(getContext(),"antenna",LiteChannelPersonal.key(ch,all),p)?" · "+L10n.text("Automatic switch"):""):t("Programme ended","Emisión finalizada"));ProgrammeSchedule.Slot next=timeline==null?null:timeline.following(p);
+    private void updateDetail(LiveTvData.Channel ch,LiveTvData.Programme p){if(title==null||ch==null)return;if(guideBackdrop!=null)guideBackdrop.show(p==null||modal!=null?"":p.image);title.setText(p==null?ch.name:p.title);timing.setText(ch.name+(p==null?"":" · "+time(p.start)+"–"+time(p.end)));long now=System.currentTimeMillis()/1000;remaining.setText(p==null?t("No programme information","Sin programación"):p.current(now)?t("On now","En emisión")+(timeline!=null&&timeline.showsRemaining()?"":" · "+LiveTvActivity.remainingText(p.remainingMinutes(now))):p.start>now?TvTimelineView.startsIn(p.start-now)+(VelaAutoTune.scheduled(getContext(),"antenna",LiteChannelPersonal.key(ch,all),p)?" · "+L10n.text("Automatic switch"):""):t("Programme ended","Emisión finalizada"));ProgrammeSchedule.Slot next=timeline==null?null:timeline.following(p);
         boolean future=p!=null&&p.start>now;
         nextWhen.setText(future?"OK  ·  "+L10n.text("Programme details"):next==null?"":L10n.text("Coming up")+"  ·  "+time(next.start));
         nextTitle.setText(future?L10n.text("Switch when it starts"):next==null?"":next.programme.title);

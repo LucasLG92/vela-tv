@@ -20,7 +20,7 @@ final class VelaPlaybackPolicy {
     static int engine(Context c){return Math.max(0,Math.min(2,VelaPlaybackPanel.prefs(c).getInt("engine",AUTO)));}
     static int profile(Context c){return Math.max(0,Math.min(2,VelaPlaybackPanel.prefs(c).getInt("buffer",BALANCED)));}
     static Buffer buffer(Context c){return new Buffer(profile(c),Visuals.light(c)||((android.app.ActivityManager)c.getSystemService(Context.ACTIVITY_SERVICE)).isLowRamDevice());}
-    static String engineName(int n){return n==MEDIA3?"Media3":L10n.text(n==SYSTEM?"System player":"Automatic");}
+    static String engineName(int n){return n==MEDIA3?"Media3":L10n.text(n==SYSTEM?"System player":"Automatic (player)");}
     static String profileName(int n){return L10n.text(n==FAST?"Fast":n==STABLE?"Stable":"Balanced");}
     static String profileDetail(int n){return L10n.text(n==FAST?"Quicker start · Less protection from network variation":n==STABLE?"More buffering · More tolerance for network variation":"Balanced startup and buffering");}
     private static SharedPreferences hints(Context c){return VelaWorkspace.prefs(c,"vela-playback-hints");}

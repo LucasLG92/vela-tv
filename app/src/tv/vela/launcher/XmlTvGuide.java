@@ -27,6 +27,13 @@ final class XmlTvGuide {
     static final int MAX_BYTES=64*1024*1024,MAX_DB=24*1024*1024;
     private final Context context;private final SharedPreferences settings;private final TvPrivateData secrets;
     XmlTvGuide(Context c){context=c.getApplicationContext();settings=c.getSharedPreferences("xmltv",0);secrets=new TvPrivateData(c);}
+    // Never create a database just to display a settings subtitle.
+    long lastUpdated(String address)throws Exception{
+        if(!new File(context.getCacheDir(),"tv-guide/xmltv.db").isFile())return 0;
+        try(SQLiteDatabase db=open();Cursor row=db.rawQuery("SELECT source,updated FROM meta WHERE id=1",null)){
+            return row.moveToFirst()&&LiveTvData.hash(address).equals(row.getString(0))?row.getLong(1):0;
+        }
+    }
     String url()throws Exception{return settings.getBoolean("native",false)?"":settings.contains("url")?secrets.decode(settings.getString("url","")):DEFAULT_URL;}
     void configure(String value)throws Exception{String address=value.trim();if(!address.isEmpty()&&!LiveTvData.https(address))throw new IOException("HTTPS XMLTV required");SharedPreferences.Editor e=settings.edit().putBoolean("native",address.isEmpty()).remove("attempt").remove("attempt-source");if(address.isEmpty())e.remove("url");else e.putString("url",secrets.encode(address));if(!e.commit())throw new IOException("Could not save guide");}
     void invalidate(){settings.edit().putBoolean("refresh",true).remove("attempt").remove("attempt-source").apply();}

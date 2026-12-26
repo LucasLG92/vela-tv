@@ -187,8 +187,23 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         // Allocate the source outside the measurement. Padding simulates a large network response
         // without changing the decoded image or introducing compression noise into the comparison.
         final byte[] padded=Arrays.copyOf(poster,3*1024*1024);
-        RefinementHttp.install(u->{String path=u.getPath();if(path.endsWith("/large-photo"))return padded;calls.computeIfAbsent(path,k->new AtomicInteger()).incrementAndGet();if(path.contains("/block/")){entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IOException("Controlled download timed out");}if(path.endsWith("/concurrent")){concurrent.countDown();if(!concurrent.await(10,TimeUnit.SECONDS))throw new IOException("Independent writers did not overlap");}return path.endsWith("panorama")?panorama:path.endsWith("alpha")?alpha:poster;});
+        byte[] landscape=png(1600,900,false);
+        RefinementHttp.install(u->{String path=u.getPath();if(path.endsWith("landscape"))return landscape;if(path.endsWith("/large-photo"))return padded;calls.computeIfAbsent(path,k->new AtomicInteger()).incrementAndGet();if(path.contains("/block/")){entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IOException("Controlled download timed out");}if(path.endsWith("/concurrent")){concurrent.countDown();if(!concurrent.await(10,TimeUnit.SECONDS))throw new IOException("Independent writers did not overlap");}return path.endsWith("panorama")?panorama:path.endsWith("alpha")?alpha:poster;});
         sizing();
+        if(!baseline){
+            phase="display-sized Home artwork";
+            CinemaImages heroes=loader();
+            int target=CinemaHomeView.backdropWidth(1440,1280,true);
+            check(target==992&&CinemaHomeView.backdropWidth(1440,1920,true)==1440&&
+                    CinemaHomeView.backdropWidth(960,3840,true)==960,"Unexpected display limits");
+            Bitmap full=load(heroes,"landscape",1440,810);
+            Bitmap small=load(heroes,"landscape",target,target*9/16);
+            result.putInt("reference_bytes",full.getAllocationByteCount());
+            result.putInt("hd_backdrop_bytes",small.getAllocationByteCount());
+            check(small.getWidth()==target&&small.getHeight()==target*9/16&&
+                    small.getAllocationByteCount()<=full.getAllocationByteCount()/2,"Oversized HD backdrop");
+            check(((android.util.LruCache<?,?>)field(heroes,"images")).size()==0,"Backdrop retained in poster cache");
+        }
         phase="response bounds";
         ByteArrayOutputStream copy=new ByteArrayOutputStream();
         BoundedResponse.copy(new ByteArrayInputStream(poster),copy,poster.length,0,"over limit");

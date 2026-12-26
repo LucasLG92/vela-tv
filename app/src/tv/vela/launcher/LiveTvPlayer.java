@@ -595,7 +595,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     }
     private void networkItems(List<VelaPlaybackPanel.Item> items){
         int engine=VelaPlaybackPolicy.engine(activity),profile=VelaPlaybackPolicy.profile(activity);
-        items.add(new VelaPlaybackPanel.Item(L10n.text("Playback engine"),VelaPlaybackPolicy.engineName(engine),()->{VelaPlaybackPanel.prefs(activity).edit().putInt("engine",(engine+1)%3).apply();restartNetwork();}));
+        items.add(new VelaPlaybackPanel.Item(L10n.text("Playback engine"),VelaPlaybackPolicy.engineName(engine)+(currentEngine!=0&&currentEngine!=engine?" · "+VelaPlaybackPolicy.engineName(currentEngine):""),()->{VelaPlaybackPanel.prefs(activity).edit().putInt("engine",(engine+1)%3).apply();restartNetwork();}));
         items.add(new VelaPlaybackPanel.Item(L10n.text("Buffering profile"),VelaPlaybackPolicy.profileName(profile)+" · "+VelaPlaybackPolicy.profileDetail(profile),()->{VelaPlaybackPanel.prefs(activity).edit().putInt("buffer",(profile+1)%3).apply();restartNetwork();}));
         int matching=VelaFrameRate.mode(activity);String detail=VelaFrameRate.name(matching);
         if(matching!=VelaFrameRate.OFF)detail+=" · "+(dvr==null?L10n.text("Unavailable for this signal"):dvr.frameRateDetail());

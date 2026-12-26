@@ -108,15 +108,15 @@ final class JellyfinClient {
     PlexClient.LibraryPage children(PlexClient.Film parent,int offset)throws Exception{return collectionItems(parent.key,offset,PlexClient.PAGE_SIZE,parent.type.equals("show")?"Season":"Episode");}
     List<PlexClient.Film> resume()throws Exception{return resume(stored());}
     private List<PlexClient.Film> resume(Session scope)throws Exception{
-        String uid=scope.userId,query="&includeItemTypes=Movie,Episode&limit=24&fields="+FIELDS+"&enableImages=true&imageTypeLimit=1&enableUserData=true";
+        String uid=scope.userId,query="&includeItemTypes=Movie,Episode&limit=24&fields="+FIELDS+",MediaStreams&enableImages=true&imageTypeLimit=1&enableUserData=true";
         JSONObject resume=compatible(scope,"/UserItems/Resume?userId="+uid+query,"/Users/"+uid+"/Items/Resume?"+query.substring(1));
         List<PlexClient.Film> out=parse(resume.optJSONArray("Items"),true,false,12);
-        try{out=withNextEpisodes(out,authenticated(scope,"/Shows/NextUp?userId="+uid+"&limit=24&fields="+FIELDS+"&enableImages=true&imageTypeLimit=1&enableUserData=true&enableResumable=false&enableRewatching=false&enableTotalRecordCount=false"));}catch(Exception unavailable){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
+        try{out=withNextEpisodes(out,authenticated(scope,"/Shows/NextUp?userId="+uid+"&limit=24&fields="+FIELDS+",MediaStreams&enableImages=true&imageTypeLimit=1&enableUserData=true&enableResumable=false&enableRewatching=false&enableTotalRecordCount=false"));}catch(Exception unavailable){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
         return out;
     }
     List<PlexClient.Film> library()throws Exception{
         Session scope=stored();String before=identity(scope),uid=scope.userId;List<PlexClient.Film> out=resume(scope);
-        String latest="&limit=24&fields="+FIELDS+"&includeItemTypes=Movie,Episode&groupItems=true&enableImages=true&imageTypeLimit=1&enableUserData=true";
+        String latest="&limit=24&fields="+FIELDS+",MediaStreams&includeItemTypes=Movie,Episode&groupItems=true&enableImages=true&imageTypeLimit=1&enableUserData=true";
         byte[] bytes;try{bytes=bytes(scope.server.base,"/Items/Latest?userId="+uid+latest,scope.token,null,2*1024*1024,false);}catch(Status error){if(error.status!=404)throw error;bytes=bytes(scope.server.base,"/Users/"+uid+"/Items/Latest?"+latest.substring(1),scope.token,null,2*1024*1024,false);}
         List<PlexClient.Film> recent=parse(new JSONArray(new String(bytes,StandardCharsets.UTF_8)),false,true,24);out.addAll(recent.subList(0,Math.min(12,recent.size())));
         if(before.equals(identity()))prefs.edit().putString("cache",cache(out).toString()).apply();return out;
@@ -174,13 +174,24 @@ final class JellyfinClient {
         f.art=backdrop.isEmpty()||backdropId.isEmpty()?f.thumb:imagePath(backdropId,"Backdrop",backdrop);String logo=tags==null?"":tags.optString("Logo");if(!logo.isEmpty())f.logo=imagePath(key,"Logo",logo);else if(!item.optString("ParentLogoImageTag").isEmpty())f.logo=imagePath(id(item.optString("ParentLogoItemId")),"Logo",item.optString("ParentLogoImageTag"));
         JSONObject data=item.optJSONObject("UserData");f.durationMs=Math.max(0,item.optLong("RunTimeTicks"))/10000;f.positionMs=data!=null&&data.has("PlaybackPositionTicks")?Math.max(0,data.optLong("PlaybackPositionTicks"))/10000:-1;
         if(resume&&(f.positionMs<=0||(f.durationMs>0&&f.positionMs>=f.durationMs)||(data!=null&&data.optBoolean("Played"))))return null;
+        JSONArray streams=item.optJSONArray("MediaStreams");
+        int height=0,channels=0;String audio="";
+        for(int i=0;streams!=null&&i<Math.min(32,streams.length());i++){
+            JSONObject stream=streams.optJSONObject(i);
+            if(stream==null||stream.optBoolean("IsExternal"))continue;
+            if("Video".equals(stream.optString("Type"))&&height==0)height=stream.optInt("Height");
+            if("Audio".equals(stream.optString("Type"))&&(audio.isEmpty()||stream.optBoolean("IsDefault"))){
+                audio=stream.optString("Codec");channels=stream.optInt("Channels");
+            }
+        }
+        f.formats(height,"",audio,channels);
         f.lastPlayedMs=data==null?0:time(data.optString("LastPlayedDate"));f.addedAtMs=time(item.optString("DateCreated"));f.homeRating=VelaHomeRows.rating(item.optDouble("CommunityRating",0));f.continuing=resume;f.recentlyAdded=recent;f.progress=f.durationMs>0&&f.positionMs>0?Math.min(1,(float)f.positionMs/f.durationMs):-1;
         if(episode&&item.has("ParentIndexNumber")&&item.has("IndexNumber"))f.episodeLabel="T"+item.optInt("ParentIndexNumber")+" · E"+item.optInt("IndexNumber");int year=item.optInt("ProductionYear");f.meta="Jellyfin"+(year>0?" · "+year:"")+(f.episodeLabel.isEmpty()?f.durationMs>0?" · "+f.durationMs/60000+" min":"":" · "+f.episodeLabel);f.section="Jellyfin";return f;
     }
     static String imagePath(String item,String type,String tag){return id(item).isEmpty()||!tag.matches("[A-Za-z0-9_-]{1,128}")?"":"/Items/"+id(item)+"/Images/"+type+"?tag="+tag;}
     static long time(String text){try{return Math.max(0,Instant.parse(text).toEpochMilli());}catch(Exception invalid){return 0;}}
     private static String shortText(String value,int length){return value.length()>length?value.substring(0,length):value;}
-    private static JSONArray cache(List<PlexClient.Film> films)throws JSONException{JSONArray out=new JSONArray();for(PlexClient.Film f:films)out.put(new JSONObject().put("k",f.key).put("t",f.title).put("s",f.summary).put("p",f.thumb).put("a",f.art).put("l",f.logo).put("m",f.meta).put("y",f.type).put("e",f.episodeLabel).put("episodeTitle","episode".equals(f.type)?f.detailTitle:null).put("d",f.durationMs).put("v",f.positionMs).put("r",f.continuing).put("n",f.recentlyAdded).put("at",f.addedAtMs).put("last",f.lastPlayedMs).put("next",f.nextEpisode).put("series",f.seriesKey).put("externalIds",new JSONObject(f.externalIds)));return out;}
+    private static JSONArray cache(List<PlexClient.Film> films)throws JSONException{JSONArray out=new JSONArray();for(PlexClient.Film f:films)out.put(new JSONObject().put("k",f.key).put("t",f.title).put("s",f.summary).put("p",f.thumb).put("a",f.art).put("l",f.logo).put("m",f.meta).put("score",f.homeRating).put("quality",f.videoQuality).put("audio",f.audioFormat).put("y",f.type).put("e",f.episodeLabel).put("episodeTitle","episode".equals(f.type)?f.detailTitle:null).put("d",f.durationMs).put("v",f.positionMs).put("r",f.continuing).put("n",f.recentlyAdded).put("at",f.addedAtMs).put("last",f.lastPlayedMs).put("next",f.nextEpisode).put("series",f.seriesKey).put("externalIds",new JSONObject(f.externalIds)));return out;}
     static void readCachedIds(PlexClient.Film film,JSONObject entry){
         // Old recent-season records carry their series key but their season's external ID.
         if("show".equals(film.type)&&film.key.equals(film.seriesKey))return;
@@ -196,7 +207,7 @@ final class JellyfinClient {
             else film.addExternalId(source+"://"+value);
         }
     }
-    List<PlexClient.Film> cached(){try{JSONArray items=new JSONArray(prefs.getString("cache","[]"));List<PlexClient.Film> out=new ArrayList<>();for(int i=0;i<Math.min(24,items.length());i++){JSONObject o=items.getJSONObject(i);PlexClient.Film f=new PlexClient.Film();f.key=id(o.optString("k"));if(f.key.isEmpty())continue;f.provider="Jellyfin";f.packageName=PACKAGE;f.title=o.optString("t");f.summary=o.optString("s");f.thumb=o.optString("p");f.art=o.optString("a");f.logo=o.optString("l");f.meta=o.optString("m");f.type=o.optString("y");f.episodeLabel=o.optString("e");f.detailTitle=o.optString("episodeTitle");f.durationMs=o.optLong("d");f.positionMs=o.optLong("v",-1);f.continuing=o.optBoolean("r");f.recentlyAdded=o.optBoolean("n");f.addedAtMs=o.optLong("at");f.lastPlayedMs=o.optLong("last");f.nextEpisode=o.optBoolean("next");f.seriesKey=id(o.optString("series"));readCachedIds(f,o);f.progress=f.durationMs>0&&f.positionMs>=0?Math.min(1,(float)f.positionMs/f.durationMs):-1;out.add(f);}return out;}catch(Exception invalid){return Collections.emptyList();}}
+    List<PlexClient.Film> cached(){try{JSONArray items=new JSONArray(prefs.getString("cache","[]"));List<PlexClient.Film> out=new ArrayList<>();for(int i=0;i<Math.min(24,items.length());i++){JSONObject o=items.getJSONObject(i);PlexClient.Film f=new PlexClient.Film();f.key=id(o.optString("k"));if(f.key.isEmpty())continue;f.provider="Jellyfin";f.packageName=PACKAGE;f.title=o.optString("t");f.summary=o.optString("s");f.thumb=o.optString("p");f.art=o.optString("a");f.logo=o.optString("l");f.meta=o.optString("m");f.homeRating=VelaHomeRows.rating(o.optDouble("score",0));f.videoQuality=o.optString("quality");f.audioFormat=o.optString("audio");f.type=o.optString("y");f.episodeLabel=o.optString("e");f.detailTitle=o.optString("episodeTitle");f.durationMs=o.optLong("d");f.positionMs=o.optLong("v",-1);f.continuing=o.optBoolean("r");f.recentlyAdded=o.optBoolean("n");f.addedAtMs=o.optLong("at");f.lastPlayedMs=o.optLong("last");f.nextEpisode=o.optBoolean("next");f.seriesKey=id(o.optString("series"));readCachedIds(f,o);f.progress=f.durationMs>0&&f.positionMs>=0?Math.min(1,(float)f.positionMs/f.durationMs):-1;out.add(f);}return out;}catch(Exception invalid){return Collections.emptyList();}}
     void writeImage(String path,int width,int height,boolean transparent,OutputStream output)throws IOException{
         if(!connected()||path==null||!path.matches("/Items/[a-f0-9]{32}/Images/(Primary|Backdrop|Logo)\\?tag=[A-Za-z0-9_-]{1,128}"))throw new IOException("Invalid Jellyfin image");
         Session scope=stored();transfer(scope.server.base,path+"&maxWidth="+Math.min(1920,Math.max(1,width))+"&maxHeight="+Math.min(1080,Math.max(1,height))+"&quality=88"+(transparent?"&format=png":""),scope.token,null,4*1024*1024,true,output);
