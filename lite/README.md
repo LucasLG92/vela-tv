@@ -4,7 +4,7 @@
 
 Lite is a mode of [Vela](../README.md) for televisions where the most useful button is often **Input**. Your HDMI devices, antenna guide and apps share one screen. Full’s media library and IPTV player stay inactive.
 
-**[Download the unified APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.52-preview)** · [Install](../guide/INSTALL.md) · [See the Lite tour](gallery/README.md) · [Español](../guide/FEATURES.es.md)
+**[Download the unified APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.53-preview)** · [Install](../guide/INSTALL.md) · [See the Lite tour](gallery/README.md) · [Español](../guide/FEATURES.es.md)
 
 [![Lite Home with HDMI inputs and app shortcuts](../gallery/previews/190-lite-home.webp)](../gallery/190-lite-home.webp)
 
@@ -33,4 +33,4 @@ HDMI previews depend on manufacturer support. The tuner and its guide are availa
 
 [HDMI and device detection](../guide/HDMI.md) · [Antenna TV](../guide/IPTV.md#antenna) · [Compatibility](../guide/COMPATIBILITY.md) · [Full and Lite compared](../guide/UNIFIED.md)
 
-[What’s new in Vela 2.7.52 Preview](../guide/releases/2.7.52-preview.md) · [Capture details](../gallery/CREDITS.md)
+[What’s new in Vela 2.7.53 Preview](../guide/releases/2.7.53-preview.md) · [Capture details](../gallery/CREDITS.md)

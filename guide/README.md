@@ -1,8 +1,8 @@
 # Vela guide
 
-[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.52-preview) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.53-preview) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
 
-**[Vela 2.7.52 Preview — Less memory churn on Home and in the TV guide](releases/2.7.52-preview.md)**
+**[Vela 2.7.53 Preview — More room for your next watch](releases/2.7.53-preview.md)**
 
 ## First evening with Vela
 

@@ -214,7 +214,17 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             }else{
                 put(content,text(L10n.text("No HDMI inputs reported by this TV."),36,VelaTheme.WHITE),64,110,1560,70);
                 put(content,text(L10n.text("Try the Input or Source button on your TV remote."),25,VelaTheme.SECONDARY),64,205,1560,60);
-                TextView settings=button(t("Ajustes da televisão","TV settings","Ajustes de la televisión"),()->openSettings(Settings.ACTION_SETTINGS));put(content,settings,64,320,570,76);tiles.add(settings);
+                Intent inputs=new Intent("android.settings.TV_INPUT_SETTINGS");
+                boolean picker=inputs.resolveActivity(getPackageManager())!=null;
+                TextView retry=button(L10n.text("Scan again"),this::renderInputs);
+                TextView settings=button(picker?L10n.text("Inputs"):t("Ajustes da televisão","TV settings","Ajustes de la televisión"),
+                        ()->openSettings(picker?inputs.getAction():Settings.ACTION_SETTINGS));
+                TextView apps=button(L10n.text("Apps"),()->show(APPS,false));
+                TextView[] actions={retry,settings,apps};
+                for(int i=0;i<actions.length;i++){
+                    put(content,actions[i],64+472*i,320,448,76);
+                    tiles.add(actions[i]);edgeNavigation(actions[i],i,actions.length);
+                }
             }
             View appsStrip=appsHome?inputApps(450):null;
             addDrives(appsHome?552:423);

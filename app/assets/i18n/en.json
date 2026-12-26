@@ -1,4 +1,12 @@
 {
+  "Live now": "Live now",
+  "Scan again": "Scan again",
+  "Maintenance": "Maintenance",
+  "Guide updated": "Guide updated",
+  "Guide pending": "Guide pending",
+  "System guide": "System guide",
+  "Automatic (player)": "Automatic",
+  "Vela remembers which player worked for each channel.": "Vela remembers which player worked for each channel.",
   "Multiview format": "Multiview format",
   "Watch channels from this antenna input": "Watch channels from this antenna input",
   "Choose a TV channel from the same antenna input": "Choose a TV channel from the same antenna input",
