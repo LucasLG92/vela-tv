@@ -10,6 +10,7 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
             for(LiveTvData.Channel c:page){
                 s.throwIfCanceled();
                 int i=(int)c.providerId-101;
+                if(i==6)continue; // Last-page channel without an EPG.
                 long at=from-1200;
                 List<LiveTvData.Programme> shows=new ArrayList<>();
                 for(int j=0;j<3;j++){
@@ -45,11 +46,64 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         key(KeyEvent.KEYCODE_BACK);
         await(()->guide.hasFocus()&&guide.getWidth()==width&&guide.followsNow());
         ui(entry::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        View options=home.getCurrentFocus();
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->field(field(home,"guide"),"modal")!=null);
+        View modal=(View)field(field(home,"guide"),"modal");
+        check(modal.hasFocus(),"Antenna actions opened without remote focus");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(modal.hasFocus(),"Antenna options lost focus while changing actions");
         shot("lite-options");key(KeyEvent.KEYCODE_BACK);
-        await(()->field(field(home,"guide"),"modal")==null);
+        await(()->field(field(home,"guide"),"modal")==null&&options.hasFocus());
+        checkPicker();
         ui(entry::requestFocus);
+    }
+    private void checkPicker()throws Exception{
+        phase="antenna picker over a simulated tuner";
+        FrameLayout surface=home.findViewById(android.R.id.content);
+        LiteAntennaPlayer[] holder=new LiteAntennaPlayer[1];
+        try{
+            ui(()->{
+                List<LiveTvData.Channel> extended=new ArrayList<>(home.data.values);
+                extended.add(new LiveTvData.Channel(107,"owned-input","7","Canal 7",false,true,false));
+                LiteAntennaPlayer p=holder[0]=new LiteAntennaPlayer(home,home.data,extended.get(0),extended,
+                        new LiteAntennaPlayer.Host(){public void exit(){}public void nativeTv(LiveTvData.Channel c){}});
+                surface.addView(p,new FrameLayout.LayoutParams(-1,-1));
+                p.remote(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT));
+                p.remote(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_DPAD_RIGHT));
+            });
+            LiteAntennaPlayer p=holder[0];
+            List<View> rows=(List<View>)field(p,"pickerRows");
+            await(()->rows.size()==6&&rows.get(0).hasFocus());
+            ui(rows.get(1)::requestFocus);
+            await(()->((TextView)field(p,"pickerCaption")).getText().toString().contains("Antena 3 Noticias"));
+            TextView counter=(TextView)field(p,"pickerCaption");
+            await(()->counter.getLineCount()==2);
+            check(counter.getText().toString().contains("1–6 / 7")&&counter.getLayout().getEllipsisCount(1)==0,"Next programme displaced the antenna count");
+            check(((TextView)rows.get(1).findViewWithTag("show")).getText().toString().equals("La ruleta de la suerte"),"Antenna picker title mismatch");
+            shot("antena-selector");
+            TextView notice=(TextView)field(p,"message");
+            check(Math.abs(notice.getPaddingRight()-notice.getPaddingLeft()-696*notice.getWidth()/1920f)<=1,"Tuner message is not centered in the uncovered picture");
+            ui(()->call(p,"failure",new Class<?>[]{String.class},L10n.text("No antenna signal. Check the antenna cable.")));
+            shot("antena-senal");
+            check(notice.getLayout().getHeight()<notice.getHeight()&&notice.getLayout().getEllipsisCount(notice.getLineCount()-1)==0,
+                    "Signal and recovery keys must fit beside the channel list");
+            ui(rows.get(5)::requestFocus);
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            await(()->rows.size()==1&&rows.get(0).hasFocus()&&"7–7 / 7".contentEquals(((TextView)field(p,"pickerCaption")).getText()));
+            key(KeyEvent.KEYCODE_DPAD_UP);
+            await(()->rows.size()==6&&rows.get(5).hasFocus());
+            ui(rows.get(1)::requestFocus);
+            await(()->((TextView)field(p,"pickerCaption")).getText().toString().contains("Antena 3 Noticias"));
+            ui(()->{
+                p.remote(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK));
+                p.remote(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK));
+            });
+            check(notice.getPaddingRight()==notice.getPaddingLeft(),"Tuner notice stayed off centre after closing the list");
+            check(rows.isEmpty()&&field(p,"pickerCaption")==null,"Antenna drawer held onto its off-screen list");
+        }finally{
+            ui(()->{if(holder[0]!=null){holder[0].close();surface.removeView(holder[0]);}});
+        }
     }
     public static final class Home extends LiteHomeActivity {Data data;protected boolean allowAutomaticChecks(){return false;}protected LiteAntennaData createAntennaData(){if(data==null)data=new Data(this);return data;}}
     public Activity newActivity(ClassLoader l,String n,Intent i)throws InstantiationException,IllegalAccessException,ClassNotFoundException{return n.equals(LiteHomeActivity.class.getName())?new Home():super.newActivity(l,n,i);}

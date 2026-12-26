@@ -21,6 +21,7 @@ import android.widget.ImageView;
 final class VelaGuideBackdrop extends ImageView {
     private static final int INK=0xff090a0d;
     private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
+    static final float PHOTO_HEIGHT=.96f;
     private static final float FADE_START = .53f;
     private static final PorterDuffXfermode KEEP_ALPHA = new PorterDuffXfermode(PorterDuff.Mode.DST_IN);
     private Shader leftShade, topShade, fade, photo, edges, composite;
@@ -28,8 +29,26 @@ final class VelaGuideBackdrop extends ImageView {
     private int preparedWidth,preparedHeight;
     private VelaProgrammeArt loader;
     private String requested="";
+    private VelaGuideHeader summary;
+    private boolean missing;
+    boolean expecting(VelaGuideHeader header){
+        if(requested.isEmpty()||missing)return false;
+        summary=getDrawable()==null?header:null;
+        return true;
+    }
+    // Called on the main thread only for the current, uncancelled image binding.
+    void unavailable(){
+        missing=true;
+        if(summary!=null)summary.unavailable();
+        summary=null;
+    }
+    private void consumed(){
+        if(summary!=null)summary.finishRequest();
+        summary=null;
+    }
+    void trimMemory(){if(loader!=null)loader.trimMemory();}
     private final Runnable fetch=()->{
-        if(!isShown()||requested.isEmpty())return;
+        if(!isShown()||getWidth()<=0||getHeight()<=0||requested.isEmpty())return;
         if(loader==null)loader=new VelaProgrammeArt(getContext(),this);
         loader.bindBackdrop(this,requested);
     };
@@ -43,6 +62,9 @@ final class VelaGuideBackdrop extends ImageView {
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
         super.onSizeChanged(w,h,oldW,oldH);
         if(w<=0||h<=0)return;
+        if(!requested.isEmpty()&&getDrawable()==null){
+            removeCallbacks(fetch);postDelayed(fetch,140);
+        }
         leftShade=new LinearGradient(0,0,w,0,new int[]{0xf7090a0d,0xe5090a0d,0xc5090a0d,0x40090a0d,0x08090a0d},
             new float[]{0,.21f,.47f,.70f,1},Shader.TileMode.CLAMP);
         // The clock and antenna controls can sit over a very bright sky.
@@ -73,7 +95,7 @@ final class VelaGuideBackdrop extends ImageView {
         preparedWidth = w;
         preparedHeight = h;
         int iw = image.getWidth(), ih = image.getHeight();
-        float scale = Math.min(h * .96f / ih, (float) w / iw);
+        float scale = Math.min(h * PHOTO_HEIGHT / ih, (float) w / iw);
         float width = Math.min(w, iw * scale);
         float left = Math.max(0, Math.min(w - width, w * .76f - width / 2));
         float top = (h - ih * scale) * .5f;
@@ -151,6 +173,7 @@ final class VelaGuideBackdrop extends ImageView {
         String next = VelaProgrammeArt.url(url);
         if (next.equals(requested)) return;
         requested = next;
+        missing=false;consumed();
         removeCallbacks(fetch);
         if (loader != null) loader.clear();
         if (!next.isEmpty()) postDelayed(fetch, 140);
@@ -158,13 +181,18 @@ final class VelaGuideBackdrop extends ImageView {
 
     @Override protected void onVisibilityChanged(android.view.View changed,int visibility){
         super.onVisibilityChanged(changed,visibility);
-        if(fetch!=null&&visibility==VISIBLE&&requested!=null&&!requested.isEmpty()&&getDrawable()==null){
-            removeCallbacks(fetch);postDelayed(fetch,140);
+        if(fetch==null||requested==null||requested.isEmpty())return;
+        removeCallbacks(fetch);
+        if(visibility==VISIBLE&&isShown()){
+            if(getDrawable()==null)postDelayed(fetch,140);
+        }else if(loader!=null){
+            loader.clear();loader.trimMemory();
         }
     }
 
     void release() {
         requested = "";
+        missing=false;consumed();
         removeCallbacks(fetch);
         if (loader != null) { loader.close(); loader = null; }
         setImageDrawable(null);
@@ -177,6 +205,7 @@ final class VelaGuideBackdrop extends ImageView {
 
     @Override public void setImageDrawable(Drawable drawable){
         prepared=null;photo=null;edges=null;composite=null;
+        if(drawable!=null){missing=false;consumed();}
         super.setImageDrawable(drawable);
     }
 }

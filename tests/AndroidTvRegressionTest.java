@@ -48,6 +48,14 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         check(emptyFocus,"The empty guide retained its grid or moved category focus");
         check(describedTime,"Moving right over a guide gap did not describe the selected time");
     }
+    void pageKey(int code){
+        ui(()->{
+            long at=SystemClock.uptimeMillis();
+            check(activity.dispatchKeyEvent(new KeyEvent(at,at,KeyEvent.ACTION_DOWN,code,0)),"Page press escaped the guide");
+            check(activity.dispatchKeyEvent(new KeyEvent(at,at+500,KeyEvent.ACTION_DOWN,code,1)),"Page repeat escaped the guide");
+            check(activity.dispatchKeyEvent(new KeyEvent(at,at+800,KeyEvent.ACTION_UP,code,0)),"Page release escaped the guide");
+        });
+    }
     void paging()throws Exception{
         TvTimelineView timeline=timeline();
         ListView categories=(ListView)field(tv,"categoryList");
@@ -57,6 +65,14 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         await(timeline::hasFocus);
         int rows=VelaReading.rows(context);
         List<LiveTvData.Channel> page=(List<LiveTvData.Channel>)field(tv,"channels");
+        pageKey(KeyEvent.KEYCODE_CHANNEL_DOWN);
+        check(timeline.hasFocus()&&row()==0&&(Integer)field(tv,"guideOffset")==0,"CH- at the start escaped the guide");
+        pageKey(KeyEvent.KEYCODE_CHANNEL_UP);
+        check(row()==0&&(Integer)field(tv,"guideOffset")==rows&&!(Boolean)field(tv,"loading"),
+                "CH+ should advance one screen even when held");
+        pageKey(KeyEvent.KEYCODE_PAGE_UP);
+        check(row()==rows-1&&(Integer)field(tv,"guideOffset")==0&&timeline.followsNow(),"Page Up lost the live cursor");
+        for(int i=1;i<rows;i++)key(KeyEvent.KEYCODE_DPAD_UP);
         for(int i=1;i<rows;i++)key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(row()==rows-1,"Did not reach the final visible channel");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -73,6 +89,19 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         check(row()==visible().size()-1,"Previous catalog page did not select its final channel");
         Thread.sleep(300);
         check(row()==visible().size()-1,"Async guide completion changed the requested row");
+        long browsed=timeline.cursorTime()+900;
+        ui(()->timeline.cursor(browsed));
+        pageKey(KeyEvent.KEYCODE_PAGE_DOWN);
+        await(()->(Integer)field(tv,"page")==1&&!(Boolean)field(tv,"loading")&&!timeline.waiting());
+        check(timeline.hasFocus()&&row()==0&&!timeline.followsNow()&&timeline.cursorTime()==browsed,
+                "Page Down changed the selected time across catalogues");
+        pageKey(KeyEvent.KEYCODE_CHANNEL_DOWN);
+        await(()->(Integer)field(tv,"page")==0&&!(Boolean)field(tv,"loading")&&!timeline.waiting());
+        check(row()==visible().size()-1&&timeline.cursorTime()==browsed&&!timeline.followsNow(),
+                "CH- did not return to the last row at the browsed time");
+        key(KeyEvent.KEYCODE_BACK);
+        check(timeline.hasFocus()&&timeline.followsNow(),"Back did not resume live time after a page jump");
+        checks.put("guide_page_keys","PASS");
     }
     void discovery()throws Exception{
         View origin=(View)field(tv,"origin"),organize=(View)field(tv,"organizeAction"),discover=(View)field(tv,"discoverAction");
@@ -121,6 +150,52 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(((View)field(tv,"watch")).hasFocus(),"Channel view did not return to Watch now");
     }
+    // A real guide screen, with a deterministic mix of short and long programmes.
+    private void guideSample()throws Exception{
+        ui(()->{tv.pause();LiveTvData.guideView(context,true);tv.resume();});
+        await(()->!(Boolean)field(tv,"loading")&&!(Boolean)field(tv,"guideLoading")&&timeline().isShown()&&!visible().isEmpty());
+        TvTimelineView grid=timeline();
+        long live=System.currentTimeMillis()/1000,start=TvTimelineView.present(live);
+        String[] channels={"Horizonte","Costa Norte","Índigo","Estadio","Prisma","Viaje Sur"};
+        String[][] titles={{"Un planeta vivo","El tiempo","Rutas del mundo","Naturaleza salvaje"},
+                {"Noticias al día","Desconexión regional","El mapa del tiempo","La entrevista"},
+                {"Cine en familia","Flash","Música en directo","La gran aventura"},
+                {"La jornada","Resumen de la liga","El partido","Zona mixta"},
+                {"Cocina en casa","Arte","Jardines","La casa del lago"},
+                {"Islas del mundo","Cultura","Mareas","Paisajes del norte"}};
+        int[][] lengths={{55,15,45},{35,10,15},{90,15,40},{50,10,95},{40,15,35},{75,15,10}};
+        List<LiveTvData.Channel> lineup=new ArrayList<>();
+        Map<String,List<LiveTvData.Programme>> listings=new LinkedHashMap<>();
+        for(int i=0;i<channels.length;i++){
+            LiveTvData.Channel station=new LiveTvData.Channel("sample-"+i,channels[i],"Demo","",Collections.emptyList());
+            lineup.add(station);
+            List<LiveTvData.Programme> shows=new ArrayList<>();
+            long at=start;
+            for(int j=0;j<4;j++){
+                long end=j<3?at+lengths[i][j]*60:start+TvTimelineView.SECONDS;
+                shows.add(new LiveTvData.Programme(at,end,titles[i][j],
+                        i==0&&j==0?"Del litoral a las cumbres, seguimos la vida de las especies que habitan la península ibérica.":""));
+                at=end;
+            }
+            listings.put(station.id,shows);
+        }
+        ui(()->{
+            grid.favorites(new HashSet<>(Arrays.asList("sample-1","sample-5")));
+            grid.data(lineup,listings,start,lineup.get(0),false);
+            grid.followNow(live);
+            grid.requestFocus();
+            for(int i=0;i<grid.getChildCount()&&i<channels.length;i++){
+                LiveTvLogos.LogoView logo=(LiveTvLogos.LogoView)grid.getChildAt(i);
+                logo.setImageDrawable(null);logo.label(channels[i]);
+            }
+        });
+        SystemClock.sleep(500);waitForIdleSync();
+        Bitmap b=getUiAutomation().takeScreenshot();
+        check(b!=null,"Guide screenshot unavailable");
+        try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"guide-short.png"))){
+            check(b.compress(Bitmap.CompressFormat.PNG,100,out),"Cannot save guide screenshot");
+        }finally{b.recycle();}
+    }
     int color(ImageView v){return v.getDrawable() instanceof BitmapDrawable?((BitmapDrawable)v.getDrawable()).getBitmap().getPixel(20,20):0;}
     void logos()throws Exception{LiveTvData.Channel ch=new M3uClient(context).page(null,"",null,0).channels.get(0);LiveTvLogos[] loader={null};ImageView[] view={null};try{ui(()->{loader[0]=new LiveTvLogos(context);view[0]=new LiveTvLogos.LogoView(context,ch.name);loader[0].load(ch,view[0]);});await(()->color(view[0])==Color.RED);VelaGuideFix.set(context,ch.name,"demo2",0);ui(()->loader[0].load(ch,view[0]));await(()->color(view[0])==Color.BLUE);check(new XmlTvGuide(context).guide(Collections.singletonList(ch)).get(ch.id).now.title.equals("Programa Demo 2"),"Corrected logo and programme identity disagree");VelaGuideFix.reset(context,ch.name);ui(()->loader[0].load(ch,view[0]));await(()->color(view[0])==Color.RED);check(((android.util.LruCache<?,?>)field(loader[0],"cache")).size()<=768,"Logo cache budget changed");}finally{VelaGuideFix.reset(context,ch.name);if(loader[0]!=null)ui(loader[0]::close);}}
     private void checkExtInfNames()throws Exception{
@@ -142,5 +217,5 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         }finally{store.remove(source);}
     }
     public void onCreate(Bundle b){super.onCreate(b);start();}
-    public void onStart(){Bundle result=new Bundle();context=getTargetContext();String oldMode=VelaEdition.prefs(context).getString("mode","");try{try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}xmlPreferences=new HashMap<>(context.getSharedPreferences("xmltv",0).getAll());previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"TV Fix "+SystemClock.elapsedRealtime());VelaWorkspace.select(context,profile);VelaEdition.select(context,"full");L10n.choose(context,"es");Ui.init(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();red=png(Color.RED);blue=png(Color.BLUE);RefinementHttp.install(this::reply);new M3uClient(context).configure("https://vela-fixture.invalid/channels.m3u","https://vela-fixture.invalid/guide.xml",false);new M3uClient(context).refresh(false);new XmlTvGuide(context).configure("https://vela-fixture.invalid/guide.xml");new XmlTvGuide(context).guide(new M3uClient(context).page(null,"",null,0).channels);LiveTvData.guideView(context,true);activity=(HomeActivity)startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));Object home=field(activity,"home");ui(()->{try{((List<View>)field(home,"sideButtons")).get(6).performClick();}catch(Exception e){throw new RuntimeException(e);}});await(()->field(home,"liveTv")!=null);tv=(HomeLiveTvView)field(home,"liveTv");await(()->!(Boolean)field(tv,"loading")&&!(Boolean)field(tv,"guideLoading"));runCase("extinf_names",this::checkExtInfNames);runCase("empty_guide",this::emptyGuide);runCase("paging",this::paging);runCase("discovery_remote",this::discovery);runCase("corrected_logo",this::logos);for(Map.Entry<String,String> item:checks.entrySet())result.putString(item.getKey(),item.getValue());}catch(Throwable e){result.putString("error",android.util.Log.getStackTraceString(e));}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);if(oldMode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,oldMode);}if(xmlPreferences!=null){SharedPreferences.Editor edit=context.getSharedPreferences("xmltv",0).edit().clear();for(Map.Entry<String,?> entry:xmlPreferences.entrySet()){Object v=entry.getValue();if(v instanceof String)edit.putString(entry.getKey(),(String)v);else if(v instanceof Boolean)edit.putBoolean(entry.getKey(),(Boolean)v);else if(v instanceof Long)edit.putLong(entry.getKey(),(Long)v);else if(v instanceof Integer)edit.putInt(entry.getKey(),(Integer)v);}edit.commit();}}catch(Exception ignored){}}boolean ok=!result.containsKey("error")&&checks.size()==5;for(String value:checks.values())ok&=value.equals("PASS");result.putString("result",ok?"PASS native channel paging in both directions and across catalog pages, async guide completion, actual remote What to watch activation/return, corrected EPG logo precedence/cache reset and original-logo restoration. Fixture only; no playback or personal credentials.":"FAIL native TV regressions");finish(ok?-1:1,result);}
+    public void onStart(){Bundle result=new Bundle();context=getTargetContext();String oldMode=VelaEdition.prefs(context).getString("mode","");try{try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}xmlPreferences=new HashMap<>(context.getSharedPreferences("xmltv",0).getAll());previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"TV Fix "+SystemClock.elapsedRealtime());VelaWorkspace.select(context,profile);VelaEdition.select(context,"full");L10n.choose(context,"es");Ui.init(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();red=png(Color.RED);blue=png(Color.BLUE);RefinementHttp.install(this::reply);new M3uClient(context).configure("https://vela-fixture.invalid/channels.m3u","https://vela-fixture.invalid/guide.xml",false);new M3uClient(context).refresh(false);new XmlTvGuide(context).configure("https://vela-fixture.invalid/guide.xml");new XmlTvGuide(context).guide(new M3uClient(context).page(null,"",null,0).channels);LiveTvData.guideView(context,true);activity=(HomeActivity)startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));Object home=field(activity,"home");ui(()->{try{((List<View>)field(home,"sideButtons")).get(6).performClick();}catch(Exception e){throw new RuntimeException(e);}});await(()->field(home,"liveTv")!=null);tv=(HomeLiveTvView)field(home,"liveTv");await(()->!(Boolean)field(tv,"loading")&&!(Boolean)field(tv,"guideLoading"));runCase("extinf_names",this::checkExtInfNames);runCase("empty_guide",this::emptyGuide);runCase("paging",this::paging);runCase("discovery_remote",this::discovery);runCase("corrected_logo",this::logos);guideSample();for(Map.Entry<String,String> item:checks.entrySet())result.putString(item.getKey(),item.getValue());}catch(Throwable e){result.putString("error",android.util.Log.getStackTraceString(e));}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);if(oldMode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,oldMode);}if(xmlPreferences!=null){SharedPreferences.Editor edit=context.getSharedPreferences("xmltv",0).edit().clear();for(Map.Entry<String,?> entry:xmlPreferences.entrySet()){Object v=entry.getValue();if(v instanceof String)edit.putString(entry.getKey(),(String)v);else if(v instanceof Boolean)edit.putBoolean(entry.getKey(),(Boolean)v);else if(v instanceof Long)edit.putLong(entry.getKey(),(Long)v);else if(v instanceof Integer)edit.putInt(entry.getKey(),(Integer)v);}edit.commit();}}catch(Exception ignored){}}boolean ok=!result.containsKey("error")&&checks.size()==6;for(String value:checks.values())ok&=value.equals("PASS");result.putString("result",ok?"PASS native channel paging in both directions and across catalog pages, async guide completion, actual remote What to watch activation/return, corrected EPG logo precedence/cache reset and original-logo restoration. Fixture only; no playback or personal credentials.":"FAIL native TV regressions");finish(ok?-1:1,result);}
 }

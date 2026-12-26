@@ -29,7 +29,30 @@ public final class AndroidVoiceTest extends Instrumentation {
         Constructor<?> ctor=lite?LiveTvData.Channel.class.getDeclaredConstructor(long.class,String.class,String.class,String.class,boolean.class,boolean.class,boolean.class):LiveTvData.Channel.class.getDeclaredConstructor(String.class,String.class,String.class,String.class,List.class);ctor.setAccessible(true);
         return (LiveTvData.Channel)(lite?ctor.newInstance(Long.parseLong(id),"owned-fixture","1",name,false,true,false):ctor.newInstance(id,name,"Demo","",Collections.singletonList("http://127.0.0.1:9/never-play.ts")));
     }
+    void relevance(){
+        VelaVoice.Term prime=new VelaVoice.Term("Amazon Prime Video"),shortPrime=new VelaVoice.Term("Prime Video");
+        VelaVoice.Term disney=new VelaVoice.Term("Disney Plus"),brand=new VelaVoice.Term("Disney+");
+        check(prime.matchesApp(shortPrime)&&disney.matchesApp(brand),"An exact spoken app alias was filtered out");
+        check(!prime.matchesApp(new VelaVoice.Term("Prime"))&&!disney.matches(brand),"App aliases affected unrelated searches");
+        check(!new VelaVoice.Term("+").matchesApp(new VelaVoice.Term("-")),"Empty app keys were treated as aliases");
+        VelaHub.Hit app=new VelaHub.Hit("App","Prime Video","",new Intent(Intent.ACTION_MAIN));
+        VelaHub.Hit extra=new VelaHub.Hit("App","Amazon Prime Video Help","",new Intent(Intent.ACTION_MAIN));
+        VelaVoice.Request spoken=VelaVoice.parse("Abre Amazon Prime Video");
+        check(VelaVoice.ordered(spoken.query,spoken,Arrays.asList(extra,app)).get(0)==app,"An app alias lost to a partial title");
+        long now=System.currentTimeMillis()/1000;
+        VelaHub.Hit first=new VelaHub.Hit("Programme","Alien","",new VelaShows.Airing("Alien","Demo",now+600,now+1200));
+        VelaHub.Hit later=new VelaHub.Hit("Programme","Alien","",new VelaShows.Airing("Alien","Demo",now+1200,now+1800));
+        VelaHub.Hit live=new VelaHub.Hit("Programme","Alien","",new VelaShows.Airing("Alien","Demo",now-600,now+600));
+        VelaHub.Hit copy=new VelaHub.Hit("Plex","Alien","",new Object());
+        VelaHub.Hit prefix=new VelaHub.Hit("Plex","Aliens","",new Object());
+        List<VelaHub.Hit> hits=Arrays.asList(first,later,live,prefix,copy);
+        check(VelaVoice.ordered("Alien",null,hits).equals(Arrays.asList(live,copy,first,later,prefix)),
+                "Future repeats displaced a watchable title or lost their schedule order");
+        check(VelaVoice.ordered("Alien",VelaVoice.parse("Busca la película Alien"),hits).equals(Arrays.asList(copy,prefix)),
+                "A scoped movie query included television listings");
+    }
     void grammar()throws Exception{
+        relevance();
         parse("Busca el canal Deportes","Deportes",VelaVoice.CHANNEL,false);
         parse("Busca la aplicación HDMI Control","HDMI Control",VelaVoice.APP,false);
         parse("Cambia a la entrada 2","HDMI 2",VelaVoice.INPUT,true);

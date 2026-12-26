@@ -57,6 +57,11 @@ public final class AndroidSearchUxTest extends Instrumentation {
     private volatile int providerCalls;private volatile boolean providerFixture,failMovies;
     byte[] providerReply(java.net.URL url)throws Exception{
         if(url.getPath().startsWith("/search-art/"))return RefinementHttp.asset(getContext(),url.getPath().endsWith("channel")?"antena-3-es.png":"backdrop-1.jpg");
+        if(url.getPath().equals("/photo/:/transcode")||url.getPath().startsWith("/Items/")){
+            String path=url.getPath().startsWith("/Items/")?url.getPath():java.net.URLDecoder.decode(url.getQuery(),"UTF-8");
+            java.util.regex.Matcher poster=java.util.regex.Pattern.compile("(?:/metadata/|/Items/0{28})710([1-6])/").matcher(path);
+            if(poster.find())return RefinementHttp.asset(getContext(),"poster-"+poster.group(1)+".jpg");
+        }
         if(url.getPath().equals("/photo/:/transcode")||url.getPath().startsWith("/Items/"))return RefinementHttp.asset(getContext(),url.getPath().startsWith("/Items/")?"poster-2.jpg":"poster-1.jpg");
         if(!providerFixture)return null;String q=url.getQuery();if(url.getPath().equals("/library/sections"))throw new AssertionError("Search enumerated libraries");
         if(!url.getPath().equals("/library/all"))return null;providerCalls++;if(failMovies&&q.contains("type=1"))throw new IOException("Fixture unavailable");
@@ -64,6 +69,77 @@ public final class AndroidSearchUxTest extends Instrumentation {
         return RefinementHttp.text(new JSONObject().put("MediaContainer",new JSONObject().put("offset",offset).put("totalSize",50).put("Metadata",new JSONArray().put(new JSONObject().put("ratingKey",show?"202":"101").put("title",show?"Alien: Earth":"Alien").put("type",show?"show":"movie")))).toString());
     }
     ImageView resultImage(int index)throws Exception{return (ImageView)((ViewGroup)tiles().get(index)).getChildAt(0);}
+    void posterGallery()throws Exception{
+        phase="library search gallery";
+        boolean large=VelaReading.scale(context)>1.12f;
+        int cards=large?4:6;
+        JSONArray catalog=new JSONArray(new String(RefinementHttp.asset(getContext(),"catalog.json"),java.nio.charset.StandardCharsets.UTF_8));
+        List<VelaHub.Hit> hits=new ArrayList<>();
+        for(int i=1;i<=6;i++){
+            JSONObject item=catalog.getJSONObject(i-1);
+            boolean plex=(i&1)==1;
+            PlexClient.Film film=new PlexClient.Film();
+            film.title=item.getString("title");
+            if("es".equals(Ui.locale().getLanguage())){
+                if("Inception".equals(film.title))film.title="Origen";
+                if("Death of a Unicorn".equals(film.title))film.title="La muerte de un unicornio";
+            }
+            film.type=item.getString("type");
+            film.key="gallery-"+i;
+            film.provider=plex?"Plex":"Jellyfin";
+            film.packageName=plex?"com.plexapp.android":JellyfinClient.PACKAGE;
+            film.meta=Integer.toString(item.getInt("year"));
+            film.thumb=plex?"vela-plex:/library/metadata/710"+i+"/thumb"
+                    :"vela-jellyfin:/Items/"+String.format(Locale.ROOT,"%032d",7100+i)+"/Images/Primary?tag=gallery";
+            hits.add(new VelaHub.Hit(film.provider,film.title,film.meta,film,true));
+        }
+        PlexClient plex=new PlexClient(context);
+        plex.prefs.edit().putString("serverUri","https://vela-fixture.invalid").putString("serverToken","emulator-fixture").putString("serverId","search-gallery").commit();
+        JellyfinClient.prefs(context).edit().putString("base","https://vela-fixture.invalid").putString("serverId","search-gallery").putString("userId","00000000000000000000000000000001").putString("token","emulator-fixture").commit();
+        try{
+            values=hits;fixture();search("es".equals(Ui.locale().getLanguage())?"Cine":"Cinema");
+            await(()->{
+                if(tiles().size()!=cards||!tiles().get(0).hasFocus())return false;
+                for(int i=0;i<cards;i++)if(!(resultImage(i).getDrawable() instanceof android.graphics.drawable.BitmapDrawable))return false;
+                return true;
+            });
+            int edge=0,top=tiles().get(0).getTop();
+            for(int i=0;i<cards;i++){
+                View tile=tiles().get(i),title=text(tile,hits.get(i).title);
+                check(tile.getTop()==top&&tile.getLeft()>=edge,"Posters wrap or overlap at "+i);
+                edge=tile.getRight();
+                Rect photo=new Rect(),caption=new Rect();
+                check(resultImage(i).getGlobalVisibleRect(photo)&&title!=null&&title.getGlobalVisibleRect(caption)
+                        &&caption.top>=photo.bottom-1&&caption.height()>0,"Missing or overlapping poster caption "+i);
+            }
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check(tiles().get(3).hasFocus(),"Right did not reach the fourth poster");
+            key(KeyEvent.KEYCODE_DPAD_LEFT);
+            check(tiles().get(2).hasFocus(),"Left did not select the third poster");
+            key(KeyEvent.KEYCODE_DPAD_UP);
+            check(((View[])field(view(),"filters"))[0].hasFocus(),"Up skipped the active filter");
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            check(tiles().get(2).hasFocus()&&requests.get()==1,"Returning from filters lost the selected poster or repeated the query");
+            if(large){
+                shot("10-large-posters");
+                return;
+            }
+            shot("08-posters");
+            hits.add(hits.get(0));
+            search("Cinema 2");
+            await(()->requests.get()==2&&tiles().size()==6&&tiles().get(0).hasFocus());
+            for(int i=0;i<6;i++)key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check(tiles().size()==1&&tiles().get(0).hasFocus(),"Right did not reach the next poster page");
+            key(KeyEvent.KEYCODE_DPAD_LEFT);
+            check(tiles().size()==6&&tiles().get(5).hasFocus()&&requests.get()==2,"Left did not recover the previous page edge");
+            phase="resume previous selection";
+            ui(hub::resumeSearch);
+            await(()->requests.get()==3&&tiles().size()==6&&tiles().get(5).hasFocus());
+        }finally{
+            plex.prefs.edit().clear().commit();
+            JellyfinClient.prefs(context).edit().clear().commit();
+        }
+    }
     void artwork()throws Exception{
         phase="real result artwork";List<VelaHub.Hit> art=new ArrayList<>();
         if(!VelaEdition.lite(context)){
@@ -78,11 +154,54 @@ public final class AndroidSearchUxTest extends Instrumentation {
             await(()->{for(int n=0;n<art.size();n++)if(!(resultImage(n).getDrawable() instanceof android.graphics.drawable.BitmapDrawable))return false;return true;});
             Object loader=field(view(),"programmeArt");check(((android.util.LruCache<?,?>)field(loader,"cache")).maxSize()==512*1024,"Search enlarged the shared TV artwork budget");
             check(((java.util.List<?>)field(view(),"imageRequests")).size()==(VelaEdition.lite(context)?0:2),"Library artwork did not use the cancellable Home loader");
-            shot("05-real-artwork");ui(()->{try{view().pause();}catch(Exception e){throw new RuntimeException(e);}});
+            shot("05-real-artwork");
+            for(int n=0;n<art.size();n++)if(art.get(n).value instanceof VelaShows.Airing){
+                View programme=tiles().get(n);
+                ui(programme::requestFocus);
+                check(programme.hasFocus(),"Programme search result lost focus");
+                shot("09-on-air");
+                break;
+            }
+            ui(()->{try{view().pause();}catch(Exception e){throw new RuntimeException(e);}});
             for(int n=0;n<art.size();n++)check(resultImage(n).getDrawable()==null,"Pausing search retained a result image");
             check(field(view(),"programmeArt")==null&&((java.util.List<?>)field(view(),"imageRequests")).isEmpty(),"Pausing search retained artwork workers or subscriptions");
             fixture();voice("busca demo");await(()->{if(tiles().size()!=art.size())return false;for(int n=0;n<art.size();n++)if(!(resultImage(n).getDrawable() instanceof android.graphics.drawable.BitmapDrawable))return false;return true;});
         }finally{if(!VelaEdition.lite(context)){new PlexClient(context).prefs.edit().clear().commit();JellyfinClient.prefs(context).edit().clear().commit();}}
+    }
+    @SuppressWarnings("unchecked")
+    void searchFromRail()throws Exception{
+        phase="remote-search-from-rail";
+        // Exercise the real activity, not the overlaid fake provider.
+        if(hub!=null){ui(hub::close);hub=null;}
+        ui(anchor::close);
+        await(()->field(activity,"hub")==null);
+        ViewGroup rail=activity.findViewById(android.R.id.content).findViewWithTag("vela-sidebar");
+        View origin=VelaEdition.lite(context)?((View[])field(activity,"navigation"))[0]
+                :((List<View>)field(field(activity,"home"),"sideButtons")).get(0);
+        ui(origin::requestFocus);
+        await(()->origin.hasFocus()&&(Boolean)field(rail,"expanded"));
+        int left=KeyEvent.KEYCODE_DPAD_LEFT;
+        ui(()->{
+            // The release that reached the capsule from content is not a second press.
+            activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,left));
+            long t=SystemClock.uptimeMillis();
+            activity.dispatchKeyEvent(new KeyEvent(t,t,KeyEvent.ACTION_DOWN,left,0));
+            activity.dispatchKeyEvent(new KeyEvent(t,t+550,KeyEvent.ACTION_DOWN,left,1));
+            activity.dispatchKeyEvent(new KeyEvent(t,t+600,KeyEvent.ACTION_UP,left,0));
+            activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,left));
+            activity.dispatchKeyEvent(new KeyEvent(t,t+610,KeyEvent.ACTION_UP,left,0,0,0,0,KeyEvent.FLAG_CANCELED));
+        });
+        check(field(activity,"hub")==null&&origin.hasFocus(),"Held, trailing or cancelled Left launched Search");
+        key(left);
+        await(()->field(activity,"hub")!=null);
+        VelaHub search=(VelaHub)field(activity,"hub");
+        await(()->search.page()==0&&((VelaSearchView)field(search,"searchView")).input.hasFocus());
+        key(KeyEvent.KEYCODE_BACK);
+        await(()->field(activity,"hub")==null&&origin.hasFocus()&&(Boolean)field(rail,"expanded"));
+        // Recreate the host used by the remaining provider and voice fixtures.
+        ui(()->((VelaHub.Owner)activity).tools(0));
+        anchor=(VelaHub)field(activity,"hub");
+        ui(()->{anchor.pause();anchor.setVisibility(View.GONE);});
     }
     void voiceSurfaces()throws Exception{
         phase="voice on hidden navigation";try(ParcelFileDescriptor permission=getUiAutomation().executeShellCommand("pm grant "+context.getPackageName()+" android.permission.RECORD_AUDIO");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(permission)){while(in.read()!=-1){}}
@@ -146,21 +265,24 @@ public final class AndroidSearchUxTest extends Instrumentation {
         TextView count=(TextView)field(searchView,"count");
         View back=(View)field(searchView,"back");
         View next=(View)field(searchView,"next");
-        ui(filters[1]::requestFocus);
+        boolean lite=VelaEdition.lite(context);
+        int category=lite?2:1;
+        check(filters[1].isShown()!=lite,"Library tab must follow the edition");
+        ui(filters[category]::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         shot("07-before-query");
-        check(requests.get()==0&&L10n.text("Search your library, channels, apps and inputs.").contentEquals(empty.getText())&&count.length()==0,"Selecting a category described a search that never ran");
-        check(filters[1].isSelected()&&!filters[0].isSelected(),"Accessibility did not expose the selected category");
+        check(requests.get()==0&&(lite?L10n.text("Search channels, programmes, apps and inputs."):L10n.text("Search your library, channels, apps and inputs.")).contentEquals(empty.getText())&&count.length()==0,"Selecting a category described a search that never ran");
+        check(filters[category].isSelected()&&!filters[0].isSelected(),"Accessibility did not expose the selected category");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(back.hasFocus(),"Down from an empty category skipped Back");
         key(KeyEvent.KEYCODE_DPAD_UP);
-        check(filters[1].hasFocus(),"Up from Back did not return to the selected category");
+        check(filters[category].hasFocus(),"Up from Back did not return to the selected category");
 
         failSearch=true;
         try{
             search("Offline");
             await(()->L10n.text("Could not search. Try again.").contentEquals(empty.getText()));
-            check(filters[1].isSelected(),"Submitting the first query discarded the chosen category");
+            check(filters[category].isSelected(),"Submitting the first query discarded the chosen category");
             ui(filters[2]::requestFocus);
             key(KeyEvent.KEYCODE_DPAD_CENTER);
             check(L10n.text("Could not search. Try again.").contentEquals(empty.getText()),"Changing category erased a search error");
@@ -172,13 +294,13 @@ public final class AndroidSearchUxTest extends Instrumentation {
         values=matches;
         search("Demo");
         await(()->tiles().size()==1);
-        ui(filters[1]::requestFocus);
+        ui(filters[category]::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         check(L10n.text("No matches in this category.").contentEquals(empty.getText()),"Missing empty category message");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(next.hasFocus(),"Down did not reach the next provider page in an empty category");
         key(KeyEvent.KEYCODE_DPAD_UP);
-        check(filters[1].hasFocus(),"Up from Next did not return to the selected category");
+        check(filters[category].hasFocus(),"Up from Next did not return to the selected category");
 
         values=Collections.emptyList();
         search("Nothing");
@@ -210,8 +332,8 @@ public final class AndroidSearchUxTest extends Instrumentation {
     }
     void partialGrid()throws Exception{
         VelaHub.Hits matches=new VelaHub.Hits();
-        for(int i=0;i<5;i++)matches.add(new VelaHub.Hit("Plex","Demo "+i,"",new Object()));
-        for(int i=0;i<2;i++)matches.add(new VelaHub.Hit("App","Demo "+i,"",new Intent(Intent.ACTION_MAIN)));
+        for(int i=0;i<5;i++)matches.add(new VelaHub.Hit("App","Demo "+i,"",new Intent(Intent.ACTION_MAIN)));
+        for(int i=0;i<2;i++)matches.add(new VelaHub.Hit("Plex","Demo "+i,"",new Object()));
         matches.partial=true;
         values=matches;
         fixture();
@@ -222,8 +344,8 @@ public final class AndroidSearchUxTest extends Instrumentation {
         View next=(View)field(view(),"next");
         ui(next::performClick);
         check(tiles().size()==1&&count.getText().toString().contains(warning),"Local paging dropped the incomplete source warning");
-        View library=((View[])field(view(),"filters"))[1];
-        ui(library::requestFocus);
+        View apps=((View[])field(view(),"filters"))[3];
+        ui(apps::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         check(tiles().size()==5&&count.getText().toString().contains(warning),"Filtering dropped the incomplete source warning");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -238,6 +360,43 @@ public final class AndroidSearchUxTest extends Instrumentation {
         search("Demo");
         await(()->requests.get()==2&&tiles().size()==1);
         check(!count.getText().toString().contains(warning),"A healthy search kept a stale source warning");
+    }
+    void pagingKeys()throws Exception{
+        phase="remote paging, focus retention and late results";
+        List<VelaHub.Hit> group=new ArrayList<>();
+        for(int i=0;i<8;i++)group.add(new VelaHub.Hit("App","Player "+i,"",new Intent(Intent.ACTION_MAIN)));
+        values=group;fixture();
+        gate=new CountDownLatch(1);
+        search("Player");await(()->requests.get()==1);
+        View[] tabs=(View[])field(view(),"filters");
+        ui(tabs[0]::requestFocus);
+        gate.countDown();gate=null;
+        await(()->tiles().size()==6);
+        check(tabs[0].hasFocus(),"Arriving results stole the filter focus");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check(tabs[0].hasFocus(),"Up missed the active filter");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(tiles().get(1).hasFocus(),"Returning from the tabs lost the column");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);check(tiles().get(3).hasFocus(),"Grid lost column");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);check(tiles().get(5).hasFocus(),"Grid skipped last row");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);key(KeyEvent.KEYCODE_DPAD_UP);
+        check(tiles().get(5).hasFocus(),"Returning from the footer lost selection");
+        key(KeyEvent.KEYCODE_CHANNEL_UP);
+        check(tiles().size()==2&&tiles().get(0).hasFocus(),"CH+ did not advance");
+        key(KeyEvent.KEYCODE_PAGE_UP);
+        check(tiles().size()==6&&tiles().get(0).hasFocus()&&requests.get()==1,"Page Up repeated a query");
+        ui(tabs[2]::requestFocus);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(((View)field(view(),"resetFilter")).hasFocus(),"No escape from empty category");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(tiles().size()==6&&tiles().get(0).hasFocus()&&requests.get()==1,"Reset reloaded results");
+        group.remove(7);group.remove(6);group.remove(5);
+        search("Players");await(()->tiles().size()==5);
+        ui(tiles().get(1)::requestFocus);key(KeyEvent.KEYCODE_DPAD_DOWN);key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(tiles().get(4).hasFocus(),"Down skipped the lone result in the final row");
     }
     void pendingQuery()throws Exception{
         VelaHub.Hits first=new VelaHub.Hits();
@@ -268,7 +427,7 @@ public final class AndroidSearchUxTest extends Instrumentation {
     }
     void providerPages(List<VelaHub.Hit> movies,View next)throws Exception{
         String lastTitle=tiles().get(0).getContentDescription().toString();
-        secondPage=Collections.singletonList(new VelaHub.Hit("Plex","Next block","Demo",new Object()));
+        secondPage=Collections.singletonList(new VelaHub.Hit("App","Next block","Demo",new Intent(Intent.ACTION_MAIN)));
         ui(next::performClick);await(()->tiles().size()==1&&tiles().get(0).getContentDescription().toString().startsWith("Next block"));
         View previousPage=(View)field(view(),"previous");ui(previousPage::performClick);await(()->requests.get()==3&&!((Boolean)field(view(),"loading")));
         check(tiles().size()==1&&lastTitle.contentEquals(tiles().get(0).getContentDescription()),"Previous skipped the final screen of the preceding provider page");
@@ -284,10 +443,11 @@ public final class AndroidSearchUxTest extends Instrumentation {
         View onlyResult=tiles().get(0);ui(onlyResult::requestFocus);key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(text(view(),L10n.text("Back")).hasFocus(),"Down from a single result did not focus Back");
         phase="filtered-provider-pages";
-        List<VelaHub.Hit> mixed=new ArrayList<>(movies.subList(0,12));
-        mixed.add(new VelaHub.Hit("App","Alien app","Demo",new Intent(Intent.ACTION_MAIN)));
+        List<VelaHub.Hit> mixed=new ArrayList<>();
+        for(int i=0;i<12;i++)mixed.add(new VelaHub.Hit("App","Alien app "+i,"Demo",new Intent(Intent.ACTION_MAIN)));
+        mixed.add(movies.get(0));
         values=mixed;search("Alien");await(()->tiles().size()==6);
-        View library=((View[])field(view(),"filters"))[1];ui(library::performClick);ui(next::performClick);
+        View apps=((View[])field(view(),"filters"))[3];ui(apps::performClick);ui(next::performClick);
         String lastFilteredScreen=tiles().get(0).getContentDescription().toString();
         ui(next::performClick);await(()->tiles().size()==1);ui(previousPage::performClick);
         await(()->tiles().size()==6);
@@ -302,9 +462,9 @@ public final class AndroidSearchUxTest extends Instrumentation {
         phase="empty-search";emptySearch();
         phase="guide-spoken-separators";guideWords();
         phase="partial-grid";partialGrid();
-        phase="pending-query";pendingQuery();
+        pagingKeys();phase="pending-query";pendingQuery();
         phase="source-isolation-and-global-search";sources();
-        artwork();voiceSurfaces();
+        searchFromRail();if(!VelaEdition.lite(context))posterGallery();artwork();voiceSurfaces();
         phase="defaults-and-ranking";check(!VelaVoice.firstResult(context),"Fresh profile auto-opens voice matches");
         ArrayList<VelaHub.Hit> movies=new ArrayList<>();String[] titles={"Alien: Romulus","Aliens","Alien","Alien³","Alien: Resurrection","Alien: Covenant","Alien vs. Predator","Alien: Earth","Aliens vs. Predator: Requiem","Alien anthology","Alien collection","Alien extras","Alien restored"};for(int i=0;i<titles.length;i++)movies.add(new VelaHub.Hit(i%2==0?"Plex":"Jellyfin",titles[i],i==2?"1979 · 1 h 57 min":L10n.text("Library")+" · Demo",new Object()));values=movies;fixture();voice("busca Alien");await(()->tiles().size()==6);check(requests.get()==1&&opened.get()==0,"Default result policy or query count failed");check(((java.util.List<VelaHub.Hit>)field(view(),"visible")).get(0).title.equals("Alien"),"Exact title was not ranked first");
         check(((FrameLayout)field(hub,"panel")).getVisibility()==View.GONE,"Search still shows the settings panel");shot("01-results");
@@ -318,6 +478,7 @@ public final class AndroidSearchUxTest extends Instrumentation {
         search("Alien");await(()->tiles().size()==6);check(opened.get()==0,"Retry after a source change auto-opened a result");
         phase="settings-and-reading";VelaVoice.firstResult(context,false);fixture();press(L10n.text("Voice and search"));check(hub.page()==VelaHub.SEARCH_SETTINGS,"Search settings cannot survive recreation");check(((View)((java.util.List<?>)field(hub,"controls")).get(0)).hasFocus(),"Opening voice preferences lost remote focus");shot("03-preference");press(L10n.text("Open first match"));check(VelaVoice.firstResult(context),"Settings did not persist first match");press(L10n.text("Show results"));check(!VelaVoice.firstResult(context),"Settings did not persist chooser");press(L10n.text("Back to search"));
         VelaReading.prefs(context).edit().putInt("text",2).commit();fixture();voice("busca Alien");await(()->tiles().size()==4);for(View tile:tiles()){Rect r=new Rect();check(tile.getGlobalVisibleRect(r)&&r.height()>0,"Large text result escaped the viewport");}shot("04-large-reading");
+        if(!VelaEdition.lite(context))posterGallery();
         result.putString("result","PASS native Plex/Jellyfin posters, channel logos and programme images, page-scoped artwork release; visible/hidden/transparent/modal/expanded rail geometry with normal and reduced motion, compact voice surface and observer/animator/recogniser teardown; native dedicated search, bounded six/four-card pages, exact-first ranking, remote columns, round-trip provider paging with filters and failures, single-page footer focus, no provider calls for local paging, per-profile launch policy and portable settings, one-use first voice result, literal/keyboard chooser, typed target isolation, disconnected-input refusal, stale-source guard and integrated settings. Synthetic emulator data only.");
     }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));try{shot("failure");}catch(Exception ignored){}}
     finally{try{if(gate!=null)gate.countDown();if(hub!=null)ui(hub::close);if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(language!=null)L10n.choose(context,language);if(mode!=null){if(mode.isEmpty())VelaEdition.prefs(context).edit().remove("mode").commit();else VelaEdition.select(context,mode);}}catch(Exception ignored){}}

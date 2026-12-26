@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0
+
+- Stable unified APK with a more legible programme guide, responsive now/next overlay and on-demand channel drawer.
+- Preview guide layouts, text size, margins, contrast and density. More consistent remote focus across Home, apps, library and settings.
+- Reduced artwork allocations in the guide and kept tuner messages visible beside the channel list.
+- [Release notes and controls](guide/releases/3.0.0.md)
+
 ## 2.7.58-preview
 
 - Highlight the selected channel and programme together in Full and Lite. A shared header shows the schedule, progress and next listing.

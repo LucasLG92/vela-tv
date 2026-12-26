@@ -22,8 +22,11 @@ final class VelaHub extends FrameLayout {
     interface Owner {void tools(int page);default void widgetProgramme(){tools(3);}default boolean requestVoice(){return false;}default void programmeDetails(VelaShows.Airing airing){tools(8);}default void toolsStyles(){tools(6);}default void toolsLayout(){tools(6);}default void toolsGuide(String name){tools(9);}default void channelOptions(String name,Runnable favorite,VelaShows.Airing airing){toolsGuide(name);}}
     static final int EXPORT=8301,IMPORT=8302,NOTIFICATIONS=8303,WIDGETS=10,WEATHER=11,REMOTE=12,SEARCH_SETTINGS=13,HDMI_LAYOUT=14,WIDGET_TARGET=15,WIDGET_APPS=16;
     static final class Hit {
-        final String kind,title,detail;final Object value;
-        Hit(String kind,String title,String detail,Object value){this.kind=kind;this.title=title;this.detail=detail;this.value=value;}
+        final String kind,title,detail;final Object value;final boolean hasPoster;
+        Hit(String kind,String title,String detail,Object value){this(kind,title,detail,value,false);}
+        Hit(String kind,String title,String detail,Object value,boolean hasPoster){
+            this.kind=kind;this.title=title;this.detail=detail;this.value=value;this.hasPoster=hasPoster;
+        }
     }
     static final class Hits extends ArrayList<Hit> {boolean more,partial;}
     static final class CollectionHits extends ArrayList<Hit> {int nextOffset=-1;}
@@ -51,6 +54,8 @@ final class VelaHub extends FrameLayout {
         default void mobileAction(JSONObject data)throws Exception{throw new IOException("Unavailable");}
         default List<VelaShows.Airing> discover(int mode,int genre,int page,CancellationSignal signal)throws Exception{return airings("",page,signal);}
         default boolean hasCollections(){return false;}
+        default int hiddenResumeCount(){return 0;}
+        default void restoreResume(){}
         default List<VelaLayout.Service> homeServices(){return Collections.emptyList();}
         default CollectionHits collections(String source,int offset,CancellationSignal signal)throws Exception{return new CollectionHits();}
         default boolean collectionPinned(Hit hit){return false;}
@@ -178,10 +183,11 @@ final class VelaHub extends FrameLayout {
         InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         if(keyboard!=null)keyboard.hideSoftInputFromWindow(input.getWindowToken(),0);
     }
-    private void search(boolean returningToPreviousPage){
+    private void search(boolean returningToPreviousPage){search(returningToPreviousPage,false);}
+    private void search(boolean returningToPreviousPage,boolean restoring){
         if(searchView==null)return;
         if(query.isEmpty()){cancelWork();spokenRequest=null;searchRequest=null;searchView.idle();searchView.message(L10n.text("Enter a name to search."));return;}
-        searchView.loading(query);String q=query,scope=host.scope();int p=resultPage;VelaVoice.Request spoken=spokenRequest;spokenRequest=null;if(spoken!=null)searchRequest=spoken;VelaVoice.Request scoped=searchRequest;
+        searchView.loading(query,restoring);String q=query,scope=host.scope();int p=resultPage;VelaVoice.Request spoken=spokenRequest;spokenRequest=null;if(spoken!=null)searchRequest=spoken;VelaVoice.Request scoped=searchRequest;
         work(signal->scoped==null?host.search(q,p,signal):host.voiceSearch(scoped,p,signal),value->{
             if(searchView==null)return;
             if(!scope.equals(host.scope())){
@@ -205,7 +211,7 @@ final class VelaHub extends FrameLayout {
         if(request.target==VelaVoice.DISCOVERY){spokenRequest=null;discoveryGenre=request.genre;discoveryMode=request.tonight?1:0;discoveryPage=0;if(page!=8)select(8);else render();focusNavigation();return;}
         query=request.query;resultPage=0;searchRequest=request;spokenRequest=request;if(page!=0)select(0);else render();focusNavigation();
     }
-    void resumeSearch(){if(closed)return;if(switchPlans!=null){refreshSwitches();return;}if(discovery!=null)discovery.resume();else if(page==0&&!query.isEmpty())search(false);}
+    void resumeSearch(){if(closed)return;if(switchPlans!=null){refreshSwitches();return;}if(discovery!=null)discovery.resume();else if(page==0&&!query.isEmpty())search(false,true);}
     private void backups(){
         File localCopy=local();
         caption.setText(t("Keep your layout, favourites and preferences. Accounts, URLs, tokens and passwords are excluded.","Guarda tu aspecto, favoritos y preferencias. Se excluyen cuentas, URLs, tokens y contraseñas."));
@@ -283,12 +289,17 @@ final class VelaHub extends FrameLayout {
         caption.setText(L10n.text("Readable from your sofa, with space for every control."));
         int size=VelaReading.choice(activity,"text",2),density=VelaReading.choice(activity,"density",2),margin=VelaReading.choice(activity,"margin",3);
         row(L10n.text("Text size"),new String[]{"100 %","115 %","130 %"}[size],()->changeReading(()->VelaReading.cycle(activity,"text",3)));
-        String[] densities={L10n.text("Compact"),L10n.text("Comfortable"),L10n.text("Spacious")};
+        String[] densities={L10n.text("Compact guide"),L10n.text("Comfortable"),L10n.text("Spacious")};
         row(L10n.text("Guide density"),densities[density]+" · "+VelaReading.rows(activity)+L10n.text(" rows"),()->changeReading(()->VelaReading.cycle(activity,"density",3)));
         row(L10n.text("Screen margins"),new String[]{"0 %","1,5 %","3 %","4,5 %"}[margin],()->changeReading(()->VelaReading.cycle(activity,"margin",4)));
         SharedPreferences prefs=VelaReading.prefs(activity);
         row(L10n.text("Higher text contrast"),L10n.text(prefs.getBoolean("contrast",false)?"On":"Off"),
                 ()->changeReading(()->prefs.edit().putBoolean("contrast",!prefs.getBoolean("contrast",false)).commit()));
+        int accent=VelaReading.accent(activity);
+        SettingsSample.reading((TextView)controls.get(0),0,size,accent);
+        SettingsSample.reading((TextView)controls.get(1),1,VelaReading.rows(activity),accent);
+        SettingsSample.reading((TextView)controls.get(2),2,margin,accent);
+        SettingsSample.reading((TextView)controls.get(3),3,prefs.getBoolean("contrast",false)?1:0,accent);
         note(L10n.text("Larger text reduces guide rows when necessary. Margins are applied to Vela's controls; your TV's picture settings remain available in System."));
     }
     private void changeReading(Runnable change){
@@ -801,7 +812,20 @@ final class VelaHub extends FrameLayout {
     }
     private void remoteFirst(){if(!closed&&!controls.isEmpty())controls.get(0).requestFocus();}
     private void remoteBack(){backToDiagnostics("Remote shortcuts");}
-    private void design(){row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),this::styles);row(L10n.text("Home widgets"),L10n.text("Clock, weather and useful shortcuts"),this::widgetSettings);if(host.hasCollections())row(L10n.text("Home collections"),L10n.text("Pin up to six collections from your server"),()->openCollections(""));caption.setText(t("Edit your home without leaving Vela. Folders work in both editions.","Organiza tu inicio sin salir de Vela. Las carpetas funcionan en ambas versiones."));row(L10n.text("Edit home sections"),L10n.text("Hold OK to move · Arrows to arrange · Save or cancel"),()->{layoutDraft=VelaLayout.read(activity);editLayout("");});JSONArray folders=VelaLayout.folders(activity);
+    private void confirmRestoreResume(){
+        clear();
+        detailBack=()->{render();first();};
+        heading.setText(L10n.text("Restore hidden titles"));
+        caption.setText(L10n.text("Show available titles in Continue watching again for this profile?"));
+        row(L10n.text("Restore hidden titles"),L10n.text("Continue watching"),()->{
+            host.restoreResume();changed=true;render();first();
+        });
+        row(L10n.text("Cancel"),"",detailBack).requestFocus();
+    }
+    private void design(){row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),this::styles);row(L10n.text("Home widgets"),L10n.text("Clock, weather and useful shortcuts"),this::widgetSettings);if(host.hasCollections())row(L10n.text("Home collections"),L10n.text("Pin up to six collections from your server"),()->openCollections(""));caption.setText(t("Edit your home without leaving Vela. Folders work in both editions.","Organiza tu inicio sin salir de Vela. Las carpetas funcionan en ambas versiones."));row(L10n.text("Edit home sections"),L10n.text("Hold OK to move · Arrows to arrange · Save or cancel"),()->{layoutDraft=VelaLayout.read(activity);editLayout("");});
+        int hidden=host.hiddenResumeCount();
+        if(hidden>0)row(L10n.text("Restore hidden titles"),L10n.text("Continue watching")+"  ·  "+hidden,this::confirmRestoreResume);
+        JSONArray folders=VelaLayout.folders(activity);
         for(int i=0;i<folders.length();i++){
             JSONObject f=folders.optJSONObject(i);
             String name=f.optString("name");int count=f.optJSONArray("apps").length();

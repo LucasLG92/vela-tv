@@ -56,18 +56,40 @@ final class VelaVoice {
         return new Request(spoken,q,target,open,0,false,true,provider);
     }
     static String query(String text){return parse(text).query;}
-    static String keyText(String text){return VelaWorkspace.normal(text).replaceAll("[^\\p{L}\\p{N}]+","");}
-    static String appKey(String text){String key=keyText(text);return key.equals("amazonprimevideo")?"primevideo":key.equals("disney")?"disneyplus":key;}
+    private static final Pattern SEPARATORS=Pattern.compile("[^\\p{L}\\p{N}]+");
+    static String keyText(String text){return SEPARATORS.matcher(VelaWorkspace.normal(text)).replaceAll("");}
+    static String appKey(String text){return appAlias(keyText(text));}
+    private static String appAlias(String key){
+        return key.equals("amazonprimevideo")?"primevideo":key.equals("disney")?"disneyplus":key;
+    }
+    /** Shared by local candidate selection and result ranking. Never stored across queries. */
+    static final class Term {
+        final String text,key,app;
+        Term(String value){
+            text=VelaWorkspace.normal(value);
+            key=SEPARATORS.matcher(text).replaceAll("");
+            app=appAlias(key);
+        }
+        boolean matches(Term title){
+            return title.text.contains(text)||!key.isEmpty()&&title.key.contains(key);
+        }
+        boolean sameApp(Term title){return !key.isEmpty()&&app.equals(title.app);}
+        boolean matchesApp(Term title){return matches(title)||sameApp(title);}
+    }
     static String channelQuery(String text){String key=keyText(text);if(key.equals("launo"))return "La 1";if(key.equals("lados"))return "La 2";if(key.equals("antenatres"))return "Antena 3";if(key.equals("telecinco"))return "Telecinco";if(key.equals("lasexta"))return "La Sexta";return text;}
     static String inputQuery(String text){String q=VelaWorkspace.normal(text).replaceFirst("^hdmi\\s*","");String[][] names={{"uno","un","one","um","eins","ein","une"},{"dos","two","deux","zwei","due","dois"},{"tres","three","trois","drei","tre"},{"cuatro","four","quatre","vier","quattro","quatro"}};for(int i=0;i<names.length;i++)for(String name:names[i])if(q.equals(name))return "HDMI "+(i+1);return q.matches("[1-9]")?"HDMI "+q:text;}
     static boolean exact(Request r,VelaHub.Hit hit){
+        return exact(r,hit,new Term(r.query),new Term(hit.title));
+    }
+    private static boolean exact(Request r,VelaHub.Hit hit,Term query,Term title){
         Object value=hit.value;if(value==null||value instanceof VelaShows.Airing)return false;
         boolean app=value instanceof Intent,input=value instanceof TvInputs.Entry,channel=value instanceof LiveTvData.Channel;
         if(input&&((TvInputs.Entry)value).state!=TvInputs.CONNECTED)return false;
         if(r.target==APP&&!app||r.target==INPUT&&!input||r.target==CHANNEL&&!channel||r.target==MEDIA&&(app||input||channel))return false;
         if(r.target==ANY&&!app&&!input&&!channel)return false;
-        String q=keyText(r.query);if(q.equals(keyText(hit.title)))return true;
-        if(app)return appKey(r.query).equals(appKey(hit.title));
+        String q=query.key;if(q.isEmpty())return false;
+        if(q.equals(title.key))return true;
+        if(app)return query.sameApp(title);
         if(input)return ((TvInputs.Entry)value).state==TvInputs.CONNECTED&&q.equals(keyText(((TvInputs.Entry)value).port));
         if(channel){LiveTvData.Channel ch=(LiveTvData.Channel)value;return TvChannelNames.match(ch.name).equals(TvChannelNames.match(r.query))||!ch.number.isEmpty()&&q.equals(keyText(ch.number));}
         return false;
@@ -77,9 +99,33 @@ final class VelaVoice {
     static List<VelaHub.Hit> ordered(String query,Request request,List<VelaHub.Hit> values){
         List<VelaHub.Hit> out=new ArrayList<>();for(VelaHub.Hit hit:values){if(out.size()>=96)break;if(hit.value==null||hit.value instanceof TvInputs.Entry&&((TvInputs.Entry)hit.value).state!=TvInputs.CONNECTED)continue;
             int kind=VelaSearchView.kind(hit),target=request==null?ANY:request.target;if(target==APP&&kind!=3||target==INPUT&&kind!=4||target==CHANNEL&&!(hit.value instanceof LiveTvData.Channel)||target==MEDIA&&kind!=1)continue;out.add(hit);}
-        Map<VelaHub.Hit,Integer> scores=new IdentityHashMap<>();for(VelaHub.Hit hit:out)scores.put(hit,score(query,hit)+(request!=null&&request.target!=ANY&&exact(request,hit)?2000:0));out.sort(Comparator.comparingInt((VelaHub.Hit h)->scores.get(h)).reversed());return out;
+        Term needle=new Term(query);
+        Term spoken=request==null||request.target==ANY?null:
+                query.equals(request.query)?needle:new Term(request.query);
+        long now=System.currentTimeMillis()/1000;
+        Map<VelaHub.Hit,Integer> scores=new IdentityHashMap<>();
+        for(VelaHub.Hit hit:out){
+            Term title=new Term(hit.title);
+            int score=score(needle,title,hit.value instanceof Intent);
+            if(spoken!=null&&exact(request,hit,spoken,title))score+=2000;
+            // Keep a watchable match ahead of a block of later repeats of the same title.
+            // A future exact title still beats a partial match, and all airings remain selectable.
+            if(hit.value instanceof VelaShows.Airing){
+                VelaShows.Airing show=(VelaShows.Airing)hit.value;
+                if(show.start>now||show.end<=now)score--;
+            }
+            scores.put(hit,score);
+        }
+        out.sort(Comparator.comparingInt((VelaHub.Hit h)->scores.get(h)).reversed());
+        return out;
     }
-    private static int score(String query,VelaHub.Hit hit){String q=keyText(query),title=keyText(hit.title);if(q.isEmpty())return 0;return title.equals(q)?1000:appKey(query).equals(appKey(hit.title))?950:title.startsWith(q)?700:title.contains(q)?500:300;}
+    private static int score(Term query,Term title,boolean app){
+        if(query.key.isEmpty())return 0;
+        if(title.key.equals(query.key))return 1000;
+        if(app&&query.sameApp(title))return 950;
+        if(title.key.startsWith(query.key))return 700;
+        return title.key.contains(query.key)?500:300;
+    }
     static int genre(String text){String q=VelaWorkspace.normal(text).replaceFirst(" (?:tonight|esta noche|ce soir|heute abend|stasera|esta noite|ahora|now|maintenant|jetzt|ora|agora)$","");String[][] words={{},{"movies","peliculas","filmes","films","filme","film"},{"sports","deportes","desporto","sport","sportivi"},{"documentaries","documentales","documentarios","documentaires","dokumentationen","documentari"},{"kids","infantiles","infantis","enfants","kinder","bambini"}};for(int i=1;i<words.length;i++)for(String w:words[i])if(q.equals(w))return i;return 0;}
     static boolean searches(String text){Matcher m=VERB.matcher(VelaWorkspace.clean(text,80));return m.matches()&&m.group(1).matches("(?iu)busca(?:r|me)?|búscame|encuentra|search(?: for)?|find|cherche|suche|cerca|pesquisa|procura");}
     static boolean tonight(String text){return VelaWorkspace.normal(text).matches(".*(?:tonight|esta noche|ce soir|heute abend|stasera|esta noite)$");}

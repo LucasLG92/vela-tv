@@ -197,10 +197,10 @@ public class LiveTvActivity extends Activity {
         for(TextView b:new TextView[]{gridMode,guideMode}){b.setOnFocusChangeListener((v,f)->{b.setBackground(round(f?0xFFF3F5FA:b.isSelected()?0xFF3B4E68:0xFF253145,15));b.setTextColor(f?INK:WHITE);});if(!b.hasFocus())b.setBackground(round(b.isSelected()?0xFF3B4E68:0xFF253145,15));}
     }
     private boolean timelineChannels(int direction,boolean edge){
-        if(loading)return true;int offset=timelineOffset+direction*VelaReading.rows(this);
-        if(offset>=0&&offset<pageChannels.size()){timelineOffset=offset;selected=pageChannels.get(direction>0?offset:Math.min(offset+VelaReading.rows(this)-1,pageChannels.size()-1));renderCards(page,true);return true;}
+        if(loading)return true;int rows=VelaReading.rows(this),offset=timelineOffset+direction*rows;
+        if(offset>=0&&offset<pageChannels.size()){timelineOffset=offset;selected=pageChannels.get(direction>0?offset:Math.min(offset+rows-1,pageChannels.size()-1));renderCards(page,true);return true;}
         int target=page+direction;if(target<0||target*LiveTvData.PAGE_SIZE>=total)return false;
-        timelineOffset=direction>0?0:VelaReading.rows(this);timelineEnterLast=edge&&direction<0;selected=null;loadPage(target,true,0,false);return true;
+        timelineOffset=direction>0?0:(LiveTvData.PAGE_SIZE-1)/rows*rows;timelineEnterLast=edge&&direction<0;selected=null;loadPage(target,true,0,false);return true;
     }
     private void renderTimeline(boolean focus){
         if(pageChannels.isEmpty())timelineOffset=0;else timelineOffset=Math.max(0,Math.min(timelineOffset,(pageChannels.size()-1)/VelaReading.rows(this)*VelaReading.rows(this)));
@@ -388,5 +388,12 @@ public class LiveTvActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event){int key=event.getKeyCode();if(playback!=null&&playback.pairedKey(key)){if(event.getAction()==KeyEvent.ACTION_UP&&consumeUp==key)consumeUp=-1;if(playback.key(event))return true;}if(event.getAction()==KeyEvent.ACTION_UP&&consumeUp==key){consumeUp=-1;return true;}if(event.getAction()==KeyEvent.ACTION_UP&&longOk&&(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)){longOk=false;return true;}if(dialog.getVisibility()==View.VISIBLE){if(key==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP){closeDialog();if(timelineMode)timeline.requestFocus();else sourceButton.requestFocus();}return true;}}else if(playback!=null&&playback.key(event)){if(event.getAction()==KeyEvent.ACTION_DOWN)consumeUp=key;return true;}else if(playback==null&&event.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_BACK&&timelineMode){
         if(consumeUp==key)return true;
         if(event.getRepeatCount()==0&&timeline.backToLive(this::showPresent)){consumeUp=key;return true;}
-    }if(key==KeyEvent.KEYCODE_SEARCH){showSearch();consumeUp=key;return true;}if(key==KeyEvent.KEYCODE_MENU){showSources();consumeUp=key;return true;}if(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN){if(timelineMode)timelineChannels(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1,false);else renderPage(page+(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1),true);consumeUp=key;return true;}}return super.dispatchKeyEvent(event);}
+    }if(key==KeyEvent.KEYCODE_SEARCH){showSearch();consumeUp=key;return true;}if(key==KeyEvent.KEYCODE_MENU){showSources();consumeUp=key;return true;}
+        // The focused timeline handles both channel and page keys. Do not steal focus
+        // from the guide toolbar, categories or a newly opened panel.
+        if(!timelineMode&&(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN)){
+            if(event.getRepeatCount()==0)renderPage(page+(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1),true);
+            consumeUp=key;return true;
+        }
+    }return super.dispatchKeyEvent(event);}
 }

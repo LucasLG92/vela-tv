@@ -22,14 +22,14 @@ final class LiteSettingsView extends FrameLayout {
     LiteSettingsView(Context c,LiteUpdateManager updates,int initial,Host host){super(c);accent=VelaReading.accent(c);this.host=host;this.updates=updates;right=new FrameLayout(c);
         largeText=VelaReading.scale(c)>1.05f;
         put(this,right,520,12,1218,904);
-        sectionTitle=text(c,"",42,VelaTheme.WHITE);sectionTitle.setSingleLine(false);
+        sectionTitle=text(c,"",34,VelaTheme.WHITE);sectionTitle.setSingleLine(false);
         sectionTitle.setMaxLines(2);sectionTitle.setTypeface(Ui.displaySemibold);
-        sectionTitle.setAutoSizeTextTypeUniformWithConfiguration(28,42,2,android.util.TypedValue.COMPLEX_UNIT_PX);
-        put(this,sectionTitle,78,8,436,94);
+        sectionTitle.setLetterSpacing(-.018f);sectionTitle.setAutoSizeTextTypeUniformWithConfiguration(26,40,2,android.util.TypedValue.COMPLEX_UNIT_PX);
+        put(this,sectionTitle,78,14,428,78);
         sectionNote=text(c,"",24,VelaTheme.SECONDARY);sectionNote.setTypeface(Ui.regular);
         sectionNote.setSingleLine(false);sectionNote.setMaxLines(3);sectionNote.setGravity(Gravity.TOP);
-        put(this,sectionNote,80,102,428,106);
-        for(int i=0;i<5;i++){final int index=i;FrameLayout row=new FrameLayout(c);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setDefaultFocusHighlightEnabled(false);Icon icon=new Icon(c,i);icons[i]=icon;put(row,icon,22,19,34,34);TextView label=text(c,titles[i],27,VelaTheme.WHITE);categoryText[i]=label;put(row,label,74,0,334,72);put(this,row,78,218+i*82,422,72);categories[i]=row;row.setBackground(VelaTheme.category(accent));row.setContentDescription(titles[i]);row.setOnFocusChangeListener((v,focus)->{if(!building&&focus)select(index);skin();});row.setOnClickListener(v->{select(index);focusControl();});row.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.navigation();return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT){select(index);focusControl();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){categories[Math.max(0,Math.min(4,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();return true;}return false;});}
+        put(this,sectionNote,79,94,426,110);
+        for(int i=0;i<5;i++){final int index=i;FrameLayout row=new FrameLayout(c);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setDefaultFocusHighlightEnabled(false);Icon icon=new Icon(c,i);icons[i]=icon;put(row,icon,22,19,34,34);TextView label=text(c,titles[i],27,VelaTheme.WHITE);categoryText[i]=label;SettingsSample.categoryText(label);put(row,label,74,0,308,72);put(this,row,78,199+i*82,422,72);categories[i]=row;row.setBackground(new SettingsSample.Surface(accent,true));row.setContentDescription(titles[i]);row.setOnFocusChangeListener((v,focus)->{if(!building&&focus)select(index);skin();});row.setOnClickListener(v->{select(index);focusControl();});row.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){host.navigation();return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT){select(index);focusControl();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){categories[Math.max(0,Math.min(4,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();return true;}return false;});}
         SettingsViewport.footer(this,LiteUpdateManager.version(c));
         building=false;select(Math.max(0,Math.min(4,initial)));categories[page].requestFocus();}
     private SharedPreferences prefs(){return VelaWorkspace.prefs(getContext(),"lite_home");}
@@ -47,13 +47,18 @@ final class LiteSettingsView extends FrameLayout {
         LayoutParams bounds=new LayoutParams(1218,884);bounds.topMargin=12;
         right.addView(viewport,bounds);
     }
-    private Row row(String label,String value,int y,Runnable click){boolean preview=page==0&&controls.isEmpty()&&!languages&&!credits;
-        int height=preview?138:largeText?102:page==3?82:90;
+    private Row row(String label,String value,int y,Runnable click){boolean preview=page==0&&controls.size()<2;
+        int height=preview?VelaGuidePreview.CARD_HEIGHT:largeText?102:page==3?82:90;
         Row view=new Row(label,value,click,height,preview);
-        if(preview)put(view,new VelaGuidePreview(getContext(),!television().getBoolean("channel_view",false),VelaTheme.cue(accent)),26,22,222,94);
+
         int index=controls.size();
+        if(preview){
+            VelaGuidePreview.tile(view,view.label,view.detail,index==0,accent);
+            put(right,view,42+index*VelaGuidePreview.CARD_STEP,204,VelaGuidePreview.CARD_WIDTH,height);
+            rowBottom=204+height;controls.add(view);return view;
+        }
         boolean appearance=page==1&&!languages&&!hdmiChoices;
-        boolean gap=appearance&&(index==4||index==6)||page==3&&index==2||page==0&&index==1;
+        boolean gap=appearance&&(index==4||index==6)||page==3&&index==2||page==0&&index==2;
         int top=Math.max(y,rowBottom+(gap?18:0));
         put(right,view,42,top,1134,height);
         if(appearance){
@@ -63,7 +68,7 @@ final class LiteSettingsView extends FrameLayout {
             if(index==3)SettingsSample.attach(view,view.label,SettingsSample.WIDGETS,0);
         }
         if(hdmiChoices&&index<TvInputs.Layout.values().length)SettingsSample.attach(view,view.label,SettingsSample.HDMI,index);
-        rowBottom=top+height+2;controls.add(view);return view;
+        rowBottom=top+height;controls.add(view);return view;
     }
     private void note(String message,int y){
         TextView v=text(getContext(),message,24,VelaTheme.SECONDARY);
@@ -80,7 +85,23 @@ final class LiteSettingsView extends FrameLayout {
             right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();controls.get(current.ordinal()).requestFocus();building=false;skin();return;
         }
         if(languages){header(L10n.text("Language"),L10n.text("Choose a language or follow this television's system language."));for(int i=0;i<L10n.CODES.length;i++){final String code=L10n.CODES[i];row(i==0?L10n.text("System language"):L10n.NAMES[i],L10n.choice().equals(code)?"✓":"",204+i*98,()->{if(!L10n.choose(c,code)){Toast.makeText(c,L10n.text("Could not save language."),Toast.LENGTH_SHORT).show();return;}Ui.init(c);((android.app.Activity)c).recreate();});}right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();focusControl();building=false;skin();return;}
-        if(page==0){header(titles[0],t("Channels, programmes and your TV guide.","Canales, programas y tu guía de televisión."));row(t("Television view","Vista de televisión"),television().getBoolean("channel_view",false)?t("Channel cards","Tarjetas de canales"):t("Horizontal guide","Guía horizontal"),204,()->{television().edit().putBoolean("channel_view",!television().getBoolean("channel_view",false)).apply();render(0);});row(t("Online programme guide","Programación por Internet"),on(television().getBoolean("online_guide",true)),302,()->{television().edit().putBoolean("online_guide",!television().getBoolean("online_guide",true)).apply();render(1);});row(t("Channels and tuning","Canales y sintonización"),"›",400,host::antenna);note(t("The channels come from your television. The dobleM programme guide completes their schedules; antenna information remains available offline.","Los canales son los de tu televisión. La guía dobleM completa sus horarios; la información de antena sigue disponible sin conexión."),540);}
+        if(page==0){
+            header(titles[0],t("Channels, programmes and your TV guide.","Canales, programas y tu guía de televisión."));
+            boolean cards=television().getBoolean("channel_view",false);
+            row(L10n.text("Guide"),cards?"":"✓",204,()->chooseLayout(false));
+            row(L10n.text("Channels"),cards?"✓":"",204,()->chooseLayout(true));
+            TextView subtitle=text(c,L10n.text("Antenna settings").toUpperCase(Ui.locale()),20,VelaTheme.MUTED);
+            subtitle.setTypeface(Ui.semibold);subtitle.setLetterSpacing(.08f);put(right,subtitle,70,rowBottom+12,1074,36);
+            boolean online=television().getBoolean("online_guide",true);
+            Row guide=row(L10n.text("Online programme guide"),on(online),rowBottom+58,()->{
+                television().edit().putBoolean("online_guide",!online).apply();render(2);
+            });
+            SettingsSample.toggle(guide.detail,online,accent);
+            row(L10n.text("Channels and tuning"),"›",rowBottom,host::antenna);
+            row(L10n.text("Guide corrections"),"›",rowBottom,()->((VelaHub.Owner)c).tools(9));
+            row(L10n.text("Reading and margins"),"›",rowBottom,()->((VelaHub.Owner)c).tools(2));
+            note(L10n.text("The channels come from your television. The dobleM programme guide completes their schedules; antenna information remains available offline."),rowBottom+28);
+        }
         else if(page==1){header(titles[1],t("Make Vela Lite feel like yours.","Dale tu estilo a Vela Lite."));row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(c)),204,()->((VelaHub.Owner)c).toolsStyles());row(L10n.text("HDMI layout"),TvInputs.Layout.selected(c).label(),290,()->{hdmiChoices=true;render(TvInputs.Layout.selected(c).ordinal());});row(t("Background","Fondo"),prefs().getBoolean("black_background",false)?t("Black","Negro"):t("Graphite","Grafito"),290,()->{prefs().edit().putBoolean("black_background",!prefs().getBoolean("black_background",false)).apply();host.appearance();render(2);});row(L10n.text("Home widgets"),"›",376,()->((VelaHub.Owner)getContext()).tools(VelaHub.WIDGETS));row(t("Focus movement","Movimiento al enfocar"),prefs().getBoolean("reduce_motion",false)?t("Reduced","Reducido"):t("Subtle","Suave"),462,()->{prefs().edit().putBoolean("reduce_motion",!prefs().getBoolean("reduce_motion",false)).apply();render(4);});String[] starts={t("HDMI inputs","Entradas HDMI"),t("Television","Televisión"),t("Apps","Aplicaciones")};int start=LiteHomeActivity.startSection(getContext(),prefs().getInt("start_section",0));row(t("When pressing Home","Al pulsar Inicio"),starts[start],498,()->{try{org.json.JSONObject layout=VelaLayout.read(getContext());if(layout.has("start")){layout.remove("start");VelaLayout.save(getContext(),layout,true);}prefs().edit().putInt("start_section",(start+1)%3).apply();render(5);}catch(Exception invalid){Toast.makeText(getContext(),L10n.text("Could not save the change."),Toast.LENGTH_SHORT).show();}});row(t("Reading and screen margins","Lectura y márgenes"),"›",596,()->((VelaHub.Owner)getContext()).tools(2));row(L10n.text("Language"),L10n.name(),720,()->{languages=true;render(0);});row(L10n.text("Performance profile"),VelaPerformance.quality(getContext()),812,()->{VelaPerformance.cycle(getContext());render(8);});}
         else if(page==2){
             header(titles[2],"Vela Lite "+LiteUpdateManager.version(c));
@@ -105,12 +126,38 @@ final class LiteSettingsView extends FrameLayout {
             row(L10n.text("Remote shortcuts"),"›",350,()->((VelaHub.Owner)getContext()).tools(VelaHub.REMOTE));row(L10n.text("Voice and search"),"›",400,()->((VelaHub.Owner)getContext()).tools(VelaHub.SEARCH_SETTINGS));row(t("Your Vela","Tu Vela"),"›",450,()->((VelaHub.Owner)getContext()).tools(1));row(L10n.text(VelaEdition.unified(c)?"Launcher mode":"Move to unified Vela"),VelaEdition.unified(c)?L10n.text("Lite"):"›",548,()->{if(VelaEdition.unified(c))VelaEdition.chooser(c);else VelaEdition.legacyUpgrade(c);});note(t("The television manages tuning, sound, the remote and its HDMI connections.","La televisión gestiona la sintonización, el sonido, el mando y sus conexiones HDMI."),618);}
         else{header("Vela Lite",t("Your inputs, live television and apps, together.","Tus entradas, la televisión y tus apps, en un mismo lugar."));if(credits){headerCredits();}else{put(right,text(c,t("Version","Versión"),23,VelaTheme.SECONDARY),48,210,650,48);TextView version=text(c,LiteUpdateManager.version(c),23,VelaTheme.WHITE);version.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(right,version,710,210,420,48);row(t("Licenses and credits","Licencias y créditos"),"›",316,()->{credits=true;render(0);});note(t("A simple home screen, made for television.","Un inicio sencillo, pensado para la televisión."),474);}}
         right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();if(focus>=0&&!controls.isEmpty())controls.get(Math.min(focus,controls.size()-1)).requestFocus();building=false;skin();}
+    private void chooseLayout(boolean cards){
+        if(cards==television().getBoolean("channel_view",false))return;
+        television().edit().putBoolean("channel_view",cards).apply();
+        render(cards?1:0);
+    }
     private void wire(){
         if(!credits){
-            if(page==2)SettingsSample.group(rowBody,Arrays.asList(automatic,download));
-            else SettingsSample.group(rowBody,controls);
+            if(page==2)SettingsSample.group(Arrays.asList(automatic,download));
+            else SettingsSample.group(controls);
         }
-        for(int i=0;i<controls.size();i++){View control=controls.get(i);final int index=i;control.setId(View.generateViewId());control.setNextFocusLeftId(categories[page].getId());control.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT){categories[page].requestFocus();return true;}if(!(control instanceof ScrollView)&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)){moveFocus(index,key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);return true;}return false;});}}
+        for(int i=0;i<controls.size();i++){
+            View control=controls.get(i);final int index=i;
+            control.setId(View.generateViewId());control.setNextFocusLeftId(categories[page].getId());
+            control.setOnKeyListener((v,key,event)->{
+                if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(page==0&&index<2){
+                    if(key==KeyEvent.KEYCODE_DPAD_RIGHT){controls.get(1).requestFocus();return true;}
+                    if(key==KeyEvent.KEYCODE_DPAD_LEFT&&index==1){controls.get(0).requestFocus();return true;}
+                    if(key==KeyEvent.KEYCODE_DPAD_DOWN){controls.get(2).requestFocus();return true;}
+                    if(key==KeyEvent.KEYCODE_DPAD_UP)return true;
+                }
+                if(page==0&&index==2&&key==KeyEvent.KEYCODE_DPAD_UP){controls.get(tvColumn).requestFocus();return true;}
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT){categories[page].requestFocus();return true;}
+                if(!(control instanceof ScrollView)&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)){
+                    moveFocus(index,key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);return true;
+                }
+                return false;
+            });
+        }
+        if(page==0)VelaGuidePreview.directions(controls,tvColumn);
+    }
+    private int tvColumn;
     private void moveFocus(int index,int direction){
         for(int next=index+direction;next>=0&&next<controls.size();next+=direction){
             View view=controls.get(next);
@@ -141,25 +188,32 @@ final class LiteSettingsView extends FrameLayout {
         Row(String title,String value,Runnable action,int height,boolean preview){
             super(LiteSettingsView.this.getContext());
             setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);
-            label=text(getContext(),title,preview?30:26,VelaTheme.WHITE);
+            label=text(getContext(),title,preview?28:26,VelaTheme.WHITE);
             label.setSingleLine(false);label.setMaxLines(2);
             if(preview)label.setTypeface(Ui.displaySemibold);
             detail=text(getContext(),value,25,VelaTheme.SECONDARY);detail.setTypeface(Ui.regular);
             detail.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
             boolean marker=value.equals("›")||value.equals("✓");
             if(!marker){detail.setSingleLine(false);detail.setMaxLines(2);}
-            put(this,label,preview?280:28,0,preview?382:marker?982:624,height);
+            put(this,label,preview?224:28,0,preview?432:marker?982:624,height);
             SettingsControls.placeValue(this,detail,670,434,height,accent);
-            setBackground(VelaTheme.option(accent));setContentDescription(title+" · "+value);
+            setBackground(new SettingsSample.Surface(accent,false));setContentDescription(title+" · "+value);
             setOnFocusChangeListener((v,f)->{
-                if(f)focusMemory[page]=Math.max(0,controls.indexOf(this));
+                if(f){
+                    focusMemory[page]=Math.max(0,controls.indexOf(this));
+                    if(preview)tvColumn=focusMemory[page];
+                }
                 label.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);
                 if(!preview)label.setTypeface(f?Ui.semibold:Ui.medium);
                 SettingsControls.styleValue(detail,f,accent);
             });
             setOnClickListener(v->action.run());
         }
-        void value(String value){detail.setText(value);setContentDescription(label.getText()+" · "+value);}
+        void value(String value){
+            if(value.contentEquals(detail.getText()))return;
+            detail.setText(value);setContentDescription(label.getText()+" · "+value);
+            SettingsSample.toggle(detail,value.equals(on(true)),accent);
+        }
     }
     private static final class Icon extends View {
         final int kind;final Paint paint=new Paint(3);int color=VelaTheme.WHITE;
@@ -192,7 +246,7 @@ final class SettingsViewport extends ScrollView {
         float length=Math.min(track,Math.max(46,track*height/total));
         float start=38+(track-length)*getScrollY()/(total-height);
         canvas.save();canvas.translate(0,getScrollY());
-        pen.setStrokeWidth(4);pen.setColor(0x33FFFFFF);
+        pen.setStrokeWidth(3);pen.setColor(0x20FFFFFF);
         canvas.drawLine(x,38,x,height-38,pen);
         pen.setColor(VelaTheme.SECONDARY);
         canvas.drawLine(x,start,x,start+length,pen);
@@ -209,8 +263,8 @@ final class SettingsViewport extends ScrollView {
     static void footer(FrameLayout column,String version){
         Context c=column.getContext();
         View divider=new View(c);divider.setBackgroundColor(VelaTheme.LINE);
-        place(column,divider,536,28,2,874);
-        View rule=new View(c);rule.setBackgroundColor(VelaTheme.LINE);place(column,rule,78,806,422,2);
+        place(column,divider,536,28,1,874);
+        View rule=new View(c);rule.setBackgroundColor(VelaTheme.LINE);place(column,rule,78,806,422,1);
         String profile=VelaWorkspace.profiles(c).get(VelaWorkspace.active(c));
         TextView name=LiteTvUi.text(c,profile,22,VelaTheme.SECONDARY);
         place(column,name,78,818,200,40);

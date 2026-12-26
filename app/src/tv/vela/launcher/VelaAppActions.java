@@ -29,6 +29,78 @@ import java.util.function.Consumer;
 final class VelaAppActions {
     private VelaAppActions() {}
 
+    /** Remember the intended slot when a short last row/page clamps the selection. */
+    static final class GridCursor {
+        static final int COLUMNS=6;
+        private int clipped=-1,desired=-1;
+
+        void clear(){clipped=desired=-1;}
+        int pageDirection(int key){
+            if(key==KeyEvent.KEYCODE_PAGE_DOWN||key==KeyEvent.KEYCODE_CHANNEL_UP)return 1;
+            if(key==KeyEvent.KEYCODE_PAGE_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN)return -1;
+            return 0;
+        }
+        int move(int position,int total,int rows,int direction){
+            int span=rows*COLUMNS;
+            int start=(position/span+direction)*span;
+            if(start<0||start>=total)return position;
+            int slot=(position==clipped?desired:position)%span;
+            int target=Math.min(start+slot,total-1);
+            if(target==start+slot)clear();
+            else {clipped=target;desired=slot;}
+            return target;
+        }
+    }
+
+    /** One toolbar behind the existing controls. They keep their focus and accessibility order. */
+    static void toolbarSurface(FrameLayout parent){
+        View strip=new View(parent.getContext());
+        android.graphics.drawable.GradientDrawable surface=VelaTheme.shape(0x10F7F8F5,38);
+        surface.setStroke(1,VelaTheme.LINE);
+        strip.setBackground(surface);
+        FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(1166,76);
+        bounds.leftMargin=82;bounds.topMargin=8;
+        parent.addView(strip,bounds);
+        View divider=new View(parent.getContext());
+        divider.setBackgroundColor(0x35FFFFFF);
+        FrameLayout.LayoutParams line=new FrameLayout.LayoutParams(2,30);
+        line.leftMargin=208;line.topMargin=31;
+        parent.addView(divider,line);
+    }
+
+    static void toolbarAction(TextView button,VelaTheme.Mark mark){
+        VelaTheme.toolbar(button,mark);
+        button.setPadding(18,0,18,0);
+    }
+
+    static void formatCaption(TextView label){
+        label.setGravity(android.view.Gravity.CENTER);
+        label.setSingleLine(true);
+        label.setHorizontallyScrolling(false);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setPadding(16,0,16,0);
+    }
+
+    // A filled caption stays visible even when the icon itself is entirely white.
+    static void focusApp(FrameLayout icon,TextView label,boolean focused,android.graphics.drawable.Drawable shade){
+        int accent=focused?VelaReading.accent(icon.getContext()):0;
+        VelaFocus.card(icon,focused);
+        icon.setForeground(focused?VelaTheme.appFocus(accent):shade);
+        label.setTypeface(focused?Ui.displaySemibold:Ui.medium);
+        label.setBackground(focused?VelaTheme.pill(true,accent):null);
+        label.setTextColor(focused?VelaTheme.INK:VelaTheme.SECONDARY);
+    }
+
+    static CharSequence appHint(){
+        String hint=L10n.text("OK · Open app     Hold OK · App info");
+        android.text.SpannableString text=new android.text.SpannableString(hint);
+        for(int i=hint.indexOf("OK");i>=0;i=hint.indexOf("OK",i+2)){
+            text.setSpan(new android.text.style.ForegroundColorSpan(VelaTheme.WHITE),i,i+2,0);
+            text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),i,i+2,0);
+        }
+        return text;
+    }
+
     static String countLabel(int count){
         return count+(count==1?L10n.text(" app"):L10n.text(" apps"));
     }
@@ -82,7 +154,11 @@ final class VelaAppActions {
         dialog.show();
         if(packages.isEmpty())return;
         Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        dialog.getListView().setOnKeyListener((v,key,event)->{
+        ListView list=dialog.getListView();
+        // Android's dialog adapter applies checkmarks lazily when it binds each row.
+        // Initialise the selection model too, including apps below the visible window.
+        for(int i=0;i<checked.length;i++)if(checked[i])list.setItemChecked(i,true);
+        list.setOnKeyListener((v,key,event)->{
             if(key!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;
             if(event.getAction()==KeyEvent.ACTION_DOWN)save.requestFocus();
             return true;

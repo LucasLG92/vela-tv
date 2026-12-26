@@ -8,6 +8,8 @@ import java.util.*;
 /** Full edition adapter. Credentials stay inside the existing service clients. */
 abstract class FullToolsData extends VelaToolsData {
     FullToolsData(Activity a){super(a);}
+    public int hiddenResumeCount(){return VelaResumeHidden.count(activity);}
+    public void restoreResume(){VelaResumeHidden.restore(activity);}
     public List<VelaLayout.Service> homeServices(){
         return serviceChoices();
     }
@@ -52,7 +54,7 @@ abstract class FullToolsData extends VelaToolsData {
     List<VelaHub.Hit> media(String query,int page,CancellationSignal signal,String provider)throws Exception{
         LibraryClient library=new LibraryClient(activity);if(!provider.isEmpty())library=library.home(provider);VelaHub.Hits out=new VelaHub.Hits();if(!library.connected())return out;
         LibraryClient.Search result=library.search(query,page,signal);out.more=result.more;out.partial=result.partial;
-        for(PlexClient.Film film:result.films){signal.throwIfCanceled();out.add(new VelaHub.Hit(LibraryClient.jf(film)?"Jellyfin":"Plex",film.title,film.meta,film));}return out;
+        for(PlexClient.Film film:result.films){signal.throwIfCanceled();out.add(new VelaHub.Hit(LibraryClient.jf(film)?"Jellyfin":"Plex",film.title,film.meta,film,!android.text.TextUtils.isEmpty(film.thumb)));}return out;
     }
     List<VelaShows.Airing> airings(VelaGuideSearch.Titles titles,CancellationSignal signal)throws Exception{
         if(LiveTvData.mode(activity).equals("antenna")){String tuner=HomeApps.tunerInput(activity);if(tuner==null)return Collections.emptyList();Map<Long,String> names=VelaToolsData.nativeNames(activity,tuner,signal);Map<Long,String> allNames=new HashMap<>(names);Set<String> hidden=new TvPersonalization(activity,"antenna").hiddenKeys();names.entrySet().removeIf(e->hidden.contains("ant-"+e.getKey()));return antennaReferences(VelaToolsData.merge(VelaToolsData.nativeAirings(activity,names,titles,signal),new XmlTvGuide(activity).antennaAirings(names,titles,signal),Math.max(64,titles.limit)),allNames,"antenna",id->"ant-"+id);}

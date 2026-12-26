@@ -17,7 +17,9 @@ import java.util.function.Consumer;
 
 /** A single recycled icon library. Only visible apps request local artwork. */
 final class InstalledAppsGrid extends GridView {
-    static final int COLUMNS=6;
+    static final int COLUMNS=VelaAppActions.GridCursor.COLUMNS;
+    private static final int PAGE_ROWS=3;
+    private final VelaAppActions.GridCursor cursor=new VelaAppActions.GridCursor();
     private final int iconSize,cacheBytes;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ThreadPoolExecutor worker=Visuals.worker(1);
@@ -27,7 +29,7 @@ final class InstalledAppsGrid extends GridView {
     private final View close,emptyAction,hint;
     private final AppsAdapter adapter=new AppsAdapter();
     private volatile boolean released;
-    private int initialPosition;
+    private int initialPosition,toolbarReturn=-1;
     private List<SidebarApps.Choice> catalogue;
     private final List<String> order;
     private final TextView status,count,range;
@@ -53,7 +55,7 @@ final class InstalledAppsGrid extends GridView {
         iconSize=Visuals.light(context)?128:176;cacheBytes=Visuals.light(context)?512*1024:1024*1024;
         icons=new LruCache<String,Bitmap>(cacheBytes){@Override protected int sizeOf(String key,Bitmap bitmap){return bitmap.getAllocationByteCount();}};
         setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);
-        setNumColumns(COLUMNS);setColumnWidth(264);setHorizontalSpacing(26);setVerticalSpacing(27);setStretchMode(NO_STRETCH);
+        setNumColumns(COLUMNS);setColumnWidth(264);setHorizontalSpacing(26);setVerticalSpacing(18);setStretchMode(NO_STRETCH);
         setPadding(12,16,12,16);setClipToPadding(false);setClipChildren(false);setGravity(Gravity.LEFT);
         setSelector(new ColorDrawable(Color.TRANSPARENT));setCacheColorHint(Color.TRANSPARENT);setVerticalScrollBarEnabled(false);
         setAdapter(adapter);setEmptyView(status);
@@ -112,6 +114,8 @@ final class InstalledAppsGrid extends GridView {
 
     void applyVisibility(boolean initial){
         if(catalogue==null||released)return;
+        cursor.clear();
+        toolbarReturn=-1;
         int position=getSelectedItemPosition();
         String selected=position>=0&&position<choices.size()?choices.get(position).pkg:null;
         // Only transfer the loading message's focus if the viewer is still waiting there.
@@ -133,16 +137,41 @@ final class InstalledAppsGrid extends GridView {
 
     void initialSelection(int position){initialPosition=Math.max(0,position);if(!choices.isEmpty())setSelection(Math.min(initialPosition,choices.size()-1));}
 
+    boolean returnFromToolbar(){
+        int previous=toolbarReturn>=0?toolbarReturn:getSelectedItemPosition();
+        if(!requestFocus())return false;
+        toolbarReturn=-1;
+        if(previous>=0&&previous<getCount()&&previous!=getSelectedItemPosition())setSelection(previous);
+        return true;
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         int key=event.getKeyCode(),position=getSelectedItemPosition();
-        if(event.getAction()==KeyEvent.ACTION_DOWN&&position>=0){
+        if(position<0)return super.dispatchKeyEvent(event);
+        int page=cursor.pageDirection(key);
+        if(page!=0){
+            if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0){
+                int target=cursor.move(position,getCount(),PAGE_ROWS,page);
+                if(target!=position)setSelection(target);
+            }
+            return true;
+        }
+        if(event.getAction()==KeyEvent.ACTION_DOWN){
             if(key==KeyEvent.KEYCODE_DPAD_LEFT&&position%COLUMNS==0)return true;
             if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&(position%COLUMNS==COLUMNS-1||position==getCount()-1))return true;
-            if(key==KeyEvent.KEYCODE_DPAD_DOWN){
-                if((position/COLUMNS+1)*COLUMNS>=getCount())return true;
-                if(position+COLUMNS>=getCount()){setSelection(getCount()-1);return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)cursor.clear();
+            if(key==KeyEvent.KEYCODE_DPAD_UP&&position<COLUMNS){
+                toolbarReturn=position;
+                close.requestFocus();
+                return true;
             }
-            if(key==KeyEvent.KEYCODE_DPAD_UP&&position<COLUMNS){close.requestFocus();return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){
+                int direction=key==KeyEvent.KEYCODE_DPAD_UP?-1:1;
+                int target=cursor.move(position,getCount(),1,direction);
+                if(target==position)return true;
+                // Keep GridView's native scroll whenever the destination is directly above/below.
+                if(target!=position+direction*COLUMNS){setSelection(target);return true;}
+            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -157,7 +186,7 @@ final class InstalledAppsGrid extends GridView {
         if(first==shownFirst&&last==shownLast&&total==shownTotal)return;
         shownFirst=first;shownLast=last;shownTotal=total;
         if(visible==0||visible>=total){range.setVisibility(GONE);return;}
-        range.setText((first+1)+"–"+last+" / "+total);
+        range.setText("CH +/−     ·     "+(first+1)+"–"+last+" / "+total);
         range.setVisibility(VISIBLE);
     }
 
@@ -231,20 +260,18 @@ final class InstalledAppsGrid extends GridView {
             super(InstalledAppsGrid.this.getContext());setLayoutParams(new AbsListView.LayoutParams(264,226));
             setFocusable(false);setDefaultFocusHighlightEnabled(false);setClipChildren(false);
             artwork=new FrameLayout(getContext());artwork.setBackground(shape(VelaTheme.CARD,39));artwork.setClipToOutline(true);
-            LayoutParams art=new LayoutParams(174,174,Gravity.TOP|Gravity.CENTER_HORIZONTAL);art.topMargin=10;addView(artwork,art);
+            LayoutParams art=new LayoutParams(166,166,Gravity.TOP|Gravity.CENTER_HORIZONTAL);art.topMargin=10;addView(artwork,art);
             image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);artwork.addView(image,new LayoutParams(-1,-1));
             initial=caption(56,Ui.displaySemibold);initial.setTextColor(0xFFB9BDCA);artwork.addView(initial,new LayoutParams(-1,-1));
-            label=caption(23,Ui.medium);label.setHorizontallyScrolling(false);label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setPadding(14,0,14,0);
-            LayoutParams name=new LayoutParams(-2,35,Gravity.TOP|Gravity.CENTER_HORIZONTAL);name.topMargin=191;addView(label,name);
+            label=caption(23,Ui.medium);
+            VelaAppActions.formatCaption(label);
+            LayoutParams name=new LayoutParams(-2,38,Gravity.TOP|Gravity.CENTER_HORIZONTAL);name.topMargin=188;addView(label,name);
         }
         private TextView caption(int size,android.graphics.Typeface font){TextView text=new TextView(getContext());text.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);text.setTypeface(font);text.setGravity(Gravity.CENTER);text.setIncludeFontPadding(false);text.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return text;}
         void selected(boolean value){
             if(styled&&focused==value)return;styled=true;focused=value;
-            VelaFocus.card(artwork,focused);
-            artwork.setForeground(focused?VelaTheme.appFocus(Appearance.accent(getContext())):
-                    VelaReading.prefs(getContext()).getBoolean("contrast",false)?null:shade);
-            label.setTextColor(focused?VelaTheme.WHITE:VelaTheme.SECONDARY);
-            label.setTypeface(focused?Ui.displaySemibold:Ui.medium);
+            VelaAppActions.focusApp(artwork,label,focused,
+                    !focused&&VelaReading.prefs(getContext()).getBoolean("contrast",false)?null:shade);
         }
     }
     private static GradientDrawable shape(int color,int radius){GradientDrawable shape=new GradientDrawable();shape.setColor(color);shape.setCornerRadius(radius);return shape;}

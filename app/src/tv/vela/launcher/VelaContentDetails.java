@@ -3,7 +3,13 @@ package tv.vela.launcher;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
+import android.text.Layout;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.TabStopSpan;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -14,37 +20,88 @@ final class VelaContentDetails extends FrameLayout {
     VelaContentDetails(Context c,String title,String meta,String summary,float progress){super(c);setBackground(VelaTheme.panel());setPadding(34,28,34,28);image=new Artwork(c);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setBackground(VelaTheme.shape(VelaTheme.CARD,18));image.setClipToOutline(true);put(image,0,0,320,480);heading=text(title,38,VelaTheme.WHITE);heading.setTypeface(Ui.displayMedium);heading.setMaxLines(2);put(heading,358,0,962,92);metadata=text(meta,20,VelaTheme.SECONDARY);metadata.setMaxLines(2);put(metadata,358,104,962,62);description=text(summary.isEmpty()?L10n.text("No description supplied by this source."):summary,22,VelaTheme.SECONDARY);description.setGravity(Gravity.TOP);description.setPadding(12,10,12,14);synopsis=new ScrollView(c);synopsis.setVerticalScrollBarEnabled(true);synopsis.setScrollBarSize(3);synopsis.setOverScrollMode(OVER_SCROLL_NEVER);synopsis.setFocusable(true);synopsis.setDefaultFocusHighlightEnabled(false);synopsis.setContentDescription(L10n.text("Synopsis"));synopsis.addView(description,new ScrollView.LayoutParams(-1,-2));synopsis.setOnFocusChangeListener((v,f)->{synopsis.setBackground(VelaTheme.shape(f?Appearance.accent(c):Color.TRANSPARENT,16));description.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);});put(synopsis,346,172,974,166);
         if(progress>=0){ProgressBar bar=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progressBar=bar;bar.setMax(1000);bar.setProgress((int)(Math.max(0,Math.min(1,progress))*1000));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Appearance.accent(c)));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x28FFFFFF));put(bar,358,350,962,6);}
         scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setOverScrollMode(OVER_SCROLL_NEVER);actions=new ActionLayout(c);actions.setOrientation(LinearLayout.VERTICAL);actions.setPadding(2,4,2,22);scroll.addView(actions);put(scroll,358,378,962,338);if(VelaReading.scale(c)>1.1f){heading.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,Math.min(42,38*VelaReading.scale(c)));move(heading,358,0,962,104);move(metadata,358,118,962,66);move(synopsis,346,188,974,150);}}
-    private boolean library,chapters;
+    private boolean library,chapters,video,noSynopsis;
+    private static final int COVER=456, COLUMN=526, COPY=910, ACTIONS_END=718;
     void chapters(){
         chapters=true;
         cinema();
-        // Keep artwork and descriptions anchored when drilling into a season.
-        move(scroll,472,302,900,408);
-        move(synopsis,464,186,1008,104);
-        scroll.setVerticalScrollBarEnabled(true);
-        scroll.setScrollBarSize(3);
-        scroll.setScrollbarFadingEnabled(false);
-        actions.setPadding(2,4,16,16);
     }
     void cinema(){
         library=true;
         setBackground(null);
-        move(image,0,10,408,612);
+        move(image,0,10,COVER,COVER*3/2);
         image.setBackground(VelaTheme.shape(VelaTheme.PANEL,26));
-        heading.setGravity(Gravity.BOTTOM);
+        android.graphics.drawable.GradientDrawable edge=VelaTheme.shape(Color.TRANSPARENT,26);
+        edge.setStroke(2,VelaTheme.LINE);
+        image.setForeground(edge);
+
+        // Align the title, reading column and the first action with a single leading edge.
+        heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.setEllipsize(TextUtils.TruncateAt.END);
-        description.setTypeface(Ui.regular);
-        description.setLineSpacing(6,1);
-        description.setTextColor(VelaTheme.WHITE);
         heading.setTypeface(Ui.displaySemibold);
         heading.setLetterSpacing(-.024f);
+        heading.setAutoSizeTextTypeUniformWithConfiguration(36,78,2,android.util.TypedValue.COMPLEX_UNIT_PX);
+        heading.setShadowLayer(5,0,2,0x60000000);
+        move(heading,COLUMN-2,14,1018,114);
+        float scale=VelaReading.scale(getContext());
+        metadata.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,24*scale);
         metadata.setTextColor(VelaTheme.cue(Appearance.accent(getContext())));
-        heading.setAutoSizeTextTypeUniformWithConfiguration(36,72,2,android.util.TypedValue.COMPLEX_UNIT_PX);
-        move(heading,474,0,1016,126);move(metadata,476,130,1006,54);
-        move(synopsis,464,188,970,138);
-        if(progressBar!=null)move(progressBar,476,342,518,5);
-        move(scroll,472,progressBar==null?348:372,560,364);
-        scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(14);
+        metadata.setEllipsize(TextUtils.TruncateAt.END);
+        metadata.setShadowLayer(4,0,1,0xB0000000);
+        move(metadata,COLUMN,136,1000,LayoutParams.WRAP_CONTENT);
+        description.setTypeface(Ui.regular);
+        description.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,26*scale);
+        description.setLineSpacing(6,1);
+        description.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
+        description.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+        description.setTextColor(VelaTheme.WHITE);
+        description.setShadowLayer(5,0,1,0xB0000000);
+        description.setPadding(12,10,22,10);
+        synopsis.setScrollbarFadingEnabled(false);
+        synopsis.setOnFocusChangeListener((v,focus)->{
+            v.setBackground(focus?VelaTheme.shape(VelaTheme.pearl(Appearance.accent(getContext())),18):null);
+            description.setTextColor(focus?VelaTheme.INK:VelaTheme.WHITE);
+            if(focus)description.setShadowLayer(0,0,0,0);
+            else description.setShadowLayer(5,0,1,0xB0000000);
+        });
+        move(synopsis,COLUMN-12,180,COPY+34,144);
+        if(progressBar!=null)move(progressBar,0,712,COVER,6);
+        move(scroll,COLUMN-2,330,chapters?924:750,388);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setScrollBarSize(4);
+        scroll.setScrollbarFadingEnabled(false);
+        actions.setPadding(2,4,16,6);
+    }
+    // Metadata and copy can arrive asynchronously. Measure the natural height first, then
+    // give all remaining space to actions. A short plot never creates an empty scroll stop.
+    @Override protected void measureChildWithMargins(View child,int widthSpec,int widthUsed,
+                                                      int heightSpec,int heightUsed){
+        if(library&&!noSynopsis&&!(video&&artworkLeft==2)){
+            if(child==synopsis){
+                LayoutParams lp=(LayoutParams)child.getLayoutParams();
+                lp.topMargin=((LayoutParams)metadata.getLayoutParams()).topMargin+metadata.getMeasuredHeight()+14;
+                int lines=chapters||description.getTextSize()>29?2:3;
+                int limit=lines*description.getLineHeight()+description.getPaddingTop()+description.getPaddingBottom()
+                        -Math.round(description.getLineSpacingExtra());
+                child.measure(MeasureSpec.makeMeasureSpec(lp.width,MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(limit,MeasureSpec.AT_MOST));
+                return;
+            }
+            if(child==scroll){
+                LayoutParams lp=(LayoutParams)child.getLayoutParams();
+                lp.topMargin=((LayoutParams)synopsis.getLayoutParams()).topMargin+synopsis.getMeasuredHeight()+22;
+                lp.height=ACTIONS_END-lp.topMargin;
+            }
+        }
+        super.measureChildWithMargins(child,widthSpec,widthUsed,heightSpec,heightUsed);
+    }
+    @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+        super.onLayout(changed,left,top,right,bottom);
+        if(!library||noSynopsis)return;
+        boolean overflows=description.getHeight()>synopsis.getHeight();
+        if(overflows==synopsis.isFocusable())return;
+        if(!overflows&&synopsis.hasFocus())actions.requestFocus();
+        synopsis.setFocusable(overflows);
     }
     /** Guide detail, in the same canvas: two primary controls and one quiet secondary row. */
     void broadcast(boolean artwork){
@@ -57,7 +114,38 @@ final class VelaContentDetails extends FrameLayout {
             move(scroll,0,356,1320,186);
         }
     }
+    void video(boolean empty){
+        video=true;
+        noSynopsis=empty;
+        if(empty){
+            synopsis.setVisibility(GONE);
+            move(scroll,COLUMN-2,224,750,510);
+        }
+        positionArtwork();
+    }
+    private void positionVideo(){
+        Drawable d=image.getDrawable();
+        if(d==null||d.getIntrinsicHeight()<=0)return;
+        float ratio=(float)d.getIntrinsicWidth()/d.getIntrinsicHeight();
+        if(ratio<1.20f||artworkLeft==2)return;
+        artworkLeft=2;
+        // A video still is the cover. Keep the whole frame, with its own progress line.
+        int width=608,height=Math.round(width/ratio);
+        int y=300-height/2;
+        move(image,0,y,width,height);
+        if(progressBar!=null)move(progressBar,0,y+height+20,width,5);
+        metadata.setSingleLine();
+        metadata.setEllipsize(TextUtils.TruncateAt.END);
+        move(metadata,0,y+height+(progressBar==null?12:34),width,48);
+        int right=680;
+        move(heading,right,0,860,156);
+        heading.setAutoSizeTextTypeUniformWithConfiguration(34,62,2,android.util.TypedValue.COMPLEX_UNIT_PX);
+        if(!noSynopsis)move(synopsis,right-12,180,860,116);
+        int top=noSynopsis?198:318;
+        move(scroll,right-2,top,728,746-top);
+    }
     private void positionArtwork(){
+        if(video){positionVideo();return;}
         if(!broadcast)return;
         Drawable d=image.getDrawable();
         boolean show=hasArtwork&&d!=null;
@@ -137,23 +225,95 @@ final class VelaContentDetails extends FrameLayout {
     private void move(View v,int x,int y,int w,int h){LayoutParams lp=new LayoutParams(w,h);lp.leftMargin=x;lp.topMargin=y;v.setLayoutParams(lp);}
     private TextView text(String value,int size,int color){TextView v=new TextView(getContext());v.setText(value);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size*VelaReading.scale(getContext()));v.setTextColor(color);v.setTypeface(Ui.medium);v.setIncludeFontPadding(false);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
     private void put(View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;addView(v,p);}
-    TextView action(VelaTheme.Mark mark,String title,String detail,Runnable click){
-        Action v=(Action)action(title,detail,click);
-        v.mark=mark;v.paintFocus(v.hasFocus());return v;
+    TextView action(String title,String detail,Runnable click){
+        return action(null,title,detail,click);
     }
-    TextView action(String title,String detail,Runnable click){Action v=new Action(getContext(),title,detail,actions.getChildCount());v.setOnClickListener(w->{if(ready.getAsBoolean())click.run();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=4;actions.addView(v,lp);return v;}
+    TextView action(VelaTheme.Mark mark,String title,String detail,Runnable click){
+        Action v=new Action(getContext(),mark,title,detail,actions.getChildCount());
+        v.setOnClickListener(w->{if(ready.getAsBoolean())click.run();});
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
+                library&&!chapters?LayoutParams.WRAP_CONTENT:LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin=library?8:4;
+        actions.addView(v,lp);
+        return v;
+    }
     private final class Action extends TextView {
-        String title,detail;VelaTheme.Mark mark;boolean clock;final boolean primary;
-        Action(Context c,String title,String detail,int index){super(c);this.title=title;this.detail=detail;primary=index<2;setTypeface(Ui.medium);setIncludeFontPadding(false);setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,(broadcast&&!primary?20:22)*VelaReading.scale(c));setPadding(20,broadcast?12:15,20,broadcast?12:15);setMinHeight(broadcast?(primary?72:62):72);setGravity(broadcast?Gravity.CENTER:Gravity.CENTER_VERTICAL);if(broadcast){setMaxLines(2);setEllipsize(TextUtils.TruncateAt.END);}setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);setId(View.generateViewId());if(!broadcast)setBackground(VelaTheme.option(Appearance.accent(c)));setOnFocusChangeListener((v,f)->paintFocus(f));paintFocus(false);}
-        void paintFocus(boolean focused){if(broadcast){setText(title);setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);setBackground(focused?VelaTheme.shape(Appearance.accent(getContext()),18):primary?VelaTheme.shape(VelaTheme.RAISED,18):VelaTheme.row(false,Appearance.accent(getContext())));if(clock){setCompoundDrawablePadding(12);setCompoundDrawablesRelative(new ClockMark(focused?VelaTheme.INK:VelaTheme.WHITE),null,null,null);}}else{
-                VelaTheme.rowText(this,title,detail,focused);
+        String title;
+        final String detail;
+        final VelaTheme.Mark mark;
+        boolean clock;
+        final boolean primary;
+        Action(Context c,VelaTheme.Mark mark,String title,String detail,int index){
+            super(c);
+            this.mark=mark;
+            this.title=title;
+            this.detail=detail;
+            primary=index<2;
+            setTypeface(library&&!chapters&&mark==VelaTheme.Mark.PLAY?Ui.displaySemibold:Ui.medium);
+            setIncludeFontPadding(false);
+            int size=library?24:broadcast&&!primary?20:22;
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size*VelaReading.scale(c));
+            setMinHeight(library?74:broadcast&&!primary?62:72);
+            setGravity(broadcast?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+            if(library)setPadding(24,12,chapters?22:30,12);
+            else if(broadcast){
+                setPadding(20,12,20,12);
+                setMaxLines(2);
+                setEllipsize(TextUtils.TruncateAt.END);
+            }else{
+                setPadding(20,15,20,15);
+                setBackground(VelaTheme.option(Appearance.accent(c)));
+            }
+            setFocusable(true);
+            setFocusableInTouchMode(true);
+            setDefaultFocusHighlightEnabled(false);
+            setId(View.generateViewId());
+            setOnFocusChangeListener((v,f)->paintFocus(f));
+            paintFocus(false);
+        }
+        // A tab stop gives short episode rows a trailing metadata column without another
+        // TextView per episode. Fall back to the full two-line label for long names.
+        private boolean chapterLine(boolean focused){
+            if(!chapters||detail.isEmpty()||title.indexOf('\n')>=0||detail.indexOf('\n')>=0)return false;
+            int width=scroll.getLayoutParams().width-actions.getPaddingLeft()-actions.getPaddingRight()
+                    -getCompoundPaddingLeft()-getCompoundPaddingRight();
+            float scale=.84f;
+            int tab=width-(int)Math.ceil(getPaint().measureText(detail)*scale)-8;
+            if(tab<getPaint().measureText(title)+48)return false;
+            SpannableString line=new SpannableString(title+"\t"+detail);
+            int start=title.length()+1;
+            line.setSpan(new TabStopSpan.Standard(tab),0,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setSpan(new RelativeSizeSpan(scale),start,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            int secondary=focused?0xFF404748:VelaReading.prefs(getContext()).getBoolean("contrast",false)
+                    ?VelaTheme.WHITE:VelaTheme.SECONDARY;
+            line.setSpan(new ForegroundColorSpan(secondary),start,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);
+            setText(line);
+            return true;
+        }
+        void paintFocus(boolean focused){
+            if(broadcast){
+                setText(title);
+                setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);
+                setBackground(focused?VelaTheme.shape(Appearance.accent(getContext()),18)
+                        :primary?VelaTheme.shape(VelaTheme.RAISED,18):VelaTheme.row(false,Appearance.accent(getContext())));
+                if(clock){
+                    setCompoundDrawablePadding(12);
+                    setCompoundDrawablesRelative(new ClockMark(focused?VelaTheme.INK:VelaTheme.WHITE),null,null,null);
+                }
+            }else{
                 if(library){
-                    setBackground(focused?VelaTheme.shape(VelaTheme.pearl(Appearance.accent(getContext())),chapters?20:28):null);
-                    if(mark!=null)VelaTheme.icon(this,mark,25,focused?VelaTheme.INK:VelaTheme.SECONDARY);
+                    setBackground(focused?VelaTheme.shape(VelaTheme.pearl(Appearance.accent(getContext())),chapters?20:38):null);
+                    if(mark!=null)VelaTheme.icon(this,mark,27,focused?VelaTheme.INK:VelaTheme.SECONDARY);
                     setCompoundDrawablePadding(16);
                 }
+                if(library&&detail.isEmpty()){
+                    if(!TextUtils.equals(getText(),title))setText(title);
+                    setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);
+                }else if(!chapterLine(focused))VelaTheme.rowText(this,title,detail,focused);
             }
-            setContentDescription(title);}
+            setContentDescription(title);
+        }
     }
     private static final class ClockMark extends Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final int color;

@@ -1,6 +1,6 @@
 # Qué puedes hacer con Vela
 
-[Descargar Vela 2.7.58 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview) · [Reproducción en directo](PLAYBACK.md) · [Rendimiento de 2.7.55](RENDIMIENTO.es.md) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
+[Descargar Vela 3.0.0](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.0) · [Reproducción en directo](PLAYBACK.md) · [Rendimiento de 2.7.55](RENDIMIENTO.es.md) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
 
 Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **Completa** desde Android 11 y **Lite** desde Android 8. Puedes cambiar de modo en **Ajustes → Sistema → Modo de Vela**.
 

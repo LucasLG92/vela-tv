@@ -100,6 +100,22 @@ class SettingsScreen extends VelaScreen {
         private boolean building=true,categoryBrowsing;private UpdatesScreen updates;private Bundle updateState;
         private FrameLayout rowHost;
         private TextView sourceStatus;
+        private boolean sampling;
+        private void refreshMemory(){
+            if(page!=2||sampling||io.isShutdown()||values.size()<3)return;
+            sampling=true;
+            // PSS reads may block on the system. Keep D-pad events on the UI thread.
+            io.execute(()->{
+                long kb=Debug.getPss();
+                post(()->{
+                    sampling=false;
+                    if(closed||page!=2||values.size()<3)return;
+                    String measured=kb>0?String.format(Ui.locale(),"%.1f MiB",kb/1024f):"—";
+                    values.get(2).setText(measured);
+                    rows.get(2).setContentDescription(labels.get(2).getText()+", "+measured);
+                });
+            });
+        }
         private void refreshSource(){
             TextView subtitle=sourceStatus;
             if(page!=22||subtitle==null||io.isShutdown())return;
@@ -144,12 +160,12 @@ class SettingsScreen extends VelaScreen {
             if(!activity.navigation.embedded())setBackground(VelaTheme.canvas());
             stage=new FrameLayout(a);stage.setClipChildren(false);addView(stage,new LayoutParams(1790,940));
             largeText=VelaReading.scale(a)>1.05f;
-            heading=text("",42,WHITE,Ui.displaySemibold);
-            heading.setMaxLines(2);heading.setAutoSizeTextTypeUniformWithConfiguration(28,42,2,TypedValue.COMPLEX_UNIT_PX);
-            put(stage,heading,78,8,436,94);
+            heading=text("",40,WHITE,Ui.displaySemibold);heading.setLetterSpacing(-.018f);
+            heading.setMaxLines(2);heading.setAutoSizeTextTypeUniformWithConfiguration(26,40,2,TypedValue.COMPLEX_UNIT_PX);
+            put(stage,heading,78,14,428,78);
             detail=text("",24,DIM,Ui.regular);
             detail.setMaxLines(3);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);detail.setGravity(Gravity.TOP);
-            put(stage,detail,80,102,428,106);
+            put(stage,detail,79,93,420,104);
             surface=new FrameLayout(a);put(stage,surface,520,12,1218,904);
             pane=new FrameLayout(a);pane.setClipChildren(true);put(surface,pane,42,12,1176,800);
             status=text("",24,DIM,Ui.regular);status.setMaxLines(3);status.setHorizontallyScrolling(false);status.setAutoSizeTextTypeUniformWithConfiguration(22,largeText?30:24,1,android.util.TypedValue.COMPLEX_UNIT_PX);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -159,7 +175,8 @@ class SettingsScreen extends VelaScreen {
                 CategoryIcon icon=new CategoryIcon(a,i);categoryIcons[i]=icon;put(row,icon,22,16,34,34);
                 TextView label=text(categoryTitles[i],27,WHITE,Ui.medium);
                 categoryText[i]=label;label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                put(row,label,74,0,334,66);put(stage,row,78,214+i*73,422,66);
+                SettingsSample.categoryText(label);
+                put(row,label,74,0,308,66);put(stage,row,78,199+i*75,422,66);
                 categories[i]=row;
                 row.setOnFocusChangeListener((v,focus)->{
                     if(!building&&focus&&categoryFor(page)!=index){
@@ -182,7 +199,7 @@ class SettingsScreen extends VelaScreen {
             int selected=categoryFor(page),accent=Appearance.accent(activity);
             for(int i=0;i<categories.length;i++){
                 View row=categories[i];
-                if(categoryAccent!=accent)row.setBackground(VelaTheme.category(accent));
+                if(categoryAccent!=accent)row.setBackground(new SettingsSample.Surface(accent,true));
                 row.setActivated(selected==i);
                 int color=row.hasFocus()?INK:selected==i?WHITE:VelaTheme.SECONDARY;
                 categoryText[i].setTextColor(color);
@@ -216,24 +233,39 @@ class SettingsScreen extends VelaScreen {
         private TextView text(String s,int size,int color,Typeface font){TextView t=new TextView(activity);t.setText(s);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);t.setTextColor(color);t.setTypeface(font);t.setIncludeFontPadding(false);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
         private void put(FrameLayout parent,View view,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;parent.addView(view,p);}
         @Override protected void onSizeChanged(int w,int h,int ow,int oh){float scale=Math.min(w/1790f,h/940f);stage.setPivotX(0);stage.setPivotY(0);stage.setScaleX(scale);stage.setScaleY(scale);stage.setTranslationX((w-1790*scale)/2);stage.setTranslationY((h-940*scale)/2);}
-        private void section(String s,int y){if(y==0){heading.setText(page==22?categoryTitles[0]:page==17?categoryTitles[1]:s.substring(0,1)+s.substring(1).toLowerCase(Ui.locale()));return;}TextView h=text(s.toUpperCase(Ui.locale()),21,DIM,Ui.semibold);h.setLetterSpacing(.07f);put(rowHost,h,28,contentY+16,1074,38);contentY+=66;}
+        private void section(String s,int y){if(y==0){heading.setText(page==22?categoryTitles[0]:page==17?categoryTitles[1]:s.substring(0,1)+s.substring(1).toLowerCase(Ui.locale()));return;}
+            int space=page==22&&!largeText?58:62;
+            TextView h=text(s.toUpperCase(Ui.locale()),20,VelaTheme.MUTED,Ui.semibold);
+            h.setLetterSpacing(.08f);
+            put(rowHost,h,28,contentY+(space-34)/2,1074,36);
+            contentY+=space;
+        }
         private void row(String label,String value,int y,String title,String description,Runnable action){row(label,value,"",y,title,description,action);}
         private void row(String label,String value,String secondary,int y,String title,String description,Runnable action){
             FrameLayout row=new FrameLayout(activity);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setDefaultFocusHighlightEnabled(false);row.setContentDescription(label+(value.isEmpty()?"":", "+value));
             boolean tvPreview=page==22&&rows.size()<2;
             boolean appearance=page==17;
-            if(appearance&&(rows.size()==3||rows.size()==7))contentY+=16;
+            if(appearance&&(rows.size()==3||rows.size()==7))contentY+=20;
             int height;
-            if(tvPreview||!secondary.isEmpty())height=116;
-            else if(page==22)height=largeText?106:82;
+            // Fit every TV group, including Maintenance, above the help line at normal size.
+            // At large sizes let the pane scroll and keep the full two-line height.
+            if(page==22&&!largeText)height=secondary.isEmpty()?80:104;
+            else if(tvPreview||!secondary.isEmpty())height=116;
+            else if(page==22)height=106;
             else if(largeText)height=110;
-            else height=appearance?74:87;
-            put(rowHost,row,0,contentY,1134,height);
-            contentY+=height+(largeText&&!appearance&&page!=22?5:2);
+            else height=appearance?76:87;
+            if(tvPreview){
+                height=VelaGuidePreview.CARD_HEIGHT;
+                put(rowHost,row,rows.isEmpty()?0:VelaGuidePreview.CARD_STEP,0,VelaGuidePreview.CARD_WIDTH,height);
+                contentY=height;
+            }else{
+                put(rowHost,row,0,contentY,1134,height);
+                contentY+=height;
+            }
             boolean marker=value.equals("›")||value.equals("✓");
-            int left=tvPreview?280:28;
+            int left=tvPreview?224:28;
             int width=tvPreview?720:marker||value.isEmpty()?982:624;
-            TextView name=text(label,tvPreview?30:26,WHITE,tvPreview?Ui.displaySemibold:Ui.medium);
+            TextView name=text(label,tvPreview?28:26,WHITE,tvPreview?Ui.displaySemibold:Ui.medium);
             name.setMaxLines(secondary.isEmpty()?2:1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             put(row,name,left,secondary.isEmpty()?0:12,width,secondary.isEmpty()?height:38);
             TextView right=text(value,25,DIM,Ui.regular);
@@ -242,17 +274,20 @@ class SettingsScreen extends VelaScreen {
             TextView sub=secondary.isEmpty()?null:text(secondary,22,DIM,Ui.regular);
             if(sub!=null){
                 sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                put(row,sub,28,58,width,40);
+                put(row,sub,28,height==104?49:58,width,40);
                 if(page==22&&rows.size()==2)sourceStatus=sub;
             }
-            if(tvPreview)put(row,new VelaGuidePreview(activity,rows.isEmpty(),VelaTheme.cue(categoryAccent)),26,11,222,94);
+            if(tvPreview)VelaGuidePreview.tile(row,name,right,rows.isEmpty(),categoryAccent);
+            else if(page==2&&(rows.size()==1||rows.size()>=4)){
+                SettingsSample.toggle(right,L10n.text("Yes").equals(value),categoryAccent);
+            }
             if(appearance&&rows.isEmpty())SettingsSample.attach(row,name,SettingsSample.STYLE,VelaStyle.selected(activity));
             if(appearance&&rows.size()==1)SettingsSample.attach(row,name,SettingsSample.HDMI,TvInputs.Layout.selected(activity).ordinal());
             if(appearance&&rows.size()==2)SettingsSample.attach(row,name,SettingsSample.WIDGETS,0);
             if(page==26&&rows.size()<TvInputs.Layout.values().length)SettingsSample.attach(row,name,SettingsSample.HDMI,rows.size());
             rows.add(row);labels.add(name);values.add(right);
             if(page>=18&&page<=20)preview(page,rows.size()-1);
-            row.setBackground(VelaTheme.option(categoryAccent));
+            row.setBackground(new SettingsSample.Surface(categoryAccent,false));
             row.setNextFocusLeftId(categories[categoryFor(page)].getId());
             row.setOnFocusChangeListener((v,focused)->{
                 name.setTextColor(focused?INK:WHITE);
@@ -263,6 +298,7 @@ class SettingsScreen extends VelaScreen {
                     optionHelp=description.isEmpty()||description.contentEquals(detail.getText())?pageHelp:description;
                     status.setText(optionHelp);
                     if(page<focusMemory.length)focusMemory[page]=rows.indexOf(row);
+                    if(tvPreview&&rows.size()>2)rows.get(2).setNextFocusUpId(row.getId());
                 }
             });
             row.setOnClickListener(v->{action.run();activity.changed();});
@@ -317,9 +353,9 @@ class SettingsScreen extends VelaScreen {
                 row(L10n.text("Performance profile"),VelaPerformance.quality(activity),54,L10n.text("The picture you prefer."),L10n.text("Adaptive follows available memory. A check marks the recommended profile."),()->{VelaPerformance.cycle(activity);render(2);rows.get(0).requestFocus();});
                 row(L10n.text("Reduce motion"),Visuals.reducedMotion(activity)?L10n.text("Yes"):L10n.text("No"),134,L10n.text("Calmer focus movement."),L10n.text("Remove focus scaling and transitions. Vela also respects Android's animation settings."),()->{Visuals.prefs(activity).edit().putBoolean("reducedMotion",!Visuals.reducedMotion(activity)).apply();render(2);rows.get(1).requestFocus();});
                 section(L10n.text("MEMORY"),270);
-                Debug.MemoryInfo memory=new Debug.MemoryInfo();Debug.getMemoryInfo(memory);
-                row(L10n.text("Process memory"),String.format(Ui.locale(),"%.1f MB",memory.getTotalPss()/1024f),312,L10n.text("A real measurement."),L10n.text("Current proportional memory for Home and Settings, including Android and graphics. It varies with artwork and device. Press to refresh."),()->{render(2);rows.get(2).requestFocus();});
-
+                row(L10n.text("Process memory"),"…",312,L10n.text("A real measurement."),L10n.text("Current proportional memory for Home and Settings, including Android and graphics. It varies with artwork and device. Press to refresh."),this::refreshMemory);
+                refreshMemory();
+                section(L10n.text("Appearance"),1);
                 row(Ui.tr("Personalizar aparência","Customize appearance","Personalizar apariencia"),"›",684,Ui.tr("Seu estilo.","Your style.","Tu estilo."),Ui.tr("Escolha cor, tamanho dos cartazes e intensidade do fundo. O desenho original fica disponível.","Choose color, poster size and background intensity. The original design stays available.","Elige color, tamaño de carteles e intensidad del fondo. El diseño original sigue disponible."),()->open(17,3));
                 row(L10n.text("Cinema mode"),Visuals.prefs(activity).getBoolean("cinemaIdle",false)?L10n.text("Yes"):L10n.text("No"),0,L10n.text("Cinema mode"),L10n.text("After eight idle seconds on Night Home, hide secondary controls. Any key restores them."),()->{Visuals.prefs(activity).edit().putBoolean("cinemaIdle",!Visuals.prefs(activity).getBoolean("cinemaIdle",false)).apply();render(2);rows.get(4).requestFocus();});
                 row(L10n.text("Comfortable reading"),Visuals.prefs(activity).getBoolean("comfortable",false)?L10n.text("Yes"):L10n.text("No"),0,L10n.text("Comfortable reading"),L10n.text("Larger captions and stronger contrast on Continue watching cards."),()->{Visuals.prefs(activity).edit().putBoolean("comfortable",!Visuals.prefs(activity).getBoolean("comfortable",false)).apply();render(2);rows.get(5).requestFocus();});
@@ -327,7 +363,7 @@ class SettingsScreen extends VelaScreen {
                     android.content.SharedPreferences v=Visuals.prefs(activity);
                     v.edit().putBoolean("cleanPosters",!v.getBoolean("cleanPosters",false)).apply();render(2);rows.get(6).requestFocus();
                 });
-                note(L10n.text("Image cache: up to ")+Visuals.cacheKb(activity)/1024+L10n.text(" MB. Cleared when you leave Home. No videos or animated backgrounds play on Home."),440);
+                note(L10n.text("Image cache: up to ")+String.format(Ui.locale(),"%.2f",Visuals.cacheKb(activity)/1024f)+L10n.text(" MB. Cleared when you leave Home. No videos or animated backgrounds play on Home."),440);
             }else if(page==17){
                 section(Ui.tr("APARÊNCIA","APPEARANCE","APARIENCIA"),0);row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),0,L10n.text("A complete look, with a preview"),L10n.text("Cinema, Compact or Minimal. Review before saving."),()->{if(activity.owner instanceof VelaHub.Owner)((VelaHub.Owner)activity.owner).toolsStyles();else tools(6);});
                 row(L10n.text("HDMI layout"),TvInputs.Layout.selected(activity).label(),0,L10n.text("HDMI layout"),L10n.text("Choose how HDMI inputs appear for this profile."),()->render(26));
@@ -490,7 +526,8 @@ class SettingsScreen extends VelaScreen {
                 heading.setText(L10n.text("Thanks to open source."));detail.setText(L10n.text("Vela preserves the notices required by its components' licences."));
             }
             for(int i=0;i<rows.size();i++){if(i>0)rows.get(i).setNextFocusUpId(rows.get(i-1).getId());if(i+1<rows.size())rows.get(i).setNextFocusDownId(rows.get(i+1).getId());}
-            SettingsSample.group(rowHost,rows);
+            SettingsSample.group(rows);
+            if(page==22)VelaGuidePreview.directions(rows,focusMemory[page]==1?1:0);
             if(!categoryBrowsing&&page==10&&cityResults.isEmpty())cityInput.requestFocus();else if(!categoryBrowsing&&!rows.isEmpty())rows.get(page==26?TvInputs.Layout.selected(activity).ordinal():page==12?pickerFocus:page==18?Appearance.colorIndex(activity):page==19?Appearance.sizeIndex(activity):page==20?Appearance.backdropIndex(activity):0).requestFocus();
             if(categoryBrowsing)categories[categoryFor(page)].requestFocus();
             building=wasBuilding;skin();
@@ -586,6 +623,10 @@ class SettingsScreen extends VelaScreen {
         }
         boolean onKey(KeyEvent e){
             View focusedView=activity.getCurrentFocus();int key=e.getKeyCode();
+            if(page==22&&key==KeyEvent.KEYCODE_DPAD_LEFT&&rows.size()>=2&&rows.get(1).hasFocus()){
+                if(e.getAction()==KeyEvent.ACTION_DOWN)rows.get(0).requestFocus();
+                return true;
+            }
             if(key==KeyEvent.KEYCODE_DPAD_LEFT&&hasFocus()&&!(focusedView instanceof EditText)){if(e.getAction()==KeyEvent.ACTION_DOWN){if(surface.hasFocus())categories[categoryFor(page)].requestFocus();else navigation();}return true;}
             if(key==KeyEvent.KEYCODE_BACK&&page==accountDestination){
                 if(e.getAction()==KeyEvent.ACTION_UP){
@@ -599,6 +640,10 @@ class SettingsScreen extends VelaScreen {
             if(key==KeyEvent.KEYCODE_BACK&&root&&surface.hasFocus()&&!activity.returnToSetup&&!activity.returnToCaller){if(e.getAction()==KeyEvent.ACTION_UP)categories[categoryFor(page)].requestFocus();return true;}
             if(key==KeyEvent.KEYCODE_BACK&&root&&categories[categoryFor(page)].hasFocus()){if(e.getAction()==KeyEvent.ACTION_UP)activity.finish();return true;}
 
+            if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&page==2&&activity.entryPage!=2){
+                if(e.getAction()==KeyEvent.ACTION_UP){render(17);rows.get(rows.size()-1).requestFocus();}
+                return true;
+            }
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&page==21){if(e.getAction()==KeyEvent.ACTION_UP)render(14);return true;}
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&page==25){if(e.getAction()==KeyEvent.ACTION_UP){render(22);rows.get(5).requestFocus();}return true;}
             if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&(page==24||page==26)){if(e.getAction()==KeyEvent.ACTION_UP)returnToAppearance();return true;}

@@ -282,6 +282,7 @@ final class SettingsControls {
     }
 
     static void styleValue(TextView v,boolean focused,int accent){
+        SettingsSample.focusValue(v,focused);
         CharSequence value=v.getText();
         boolean checked="✓".contentEquals(value),arrow="›".contentEquals(value);
         int color=VelaTheme.cue(accent);

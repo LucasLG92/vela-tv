@@ -90,9 +90,59 @@ public final class AndroidAppMenusTest extends Instrumentation {
             await(() -> find(root(), InstalledAppsGrid.class).getChildCount() > 0, "Full app grid did not finish loading");
             onHeader();
         }
+        gridNavigation();
         runOnMainSync(() -> header("Recently installed").requestFocus());
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         onHeader();
+    }
+
+    private Object liteField(String name) {
+        try {
+            java.lang.reflect.Field field = activity.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(activity);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private int selectedApp() {
+        InstalledAppsGrid grid = find(root(), InstalledAppsGrid.class);
+        if (grid != null) return grid.hasFocus() ? grid.getSelectedItemPosition() : -1;
+        int slot = ((List<?>) liteField("tiles")).indexOf(activity.getCurrentFocus());
+        return slot < 0 ? -1 : (Integer) liteField("appPage") * 12 + slot;
+    }
+
+    private void gridNavigation() {
+        VelaAppActions.GridCursor cursor = new VelaAppActions.GridCursor();
+        if (cursor.move(5, 8, 1, 1) != 7 || cursor.move(7, 8, 1, -1) != 5)
+            throw new AssertionError("Short row lost preferred column");
+        boolean lite = VelaEdition.lite(context);
+        int rows = lite ? 2 : 3, span = rows * 6;
+        if (cursor.move(11, span + 1, rows, 1) != span || cursor.move(span, span + 1, rows, 1) != span
+                || cursor.move(span, span + 1, rows, -1) != 11)
+            throw new AssertionError("Short page lost preferred slot");
+
+        int[] count = {0};
+        runOnMainSync(() -> {
+            InstalledAppsGrid grid = find(root(), InstalledAppsGrid.class);
+            count[0] = lite ? ((List<?>) liteField("apps")).size() : grid.getCount();
+            int slot = Math.min(5, count[0] - 1);
+            if (slot < 0) return;
+            if (lite) ((View) ((List<?>) liteField("tiles")).get(slot)).requestFocus();
+            else { grid.requestFocus(); grid.setSelection(slot); }
+        });
+        int slot = Math.min(5, count[0] - 1);
+        if (slot < 0) throw new AssertionError("Empty emulator drawer");
+        await(() -> selectedApp() == slot, "Could not select first-row app");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        await(() -> selectedApp() == -1, "Up did not reach toolbar");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(() -> selectedApp() == slot, "Toolbar lost previous app selection");
+        if (count[0] > span) {
+            key(KeyEvent.KEYCODE_CHANNEL_UP);
+            await(() -> selectedApp() == Math.min(span + slot, count[0] - 1), "CH+ lost app slot");
+            key(KeyEvent.KEYCODE_PAGE_UP);
+            await(() -> selectedApp() == slot, "Page up lost app slot");
+        }
     }
 
     private void onHeader() {
@@ -202,7 +252,7 @@ public final class AndroidAppMenusTest extends Instrumentation {
             L10n.choose(context, args.getString("language", "es"));
             VelaLayout.save(context, VelaLayout.preset(VelaLayout.read(context), VelaLayout.DEVICES));
             recentMenus();
-            result.putString("result", "PASS remote navigation in recent apps, unavailable history, Close, Back and deliberate clear");
+            result.putString("result", "PASS remote navigation in recent apps, grid focus, short pages, unavailable history, Close, Back and deliberate clear");
         } catch (Throwable failure) {
             result.putString("error", android.util.Log.getStackTraceString(failure));
         } finally {

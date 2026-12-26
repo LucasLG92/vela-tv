@@ -1,12 +1,12 @@
 # Instalar y actualizar Vela
 
-[Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
+[Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.0) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
 
 Usa la misma APK para los dos modos. En Android TV o Google TV con Android 11 o posterior puedes elegir **Completa** o **Lite**. Los equipos con Android 8, 9 o 10 admiten Lite.
 
 ## Primera instalación
 
-1. En [GitHub Releases](https://github.com/LucasLG92/vela-tv/releases), abre la versión de Vela que quieras instalar. En **Assets**, descarga el archivo `Vela-<versión>-preview.apk`.
+1. En [GitHub Releases](https://github.com/LucasLG92/vela-tv/releases), abre la versión de Vela que quieras instalar. En **Assets**, descarga el archivo `Vela-<versión>.apk`.
 2. Pasa el archivo a la televisión y ábrelo con un gestor de archivos. Si Android lo pide, concede al gestor permiso para instalar esa aplicación.
 3. Elige el modo y la distribución de Inicio. Prueba la navegación con el mando antes de cambiar el inicio predeterminado.
 4. Si necesitas cambiar el idioma de Vela, entra en **Ajustes → Apariencia → Idioma**.
@@ -24,8 +24,8 @@ En **Ajustes → Sistema → Pantalla de inicio**, elige Vela. Algunos equipos p
 
 ## Actualizar
 
-Abre **Ajustes → Actualizaciones**. En **Completa**, activa **Incluir versiones preliminares** y pulsa **Buscar ahora**. En **Lite**, pulsa **Buscar actualización**. Vela puede descargar la APK automáticamente y la verifica antes de instalarla. Android puede pedir permiso y confirmación para instalarla. Los dos modos reciben la misma actualización.
+Abre **Ajustes → Actualizaciones**. En **Completa**, pulsa **Buscar ahora**. Las actualizaciones estables están disponibles aunque desactives las versiones preliminares. En **Lite**, pulsa **Buscar actualización**. Vela puede descargar la APK automáticamente y la verifica antes de instalarla. Android puede pedir permiso y confirmación para instalarla. Los dos modos reciben la misma actualización.
 
 Si todavía usas la aplicación Lite independiente, conserva esa instalación hasta haber importado el perfil y comprobado el nuevo Inicio. [Migrar desde Lite](UNIFIED.md#moving-from-the-old-standalone-lite-app).
 
-[Ver capturas](../gallery/README.md) · [Novedades de Vela 2.7.58 Preview](releases/2.7.58-preview.md) · [Historial de versiones](../CHANGELOG.md)
+[Ver capturas](../gallery/README.md) · [Novedades de Vela 3.0.0](releases/3.0.0.md) · [Historial de versiones](../CHANGELOG.md)

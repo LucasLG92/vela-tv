@@ -16,6 +16,7 @@ import java.util.*;
 public final class AndroidLibraryDesignTest extends Instrumentation {
     private String previousMode;private boolean previewSections;private String captureLanguage="es";private Context context;private HomeActivity activity;private CinemaHomeView home;private JSONArray catalog;private int seriesIndex,requests;private boolean overrun;private String profile,previous,phase="setup";private final Bundle result=new Bundle();
     private boolean browsePages;
+    private int captureWidth=3840;
     private String sample(String en,String es){return "en".equals(captureLanguage)?en:es;}
     private String season(int n){return sample("Season ","Temporada ")+n;}
     private String episode(int n){return sample("Episode ","Episodio ")+n;}
@@ -72,7 +73,10 @@ public final class AndroidLibraryDesignTest extends Instrumentation {
             shot(phase);
             if(section==3){
                 View filters=(View)field(home,"catalogFilter");
-                ui(filters::requestFocus);check(filters.hasFocus(),"Library filters cannot take focus");
+                PlexClient.Film before=(PlexClient.Film)field(home,"selected");
+                View chooser=(View)field(home,"libraryChooser");
+                key(KeyEvent.KEYCODE_DPAD_UP);check(chooser.hasFocus(),"Up did not reach the library selector");
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);check(filters.hasFocus(),"Library filters cannot take focus");
                 shot("foco-filtros");
                 key(KeyEvent.KEYCODE_DPAD_CENTER);
                 await(()->field(home,"filterSheet")!=null&&field(field(home,"filterSheet"),"options")!=null);
@@ -81,6 +85,14 @@ public final class AndroidLibraryDesignTest extends Instrumentation {
                 shot("filtros");
                 key(KeyEvent.KEYCODE_BACK);
                 await(()->field(home,"filterSheet")==null&&filters.hasFocus());
+                key(KeyEvent.KEYCODE_DPAD_DOWN);
+                check(card.hasFocus()&&before==field(home,"selected"),"Inspecting filters lost the chosen poster");
+                key(KeyEvent.KEYCODE_DPAD_UP);
+                check(filters.hasFocus(),"Up forgot the last catalog control");
+                key(KeyEvent.KEYCODE_DPAD_LEFT);key(KeyEvent.KEYCODE_DPAD_LEFT);
+                check((Boolean)field(home,"sidebarOpen"),"Chooser cannot reach sidebar");
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);check(chooser.hasFocus(),"Leaving sidebar lost chooser");
+                key(KeyEvent.KEYCODE_DPAD_DOWN);check(card.hasFocus(),"Leaving sidebar lost poster");
             }
             if(section==1){
                 PlexClient.Film selected=(PlexClient.Film)field(home,"selected");
@@ -88,7 +100,11 @@ public final class AndroidLibraryDesignTest extends Instrumentation {
                 await(()->((ImageView)((List<?>)field(home,"posterImages")).get(cards.indexOf(card))).getDrawable()!=null);
                 ui(()->call("showWatchedMenu",new Class[]{PlexClient.Film.class,View.class},selected,card));
                 await(()->sheet()!=null&&sheet().image.getDrawable()!=null);
-                shot("ficha-cine");key(KeyEvent.KEYCODE_BACK);await(()->sheet()==null);
+                shot("ficha-cine");
+                ScrollView copy=(ScrollView)field(sheet(),"synopsis"),commands=(ScrollView)field(sheet(),"scroll");
+                check(sheet().metadata.getBottom()<=copy.getTop()&&copy.getBottom()<commands.getTop(),"Detail sections overlap");
+                check(copy.isFocusable()==(sheet().description.getHeight()>copy.getHeight()),"Short descriptions trap focus");
+                key(KeyEvent.KEYCODE_BACK);await(()->sheet()==null);
             }
         }
         for(int section:new int[]{4,5}){
@@ -106,7 +122,7 @@ public final class AndroidLibraryDesignTest extends Instrumentation {
         await(()->field(home,"heroBitmap")!=null&&!((List<?>)field(home,"cards")).isEmpty());
     }
     void backdropVisible()throws Exception{ImageView image=(ImageView)field(home,"backdrop");check(image.getImageAlpha()==255&&image.getAlpha()==1f&&image.isShown(),"Artwork loaded but backdrop opacity is incorrect");}
-    void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()==3840,"Native 4K required");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"refinement-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
+    void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()==captureWidth&&b.getHeight()==captureWidth*9/16,"Expected native TV capture at width "+captureWidth);try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"refinement-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
     static String guid(int n){return String.format(Locale.ROOT,"%032x",n);}
     static Map<String,String> query(URL url)throws Exception{Map<String,String> out=new HashMap<>();String raw=url.getQuery();if(raw!=null)for(String p:raw.split("&")){String[] v=p.split("=",2);out.put(URLDecoder.decode(v[0],"UTF-8"),v.length<2?"":URLDecoder.decode(v[1],"UTF-8"));}return out;}
     JSONObject plexItem(int id,String type)throws Exception{int index=type.equals("show")||type.equals("season")||type.equals("episode")?(type.equals("show")&&id>=601?id-601:seriesIndex):Math.floorMod(id-101,catalog.length());JSONObject art=catalog.getJSONObject(index);String title=type.equals("season")?season(id-409):type.equals("episode")?episode(id-500):art.getString("title");JSONObject j=new JSONObject().put("ratingKey",Integer.toString(id)).put("type",type).put("title",title).put("summary",art.optString("summary",sample("Sample description","Información de demostración"))).put("year",art.optInt("year",2025)).put("duration",art.optInt("duration",50)*60000L).put("thumb","/library/metadata/"+id+"/thumb").put("art","/library/metadata/"+id+"/art");if(type.equals("episode"))j.put("grandparentTitle",art.getString("title")).put("grandparentRatingKey","301").put("grandparentThumb","/library/metadata/301/thumb").put("parentIndex",1).put("index",id-500);return j;}
@@ -188,7 +204,7 @@ public final class AndroidLibraryDesignTest extends Instrumentation {
         phase="account-switch";plex.prefs.edit().putString("serverId","other-fixture-account").commit();library=new LibraryClient(context);int before=requests;check(library.collectionHome(first.get(0)).isEmpty()&&requests==before,"Stale collection queried another account");String other=VelaWorkspace.create(context,"Other demo");VelaWorkspace.select(context,other);check(LibraryCollection.pinned(context).isEmpty(),"Pinned collections crossed profiles");VelaWorkspace.select(context,profile);VelaWorkspace.delete(context,other);
         result.putString("result","PASS unchanged opaque navigation across real artwork changes, focus without activation and provider action bounds; real Plex/Jellyfin collection routes and twelve-item paging, six-pin/eight-home-title limits, overrun refusal, explicit seasons and paged episodes, inactive-provider isolation, portable-settings exclusion, native collection home, all three real home styles and real-artwork information/season/episode controls, account-change refusal and profile isolation. Reserved HTTPS fixture only; no real account or server contacted.");
     }
-    public void onCreate(Bundle b){super.onCreate(b);previewSections="sections".equals(b.getString("fixture"));browsePages="collection-pages".equals(b.getString("fixture"));captureLanguage=b.getString("language","es");start();}
+    public void onCreate(Bundle b){super.onCreate(b);String fixture=b.getString("fixture","");captureWidth="sections-hd".equals(fixture)?1280:"sections-fhd".equals(fixture)?1920:3840;previewSections=captureWidth!=3840||"sections".equals(fixture);browsePages="collection-pages".equals(b.getString("fixture"));captureLanguage=b.getString("language","es");start();}
     public void onStart(){context=getTargetContext();try{
         try(ParcelFileDescriptor fd=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){check(in.read()=='1',"Owned emulator required");}check(!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts not allowed");
         previousMode=VelaEdition.mode(context);VelaEdition.select(context,"full");

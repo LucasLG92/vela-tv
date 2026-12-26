@@ -16,8 +16,10 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
     private final Host host;private final LiteAntennaData source;private final TvView television;private final FrameLayout overlay,picker;private final VelaPlayerUi.Information info;
     private final Handler main=new Handler(Looper.getMainLooper());private final ExecutorService worker=Executors.newSingleThreadExecutor();private final Logos logos;private final Favourites favourites;
     private final List<LiveTvData.Channel> allChannels,channels;private List<LiveTvData.Channel> pickerValues=Collections.emptyList();private boolean pickerFavorites,pickerRecent,pickerFocusRows,historyNotified;private String pickerSignature="";private final TvRemotePress selectPress;private LiveTvData.Channel channel;private Map<String,List<LiveTvData.Programme>> programmes=Collections.emptyMap();
-    private final List<Logo> logoViews=new ArrayList<>();private final List<View> pickerRows=new ArrayList<>();private final TextView message;private final VelaPlayerUi.Signal badge;
+    private final List<Logo> logoViews=new ArrayList<>();private final List<View> pickerRows=new ArrayList<>();private final VelaPlayerUi.Notice message;private final VelaPlayerUi.Signal badge;
     private VelaPlaybackPanel.ChannelChoices choices;
+    private VelaPlayerUi.PickerCaption pickerCaption;
+    private String pickerCount="";
     private VelaMultiview multiview;
     private boolean pickingMultiview;
     private String failedMultiviewInput="";
@@ -114,8 +116,8 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         CanvasStage stage=new CanvasStage(c);overlay=new FrameLayout(c);overlay.setClipChildren(false);overlay.setClipToPadding(false);stage.addView(overlay);addView(stage,new FrameLayout.LayoutParams(-1,-1));
         info=new VelaPlayerUi.Information(c);put(overlay,info,0,0,1920,1080);
         badge=new VelaPlayerUi.Signal(c);put(overlay,badge,88,56,LayoutParams.WRAP_CONTENT,48);
-        message=text(c,"",25,VelaTheme.WHITE);message.setSingleLine(false);message.setGravity(Gravity.CENTER);message.setBackground(plate(0xE51A1B22,24));put(overlay,message,470,352,980,190);
-        picker=new FrameLayout(c);picker.setBackground(VelaPlayerUi.wing());put(overlay,picker,1200,0,720,1080);picker.setVisibility(GONE);
+        message=new VelaPlayerUi.Notice(c);put(overlay,message,0,415,1920,250);
+        picker=new FrameLayout(c);picker.setBackground(new VelaPlayerUi.ChannelWing());put(overlay,picker,1224,0,696,1080);picker.setVisibility(GONE);
         tunerEvents=new TvView.TvInputCallback(){
             public void onVideoAvailable(String input){
                 if(closed||multiview!=null)return;
@@ -237,7 +239,7 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
             currentLogo=new Logo(getContext(),channel);currentLogo.setTag(channel.id);
             info.logo(currentLogo);logoViews.add(currentLogo);info.artAvailable(false);
         }
-        info.channelName((favourites.has(channel,allChannels)?"★ ":"")+channel.name);
+        info.channelName((favourites.has(channel,allChannels)?"★ ":"")+(android.text.TextUtils.isEmpty(channel.number)?"":channel.number+" · ")+channel.name);
         LiveTvData.Programme on=current(programmes,channel,now);
         LiveTvData.Programme after=next(programmes,channel,now);
         info.bind(on,after,null,now);
@@ -249,18 +251,130 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         if(logo!=null){currentLogo.bitmap(logo);info.artAvailable(true);}
     }
     void trimMemory(){logos.cache.evictAll();}
-    private void openPicker(){logos.cache.resize(512*1024);badge.setVisibility(GONE);pickerShown=true;pickerValues=pickerValues();pickerPage=Math.max(0,pickerValues.indexOf(channel))/6;picker.setVisibility(VISIBLE);info.setVisibility(GONE);main.removeCallbacks(hideInfo);drawPicker(Collections.emptyMap());load();}
+    private void openPicker(){logos.cache.resize(512*1024);badge.setVisibility(GONE);pickerShown=true;pickerValues=pickerValues();pickerPage=Math.max(0,pickerValues.indexOf(channel))/6;message.drawer(true);picker.setVisibility(VISIBLE);info.setVisibility(GONE);main.removeCallbacks(hideInfo);drawPicker(Collections.emptyMap());load();}
     private void closePicker(){
-        selectPress.cancel();pickerShown=false;pickingMultiview=false;picker.setVisibility(GONE);clearPicker();logos.cache.resize(96*1024);pickerValues=Collections.emptyList();
+        selectPress.cancel();pickerShown=false;pickingMultiview=false;picker.setVisibility(GONE);message.drawer(false);clearPicker();logos.cache.resize(96*1024);pickerValues=Collections.emptyList();
         if(multiview!=null){multiview.focusChannel();return;}
         if(ready&&!failed&&!blocked)dismissInfo();else showInfo();
         requestFocus();
     }
-    private void clearPicker(){pickerSignature="";for(Iterator<Logo> it=logoViews.iterator();it.hasNext();){Logo logo=it.next();if(logo.getParent()!=info){logo.clear();it.remove();}}pickerRows.clear();picker.removeAllViews();}
-    private void drawPicker(Map<String,Bitmap> artwork){String signature=pickerPage+":"+pickerFavorites+":"+pickerRecent+":"+pickingMultiview;for(int i=pickerPage*6;i<Math.min(pickerValues.size(),pickerPage*6+6);i++){LiveTvData.Channel item=pickerValues.get(i);signature+=":"+item.id+":"+favourites.has(item,allChannels)+":"+item.id.equals(channel.id);}if(signature.equals(pickerSignature)&&picker.getChildCount()>0){updatePickerRows(artwork);return;}String focused="",tab="";int oldRow=0;View before=picker.findFocus();if(!pickerFocusRows&&before!=null&&before.getTag() instanceof String&&((String)before.getTag()).startsWith("@"))tab=(String)before.getTag();for(int i=0;i<pickerRows.size();i++)if(pickerRows.get(i).hasFocus()){focused=(String)pickerRows.get(i).getTag();oldRow=i;}clearPicker();pickerSignature=signature;Context c=getContext();put(picker,text(c,pickingMultiview?L10n.text("Add channel"):t("Channels","Canales"),34,VelaTheme.WHITE),42,30,280,52);if(!pickingMultiview){TextView last=button(c,t("Previous channel","Canal anterior"),()->{closePicker();previousChannel();});put(picker,last,322,32,318,48);VelaPlayerUi.control(last,false,true);last.setOnFocusChangeListener((v,f)->VelaPlayerUi.control(last,false,true));}TextView listTab=button(c,t("List","Lista"),()->filterPicker(false)),favTab=button(c,"★ "+t("Favourites","Favoritos"),()->filterPicker(true));listTab.setTag("@list");favTab.setTag("@favorites");put(picker,listTab,32,92,188,50);put(picker,favTab,230,92,200,50);TextView recentTab=button(c,t("Recent","Recientes"),()->{pickerRecent=true;pickerFavorites=false;refreshPicker();});recentTab.setTag("@recent");put(picker,recentTab,440,92,200,50);for(TextView tabView:new TextView[]{listTab,favTab,recentTab}){boolean selectedTab=tabView==listTab?!pickerFavorites&&!pickerRecent:tabView==favTab?pickerFavorites:pickerRecent;VelaPlayerUi.tab(tabView,selectedTab);tabView.setOnFocusChangeListener((v,f)->VelaPlayerUi.tab(tabView,selectedTab));}put(picker,text(c,pickingMultiview?L10n.text("OK · Add channel     Back · Cancel"):t("OK · Watch    Hold OK ★    Back · Close","OK · Ver    Mantener OK ★    Atrás · Cerrar"),17,VelaTheme.MUTED),32,950,622,34);View target=null;long now=System.currentTimeMillis()/1000;
-        for(int i=pickerPage*6;i<Math.min(pickerValues.size(),pickerPage*6+6);i++){LiveTvData.Channel item=pickerValues.get(i);int row=i-pickerPage*6;FrameLayout card=new FrameLayout(c);card.setFocusable(true);card.setFocusableInTouchMode(true);card.setDefaultFocusHighlightEnabled(false);card.setTag(item.id);card.setBackground(VelaPlayerUi.row(c,false));Logo logo=new Logo(c,item);logo.plated();logo.bitmap(artwork.get(item.id));put(card,logo,26,24,72,72);logoViews.add(logo);TextView name=text(c,(favourites.has(item,allChannels)?"★ ":"")+item.name,22,VelaTheme.WHITE);name.setTag("name");name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,18);put(card,name,118,17,288,31);TextView state=text(c,item.id.equals(channel.id)?"●":"",18,VelaTheme.WHITE);state.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(card,state,4,44,16,32);state.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12);LiveTvData.Programme p=current(programmes,item,now);TextView show=text(c,p==null?t("No programme information","Sin programación"):p.title,19,VelaTheme.SECONDARY);show.setTag("show");show.setTypeface(Ui.displaySemibold);show.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,23);show.setTextColor(VelaTheme.WHITE);put(card,show,118,52,498,40);TextView left=text(c,p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now)),17,VelaTheme.SECONDARY);left.setTag("left");left.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(card,left,418,17,198,31);Progress bar=new Progress(c);bar.setTag("progress");bar.value(p==null?0:p.progress(now));put(card,bar,118,106,498,4);bar.setVisibility(INVISIBLE);put(picker,card,24,160+row*128,648,120);pickerRows.add(card);card.setContentDescription((item.id.equals(channel.id)?L10n.text("Watching")+" · ":"")+name.getText()+" · "+show.getText()+" · "+left.getText());card.setOnFocusChangeListener((v,f)->{card.setBackground(VelaPlayerUi.row(c,f));bar.onLight(f);bar.setVisibility(f&&left.length()>0?VISIBLE:INVISIBLE);state.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);name.setTextColor(f?0xFF404143:VelaTheme.SECONDARY);show.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);left.setTextColor(f?0xFF48494A:VelaTheme.SECONDARY);});card.setOnClickListener(v->choosePickerChannel(item));card.setOnLongClickListener(v->{if(!pickingMultiview)channelOptions(item);return true;});TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);card.setOnKeyListener((v,k,e)->{if(press.key(e))return true;if(e.getAction()!=0)return false;if(k==KeyEvent.KEYCODE_DPAD_UP&&row==0&&pickerPage>0){pickerPage--;drawPicker(Collections.emptyMap());pickerRows.get(pickerRows.size()-1).requestFocus();load();return true;}if(k==KeyEvent.KEYCODE_DPAD_DOWN&&row==5&&(pickerPage+1)*6<pickerValues.size()){pickerPage++;drawPicker(Collections.emptyMap());pickerRows.get(0).requestFocus();load();return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT){closePicker();return true;}return false;});if(item.id.equals(focused)||focused.isEmpty()&&item.id.equals(channel.id))target=card;}
-        TextView count=text(c,pickerValues.isEmpty()?(pickerFavorites?t("No favourites yet","Aún no tienes favoritos"):L10n.text("No channels in this selection.")):(pickerPage*6+1)+"–"+Math.min(pickerValues.size(),pickerPage*6+6)+" / "+pickerValues.size(),17,VelaTheme.MUTED);put(picker,count,32,1000,610,26);if(target==null&&!pickerRows.isEmpty())target=pickerRows.get(Math.min(oldRow,pickerRows.size()-1));if(tab.equals("@list"))listTab.requestFocus();else if(tab.equals("@favorites"))favTab.requestFocus();else if(tab.equals("@recent"))recentTab.requestFocus();else if(target!=null)target.requestFocus();else (pickerRecent?recentTab:pickerFavorites?favTab:listTab).requestFocus();}
-    private void updatePickerRows(Map<String,Bitmap> artwork){long now=System.currentTimeMillis()/1000;for(int i=0;i<pickerRows.size();i++){View row=pickerRows.get(i);LiveTvData.Channel item=pickerValues.get(pickerPage*6+i);LiveTvData.Programme p=current(programmes,item,now);((TextView)row.findViewWithTag("show")).setText(p==null?t("No programme information","Sin programación"):p.title);((TextView)row.findViewWithTag("left")).setText(p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now)));Progress bar=(Progress)row.findViewWithTag("progress");bar.value(p==null?0:p.progress(now));bar.setVisibility(p!=null&&row.hasFocus()?VISIBLE:INVISIBLE);if(artwork.containsKey(item.id))((Logo)((FrameLayout)row).getChildAt(0)).bitmap(artwork.get(item.id));}}
+    private void clearPicker(){pickerSignature="";pickerCaption=null;for(Iterator<Logo> it=logoViews.iterator();it.hasNext();){Logo logo=it.next();if(logo.getParent()!=info){logo.clear();it.remove();}}pickerRows.clear();picker.removeAllViews();}
+    private void drawPicker(Map<String,Bitmap> artwork){
+        int from=pickerPage*6,to=Math.min(pickerValues.size(),from+6);
+        StringBuilder key=new StringBuilder().append(pickerPage).append(':').append(pickerFavorites)
+                .append(':').append(pickerRecent).append(':').append(pickingMultiview).append(':').append(pickerValues.size());
+        for(int i=from;i<to;i++){
+            LiveTvData.Channel item=pickerValues.get(i);
+            key.append(':').append(item.id).append(':').append(favourites.has(item,allChannels)).append(':').append(item.id.equals(channel.id));
+        }
+        if(pickerCaption!=null&&pickerSignature.contentEquals(key)){updatePickerRows(artwork);return;}
+        String focused="",tab="";int oldRow=0;
+        View before=picker.findFocus();
+        if(!pickerFocusRows&&before!=null&&before.getTag() instanceof String&&((String)before.getTag()).startsWith("@"))tab=(String)before.getTag();
+        for(int i=0;i<pickerRows.size();i++)if(pickerRows.get(i).hasFocus()){
+            focused=(String)pickerRows.get(i).getTag();oldRow=i;
+        }
+        clearPicker();pickerSignature=key.toString();
+        Context c=getContext();
+        TextView heading=text(c,pickingMultiview?L10n.text("Add channel"):L10n.text("Channels"),40,VelaTheme.WHITE);
+        heading.setTypeface(Ui.displaySemibold);heading.setLetterSpacing(-.022f);
+        put(picker,heading,46,48,278,56);
+        put(picker,text(c,L10n.text("Antenna"),19,VelaTheme.SECONDARY),46,103,570,32);
+        if(!pickingMultiview){
+            TextView last=button(c,L10n.text("Previous channel"),()->{closePicker();previousChannel();});
+            put(picker,last,330,49,298,54);VelaPlayerUi.control(last,false,true);
+            last.setOnFocusChangeListener((v,f)->VelaPlayerUi.control(last,false,true));
+        }
+        TextView listTab=button(c,t("List","Lista"),()->filterPicker(false));
+        TextView favTab=button(c,"★ "+t("Favourites","Favoritos"),()->filterPicker(true));
+        TextView recentTab=button(c,t("Recent","Recientes"),()->{
+            if(!pickerRecent){pickerRecent=true;pickerFavorites=false;refreshPicker();}
+        });
+        listTab.setTag("@list");favTab.setTag("@favorites");recentTab.setTag("@recent");
+        put(picker,listTab,32,150,178,52);put(picker,favTab,210,150,222,52);put(picker,recentTab,432,150,208,52);
+        for(TextView tabView:new TextView[]{listTab,favTab,recentTab}){
+            boolean selectedTab=tabView==listTab?!pickerFavorites&&!pickerRecent:tabView==favTab?pickerFavorites:pickerRecent;
+            VelaPlayerUi.tab(tabView,selectedTab);tabView.setOnFocusChangeListener((v,f)->{
+                VelaPlayerUi.tab(tabView,selectedTab);
+                if(f&&pickerCaption!=null)pickerCaption.message(pickerCount);
+            });
+        }
+        pickerCaption=new VelaPlayerUi.PickerCaption(c);put(picker,pickerCaption,44,904,584,68);
+        pickerCount=pickerValues.isEmpty()?(pickerFavorites?L10n.text("No favourites yet"):L10n.text("No channels in this selection.")):
+                (from+1)+"–"+to+" / "+pickerValues.size();
+        pickerCaption.message(pickerCount);
+        TextView help=text(c,pickingMultiview?L10n.text("OK · Add channel     Back · Cancel"):VelaPlayerUi.pickerHint(),20,VelaTheme.SECONDARY);
+        help.setSingleLine(false);help.setMaxLines(2);help.setGravity(Gravity.CENTER);put(picker,help,34,974,606,58);
+        View target=null;
+        for(int i=from;i<to;i++){
+            LiveTvData.Channel item=pickerValues.get(i);
+            View card=pickerRow(c,item,i-from);
+            if(item.id.equals(focused)||focused.isEmpty()&&item.id.equals(channel.id))target=card;
+        }
+        updatePickerRows(artwork);
+        if(target==null&&!pickerRows.isEmpty())target=pickerRows.get(Math.min(oldRow,pickerRows.size()-1));
+        if(tab.equals("@list"))listTab.requestFocus();
+        else if(tab.equals("@favorites"))favTab.requestFocus();
+        else if(tab.equals("@recent"))recentTab.requestFocus();
+        else if(target!=null)target.requestFocus();
+        else (pickerRecent?recentTab:pickerFavorites?favTab:listTab).requestFocus();
+    }
+    private View pickerRow(Context c,LiveTvData.Channel item,int row){
+        FrameLayout card=new FrameLayout(c);card.setFocusable(true);card.setFocusableInTouchMode(true);
+        card.setDefaultFocusHighlightEnabled(false);card.setTag(item.id);card.setBackground(VelaPlayerUi.row(c,false));
+        Logo logo=new Logo(c,item);logo.plated();put(card,logo,26,21,68,68);logoViews.add(logo);
+        TextView name=text(c,(favourites.has(item,allChannels)?"★ ":"")+item.name,20,VelaTheme.SECONDARY);
+        name.setTag("name");put(card,name,116,14,260,30);
+        TextView state=text(c,item.id.equals(channel.id)?"●":"",12,VelaTheme.WHITE);
+        state.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(card,state,5,39,16,32);
+        TextView show=text(c,"",26,VelaTheme.WHITE);show.setTag("show");show.setTypeface(Ui.displaySemibold);
+        put(card,show,116,47,478,38);
+        TextView left=text(c,"",20,VelaTheme.SECONDARY);left.setTag("left");left.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        put(card,left,382,14,212,30);
+        Progress bar=new Progress(c);bar.setTag("progress");put(card,bar,116,91,478,6);bar.setVisibility(INVISIBLE);
+        put(picker,card,28,222+row*110,616,110);pickerRows.add(card);
+        card.setOnFocusChangeListener((v,f)->{
+            card.setBackground(VelaPlayerUi.row(c,f));bar.onLight(f);bar.setVisibility(f&&left.length()>0?VISIBLE:INVISIBLE);
+            state.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);name.setTextColor(f?0xFF404143:VelaTheme.SECONDARY);
+            show.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);left.setTextColor(f?0xFF48494A:VelaTheme.SECONDARY);
+            if(f)previewSelection(item,System.currentTimeMillis()/1000);
+        });
+        card.setOnClickListener(v->choosePickerChannel(item));
+        card.setOnLongClickListener(v->{if(!pickingMultiview)channelOptions(item);return true;});
+        TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);
+        card.setOnKeyListener((v,k,e)->{
+            if(press.key(e))return true;if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            if(k==KeyEvent.KEYCODE_DPAD_UP&&row==0&&pickerPage>0){pickerPage--;drawPicker(Collections.emptyMap());pickerRows.get(pickerRows.size()-1).requestFocus();load();return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_DOWN&&row==5&&(pickerPage+1)*6<pickerValues.size()){pickerPage++;drawPicker(Collections.emptyMap());pickerRows.get(0).requestFocus();load();return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_LEFT){closePicker();return true;}
+            return false;
+        });
+        return card;
+    }
+    private void previewSelection(LiveTvData.Channel item,long now){
+        if(pickerCaption!=null&&!pickingMultiview)
+            pickerCaption.preview(next(programmes,item,now),now,pickerCount,pickerValues.size()>6);
+    }
+    private void updatePickerRows(Map<String,Bitmap> artwork){
+        long now=System.currentTimeMillis()/1000;
+        for(int i=0;i<pickerRows.size();i++){
+            View row=pickerRows.get(i);LiveTvData.Channel item=pickerValues.get(pickerPage*6+i);
+            LiveTvData.Programme p=current(programmes,item,now);
+            TextView name=row.findViewWithTag("name"),show=row.findViewWithTag("show"),left=row.findViewWithTag("left");
+            String headline=p==null?t("No programme information","Sin programación"):p.title;
+            String minutes=p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now));
+            boolean newTitle=!headline.contentEquals(show.getText());
+            boolean newTime=!minutes.contentEquals(left.getText());
+            if(newTitle)show.setText(headline);
+            if(newTime)left.setText(minutes);
+            if(newTitle||newTime||row.getContentDescription()==null)
+                row.setContentDescription((item.id.equals(channel.id)?L10n.text("Watching")+" · ":"")+name.getText()+" · "+headline+(p==null?"":" · "+minutes));
+            Progress bar=row.findViewWithTag("progress");bar.value(p==null?0:p.progress(now));
+            bar.setVisibility(p!=null&&row.hasFocus()?VISIBLE:INVISIBLE);
+            if(artwork.containsKey(item.id))((Logo)((FrameLayout)row).getChildAt(0)).bitmap(artwork.get(item.id));
+            if(row.hasFocus())previewSelection(item,now);
+        }
+    }
     private List<LiveTvData.Channel> pickerValues(){
         List<LiveTvData.Channel> values;
         if(pickerRecent)values=LiteChannelPersonal.recent(getContext(),allChannels);
@@ -282,7 +396,7 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
     private void previousChannel(){for(LiveTvData.Channel c:LiteChannelPersonal.recent(getContext(),allChannels))if(!c.id.equals(channel.id)){tune(c);return;}Toast.makeText(getContext(),t("No previous channel","No hay canal anterior"),Toast.LENGTH_SHORT).show();}
     private void toggleFavorite(LiveTvData.Channel item){favourites.toggle(item,allChannels);Toast.makeText(getContext(),favourites.has(item,allChannels)?t("Added to favourites","Añadido a favoritos"):t("Removed from favourites","Quitado de favoritos"),Toast.LENGTH_SHORT).show();if(pickerShown){pickerValues=pickerValues();pickerPage=Math.min(pickerPage,Math.max(0,(pickerValues.size()-1)/6));drawPicker(Collections.emptyMap());}load();}
     private void dismissInfo(){infoShown=false;main.removeCallbacks(hideInfo);info.setVisibility(GONE);}
-    private void selectClick(){if(blocked)host.nativeTv(channel);else if(failed)tune(channel);else if(infoShown){infoShown=false;main.removeCallbacks(hideInfo);info.setVisibility(GONE);}else showInfo();}
+    private void selectClick(){if(blocked)host.nativeTv(channel);else if(failed)tune(channel);else if(infoShown){infoShown=false;main.removeCallbacks(hideInfo);info.setVisibility(GONE);}else{showInfo();info.remoteHints();}}
     boolean remote(KeyEvent e){int key=e.getKeyCode();
         if(pendingChannel!=null&&e.getAction()==KeyEvent.ACTION_DOWN&&key!=KeyEvent.KEYCODE_CHANNEL_UP&&key!=KeyEvent.KEYCODE_CHANNEL_DOWN){
             main.removeCallbacks(finishZap);
@@ -299,7 +413,7 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         if(pickerShown){if(key==KeyEvent.KEYCODE_BACK&&e.getAction()==KeyEvent.ACTION_UP){closePicker();return true;}return key==KeyEvent.KEYCODE_BACK;}
         if(selectPress.key(e))return true;
         if(key==KeyEvent.KEYCODE_BACK){if(e.getAction()==KeyEvent.ACTION_UP){if(infoShown&&ready&&!failed&&!blocked)dismissInfo();else host.exit();}return true;}
-        if(e.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_DPAD_RIGHT){openPicker();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){openPicker();int index=pickerValues.indexOf(channel)+(key==KeyEvent.KEYCODE_DPAD_UP?-1:1);if(index>=0&&index<pickerValues.size()){pickerPage=index/6;drawPicker(Collections.emptyMap());for(View row:pickerRows)if(pickerValues.get(index).id.equals(row.getTag()))row.requestFocus();load();}return true;}if(key==KeyEvent.KEYCODE_LAST_CHANNEL){if(e.getRepeatCount()==0)previousChannel();return true;}if(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN){if(e.getRepeatCount()==0)zap(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1);return true;}if(key==KeyEvent.KEYCODE_DPAD_LEFT){if(e.getRepeatCount()==0){if(infoShown){controlsKey=key;openControls();}else showInfo();}return true;}}return key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN||key==KeyEvent.KEYCODE_LAST_CHANNEL;
+        if(e.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_DPAD_RIGHT){openPicker();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){openPicker();int index=pickerValues.indexOf(channel)+(key==KeyEvent.KEYCODE_DPAD_UP?-1:1);if(index>=0&&index<pickerValues.size()){pickerPage=index/6;drawPicker(Collections.emptyMap());for(View row:pickerRows)if(pickerValues.get(index).id.equals(row.getTag()))row.requestFocus();load();}return true;}if(key==KeyEvent.KEYCODE_LAST_CHANNEL){if(e.getRepeatCount()==0)previousChannel();return true;}if(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN){if(e.getRepeatCount()==0)zap(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1);return true;}if(key==KeyEvent.KEYCODE_DPAD_LEFT){if(e.getRepeatCount()==0){if(infoShown){controlsKey=key;openControls();}else{showInfo();info.remoteHints();}}return true;}}return key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN||key==KeyEvent.KEYCODE_LAST_CHANNEL;
     }
     public void close(){sleep.close();if(controls!=null)controls.close();selectPress.cancel();if(closed)return;closed=true;updates.close();closeMultiview();generation++;main.removeCallbacksAndMessages(null);if(cancellation!=null)cancellation.cancel();if(job!=null)job.cancel(true);worker.shutdownNow();television.setCallback(null);television.reset();for(Logo v:logoViews)v.clear();logoViews.clear();logos.close();programmes=Collections.emptyMap();channels.clear();allChannels.clear();removeAllViews();}
     private void channelOptions(LiveTvData.Channel ch){LiveTvData.Programme p=current(programmes,ch,System.currentTimeMillis()/1000);if(getContext() instanceof VelaHub.Owner)((VelaHub.Owner)getContext()).channelOptions(ch.name,()->toggleFavorite(ch),p==null?null:new VelaShows.Airing(p.title,ch.name,p.start,p.end,"",p.description,p.image,ch.logo,LiteToolsData.ANTENNA,ch.identity));else toggleFavorite(ch);}

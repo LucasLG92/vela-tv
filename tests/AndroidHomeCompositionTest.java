@@ -83,55 +83,78 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         check(hero.continuing&&remaining.isShown()&&progress.isShown(),"Resume lacks actual playback progress");
         check(remaining.getText().toString().equals(ContinueWatching.remaining(hero)),"Wrong remaining time");
         View service=(View)field(home,"providerMark");TextView info=(TextView)field(home,"meta");
-        check(info.getText().toString().contains("4K")&&info.getText().toString().contains("5.1")&&info.getText().toString().contains("★")&&info.getLayout().getEllipsisCount(0)==0,"Missing or clipped media facts");
-        check(service.getRight()<info.getLeft()&&info.getRight()<progress.getLeft()&&progress.getRight()<remaining.getLeft(),"Provider, details, progress or remaining time overlap");
-        check(remaining.getBottom()<play.getTop()&&Math.abs(remaining.getTop()-info.getTop())<=2,"Resume time has drifted away from the metadata line");
+        check(!info.getText().toString().contains("4K")&&!info.getText().toString().contains("★")&&info.getLayout().getEllipsisCount(0)==0,"Queue headline is crowded");
+        check(service.getRight()<info.getLeft()&&info.getBottom()<play.getTop(),"Episode information overlaps the provider or action");
+        check(play.getRight()<progress.getLeft()&&progress.getRight()<remaining.getLeft()&&Math.abs(remaining.getTop()+remaining.getHeight()/2-play.getTop()-play.getHeight()/2)<=2,"Progress is not beside Play");
         List<?> shelves=(List<?>)field(home,"shelves");
-        Object resume=shelves.get(0),recent=shelves.get(1);
-        check(((TextView)field(resume,"headingLabel")).getText().toString().equals(L10n.text("Continue watching")),"Resume is not the first shelf");
+        List<PlexClient.Film> queue=(List<PlexClient.Film>)field(home,"resumeQueue");
+        check(queue.size()==4&&queue.get(0)==hero,"Resume should lead the queue");
+        check(((TextView)field(home,"pageTitle")).getText().toString().startsWith(L10n.text("Continue watching")),"Wrong heading");
+        Object recent=shelves.get(0);
         TextView recentTitle=(TextView)field(recent,"headingLabel");
         check(recentTitle.getText().toString().equals(L10n.text("Recently added"))&&recentTitle.getGlobalVisibleRect(new Rect()),"Recently added is not visible below Resume");
-        List<View> resumeCards=(List<View>)field(resume,"items"),recentCards=(List<View>)field(recent,"items");
+        List<View> recentCards=(List<View>)field(recent,"items");
         int expandedTop=((View)field(home,"shelvesScroll")).getTop();
-        View firstResume=resumeCards.get(0),poster=recentCards.get(0);
-        check(films.get(0).continuing&&Math.abs(poster.getHeight()/(float)poster.getWidth()-1.5f)<.02f,"Opening rows lost their card formats");
-        check(play.getBottom()<((ScrollView)field(home,"shelvesScroll")).getTop(),"The action overlaps the gallery");
-        check(!label(firstResume,ContinueWatching.remaining(hero)).isShown(),"Header and card repeat time");
+        View poster=recentCards.get(0),strip=(View)field(home,"resumeStrip");
+        check(!films.get(0).continuing&&Math.abs(poster.getHeight()/(float)poster.getWidth()-1.5f)<.02f,"Opening rows lost their card formats");
+        check(play.getBottom()<expandedTop&&strip.getBottom()<expandedTop&&remaining.getRight()<strip.getLeft(),"Queue overlaps the gallery or time");
+        check(!((View)field(home,"link")).isShown()&&!((View)field(home,"detailsButton")).isShown(),"Duplicate hero actions");
+        if(demoLogo)await(()->((View)field(home,"titleLogo")).isShown()&&!((View)field(home,"title")).isShown());
+        Object[] tiles=(Object[])field(strip,"tiles");
+        Object retained=tiles[1];
+        ImageView reused=(ImageView)field(retained,"art");
+        await(()->reused.getDrawable()!=null);
+        Object drawable=reused.getDrawable();
+        check(field(retained,"film")==queue.get(2),"Unexpected preview order");
         shot("home");
-        TextView options=(TextView)field(home,"link");
-        ui(options::requestFocus);
-        check(options.getText().toString().equals(L10n.text("Options")),"Focused option label missing");
-        ui(play::requestFocus);
         check((Boolean)field(home,"comfortable"),"Reading preference missing");
         await(()->(Boolean)field(home,"quiet")&&((View)field(home,"shelvesScroll")).getAlpha()==0f);
         shot("cinema");
         check(((View)field(home,"shelvesScroll")).getAlpha()==0f&&play.hasFocus(),"Cinema mode did not keep primary action");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         check(!(Boolean)field(home,"quiet")&&((View)field(home,"shelvesScroll")).getAlpha()==1f,"Remote did not wake Home");
-        if(!play.hasFocus())key(KeyEvent.KEYCODE_DPAD_LEFT);
+        check(play.hasFocus()&&field(home,"selected")==queue.get(1),"Right must change the programme without dropping focus");
+        check(field(retained,"film")==queue.get(2)&&reused.getDrawable()==drawable&&((FrameLayout.LayoutParams)((View)retained).getLayoutParams()).leftMargin==0,
+                "The next preview was reloaded instead of moving in place");
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        await(()->field(home,"heroKey").equals(hero.provider+hero.key)&&field(home,"heroBitmap")!=null);
         sampleCards();
         scrollBurst();
         Object initialArt=field(home,"heroBitmap");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         shot("home-sidebar");
+        // The last physical line under the artwork used to shine through at 720p.
+        Bitmap frame=getUiAutomation().takeScreenshot();
+        try{
+            int y=820*frame.getHeight()/1080;
+            int x=frame.getWidth()*2/3;
+            int excess=0;
+            for(;x<frame.getWidth()-24;x++){
+                int edge=Color.red(frame.getPixel(x,y));
+                int neighbour=Math.max(Color.red(frame.getPixel(x,y-1)),Color.red(frame.getPixel(x,y+1)));
+                if(edge>neighbour+3)excess++;
+            }
+            check(excess<8,"Bright line at the lower edge of the Home backdrop");
+        }finally{frame.recycle();}
         ProgressBar sidebarProgress=(ProgressBar)field(home,"captionProgress");
         check(sidebarProgress.isShown()&&sidebarProgress.getProgress()==progress.getProgress(),"Drawer lost playback position");
         check(initialArt!=null&&field(home,"heroBitmap")==initialArt&&((View)field(home,"sidebarCaption")).isShown(),
                 "Opening the sidebar should reuse the selected title's still");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         check(activity.getCurrentFocus()==play,"Closing the sidebar lost the primary action");
-        key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check(activity.getCurrentFocus()==firstResume&&!remaining.isShown()&&!progress.isShown(),"Focused card duplicates hero progress");
-        check(((View)field(home,"shelvesScroll")).getTop()<expandedTop&&play.getBottom()<((View)field(home,"shelvesScroll")).getTop(),"Compact header does not free room for the rows");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         PlexClient.Film video=(PlexClient.Film)field(home,"selected");
-        check(activity.getCurrentFocus()==resumeCards.get(1)&&video.tvSource&&video.continuing,"The multi-service queue is not reachable");
+        check(play.hasFocus()&&video==queue.get(1)&&video.tvSource&&video.continuing,"The multi-service queue is not reachable");
         await(()->field(home,"heroKey").equals(video.provider+video.key));
         TextView title=(TextView)field(home,"title");
         check(title.getLayout().getHeight()<=title.getHeight()&&title.getBottom()+18<=((View)field(home,"providerMark")).getTop(),"Long title crowds the provider or clips a line");
+        check(!title.getText().toString().contains(" · ")&&video.title.equals(title.getText()+" · "+((TextView)field(home,"meta")).getText()),"Video subtitle missing or split incorrectly");
         shot("continue");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(activity.getCurrentFocus()==recentCards.get(1)&&!remaining.isShown()&&!progress.isShown(),"Down skipped the matching Recently added column");
+        for(Object tile:tiles)check(field(tile,"film")==null&&field(tile,"job")==null&&((ImageView)field(tile,"art")).getDrawable()==null,
+                "A collapsed preview retained artwork or a pending request");
+        check(!strip.isShown()&&((View)field(home,"shelvesScroll")).getTop()<expandedTop&&play.getBottom()<((View)field(home,"shelvesScroll")).getTop(),"Poster mode did not free room for the rows");
         PlexClient.Film latest=(PlexClient.Film)field(home,"selected");
         await(()->field(home,"heroKey").equals(latest.provider+latest.key)&&field(home,"heroBitmap")!=null);
         await(()->((View)field(home,"synopsis")).isShown());
@@ -139,12 +162,23 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         check(((TextView)field(home,"synopsis")).getText().toString().contains("Drama"),"Cached genre missing");
         ui(()->home.onKey(new KeyEvent(1,2,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT,16)));
         check(recentCards.get(4).hasFocus(),"Held Right should accelerate");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check(play.hasFocus(),"Up lost the queue");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(recentCards.get(4).hasFocus(),"The detour to Resume reset the poster column");
         ui(()->home.onKey(new KeyEvent(1,2,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_LEFT,16)));
         check(recentCards.get(1).hasFocus(),"Held Left should restore the column");
         key(KeyEvent.KEYCODE_DPAD_UP);
-        check(activity.getCurrentFocus()==resumeCards.get(1),"Up did not return to the same Continue watching column");
+        check(play.hasFocus()&&field(home,"selected")==video&&strip.isShown(),"Up did not restore the queue selection");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(field(home,"selected")==queue.get(2),"Prime Video not reachable");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(recentCards.get(2).hasFocus(),"Changing the queue item retained a stale return column");
         key(KeyEvent.KEYCODE_DPAD_UP);
-        check(activity.getCurrentFocus()==play,"Poster cannot return to the hero");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(field(home,"selected")==hero,"Right should cycle through the queue");
+        if(demoLogo)await(()->((View)field(home,"titleLogo")).isShown()&&!((View)field(home,"title")).isShown());
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         check((Boolean)field(home,"sidebarOpen"),"Sidebar is not reachable");
         key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -168,28 +202,245 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         key(KeyEvent.KEYCODE_BACK);
-        check(activity.getCurrentFocus()==firstResume,"Back should restore the exact card");
+        check(activity.getCurrentFocus()==poster,"Back should restore the exact card");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->(Boolean)field(home,"livePage"));
     }
     void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&(b.getWidth()==3840||fixture.equals("night")&&b.getWidth()==1280),"Expected 4K or the HD Night fixture");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"composition-"+fixture+"-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
-    JSONObject item(int id,boolean resume)throws Exception{JSONObject art=catalog.getJSONObject((id-101)%catalog.length());JSONObject j=new JSONObject().put("ratingKey",""+id).put("type",art.optString("type","movie")).put("title",art.getString("title")).put("summary",art.optString("summary")).put("year",art.optInt("year",2025)).put("duration",art.optInt("duration",120)*60000L).put("thumb","/library/metadata/"+id+"/thumb").put("art","/library/metadata/"+id+"/art").put("addedAt",1000+id).put("Genre",new JSONArray().put(new JSONObject().put("tag","Drama"))).put("audienceRating",8.6).put("Media",new JSONArray().put(new JSONObject().put("videoResolution","4k").put("audioCodec","eac3").put("audioChannels",6)));if(resume)j.put("viewOffset",35*60000L).put("lastViewedAt",5000);return j;}
+    JSONObject item(int id,boolean resume)throws Exception{JSONObject art=catalog.getJSONObject((id-101)%catalog.length());JSONObject j=new JSONObject().put("ratingKey",""+id).put("type",art.optString("type","movie")).put("title",art.getString("title")).put("summary",art.optString("summary")).put("year",art.optInt("year",2025)).put("duration",art.optInt("duration",120)*60000L).put("thumb","/library/metadata/"+id+"/thumb").put("art","/library/metadata/"+id+"/art").put("addedAt",1000+id).put("Genre",new JSONArray().put(new JSONObject().put("tag","Drama"))).put("audienceRating",8.6).put("Media",new JSONArray().put(new JSONObject().put("videoResolution","4k").put("audioCodec","eac3").put("audioChannels",6)));if(resume)j.put("viewOffset",35*60000L).put("lastViewedAt",5000);
+        if(resume&&id==107){
+            j.put("type","episode").put("ratingKey","1107").put("grandparentRatingKey","107")
+             .put("grandparentTitle",art.getString("title")).put("parentIndex",1).put("index",3)
+             .put("title",captureLanguage.equals("es")?"Mucho, mucho tiempo":"Long, Long Time");
+            if(demoLogo)j.put("Image",new JSONArray().put(new JSONObject().put("type","clearLogo").put("url","/library/metadata/107/clearLogo/1")));
+        }
+        return j;}
     byte[] container(JSONArray a)throws Exception{return RefinementHttp.text(new JSONObject().put("MediaContainer",new JSONObject().put("Metadata",a)).toString());}
-    byte[] reply(URL u)throws Exception{String path=u.getPath();if(path.startsWith("/image/"))return RefinementHttp.asset(getContext(),path.substring(7));if(path.startsWith("/photo/")){String q=URLDecoder.decode(u.getQuery(),"UTF-8");java.util.regex.Matcher m=java.util.regex.Pattern.compile("/metadata/([0-9]+)/").matcher(q);int id=m.find()?Integer.parseInt(m.group(1)):101;return RefinementHttp.asset(getContext(),(q.contains("/art")?"backdrop-":"poster-")+((id-101)%catalog.length()+1)+".jpg");}if(path.equals("/hubs"))return RefinementHttp.text("{\"MediaContainer\":{\"Hub\":[]}}");if(path.equals("/hubs/continueWatching"))return container(new JSONArray().put(item(fixture.equals("night")?107:101,true)));if(path.equals("/library/recentlyAdded")){JSONArray a=new JSONArray();for(int i=102;i<113;i++)a.put(item(i,false));return container(a);}return null;}
+    byte[] reply(URL u)throws Exception{String path=u.getPath();if(path.startsWith("/image/"))return RefinementHttp.asset(getContext(),path.substring(7));if(path.startsWith("/photo/")){String q=URLDecoder.decode(u.getQuery(),"UTF-8");if(q.contains("/clearLogo/"))return RefinementHttp.asset(getContext(),"logo-demo.png");java.util.regex.Matcher m=java.util.regex.Pattern.compile("/metadata/([0-9]+)/").matcher(q);int id=m.find()?Integer.parseInt(m.group(1)):101;return RefinementHttp.asset(getContext(),(q.contains("/art")?"backdrop-":"poster-")+((id-101)%catalog.length()+1)+".jpg");}if(path.equals("/hubs"))return RefinementHttp.text("{\"MediaContainer\":{\"Hub\":[]}}");if(path.equals("/hubs/continueWatching")){
+            JSONArray pending=new JSONArray().put(item(fixture.equals("night")?107:101,true));
+            if(fixture.equals("night"))pending.put(item(101,true).put("lastViewedAt",2000));
+            return container(pending);
+        }if(path.equals("/library/recentlyAdded")){JSONArray a=new JSONArray();for(int i=102;i<113;i++)a.put(item(i,false));return container(a);}return null;}
     PlexClient.Film external(String title,String provider,String pkg,String image,long duration,long position,long played){PlexClient.Film f=new PlexClient.Film();f.key="demo-"+pkg;f.title=title;f.provider=provider;f.packageName=pkg;f.section=L10n.text("Continue watching");f.summary="";f.meta="";f.type="video";f.thumb=f.art="https://vela-fixture.invalid/image/"+image;f.durationMs=duration;f.positionMs=position;f.progress=(float)position/duration;f.lastPlayedMs=played;f.continuing=f.tvSource=f.landscape=true;f.thumbAspect=16f/9;return f;}
-    private boolean memorySample;
+    private boolean memorySample,demoLogo,controlsSample,tourSample,recordSample;
+    private static TextView findAction(View v,String action){
+        if(v instanceof TextView&&v.isFocusable()&&((TextView)v).getText().toString().split("\\n")[0].equals(action))return (TextView)v;
+        if(v instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++){
+                TextView found=findAction(group.getChildAt(i),action);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    private void focusAction(View root,String key)throws Exception{
+        TextView action=findAction(root,L10n.text(key));
+        check(action!=null,"Missing action "+key);
+        ui(action::requestFocus);
+        check(action.hasFocus(),"Cannot focus "+key);
+    }
+    private void demoWeather(){
+        ui(()->{try{
+            HomeStatusView status=(HomeStatusView)field(home,"headerStatus");
+            set(status,"snapshot",new AmbientWeather.Snapshot(captureLanguage.equals("en")?"Reykjavik · Demo":"Reikiavik · Demo","",4,3,true,System.currentTimeMillis()));
+            status.updateClock();
+        }catch(Exception e){throw new RuntimeException(e);}});
+    }
+    private void turn(String frame)throws Exception{
+        if(recordSample)SystemClock.sleep(1150);
+        else if(frame!=null)shot(frame);
+        else SystemClock.sleep(250);
+    }
+    private void tourChecks()throws Exception{
+        phase="queued previews";
+        View play=(View)field(home,"play"),scroll=(View)field(home,"shelvesScroll");
+        List<View> cards=(List<View>)field(home,"cards"),sections=(List<View>)field(home,"sideButtons");
+        TextView heading=(TextView)field(home,"pageTitle");
+        VelaResumeStrip strip=(VelaResumeStrip)field(home,"resumeStrip");
+        View[] tiles=(View[])field(strip,"tiles");
+        ui(play::requestFocus);
+        await(()->((ImageView)field(tiles[0],"art")).getDrawable()!=null);
+        List<PlexClient.Film> resume=(List<PlexClient.Film>)field(home,"resumeQueue");
+        for(int i=0;i<tiles.length;i++){
+            PlexClient.Film preview=resume.get(i+1);
+            String expected=preview.remainingMs()>0&&!preview.nextEpisode?ContinueWatching.duration(preview.remainingMs()):null;
+            check(Objects.equals(expected,field(tiles[i],"remaining")),"Preview time belongs to a different title");
+        }
+        check(heading.getText() instanceof android.text.Spanned&&((android.text.Spanned)heading.getText())
+                .getSpans(0,heading.length(),VelaResumeStrip.Steps.class).length==1,"Missing queue position");
+        SystemClock.sleep(500);
+        View original;
+        try(ParcelFileDescriptor recording=recordSample?getUiAutomation().executeShellCommand(
+                "screenrecord --size 1280x720 --time-limit 20 --bit-rate 6500000 /sdcard/Movies/vela-tour.mp4"):null){
+            turn("home");
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);turn("continue");
+            check(play.hasFocus()&&heading.getText().toString().contains("2 / 4"),"Queue indicator did not follow selection");
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);turn("prime");
+            for(View tile:tiles)check(tile.getTranslationX()==0,"Preview did not settle");
+            key(KeyEvent.KEYCODE_DPAD_DOWN);turn("latest");
+            check(cards.get(2).hasFocus()&&scroll.getTranslationY()==0,"Poster row did not settle on the matching card");
+            TextView copy=(TextView)field(home,"synopsis"),hint=(TextView)field(home,"connection");
+            TextView meta=(TextView)field(home,"meta");
+            check(copy.isShown()&&copy.getTop()>meta.getBottom()&&copy.getBottom()<play.getTop()
+                    &&play.getBottom()<scroll.getTop(),"Description, service, action and row must not overlap");
+            check(hint.isShown()&&hint.getLeft()>play.getRight()&&hint.getLayout().getEllipsisCount(0)==0,
+                    "The long-press action is not readable");
+            check(((View)field(home,"resumeStrip")).getBottom()-scroll.getTop()<130,"Excess movement on Down");
+            List<ImageView> posters=(List<ImageView>)field(home,"posterImages");
+            check(posters.get(2).getScaleX()==1f&&posters.get(2).getScaleY()==1f,"Focused artwork did not reveal its edges");
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);turn(null);
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);turn("poster");
+            phase="same section";
+            original=cards.get(4);
+            check(original.hasFocus(),"Wrong source card");
+            check(posters.get(2).getScaleX()>1f&&posters.get(4).getScaleX()==1f,"Artwork frame lost after moving right");
+            key(KeyEvent.KEYCODE_BACK);turn("rail");
+            check(sections.get(0).hasFocus(),"Back did not open the Home rail");
+            key(KeyEvent.KEYCODE_DPAD_CENTER);turn(null);
+            check(original.hasFocus()&&cards.get(4)==original,"OK recreated the already selected section");
+            key(KeyEvent.KEYCODE_DPAD_UP);turn("return");
+            check(!copy.isShown()&&!hint.isShown(),"Poster details leaked into resume");
+            check(play.hasFocus()&&scroll.getTranslationY()==0&&heading.getText().toString().contains("3 / 4"),
+                    "Returning to the queue lost position or did not settle");
+            key(KeyEvent.KEYCODE_DPAD_DOWN);turn(null);
+            check(original.hasFocus(),"Lost poster after queue detour");
+            phase="section roundtrip";
+            key(KeyEvent.KEYCODE_BACK);
+            ui(sections.get(4)::requestFocus);turn(null);
+            key(KeyEvent.KEYCODE_DPAD_CENTER);demoWeather();turn("apps");
+            check(field(home,"panels")!=null,"Apps not opened");
+            if(recordSample){
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);SystemClock.sleep(400);
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);SystemClock.sleep(400);
+                key(KeyEvent.KEYCODE_CHANNEL_UP);SystemClock.sleep(950);
+                key(KeyEvent.KEYCODE_CHANNEL_DOWN);SystemClock.sleep(950);
+            }
+            ui(sections.get(0)::requestFocus);turn(null);
+            key(KeyEvent.KEYCODE_DPAD_CENTER);demoWeather();turn("restored");
+            check(cards.get(4).hasFocus()&&field(home,"panels")==null,"Home lost the previous poster");
+            check(copy.isShown()&&hint.isShown(),"Details were not restored with the poster");
+            if(recording!=null)try(InputStream pipe=new ParcelFileDescriptor.AutoCloseInputStream(recording)){
+                while(pipe.read()!=-1){}
+            }
+        }
+        if(!recordSample){
+            phase="poster long press";
+            long pressed=SystemClock.uptimeMillis();
+            sendKeySync(new KeyEvent(pressed,pressed,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_CENTER,0));
+            try{SystemClock.sleep(ViewConfiguration.getLongPressTimeout()+200);}
+            finally{sendKeySync(new KeyEvent(pressed,SystemClock.uptimeMillis(),KeyEvent.ACTION_UP,KeyEvent.KEYCODE_DPAD_CENTER,0));}
+            await(()->field(home,"detailSheet")!=null);
+            check(!((View)field(home,"synopsis")).isShown(),"Preview visible through detail sheet");
+            shot("details");
+            key(KeyEvent.KEYCODE_BACK);
+            await(()->field(home,"detailSheet")==null&&cards.get(4).hasFocus()&&((View)field(home,"synopsis")).isShown());
+        }
+        phase="interrupted artwork";
+        ImageView background=(ImageView)field(home,"backdrop");
+        await(()->background.getDrawable()!=null&&background.getAlpha()==1);
+        ui(()->call("retireBackdrop",new Class<?>[]{}));
+        await(()->background.getDrawable()==null&&field(home,"heroBitmap")==null);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(()->background.getDrawable()!=null&&background.getAlpha()==1);
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        await(()->cards.get(4).hasFocus()&&background.getDrawable()!=null&&background.getAlpha()==1);
+        phase="section rebuild";
+        ui(()->home.navigateSection(1));
+        ui(()->home.navigateSection(0));
+        check(cards.get(4).hasFocus()&&cards.get(4)!=original,"Did not restore title across library rebuild");
+        View list=(View)field(home,"shelfList");
+        ui(()->sections.get(0).requestFocus());
+        check(list.getTranslationY()==0&&scroll.getTranslationY()==0,"Opening rail left section in motion");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        phase="reduced motion";
+        Visuals.prefs(context).edit().putBoolean("reducedMotion",true).commit();
+        ui(()->VelaFocus.enter(list));
+        check(list.getTranslationY()==0,"Reduced motion moved section");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check(scroll.getTranslationY()==0,"Reduced motion moved shelves");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        for(View tile:tiles)check(tile.getTranslationX()==0,"Reduced motion moved queue");
+        result.putString("tour","PASS navigation, preserved identity, rail interruption and reduced motion");
+    }
+    private void controlChecks()throws Exception{
+        phase="continue-controls";
+        View play=(View)field(home,"play");
+        ui(play::requestFocus);
+        List<PlexClient.Film> queue=(List<PlexClient.Film>)field(home,"resumeQueue");
+        check(queue.size()==4,"Expected mixed sources");
+        PlexClient.Film first=queue.get(0),clip=queue.get(1),next=queue.get(2);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(()->play.hasFocus()&&field(home,"selected")==clip);
+        await(()->field(home,"heroKey").equals(clip.provider+clip.key));
+        key(KeyEvent.KEYCODE_MENU);
+        await(()->field(home,"detailSheet")!=null);
+        View sheet=(View)field(home,"detailSheet");
+        focusAction(sheet,"Hide from Continue watching");
+        ImageView cover=(ImageView)field(sheet,"image");
+        await(()->cover.getWidth()>cover.getHeight()&&cover.getDrawable()!=null);
+        check(Math.abs(cover.getWidth()/(float)cover.getHeight()-cover.getDrawable().getIntrinsicWidth()/(float)cover.getDrawable().getIntrinsicHeight())<.015f,
+                "Video cover is stretched or letterboxed");
+        check(!((TextView)field(sheet,"metadata")).getText().toString().trim().startsWith("·"),"Empty metadata prefix");
+        shot("hide");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->queue.size()==3&&play.hasFocus());
+        check(!queue.contains(clip)&&field(home,"selected")==next,"Wrong title after hiding");
+        check(VelaResumeHidden.count(context)==1,"No local hide record");
+        ui(()->call("showFilms",new Class[]{}));
+        check(queue.size()==3&&!queue.contains(clip),"Reload lost hidden selection");
+        List<PlexClient.Film> probe=new ArrayList<>(Arrays.asList(first,clip));
+        long position=clip.positionMs;
+        clip.positionMs=position+1;
+        VelaResumeHidden.filter(context,probe);
+        check(probe.size()==2&&VelaResumeHidden.count(context)==0,"Later playback failed to bring back the clip");
+        clip.positionMs=position;
+        check(VelaResumeHidden.hide(context,first)&&VelaResumeHidden.hide(context,clip),"Hide two items");
+        String other=VelaWorkspace.create(context,"Other");
+        try{
+            VelaWorkspace.select(context,other);
+            check(VelaResumeHidden.count(context)==0,"Another profile inherited hidden items");
+            VelaResumeHidden.restore(context);
+        }finally{VelaWorkspace.select(context,profile);VelaWorkspace.delete(context,other);}
+        check(VelaResumeHidden.count(context)==2,"Restoring affected another profile");
+        ui(()->activity.tools(6));
+        await(()->field(activity,"hub")!=null);
+        View hub=(View)field(activity,"hub");
+        focusAction(hub,"Restore hidden titles");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(findAction(hub,L10n.text("Cancel")).hasFocus(),"Restore should default to Cancel");
+        key(KeyEvent.KEYCODE_BACK);
+        check(VelaResumeHidden.count(context)==2,"Cancel should preserve hidden titles");
+        focusAction(hub,"Restore hidden titles");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        // The confirmation should be readable after Android dismisses the previous toast.
+        Thread.sleep(2200);
+        check(findAction(hub,L10n.text("Restore hidden titles")).hasFocus(),"Restore lost focus");
+        shot("restore");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->VelaResumeHidden.count(context)==0);
+        check(findAction(hub,L10n.text("Restore hidden titles"))==null,"Stale restore action");
+        check(ContinueWatching.personalized(context,Arrays.asList(first),Collections.emptyList(),Arrays.asList(clip)).size()==2,"Restored entries unavailable");
+        result.putString("hidden","PASS local dismissal, retained queue focus, progress recovery, independent profiles, cancel and restore");
+    }
     public void onCreate(Bundle b){super.onCreate(b);fixture=b.getString("fixture","after");
         memorySample=fixture.equals("night-memory");
-        if(memorySample)fixture="night";
+        controlsSample=fixture.equals("night-controls");
+        recordSample=fixture.equals("night-record");
+        tourSample=recordSample||fixture.equals("night-tour");
+        if(memorySample||controlsSample||tourSample)fixture="night";
         captureLanguage=b.getString("language","es");start();}
     public void onStart(){context=getTargetContext();try{
         try(ParcelFileDescriptor fd=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){check(in.read()=='1',"Owned emulator required");}
         check(!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"No personal accounts allowed");
+        demoLogo=Arrays.asList(getContext().getAssets().list("")).contains("logo-demo.png");
         catalog=new JSONArray(new String(RefinementHttp.asset(getContext(),"catalog.json"),java.nio.charset.StandardCharsets.UTF_8));RefinementHttp.install(this::reply);
         previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"Demo");VelaWorkspace.select(context,profile);L10n.choose(context,captureLanguage);Ui.init(context);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();VelaStyle.apply(context,VelaStyle.CINEMA);
         if(fixture.equals("night")&&!memorySample){
+            Appearance.set(context,"size",1);
             Visuals.prefs(context).edit().putBoolean("comfortable",true).putBoolean("cleanPosters",true).putBoolean("cinemaIdle",true).commit();
         }
         if(!fixture.equals("night"))VelaLayout.save(context,VelaLayout.read(context).put("hero","cinema"));
@@ -198,7 +449,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         PlexClient plex=new PlexClient(context);plex.prefs.edit().putString("serverUri","https://vela-fixture.invalid").putString("serverId","composition-"+SystemClock.elapsedRealtime()).putString("serverToken","fixture-session").putString("serverName",captureLanguage.equals("en")?"Demo Library":"Biblioteca Demo").commit();LibraryClient.activate(context,"Plex");
         phase="home";activity=(HomeActivity)startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));home=(CinemaHomeView)field(activity,"home");await(()->((List<?>)field(home,"posterFilms")).size()>=10);await(()->field(home,"heroBitmap")!=null);
         PlexClient.Film youtube=external(captureLanguage.equals("en")?"Dune: Part Two · Official trailer":"Dune: Parte dos · Tráiler oficial","YouTube",TvSuggestions.YOUTUBE,"youtube-dune.jpg",180000,60000,4000000),prime=external("Reacher","Prime Video","com.amazon.amazonvideo.livingroom","prime-reacher.jpg",3000000,1020000,3000000);prime.episodeLabel=captureLanguage.equals("en")?"S1 · E2":"T1 · E2";
-        ui(()->{try{set(home,"watchGeneration",(Integer)field(home,"watchGeneration")+1);set(home,"watchNext",Arrays.asList(youtube,prime));call("showFilms",new Class[]{});HomeStatusView status=(HomeStatusView)field(home,"headerStatus");set(status,"snapshot",new AmbientWeather.Snapshot(captureLanguage.equals("en")?"Reykjavik · Demo":"Reikiavik · Demo","",4,3,true,System.currentTimeMillis()));status.updateClock();}catch(Exception e){throw new RuntimeException(e);}});
+        ui(()->{try{set(home,"watchGeneration",(Integer)field(home,"watchGeneration")+1);set(home,"watchNext",Arrays.asList(youtube,prime));call("showFilms",new Class[]{});}catch(Exception e){throw new RuntimeException(e);}});
+        demoWeather();
         if(fixture.equals("widgets")){long now=System.currentTimeMillis()/1000;ui(()->VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing(eveningShow,"La 1",now+1800,now+7200))));}
         await(()->{for(ImageView v:(List<ImageView>)field(home,"posterImages"))if(v.getGlobalVisibleRect(new Rect())&&v.getDrawable()==null)return false;return true;});
         if(memorySample){
@@ -207,7 +459,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
             sampleCards();
             System.gc();System.runFinalization();SystemClock.sleep(350);
             result.putLong("loaded_home_pss_kib",Debug.getPss());
-            List<View> posters=(List<View>)field(((List<?>)field(home,"shelves")).get(1),"items");
+            List<View> posters=(List<View>)field(((List<?>)field(home,"shelves")).get(0),"items");
             List<ImageView> pictures=(List<ImageView>)field(home,"posterImages");
             List<View> cards=(List<View>)field(home,"cards");
             android.util.LruCache<?,?> cache=(android.util.LruCache<?,?>)field(field(home,"images"),"images");
@@ -263,7 +515,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
             result.putInt("saturated_cache_kib",cache.size());
             check(cache.size()<=cache.maxSize(),"Artwork cache exceeded budget");
             result.putString("result","PASS populated Home memory sample");
-        }else if(fixture.equals("night"))nightChecks();else{
+        }else if(tourSample)tourChecks();else if(controlsSample)controlChecks();else if(fixture.equals("night"))nightChecks();else{
         ui(()->{try{((View)field(home,"play")).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});if(!fixture.equals("before"))compositionChecks();shot("home");
         List<View> cards=(List<View>)field(home,"cards");ui(cards.get(0)::requestFocus);shot("continue");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);check(activity.getCurrentFocus()==cards.get(1),"Right did not reach the next provider");if(!fixture.equals("before"))check(!((TextView)field(home,"meta")).getText().toString().trim().startsWith("·"),"Empty metadata left a leading separator");shot("youtube");

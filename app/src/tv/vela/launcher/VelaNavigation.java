@@ -6,11 +6,14 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.*;
+import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 /** Shared TV navigation. Only the capsule outline and label opacity animate. */
 final class VelaNavigation {
@@ -23,6 +26,7 @@ final class VelaNavigation {
     static int liteFooterTop(int sections){return FIRST+sections*STEP+20;}
     static int height(int footerTop,int footerRows){return footerTop+(footerRows-1)*FOOT_STEP+ITEM+16;}
     static final int INSET=9, ROW=60, OPEN_ROW=DRAWER-2*INSET, LABEL=OPEN_ROW-82;
+    private static final int GLYPH=32;
 
     private VelaNavigation(){}
 
@@ -36,6 +40,8 @@ final class VelaNavigation {
         private final ValueAnimator slide=new ValueAnimator();
         private int edge=RAIL;
         private boolean expanded;
+        private Runnable onSearch;
+        private View leftPress;
         private final ValueAnimator glide=new ValueAnimator();
         private final Paint reflection=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Rect focusRect=new Rect();
@@ -45,19 +51,21 @@ final class VelaNavigation {
             super(context);
             setTag("vela-sidebar");
             bevel.setStyle(Paint.Style.STROKE);bevel.setStrokeWidth(1.2f);
-            rule.setColor(0x20FFFFFF);rule.setStrokeWidth(1f);rule.setStrokeCap(Paint.Cap.ROUND);
+            rule.setColor(VelaTheme.LINE);rule.setStrokeWidth(1.25f);rule.setStrokeCap(Paint.Cap.ROUND);
             setWillNotDraw(false);
             setOutlineProvider(new ViewOutlineProvider(){
                 @Override public void getOutline(View view,Outline outline){
                     outline.setRoundRect(0,0,edge,view.getHeight(),RADIUS);
                 }
             });
+            // Clip once at the moving edge, not separately at shrinking row bounds.
+            setClipChildren(false);
             setClipToOutline(true);
             setElevation(5);
             int glow=VelaTheme.cue(Appearance.accent(context));
-            reflection.setShader(new RadialGradient(0,0,72,VelaTheme.tint(glow,25),
+            reflection.setShader(new RadialGradient(0,0,76,VelaTheme.tint(glow,31),
                     VelaTheme.tint(glow,0),Shader.TileMode.CLAMP));
-            glide.setInterpolator(new DecelerateInterpolator(1.8f));glide.setDuration(190);
+            glide.setInterpolator(new DecelerateInterpolator(1.8f));glide.setDuration(145);
             glide.addUpdateListener(a->{highlight=(Float)a.getAnimatedValue();invalidate();});
             slide.setInterpolator(new DecelerateInterpolator(1.5f));
             slide.addUpdateListener(animation->edge((Integer)animation.getAnimatedValue()));
@@ -82,15 +90,34 @@ final class VelaNavigation {
             super.onSizeChanged(w,h,oldW,oldH);
             if(h==oldH||h<=0)return;
             skin.setShader(new LinearGradient(0,0,0,h,
-                    new int[]{0xFF292A2A,0xFF1B1C1D,0xFF131415,0xFF1B1C1C},
+                    new int[]{0xFF292A2A,0xFF1C1D1D,0xFF121315,0xFF191A1B},
                     new float[]{0,.18f,.74f,1},Shader.TileMode.CLAMP));
             bevel.setShader(new LinearGradient(0,0,12,h,
                     new int[]{0x62FFFFFF,0x18FFFFFF,0x09FFFFFF,0x10FFFFFF,0x39FFFFFF},
                     new float[]{0,.09f,.52f,.91f,1},Shader.TileMode.CLAMP));
         }
+        void onSearch(Runnable action){onSearch=action;}
+
+        // The first Left may arrive here as a release after focus entered the rail.
+        // Require a separate tap on the same row, never a held or cancelled press.
+        @Override public boolean dispatchKeyEvent(KeyEvent event){
+            if(event.getKeyCode()!=KeyEvent.KEYCODE_DPAD_LEFT||!expanded||onSearch==null||!event.hasNoModifiers()){
+                leftPress=null;
+                return super.dispatchKeyEvent(event);
+            }
+            View target=leftPress;
+            leftPress=null;
+            if(event.getAction()==KeyEvent.ACTION_DOWN){
+                if(event.getRepeatCount()==0)leftPress=findFocus();
+            }else if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()&&target!=null&&target==findFocus()){
+                onSearch.run();
+            }
+            return true;
+        }
+
         void expand(boolean open){
             expanded=open;
-            if(!open){glide.cancel();highlight=-1;}
+            if(!open){leftPress=null;glide.cancel();highlight=-1;}
             slide.cancel();
             int target=open?DRAWER:RAIL;
             if(open)layoutWidth(DRAWER);
@@ -127,14 +154,14 @@ final class VelaNavigation {
             if(footerTop>0)divider(canvas,footerTop-13);
             if(expanded&&highlight>=0){
                 canvas.save();canvas.translate(0,highlight);
-                canvas.drawRect(0,-72,72,72,reflection);
+                canvas.drawRect(0,-76,76,76,reflection);
                 canvas.translate(edge,0);
-                canvas.drawRect(-6,-62,0,62,reflection);
+                canvas.drawRect(-76,-76,0,76,reflection);
                 canvas.restore();
             }
         }
         private void divider(Canvas canvas,float y){
-            canvas.drawLine(23,y,edge-23,y,rule);
+            canvas.drawLine(20,y,edge-20,y,rule);
         }
         @Override protected void onDetachedFromWindow(){
             glide.cancel();slide.cancel();int width=expanded?DRAWER:RAIL;edge(width);layoutWidth(width);
@@ -148,17 +175,40 @@ final class VelaNavigation {
     static void width(View row,boolean expanded){
         ViewGroup.LayoutParams p=row.getLayoutParams();
         int width=expanded?OPEN_ROW:ROW;
-        if(p.width!=width){p.width=width;row.setLayoutParams(p);}
+        if(p.width==width)return;
+        p.width=width;
+        row.setLayoutParams(p);
+        // The icon itself keeps its bounds when the panel changes width.
+        // Refresh its display list once as the parent's clip changes.
+        if(row instanceof FrameLayout){
+            View icon=((FrameLayout)row).getChildAt(0);
+            if(icon!=null)icon.invalidate();
+        }
     }
     static void reveal(View view,boolean visible){
         view.animate().cancel();
         if(VelaFocus.reduced(view.getContext()))view.setAlpha(visible?1f:0f);
         else view.animate().alpha(visible?1f:0f).setDuration(visible?130:90).start();
     }
-    static int foreground(boolean focused,boolean active){return focused?VelaTheme.INK:active?VelaTheme.WHITE:0xFFD4D4D5;}
+    static int foreground(boolean focused,boolean active){return focused?VelaTheme.INK:active?VelaTheme.WHITE:VelaTheme.SECONDARY;}
+    private static void prepareRow(FrameLayout row){
+        View icon=row.getChildAt(0);
+        if(!(icon instanceof ImageView)||row.getLayoutParams().height!=ITEM)return;
+        FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)icon.getLayoutParams();
+        if(p.width>=GLYPH)return; // Keep original pinned application artwork.
+        p.width=p.height=GLYPH;
+        p.leftMargin=(ROW-GLYPH)/2;
+        p.topMargin=0;
+        p.gravity=Gravity.LEFT|Gravity.CENTER_VERTICAL;
+        icon.setLayoutParams(p);
+    }
     static void style(View row,boolean focused,boolean active,boolean expanded){
         Item item=row.getBackground() instanceof Item?(Item)row.getBackground():new Item();
-        if(row.getBackground()!=item)row.setBackground(item);
+        if(row.getBackground()!=item){
+            if(row instanceof FrameLayout)prepareRow((FrameLayout)row);
+            row.setBackground(item);
+        }
+        if(row.isSelected()!=active)row.setSelected(active);
         item.update(focused,active,expanded,Appearance.accent(row.getContext()));
     }
     private static final class Item extends GradientDrawable {
@@ -169,6 +219,7 @@ final class VelaNavigation {
             focused=focus;active=selected;expanded=open;accent=color;
             setCornerRadius(27);
             setColor(focus?VelaTheme.pearl(color):Color.TRANSPARENT);
+            invalidateSelf();
         }
         private final Paint marker=new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas){
@@ -177,13 +228,12 @@ final class VelaNavigation {
             Rect b=getBounds();
             float cy=b.exactCenterY();
             int cue=VelaTheme.cue(accent);
-            if(!expanded){
-                marker.setColor(VelaTheme.tint(cue,43));
-                canvas.drawCircle(b.exactCenterX(),cy,24,marker);
-            }
+            // The active section stays anchored to the icon in both states.
+            // Even the longest translated label gets its entire width.
+            marker.setColor(VelaTheme.tint(cue,expanded?33:56));
+            canvas.drawCircle(b.left+ROW/2f,cy,23,marker);
             marker.setColor(cue);
-            if(expanded)canvas.drawCircle(b.right-16,cy,3.2f,marker);
-            else canvas.drawRoundRect(b.left+.5f,cy-10,b.left+4.5f,cy+10,2,2,marker);
+            canvas.drawRoundRect(b.left,cy-12,b.left+4,cy+12,2,2,marker);
         }
     }
 }

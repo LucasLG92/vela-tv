@@ -60,7 +60,7 @@ final class VelaTheme {
     }
 
     /** Icons align to a common 24-unit grid without allocating per frame. */
-    enum Mark { INFO, LIBRARY, TUNE, SORT, ORGANIZE, VISIBLE, HISTORY, DOWNLOAD, BOOKMARK, PLAY, CHECK, BACK, SEASONS, NEXT }
+    enum Mark { INFO, LIBRARY, TUNE, SORT, ORGANIZE, VISIBLE, HISTORY, DOWNLOAD, BOOKMARK, PLAY, CHECK, BACK, SEASONS, NEXT, PLAYLIST, SERVER, TELEVISION, REFRESH }
     static void icon(TextView label,Mark mark,int size,int color){
         Drawable d=label.getCompoundDrawables()[0];
         if(!(d instanceof Glyph)||((Glyph)d).mark!=mark||d.getBounds().width()!=size){
@@ -122,6 +122,18 @@ final class VelaTheme {
             Rect b=getBounds();c.save();c.translate(b.left,b.top);c.scale(b.width()/24f,b.height()/24f);
             switch(mark){
                 case INFO:c.drawCircle(12,12,9.3f,pen);c.drawLine(12,11,12,16.5f,pen);c.drawCircle(12,7.3f,.42f,pen);break;
+                case PLAYLIST:
+                    for(int i=0;i<3;i++){float y=6+i*6;c.drawCircle(4,y,.75f,pen);c.drawLine(9,y,21,y,pen);}
+                    break;
+                case SERVER:
+                    for(int i=0;i<2;i++){float y=4+i*9;c.drawRoundRect(2.5f,y,21.5f,y+7,2,2,pen);c.drawCircle(6.5f,y+3.5f,.5f,pen);}
+                    break;
+                case TELEVISION:
+                    c.drawRoundRect(2,4,22,17,2,2,pen);
+                    c.drawLine(12,17,12,20,pen);c.drawLine(8,20,16,20,pen);break;
+                case REFRESH:
+                    c.drawArc(3,3,21,21,-24,321,false,pen);
+                    c.drawLine(20,3,20,9,pen);c.drawLine(14,9,20,9,pen);break;
                 case LIBRARY:c.drawRoundRect(3,3,8,21,1,1,pen);c.drawLine(12,3,12,21,pen);c.drawLine(16,4,21,20,pen);break;
                 case SORT:c.drawLine(3,6,16,6,pen);c.drawLine(3,12,12,12,pen);c.drawLine(3,18,8,18,pen);c.drawLine(18,9,18,20,pen);c.drawLine(14.5f,16.5f,18,20,pen);c.drawLine(21.5f,16.5f,18,20,pen);break;
                 case TUNE:

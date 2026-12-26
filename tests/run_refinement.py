@@ -5,10 +5,14 @@ import argparse,os,subprocess,shutil,re,time
 
 p=argparse.ArgumentParser()
 p.add_argument('--serial',required=True);p.add_argument('--adb-port',default='5038')
-p.add_argument('--lite',action='store_true');p.add_argument('--test',choices=['shared','library','uiux','navigation','tv-fixes','identity','recent-channel','voice','home-composition','widgets','remote','hls-redirect','auto-tune','scheduled-switches','discovery','catalog','home-personalization','home-editor','unified','migration','migration-seed','search-ux','efficiency','stream-playback','guide-focus','guide-titles','xmltv-schedule','app-replacement','favorite-widget','navigation-cost','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow','multiview'],default='shared')
+p.add_argument('--lite',action='store_true');p.add_argument('--test',choices=['shared','up-next','library','uiux','navigation','tv-fixes','identity','recent-channel','voice','home-composition','widgets','remote','hls-redirect','auto-tune','scheduled-switches','discovery','catalog','home-personalization','home-editor','unified','migration','migration-seed','search-ux','efficiency','stream-playback','guide-focus','guide-titles','xmltv-schedule','app-replacement','favorite-widget','navigation-cost','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow','multiview'],default='shared')
 p.add_argument('--art',type=Path,required=True);p.add_argument('--fixture',default='');p.add_argument('--language',default='es')
 p.add_argument('--capture-panel',action='store_true',help='Save screenshots in the test results')
-a=p.parse_args();assert not(a.lite and a.test in ('library','home-composition','catalog','home-personalization','efficiency','stream-playback','multiview','xmltv-schedule','app-replacement'))
+p.add_argument('--loopback-port',type=int,help='Optional adb reverse port for a silent local HLS fixture during the guide tour')
+a=p.parse_args()
+if a.loopback_port is not None and (not 1024<=a.loopback_port<=65535 or a.test!='discovery' or a.fixture!='sections' or a.lite):
+ p.error('--loopback-port requires --test discovery --fixture sections and a local port in 1024..65535')
+assert not(a.lite and a.test in ('library','home-composition','catalog','home-personalization','efficiency','stream-playback','multiview','xmltv-schedule','app-replacement'))
 if a.test in ('now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow') and (a.lite or a.fixture not in ('unified-full','unified-lite')):
  p.error(a.test+' requires --fixture unified-full or unified-lite on the unified APK')
 if a.capture_panel and a.test not in ('now-playing','multiview'):
@@ -21,7 +25,7 @@ exe='.exe' if os.name=='nt' else '';bat='.bat' if os.name=='nt' else ''
 adb=[sdk/('platform-tools/adb'+exe),'-P',a.adb_port,'-s',a.serial]
 def run(args):return subprocess.run(list(map(str,args)),check=True)
 assert subprocess.check_output(list(map(str,adb+['shell','getprop','ro.kernel.qemu']))).strip()==b'1','Owned emulator required'
-cls={'shared':'AndroidRefinementTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','scheduled-switches':'AndroidScheduledSwitchesTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','favorite-widget':'AndroidFavoriteWidgetTest','navigation-cost':'AndroidNavigationCostTest','app-visibility':'AndroidAppVisibilityTest','now-playing':'AndroidNowPlayingTest','connection-shortcuts':'AndroidConnectionShortcutsTest','folders':'AndroidFolderNavigationTest','reading-backup':'AndroidReadingBackupTest','playback-tracks':'AndroidPlaybackTracksTest','profile-forms':'AndroidProfileFormsTest','app-menus':'AndroidAppMenusTest','diagnostics':'AndroidDiagnosticsFlowTest','home-editor-flow':'AndroidHomeEditorFlowTest','remote-flow':'AndroidRemoteFlowTest','watch-later-flow':'AndroidWatchLaterFlowTest','multiview':'AndroidMultiviewTest'}[a.test]
+cls={'shared':'AndroidRefinementTest','up-next':'AndroidUpNextTest','library':'AndroidLibraryDesignTest','uiux':'AndroidUiUxTest','navigation':'AndroidNavigationTest','tv-fixes':'AndroidTvRegressionTest','identity':'AndroidIdentityTest','recent-channel':'AndroidRecentChannelTest','voice':'AndroidVoiceTest','home-composition':'AndroidHomeCompositionTest','widgets':'AndroidWidgetsTest','remote':'AndroidRemoteTest','hls-redirect':'AndroidHlsRedirectTest','auto-tune':'AndroidAutoTuneTest','scheduled-switches':'AndroidScheduledSwitchesTest','discovery':'AndroidDiscoveryUiTest','catalog':'AndroidDiscoveryCatalogTest','home-editor':'AndroidHomeEditorTest','home-personalization':'AndroidHomePersonalizationTest','unified':'AndroidUnifiedTest','migration':'AndroidMigrationTest','migration-seed':'LiteMigrationSeedTest','search-ux':'AndroidSearchUxTest','efficiency':'AndroidEfficiencyTest','stream-playback':'AndroidStreamPlaybackTest','guide-focus':'AndroidGuideFocusTest','guide-titles':'AndroidGuideTitlesTest','xmltv-schedule':'XmlTvScheduleTest','app-replacement':'AndroidAppReplacementTest','favorite-widget':'AndroidFavoriteWidgetTest','navigation-cost':'AndroidNavigationCostTest','app-visibility':'AndroidAppVisibilityTest','now-playing':'AndroidNowPlayingTest','connection-shortcuts':'AndroidConnectionShortcutsTest','folders':'AndroidFolderNavigationTest','reading-backup':'AndroidReadingBackupTest','playback-tracks':'AndroidPlaybackTracksTest','profile-forms':'AndroidProfileFormsTest','app-menus':'AndroidAppMenusTest','diagnostics':'AndroidDiagnosticsFlowTest','home-editor-flow':'AndroidHomeEditorFlowTest','remote-flow':'AndroidRemoteFlowTest','watch-later-flow':'AndroidWatchLaterFlowTest','multiview':'AndroidMultiviewTest'}[a.test]
 if a.test=='discovery' and (a.lite or a.fixture=='unified-lite'):cls='LiteDiscoveryUiTest'
 if a.lite and a.test=='auto-tune':cls='LiteAutoTuneTest'
 if a.lite and a.test=='tv-fixes':cls='LiteTvRegressionTest'
@@ -29,9 +33,11 @@ if a.lite and a.test=='recent-channel':cls='LiteRecentChannelTest'
 out=root/('out/refinement-'+a.test+('-'+a.fixture if a.test in ('discovery','favorite-widget','app-visibility','now-playing','connection-shortcuts','folders','reading-backup','playback-tracks','profile-forms','app-menus','diagnostics','home-editor-flow','remote-flow','watch-later-flow') and a.fixture in ('unified-full','unified-lite') else ''));(out/'classes').mkdir(parents=True,exist_ok=True)
 schedule_fixture=a.test in ('discovery','guide-focus','navigation-cost')
 assets=out/('schedule-assets' if schedule_fixture else 'assets');assets.mkdir(exist_ok=True)
+if a.test=='home-composition' and (not a.art or not (a.art/'logo-demo.png').is_file()):
+ (assets/'logo-demo.png').unlink(missing_ok=True)
 if a.art and not schedule_fixture:
  for path in a.art.iterdir():
-  if re.fullmatch(r'(?:poster-[0-9]+|backdrop-[0-9]+)\.jpg|catalog\.json',path.name) or a.test=='home-composition' and path.name in ('youtube-dune.jpg','youtube-moon.jpg','prime-reacher.jpg'):
+  if re.fullmatch(r'(?:poster-[0-9]+|backdrop-[0-9]+)\.jpg|catalog\.json',path.name) or a.test=='home-composition' and path.name in ('youtube-dune.jpg','youtube-moon.jpg','prime-reacher.jpg','logo-demo.png'):
    assert path.stat().st_size<16*1024*1024;shutil.copyfile(path,assets/path.name)
 
 if a.test=='discovery':
@@ -93,7 +99,7 @@ if a.test=='now-playing':
 try:
  if a.test=='now-playing':
   run(adb+['shell','cmd','notification','disallow_listener',listener])
- args=adb+['shell','am','instrument','-w','-e','reuse','true','-e','language',a.language]+(['-e','fixture',a.fixture] if a.fixture else [])+(['-e','capturePanel','true'] if a.capture_panel else [])+[testpkg+'/tv.vela.launcher.'+cls]
+ args=adb+['shell','am','instrument','-w','-e','reuse','true','-e','language',a.language]+(['-e','fixture',a.fixture] if a.fixture else [])+(['-e','loopbackPort',str(a.loopback_port)] if a.loopback_port else [])+(['-e','capturePanel','true'] if a.capture_panel else [])+[testpkg+'/tv.vela.launcher.'+cls]
  result=subprocess.check_output(list(map(str,args)),timeout=240).decode('utf8','replace')
  (out/'result.txt').write_text(result,encoding='utf8');print(result.encode('ascii','backslashreplace').decode())
  assert 'INSTRUMENTATION_CODE: -1' in result,'Native optimization check failed'

@@ -83,12 +83,13 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
         if(value instanceof TvSettingsScreen)return Ui.tr("Ajustes de TV","TV settings","Ajustes de TV");
         return Ui.tr("Ajustes","Settings","Ajustes");
     }
-    private void detach(){VelaScreen previous=screen;screen=null;if(previous!=null)previous.destroy();pane.removeAllViews();lastFocus=null;if(full){full=false;pane.setLayoutParams(contentBounds(false));actions.fullscreen(false);}}
+    void finishEntry(){VelaFocus.settle(pane);}
+    private void detach(){finishEntry();VelaScreen previous=screen;screen=null;if(previous!=null)previous.destroy();pane.removeAllViews();lastFocus=null;if(full){full=false;pane.setLayoutParams(contentBounds(false));actions.fullscreen(false);}}
     private void show(Intent intent,Bundle state,int focus,long id){
         detach();if(closed)return;route=intent;token=id;sequence=Math.max(sequence,id);screen=create(intent);
         navigationIndex=screen instanceof AppsScreen?4:screen instanceof InputsScreen?(((InputsScreen)screen).home?0:5):7;actions.title(title(screen));
         VelaScreen current=screen;current.navigationToken=token;current.create(intent,state);if(screen!=current)return;
-        if(active)current.resume();if(screen==current){focus(focus);pane.post(()->{if(!closed&&screen==current)focus(focus);});}
+        if(active)current.resume();if(screen==current){if(!full&&state==null)VelaFocus.enter(pane);focus(focus);pane.post(()->{if(!closed&&screen==current)focus(focus);});}
     }
     public void content(VelaScreen value,View view){if(screen!=value)return;pane.removeAllViews();pane.addView(view,new LayoutParams(-1,-1));}
     public void open(VelaScreen from,Intent intent){
@@ -106,13 +107,13 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
         }
         Bundle saved=history.remove(history.size()-1);show(saved.getParcelable("route"),saved.getBundle("state"),saved.getInt("focus"),saved.getLong("token"));
     }
-    public void fullscreen(VelaScreen value,boolean enabled){if(screen!=value)return;full=enabled;pane.setLayoutParams(contentBounds(enabled));actions.fullscreen(enabled);}
+    public void fullscreen(VelaScreen value,boolean enabled){if(screen!=value)return;finishEntry();full=enabled;pane.setLayoutParams(contentBounds(enabled));actions.fullscreen(enabled);}
     public void permission(VelaScreen value,String[] names,int request){if(screen!=value)return;permissions.put(request,token);activity.requestPermissions(names,request);}
     boolean permissionResult(int request,String[] names,int[] results){Long owner=permissions.remove(request);if(owner==null)return false;if(screen!=null&&owner==token)screen.onRequestPermissionsResult(request,names,results);return true;}
     void activityResult(int request,int result,Intent data){if(screen!=null)screen.onActivityResult(request,result,data);}
     void resume(){if(closed)return;active=true;if(screen!=null)screen.resume();}
     void trimMemory(){if(screen!=null)screen.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);}
-    void pause(){active=false;if(screen!=null)screen.pause();}
+    void pause(){finishEntry();active=false;if(screen!=null)screen.pause();}
     void destroy(){if(closed)return;closed=true;pause();detach();history.clear();permissions.clear();if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);}
     private int focusIndex(){if(screen==null||screen.content==null)return 0;List<View> focusable=screen.content.getFocusables(View.FOCUS_FORWARD);int i=focusable.indexOf(activity.getCurrentFocus());return Math.max(0,i);}
     private void focus(int index){if(screen==null||screen.content==null)return;if(screen instanceof AppsScreen){((AppsScreen)screen).focusGrid();return;}if(screen instanceof SettingsScreen){((SettingsScreen)screen).focusContent();return;}List<View> values=screen.content.getFocusables(View.FOCUS_FORWARD);if(!values.isEmpty())values.get(Math.min(Math.max(index,0),values.size()-1)).requestFocus();}

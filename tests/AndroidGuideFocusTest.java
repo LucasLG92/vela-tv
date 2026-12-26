@@ -47,8 +47,11 @@ public final class AndroidGuideFocusTest extends Instrumentation {
                 boolean permitted(){return true;}
                 boolean refreshGuide(List<LiveTvData.Channel> all,CancellationSignal cancel){return false;}
                 List<LiveTvData.Channel> channels(CancellationSignal cancel){
-                    return Arrays.asList(new LiveTvData.Channel(1,"test-input","1","Test channel",false,true,false,"dvb:1"),
-                            new LiveTvData.Channel(2,"test-input","2","Channel without listings",false,true,false,"dvb:2"));
+                    List<LiveTvData.Channel> list=new ArrayList<>();
+                    int count=VelaReading.rows(AntennaHome.this)+1;
+                    for(int i=1;i<=count;i++)list.add(new LiveTvData.Channel(i,"test-input",""+i,
+                            i==2?"Channel without listings":"Test channel "+i,false,true,false,"dvb:"+i));
+                    return list;
                 }
                 Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal cancel){
                     List<LiveTvData.Programme> items=new ArrayList<>();
@@ -103,8 +106,33 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(!liveGap.equals(ready.getContentDescription().toString()),"Right did not describe the new time on the empty channel");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
         check(liveGap.equals(ready.getContentDescription().toString()),"Left did not restore the previous time in the gap");
+        phase="Lite guide page keys";
+        long browsed=ready.cursorTime();
+        Field index=page.getClass().getDeclaredField("page");index.setAccessible(true);
+        ui(()->{
+            long at=SystemClock.uptimeMillis();
+            check(activity.dispatchKeyEvent(new KeyEvent(at,at,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_CHANNEL_UP,0)),
+                    "CH+ did not reach the antenna guide");
+            check(activity.dispatchKeyEvent(new KeyEvent(at,at+500,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_CHANNEL_UP,1)),
+                    "The antenna guide lost a repeat");
+            check(activity.dispatchKeyEvent(new KeyEvent(at,at+700,KeyEvent.ACTION_UP,KeyEvent.KEYCODE_CHANNEL_UP,0)),
+                    "The antenna guide lost key-up");
+        });
+        TvTimelineView last=(TvTimelineView)gridField.get(page);
+        check(last==ready&&index.getInt(page)==1&&last.getChildCount()==1&&last.hasFocus()&&last.cursorTime()==browsed&&!last.followsNow(),
+                "Antenna paging lost the selected time or focus");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_PAGE_DOWN);waitForIdleSync();
+        check(last.hasFocus()&&last==gridField.get(page)&&index.getInt(page)==1,"Page Down wrapped past the final channel");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);waitForIdleSync();
-        check(ready.hasFocus(),"Down escaped from the last channel into the footer");
+        check(last.hasFocus(),"Down escaped from the last channel into the footer");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_PAGE_UP);waitForIdleSync();
+        TvTimelineView first=(TvTimelineView)gridField.get(page);
+        check(first==last&&index.getInt(page)==0&&first.getChildCount()==VelaReading.rows(context)
+                &&first.hasFocus()&&first.cursorTime()==browsed&&!first.followsNow(),
+                "Page Up did not return to the same time");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();
+        check(first.hasFocus()&&first.followsNow(),"Back after antenna paging lost the live cursor");
+        result.putString("antenna_page_keys","PASS");
         ui(()->{try{show.invoke(activity,0,false);}catch(Exception e){throw new RuntimeException(e);}});
         check(art.getParent()==null,"Leaving Lite TV retained its backdrop");
     }
@@ -172,10 +200,11 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(rendered.getPixel(w/2,h/2)==Color.TRANSPARENT,"Missing EPG image left a stale backdrop");
         rendered.recycle();source.recycle();
     }
-    LiveTvData.Channel demo(boolean lite)throws Exception{
+    LiveTvData.Channel demo(boolean lite)throws Exception{return demo(lite,"Demo");}
+    LiveTvData.Channel demo(boolean lite,String name)throws Exception{
         Constructor<?> constructor;
-        if(lite){constructor=LiveTvData.Channel.class.getDeclaredConstructor(long.class,String.class,String.class,String.class,boolean.class,boolean.class,boolean.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance(1L,"fixture.input","1","Demo",false,true,false);}
-        constructor=LiveTvData.Channel.class.getDeclaredConstructor(String.class,String.class,String.class,String.class,List.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance("demo","Demo","Demo","",Collections.emptyList());
+        if(lite){constructor=LiveTvData.Channel.class.getDeclaredConstructor(long.class,String.class,String.class,String.class,boolean.class,boolean.class,boolean.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance(1L,"fixture.input","1",name,false,true,false);}
+        constructor=LiveTvData.Channel.class.getDeclaredConstructor(String.class,String.class,String.class,String.class,List.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance("demo",name,"Demo","",Collections.emptyList());
     }
     private boolean unifiedLite;private String priorMode;public void onCreate(Bundle args){super.onCreate(args);unifiedLite="unified-lite".equals(args.getString("fixture"));start();}
     public void onStart(){context=getTargetContext();try{
@@ -207,6 +236,29 @@ public final class AndroidGuideFocusTest extends Instrumentation {
             ui(parking::requestFocus);Text unfocused=draw().timing(239);check(timing.y==unfocused.y,"Reading preference reintroduced a focus jump");
         }
         ui(()->{VelaReading.prefs(context).edit().putInt("text",0).commit();timeline.rowHeight(106);timeline.requestFocus();});
+        phase="short listings and starred station reflow";
+        LiveTvData.Channel coast=demo(lite,"Costa Norte");
+        LiveTvData.Programme arts=new LiveTvData.Programme(from+3600,from+4500,"Arte","");
+        LiveTvData.Programme news=new LiveTvData.Programme(from+4500,from+5400,"A full-length title in a short slot","");
+        ui(()->{
+            timeline.data(Collections.singletonList(coast),Collections.singletonMap(coast.id,Arrays.asList(arts,news)),from,coast,false);
+            timeline.cursor(arts.start);
+        });
+        RecordingCanvas shortSlots=draw();
+        shortSlots.title("Arte");
+        shortSlots.title(timeline.time(news.start));
+        shortSlots.title(coast.name);
+        ui(()->{timeline.favorites(Collections.singleton(coast.id));timeline.cursor(news.start);});
+        RecordingCanvas starred=draw();
+        starred.title("Costa");
+        boolean tail=false;
+        for(Text text:starred.text)if(text.value.startsWith("Norte"))tail=true;
+        check(tail,"Star clipped the station name");
+        check(shortSlots.blocks.equals(starred.blocks),"Favouriting changed programme bounds");
+        check(shortSlots.title("Arte").y==starred.title("Arte").y,"Short title jumped on focus");
+        check(timeline.getContentDescription().toString().contains(news.title),"Compact cell lost accessible title");
+        ui(()->timeline.favorites(Collections.emptySet()));
+        draw().title(coast.name);
         phase="live rollover versus manual browsing";
         ui(()->{timeline.data(Collections.singletonList(channel),schedule,from,channel,false);timeline.followNow(current.end-1);timeline.minute(current.end);});
         check(timeline.programme()==next,"Live selection did not follow the programme boundary");

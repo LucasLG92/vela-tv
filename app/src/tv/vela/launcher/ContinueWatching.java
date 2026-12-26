@@ -33,6 +33,25 @@ final class ContinueWatching {
         result.sort((a,b)->Long.compare(b.lastPlayedMs,a.lastPlayedMs));
         return new ArrayList<>(result.subList(0,Math.min(LIMIT,result.size())));
     }
+    // Watch Next returns fresh objects on every query. Compare the ordered, bounded
+    // snapshots in memory without persisting playback intents or image addresses.
+    static boolean sameEntries(List<PlexClient.Film> a,List<PlexClient.Film> b){
+        if(a==b)return true;
+        if(a.size()!=b.size())return false;
+        for(int i=0;i<a.size();i++){
+            PlexClient.Film x=a.get(i),y=b.get(i);
+            if(x==y)continue;
+            if(!Objects.equals(x.key,y.key)||!Objects.equals(x.packageName,y.packageName)
+                    ||x.positionMs!=y.positionMs||x.durationMs!=y.durationMs||x.lastPlayedMs!=y.lastPlayedMs
+                    ||x.progress!=y.progress||x.nextEpisode!=y.nextEpisode||x.landscape!=y.landscape
+                    ||x.thumbAspect!=y.thumbAspect||!Objects.equals(x.intent,y.intent)
+                    ||!Objects.equals(x.thumb,y.thumb)||!Objects.equals(x.art,y.art)
+                    ||!Objects.equals(x.title,y.title)||!Objects.equals(x.summary,y.summary)
+                    ||!Objects.equals(x.provider,y.provider)||!Objects.equals(x.meta,y.meta)
+                    ||!Objects.equals(x.episodeLabel,y.episodeLabel)||!Objects.equals(x.section,y.section))return false;
+        }
+        return true;
+    }
     static PlexClient.Film parse(Cursor cursor){
         int kind=cursor.getInt(10);boolean next=kind==TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEXT||kind==TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEW;if(cursor.getInt(11)!=1||(!next&&kind!=TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE)||(next&&cursor.getInt(14)!=TvContract.WatchNextPrograms.TYPE_TV_EPISODE))return null;
         PlexClient.Film film=new PlexClient.Film();film.packageName=value(cursor,1);film.title=value(cursor,2);film.summary=value(cursor,3);film.thumb=value(cursor,4);boolean thumbnail=!imageUri(film.thumb);if(thumbnail)film.thumb=value(cursor,5);film.art=film.thumb;film.intent=value(cursor,6);
@@ -45,6 +64,15 @@ final class ContinueWatching {
         film.thumbAspect=aspect(cursor,thumbnail?16:15);
         if(film.thumbAspect==0)film.thumbAspect=film.packageName.equals(TvSuggestions.YOUTUBE)||cursor.getInt(14)==TvContract.WatchNextPrograms.TYPE_CLIP?16f/9:2f/3;
         film.landscape=film.thumbAspect>=1;
+        // Keep the poster for portrait surfaces. Use a separate widescreen still
+        // only when the provider declares one for this same Watch Next entry.
+        if(!thumbnail&&film.thumbAspect<=1&&aspect(cursor,16)>1){
+            String still=value(cursor,5);
+            if(!still.equals(film.thumb)&&imageUri(still,true)){
+                film.art=still;
+                film.landscape=true;
+            }
+        }
         film.section=Ui.tr("Continuar assistindo","Continue watching","Seguir viendo");return film;
     }
     private static float aspect(Cursor cursor,int column){
@@ -59,7 +87,16 @@ final class ContinueWatching {
         }
     }
     private static String value(Cursor cursor,int index){return cursor.isNull(index)?"":cursor.getString(index);}
-    static boolean imageUri(String path){try{Uri uri=Uri.parse(path);return ("content".equals(uri.getScheme())&&!android.text.TextUtils.isEmpty(uri.getAuthority()))||("https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null);}catch(RuntimeException invalid){return false;}}
+    static boolean imageUri(String path){return imageUri(path,false);}
+    private static boolean imageUri(String path,boolean replacement){
+        try{
+            Uri uri=Uri.parse(path);
+            if("content".equals(uri.getScheme()))return !android.text.TextUtils.isEmpty(uri.getAuthority());
+            // Match CinemaImages.loadTv so a rejected URL cannot displace usable artwork.
+            return "https".equals(uri.getScheme())&&!android.text.TextUtils.isEmpty(uri.getHost())
+                    &&uri.getUserInfo()==null&&(!replacement||uri.getPort()==-1||uri.getPort()==443);
+        }catch(RuntimeException invalid){return false;}
+    }
     static List<PlexClient.Film> merge(List<PlexClient.Film> plex,List<PlexClient.Film> shared,boolean plexConnected){
         return merge(plex,shared,plexConnected?"com.plexapp.android":"");
     }
@@ -77,14 +114,16 @@ final class ContinueWatching {
                     if(group==base)out.add(film);
                     continue;
                 }
-                boolean enabledByDefault=!film.tvSource||settings.optBoolean("appResume",true);
-                if(VelaLayout.service(settings,film.packageName,enabledByDefault)){
-                    candidates.add(film);
-                }else if(film.alternative!=null&&VelaLayout.service(settings,film.alternative.packageName,true)){
-                    candidates.add(film.alternative);
-                }
+                // A combined library already returns merged cards. Treat both copies
+                // like independent feeds until per-service choices and hides are applied.
+                PlexClient.Film alt=film.alternative;
+                if(VelaLayout.service(settings,film.packageName,!film.tvSource||settings.optBoolean("appResume",true)))
+                    candidates.add(alt==null?film:film.withAlternative(null));
+                if(alt!=null&&alt.continuing&&VelaLayout.service(settings,alt.packageName,!alt.tvSource||settings.optBoolean("appResume",true)))
+                    candidates.add(alt);
             }
         }
+        VelaResumeHidden.filter(c,candidates);
         candidates.sort((a,b)->Long.compare(b.lastPlayedMs,a.lastPlayedMs));
         VelaHomeRows.Row resume=new VelaHomeRows.Row(Integer.MAX_VALUE);
         for(PlexClient.Film film:candidates)resume.add(film);
@@ -96,7 +135,7 @@ final class ContinueWatching {
         long minutes=1+(ms-1)/60_000;String duration=duration(ms);
         return minutes==1?Ui.tr("Falta "+duration,duration+" left","Queda "+duration):Ui.tr("Faltam "+duration,duration+" left","Quedan "+duration);
     }
-    private static String duration(long ms){long minutes=1+(ms-1)/60_000;return minutes>60?minutes/60+" h"+(minutes%60==0?"":" "+minutes%60+" min"):minutes+" min";}
+    static String duration(long ms){long minutes=1+(ms-1)/60_000;return minutes>60?minutes/60+" h"+(minutes%60==0?"":" "+minutes%60+" min"):minutes+" min";}
     static Intent launch(Context context,PlexClient.Film film){
         try{
             Intent supplied=Intent.parseUri(film.intent,Intent.URI_INTENT_SCHEME);Uri data=supplied.getData();

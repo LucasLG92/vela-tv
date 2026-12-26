@@ -21,11 +21,11 @@ final class AppsScreen extends VelaScreen {
         status.setFocusable(true);
         status.setFocusableInTouchMode(true);
         status.setDefaultFocusHighlightEnabled(false);
+        VelaAppActions.toolbarSurface(root);
         TextView count=label("",22);
-        count.setTypeface(Ui.displaySemibold);count.setGravity(Gravity.CENTER_VERTICAL);count.setTextColor(VelaTheme.cue(Appearance.accent(this)));
+        count.setTypeface(Ui.displaySemibold);count.setGravity(Gravity.CENTER);count.setTextColor(VelaTheme.cue(Appearance.accent(this)));
         count.setSingleLine();count.setAutoSizeTextTypeUniformWithConfiguration(16,22,1,android.util.TypedValue.COMPLEX_UNIT_PX);
-        place(count,82,16,116,62);
-        View rule=new View(this);rule.setBackgroundColor(VelaTheme.LINE);place(rule,82,101,1646,1);
+        place(count,87,15,116,62);
         TextView organize=headerButton("Organize",VelaTheme.Mark.ORGANIZE);
         TextView visibility=headerButton("Visible apps",VelaTheme.Mark.VISIBLE);
         TextView history=headerButton("Recent apps",VelaTheme.Mark.HISTORY);
@@ -56,14 +56,19 @@ final class AppsScreen extends VelaScreen {
         history.setNextFocusRightId(installed.getId());installed.setNextFocusLeftId(history.getId());
         place(status,80,130,1520,70);
         updateRecent(installed);
-        TextView hint=label(L10n.text("OK · Open app     Hold OK · App info"),20);
+        TextView hint=label("",21);
+        hint.setGravity(Gravity.CENTER_VERTICAL);
+        hint.setText(VelaAppActions.appHint());
+        hint.setTextColor(VelaTheme.MUTED);
+        hint.setSingleLine();
+        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hint.setVisibility(View.GONE);
-        place(hint,80,906,1380,52);
-        TextView range=label("",20);
+        place(hint,82,874,1180,46);
+        TextView range=label("",21);
         range.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
         range.setTextDirection(View.TEXT_DIRECTION_LTR);
         range.setVisibility(View.GONE);
-        place(range,1488,906,240,52);
+        place(range,1288,874,420,46);
         grid=new InstalledAppsGrid(this,Arrays.asList(SidebarApps.slots(this)),history,visibility,status,count,hint,range,app->{
             Intent intent=HomeApps.launchIntent(getPackageManager(),app.pkg);
             if(intent!=null)startActivity(intent);
@@ -73,7 +78,7 @@ final class AppsScreen extends VelaScreen {
             if(app!=null)VelaAppActions.details(this,app.pkg,this::startActivity);
             return true;
         });
-        place(grid,26,128,1738,770);
+        place(grid,26,112,1738,748);
         grid.initialSelection(selection);
         setContentView(root);
         status.requestFocus();
@@ -87,17 +92,17 @@ final class AppsScreen extends VelaScreen {
             place(recent,1260,6,430,78);
             recent.setNextFocusLeftId(installed.getId());
             installed.setNextFocusRightId(recent.getId());
-            recent.setOnKeyListener((v,k,e)->e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null&&grid.requestFocus());
+            recent.setOnKeyListener((v,k,e)->downToGrid(k,e));
         }
     }
     private boolean downToGrid(int key,KeyEvent event){
-        return event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null&&grid.requestFocus();
+        return event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_DOWN&&grid!=null&&grid.returnFromToolbar();
     }
     private TextView headerButton(String title,VelaTheme.Mark mark){
         TextView button=label(L10n.text(title),22);
         button.setGravity(Gravity.CENTER);button.setId(View.generateViewId());button.setFocusable(true);button.setFocusableInTouchMode(true);
         button.setDefaultFocusHighlightEnabled(false);
-        VelaTheme.toolbar(button,mark);
+        VelaAppActions.toolbarAction(button,mark);
         return button;
     }
     private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);v.setTextColor(VelaTheme.SECONDARY);v.setTypeface(Ui.medium);return v;}

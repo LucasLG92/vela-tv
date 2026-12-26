@@ -2540,5 +2540,27 @@
     "height": 2160,
     "version": "2.7.58-preview",
     "sha256": "cc880f2ec1d97a8e7b2e75a034abf1105a9f464fca58882ca5368fec648608c5"
+  },
+  {
+    "file": "217-live.webp",
+    "title": "Vela 3.0.0 · Live guide and programme progress",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "3.0.0",
+    "sha256": "153d958a081458342296a31f4445858b1d5e5e3f473680e867311d562b9796c9"
+  },
+  {
+    "file": "218-upcoming.webp",
+    "title": "Vela 3.0.0 · Schedule a channel switch",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "3.0.0",
+    "sha256": "fd50093c2a9cf6d68adfd92fd0398eb50c889a4a74dffba729d9fbd8e148cd43"
   }
 ]

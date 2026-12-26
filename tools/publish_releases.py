@@ -18,7 +18,7 @@ def manifest(path):
     item=releases[0]
     package=item['package']
     require(package=='tv.vela.launcher','Only the unified Vela package can be published')
-    version=item['version'];require(re.fullmatch(r'\d+\.\d+\.\d+-preview',version) is not None,'Invalid version')
+    version=item['version'];require(re.fullmatch(r'\d+\.\d+\.\d+(?:-preview)?',version) is not None,'Invalid version')
     require(item['tag']=='v'+version,'Tag/version mismatch')
     require(item['file']=='Vela-'+version+'.apk','Unexpected APK filename')
     require(0<item['size']<=64*1024*1024,'Invalid APK size')
@@ -69,10 +69,13 @@ def find_release(tag):
             if release is not None or len(rows)<100:break
     return release
 
+def preview(item):
+    return item['version'].endswith('-preview')
+
 def create_draft(item,source):
     body={'tag_name':item['tag'],'target_commitish':source,'name':item['title'],
           'body':(ROOT/item['notes']).read_text(encoding='utf-8'),
-          'draft':True,'prerelease':True,'make_latest':'false'}
+          'draft':True,'prerelease':preview(item),'make_latest':'false'}
     release=json.loads(gh('api','--method','POST','-H','Accept: application/vnd.github+json',
                           f'repos/{REPO}/releases','--input','-',body=body))
     require(isinstance(release,dict) and isinstance(release.get('id'),int)
@@ -94,6 +97,7 @@ def verify_assets(release,item):
 def publish(item,path,source):
     release=find_release(item['tag'])
     if release is not None and not release['draft']:
+        require(release['prerelease']==preview(item),'Published release channel mismatch')
         verify_assets(release,item);print('Already published and verified:',release['html_url']);return release
     if release is None:
         # Use the creation response, not an immediately repeated list/tag lookup.
@@ -110,8 +114,9 @@ def publish(item,path,source):
         if file.name in present:require(asset_bytes(present[file.name])==file.read_bytes(),'Existing draft asset differs; refusing overwrite')
         else:gh('release','upload',item['tag'],str(file),'--repo',REPO)
     verify_assets(api('releases/'+str(release['id'])),item)
-    gh('release','edit',item['tag'],'--repo',REPO,'--draft=false','--prerelease','--latest=false')
-    published=api('releases/'+str(release['id']));require(not published['draft'] and published['prerelease'],'Release was not published as a preview')
+    channel=['--prerelease','--latest=false'] if preview(item) else ['--prerelease=false','--latest=true']
+    gh('release','edit',item['tag'],'--repo',REPO,'--draft=false',*channel)
+    published=api('releases/'+str(release['id']));require(not published['draft'] and published['prerelease']==preview(item),'Release was not published on the requested channel')
     verify_assets(published,item)
     ref=api('git/ref/tags/'+item['tag'])['object']
     if ref['type']=='tag':ref=api('git/tags/'+ref['sha'])['object']
@@ -147,6 +152,6 @@ def main():
     releases=[publish(item,path,args.source) for item,path in prepared]
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as out:
-            out.write('## Verified preview releases\n\n'+''.join('- ['+r['tag_name']+']('+r['html_url']+')\n' for r in releases))
+            out.write('## Verified Vela releases\n\n'+''.join('- ['+r['tag_name']+']('+r['html_url']+')\n' for r in releases))
 
 if __name__=='__main__':main()

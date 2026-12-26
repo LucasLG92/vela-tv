@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
 
-**[Download Vela 2.7.58 Preview](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.58-preview/Vela-2.7.58-preview.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 47 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download Vela 3.0.0](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.0/Vela-3.0.0.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 49 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -18,19 +18,21 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 </div>
 
-## New in 2.7.58 · A clearer programme guide
+## New in 3.0.0 · Live TV at a glance
 
-**See what’s on and what follows.** The selected channel and programme share a highlighted row. The header brings the station logo, time left and next show together. Six channels still fit at the default reading size.
+**Browse without leaving the picture.** Press **Right** while watching to check what’s on other channels and what starts next. The list opens on demand. **OK** brings back the programme title, time left and next show.
 
-**Look ahead without losing your place.** Press **Right** to explore later shows. If a listing has no picture, the guide can show its synopsis or tell you what’s airing now. Press **OK** to review a channel switch or **Back** to return to live listings.
+**Plan the evening.** Move right in the guide and press **OK** on a future show to schedule a switch. If the programme photo is missing, Vela can show the synopsis instead.
 
-[Release notes](guide/releases/2.7.58-preview.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
+**Make the guide yours.** Compare Guide and Channels side by side in Settings. Preview text size, row density, margins and contrast before settling back on the sofa.
+
+[Release notes](guide/releases/3.0.0.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
 
 ## Explore Home and the guide
 
 | Before you open a section | When you look ahead |
 | --- | --- |
-| [![Movies and three recent additions alongside the expanded sidebar](gallery/previews/215-preview.webp)](gallery/215-preview.webp) | [![Upcoming programme in the expanded guide](gallery/previews/216-expanded.webp)](gallery/216-expanded.webp) |
+| [![Movies and three recent additions alongside the expanded sidebar](gallery/previews/215-preview.webp)](gallery/215-preview.webp) | [![Upcoming programme in the expanded guide](gallery/previews/218-upcoming.webp)](gallery/218-upcoming.webp) |
 | In Full, pause on **Movies** to see recent additions. Try **Live TV** for up to three recent channels and their current shows, when available. | Move right to give later shows the width of the category list. Press **Back** to return to the current time. A marker flags the last five minutes of a show. |
 
 **Tune the picture to your TV.** Keep Adaptive or choose Essential, Balanced or Cinematic. In Full, try Clean posters if your artwork has ratings printed along the edges. This zooms into portrait artwork and may trim part of the picture. Switch it off for the original framing.
@@ -66,7 +68,7 @@ On Android 11 or later, switch in **Settings → System → Launcher mode**. You
 
 Found something for later? Open a future broadcast in **What to watch** or the **programme guide** and choose **Switch when it starts**. If several channels carry the same event, pick your station first. Keep Vela on screen for the switch.
 
-[![Programme guide with channel logos, a timeline and artwork for the selected broadcast](gallery/previews/176-guide.webp)](gallery/176-guide.webp)
+[![Programme guide with channel logos, a timeline and artwork for the selected broadcast](gallery/previews/217-live.webp)](gallery/217-live.webp)
 
 | Browse by channel | See what’s playing |
 | --- | --- |
@@ -144,7 +146,7 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 
 ## Get started
 
-1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.58-preview/Vela-2.7.58-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.0/Vela-3.0.0.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

@@ -1,5 +1,9 @@
 # Images and credits
 
+## Vela 3.0.0 · captures 217–218
+
+Native 4K screenshots from the Android emulator with simulated schedules. The still from [Sintel](https://www.sintel.org/) © Blender Foundation is used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped and shaded in the guide. The station marks identify sample channels. No personal accounts or viewing history were used.
+
 ## Vela 2.7.55 and 2.7.58 Preview · captures 170–216
 
 Captures 176, 201 and 216 show the updated programme guide from Vela 2.7.58. The HD and 4K screenshots were captured separately, so times can differ. The guide uses a still from [Sintel](https://durian.blender.org/) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with Vela’s gradient and guide information over it.

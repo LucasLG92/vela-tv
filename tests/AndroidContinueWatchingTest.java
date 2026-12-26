@@ -51,7 +51,8 @@ public class AndroidContinueWatchingTest extends Instrumentation {
         }while(SystemClock.uptimeMillis()<deadline);
         throw new AssertionError(message);
     }
-    private int redPixel(HorizontalScrollView rail,int x)throws Exception{android.graphics.Rect bounds=new android.graphics.Rect();ui(()->rail.getGlobalVisibleRect(bounds));float scale=bounds.width()/(float)rail.getWidth();Thread.sleep(100);android.graphics.Bitmap shot=getUiAutomation().takeScreenshot();try{return android.graphics.Color.red(shot.getPixel(bounds.left+Math.round(x*scale),bounds.top+Math.round(80*scale)));}finally{shot.recycle();}}
+    // Sample the plain image below the provider badge and above the progress scrim.
+    private int redPixel(HorizontalScrollView rail,int x)throws Exception{android.graphics.Rect bounds=new android.graphics.Rect();ui(()->rail.getGlobalVisibleRect(bounds));float scale=bounds.width()/(float)rail.getWidth();Thread.sleep(100);android.graphics.Bitmap shot=getUiAutomation().takeScreenshot();try{return android.graphics.Color.red(shot.getPixel(bounds.left+Math.round(x*scale),bounds.top+Math.round(120*scale)));}finally{shot.recycle();}}
     private void restore(SharedPreferences prefs,Map<String,?> values){SharedPreferences.Editor edit=prefs.edit().clear();for(Map.Entry<String,?> e:values.entrySet()){Object v=e.getValue();if(v instanceof String)edit.putString(e.getKey(),(String)v);else if(v instanceof Boolean)edit.putBoolean(e.getKey(),(Boolean)v);else if(v instanceof Integer)edit.putInt(e.getKey(),(Integer)v);else if(v instanceof Long)edit.putLong(e.getKey(),(Long)v);else if(v instanceof Set)edit.putStringSet(e.getKey(),new HashSet<>((Set<String>)v));}edit.commit();}
     private PlexClient.Film resumeItem(String pkg,String key,String id,long time,long position){
         PlexClient.Film film=new PlexClient.Film();
@@ -78,6 +79,75 @@ public class AndroidContinueWatchingTest extends Instrumentation {
         row=ContinueWatching.personalized(c,base,Collections.emptyList(),Collections.emptyList());
         check(row.get(0).alternative==null,"Removing the extra provider left a stale alternate");
     }
+    private void checkHiddenCopies(Context c){
+        SharedPreferences store=VelaWorkspace.prefs(c,"vela-resume-hidden");
+        Map<String,?> saved=new HashMap<>(store.getAll());
+        try{
+            VelaResumeHidden.restore(c);
+            PlexClient.Film plex=resumeItem(VelaLayout.PLEX,"plex-match","901",5000,600000);
+            PlexClient.Film jelly=resumeItem(VelaLayout.JELLYFIN,"jf-match","901",1000,120000);
+            PlexClient.Film other=resumeItem(VelaLayout.PLEX,"unrelated","902",2000,250000);
+            List<PlexClient.Film> base=Arrays.asList(plex,other),extra=Collections.singletonList(jelly);
+            List<PlexClient.Film> none=Collections.emptyList();
+            List<PlexClient.Film> combined=LibraryClient.merge(base,extra);
+            PlexClient.Film card=ContinueWatching.personalized(c,base,extra,none).get(0);
+            check(card.alternative==jelly&&VelaResumeHidden.hide(c,card),"Could not hide a merged card");
+            check(VelaResumeHidden.any(c)&&VelaResumeHidden.count(c)==1,"Multiple counts for one hidden title");
+            check(ContinueWatching.personalized(c,base,extra,none).equals(Collections.singletonList(other)),"A duplicate returned in separate feeds");
+            check(ContinueWatching.personalized(c,combined,none,none).equals(Collections.singletonList(other)),"A duplicate returned in a combined feed");
+            jelly.positionMs++;jelly.lastPlayedMs=9000;
+            List<PlexClient.Film> row=ContinueWatching.personalized(c,combined,none,none);
+            check(!VelaResumeHidden.any(c)&&row.size()==2&&row.get(0).key.equals(jelly.key)
+                    &&row.get(0).alternative.key.equals(plex.key),"Playback on the second provider did not restore both copies");
+            card=row.get(0);
+            check(VelaResumeHidden.hide(c,card.alternative,card)&&ContinueWatching.personalized(c,base,extra,none).size()==1,
+                    "Hiding from the alternate details did not remove the whole card");
+            VelaResumeHidden.restore(c);
+            plex.type=jelly.type="episode";plex.episodeLabel="T1 E1";jelly.episodeLabel="T1 E2";
+            check(VelaResumeHidden.hide(c,plex.withAlternative(jelly)),"Episode hide failed");
+            row=ContinueWatching.personalized(c,Collections.singletonList(plex.withAlternative(jelly)),none,none);
+            check(row.size()==1&&row.get(0)==jelly&&jelly.alternative==null,"Another episode disappeared with its series");
+        }finally{restore(store,saved);}
+    }
+    private PlexClient.Film pairedArt(String still,Integer ratio){
+        try(MatrixCursor c=row(42,"com.example.app","Un episodio","Una serie","content://example/poster",still,
+                "https://example.com/play",600_000,100_000,2000,0,1,"1","2",TvContract.WatchNextPrograms.TYPE_TV_EPISODE,
+                TvContract.WatchNextPrograms.ASPECT_RATIO_2_3,ratio)){
+            return ContinueWatching.parse(c);
+        }
+    }
+    private void checkWatchNextRefresh(){
+        int wide=TvContract.WatchNextPrograms.ASPECT_RATIO_16_9;
+        String still="content://example/scene";
+        PlexClient.Film film=pairedArt(still,wide);
+        check(film!=null&&"content://example/poster".equals(film.thumb)&&Math.abs(film.thumbAspect-2f/3)<.001
+                &&still.equals(film.art)&&film.landscape,"The still should complement the poster without replacing it");
+        for(PlexClient.Film ignored:Arrays.asList(pairedArt(still,null),pairedArt(still,TvContract.WatchNextPrograms.ASPECT_RATIO_1_1),
+                pairedArt("http://example.com/still",wide),pairedArt("https://example.com:8443/still",wide),
+                pairedArt("content://example/poster",wide))){
+            check(ignored!=null&&ignored.thumb.equals(ignored.art)&&!ignored.landscape,"A missing or unsuitable still displaced the portrait poster");
+        }
+        PlexClient.Film fresh=pairedArt(still,wide),other=pairedArt(still,wide);
+        other.key="other";
+        List<PlexClient.Film> first=Arrays.asList(film,other),second=Arrays.asList(fresh,other);
+        check(ContinueWatching.sameEntries(first,second),"Equivalent provider results caused a rebuild");
+        check(!ContinueWatching.sameEntries(first,Arrays.asList(other,film)),"Queue reordering ignored");
+        check(!ContinueWatching.sameEntries(first,Collections.singletonList(film)),"A removed entry remained visible");
+        fresh.positionMs++;
+        check(!ContinueWatching.sameEntries(first,second),"Playback changes within the same minute ignored");
+        fresh.positionMs=film.positionMs;fresh.lastPlayedMs++;
+        check(!ContinueWatching.sameEntries(first,second),"Cross-provider recency ignored");
+        fresh.lastPlayedMs=film.lastPlayedMs;fresh.art="content://example/new-scene";
+        check(!ContinueWatching.sameEntries(first,second),"Artwork changes ignored");
+        fresh.art=film.art;fresh.intent="https://example.com/play-next";
+        check(!ContinueWatching.sameEntries(first,second),"Playback link changes ignored");
+    }
+    private void replayUnchangedFeed(CinemaHomeView home,PlexClient.Film video)throws Exception{
+        Method apply=CinemaHomeView.class.getDeclaredMethod("applyWatchNext",List.class);
+        apply.setAccessible(true);
+        PlexClient.Film copy=video.withAlternative(null);
+        ui(()->{try{apply.invoke(home,Collections.singletonList(copy));}catch(Exception e){throw new AssertionError(e);}});
+    }
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){
         Bundle result=new Bundle();HomeActivity activity=null;Context c=getTargetContext();SharedPreferences personalization=Personalization.prefs(c),visuals=Visuals.prefs(c);Map<String,?> saved=new HashMap<>(personalization.getAll()),visualSaved=new HashMap<>(visuals.getAll());
@@ -94,6 +164,8 @@ public class AndroidContinueWatchingTest extends Instrumentation {
             VelaLayout.save(c,new JSONObject().put("hero","cinema"));
             Map<String,?> plexBefore=new HashMap<>(new PlexClient(c).prefs.getAll());String[] apps=SidebarApps.slots(c);
             checkProviderRecency(c);
+            checkHiddenCopies(c);
+            checkWatchNextRefresh();
             PlexClient.Film video;
             try(MatrixCursor cursor=row(1,TvSuggestions.YOUTUBE,"Vídeo real","Descripción","https://i.ytimg.com/vi/example/hqdefault.jpg","","https://www.youtube.com/watch?v=example",600_000,180_000,2000,0,1,"","",TvContract.WatchNextPrograms.TYPE_CLIP)){
                 video=ContinueWatching.parse(cursor);check(video!=null&&video.tvSource&&video.continuing&&video.landscape,"Continue item lost its source/layout flags");check(video.remainingMs()==420_000&&Math.abs(video.progress-.3f)<.001,"Watch Next duration/position mapping failed");
@@ -136,6 +208,9 @@ public class AndroidContinueWatchingTest extends Instrumentation {
             check(text(cards.get(0)).contains("Quedan 7 min")&&text(cards.get(1)).contains("Quedan 2 h 15 min"),"Visible cards do not contain provider playback times");
             check(((List<?>)field(home,"shelves")).size()==1,"Resume items were duplicated into another shelf");
             ui(()->cards.get(0).requestFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();check(a.getCurrentFocus()==cards.get(1),"Remote could not move between providers");
+            View focused=cards.get(1);
+            replayUnchangedFeed(home,video);
+            check(cards.get(1)==focused&&a.getCurrentFocus()==focused,"An identical Watch Next reload replaced the focused card");
             check(visible.get(1).positionMs==2_700_000,"Browsing advanced the playback clock");
             prime.provider="Prime Video";prime.thumb="";prime.art="";square.provider="Otra plataforma";square.thumb="";square.art="";int cache=Visuals.cacheKb(c);
             ui(()->{try{set(home,"watchNext",Arrays.asList(video,prime,square));}catch(Exception e){throw new RuntimeException(e);}});
@@ -158,7 +233,8 @@ public class AndroidContinueWatchingTest extends Instrumentation {
             ui(()->{try{set(home,"films",many);set(home,"watchNext",Collections.emptyList());}catch(Exception e){throw new RuntimeException(e);}});render(home);check(((List<?>)field(home,"cards")).size()==12,"Resume row exceeded its artwork/card limit");
             HorizontalScrollView rail=((List<HorizontalScrollView>)field(home,"posterRails")).get(0);check(rail.isHorizontalFadingEdgeEnabled(),"Horizontal fade is disabled");
             ui(()->{try{set(home,"active",false);((View)field(home,"play")).requestFocus();for(ImageView image:(List<ImageView>)field(home,"posterImages"))image.setImageDrawable(new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));rail.scrollTo(0,0);}catch(Exception e){throw new RuntimeException(e);}});Thread.sleep(250);
-            check(redPixel(rail,24)>230&&redPixel(rail,rail.getWidth()-8)<200,"Start of rail should show an intact first image and fade the clipped right image");
+            int startRed=redPixel(rail,48),fadeRed=redPixel(rail,rail.getWidth()-8);
+            check(startRed>230&&fadeRed<200,"Start of rail should show an intact first image and fade the clipped right image: "+startRed+" / "+fadeRed+", x="+rail.getScrollX()+" size="+rail.getWidth()+"x"+rail.getHeight());
             ui(()->rail.scrollTo(112,0));check(redPixel(rail,8)<200&&redPixel(rail,rail.getWidth()-8)<200,"Middle of rail should fade both clipped ends");
             ui(()->rail.scrollTo(rail.getChildAt(0).getWidth()-rail.getWidth(),0));int endRed=redPixel(rail,rail.getWidth()-100);check(endRed>230,"Last image should not fade when there is no more content on the right: red="+endRed+", x="+rail.getScrollX()+", width="+rail.getWidth()+", content="+rail.getChildAt(0).getWidth()+", more="+rail.canScrollHorizontally(1));
             PlexClient.Film recent=new PlexClient.Film();recent.key=many.get(0).key;recent.title="Nuevo en Plex";recent.type="movie";recent.thumb="";recent.art="";recent.meta="";recent.summary="";recent.recentlyAdded=true;many.add(recent);

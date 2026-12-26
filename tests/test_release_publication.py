@@ -65,6 +65,16 @@ class PublicationSafety(unittest.TestCase):
             self.assertEqual(p.create_draft(item,'0'*40),draft)
             self.assertEqual(gh.call_args.kwargs['body']['body'],'Exact reviewed notes\n')
             self.assertTrue(gh.call_args.kwargs['body']['draft'])
+    def test_stable_release_uses_latest_and_not_prerelease(self):
+        item={**self.item,'tag':'v3.0.0','version':'3.0.0','file':'Vela-3.0.0.apk','title':'Vela','notes':'guide/releases/3.0.0.md'}
+        source='a'*40
+        draft={'id':42,'target_commitish':source,'tag_name':item['tag'],'draft':True,'assets':[]}
+        published={**draft,'draft':False,'prerelease':False,'html_url':'https://github.com/example/release'}
+        with patch.object(p,'find_release',return_value=None),patch.object(p,'gh',return_value=json.dumps(draft).encode()) as gh,patch.object(p,'verify_assets'),patch.object(p,'api',side_effect=[draft,published,{'object':{'type':'commit','sha':source}}]):
+            self.assertEqual(p.publish(item,Path('synthetic.apk'),source),published)
+            self.assertFalse(gh.call_args_list[0].kwargs['body']['prerelease'])
+            self.assertIn('--prerelease=false',gh.call_args.args)
+            self.assertIn('--latest=true',gh.call_args.args)
     def test_unexpected_created_draft_is_rejected(self):
         item={**self.item,'title':'Preview','notes':'guide/releases/synthetic.md'}
         with patch.object(Path,'read_text',return_value='Notes'),patch.object(p,'gh',return_value=b'null'):
@@ -76,7 +86,7 @@ class PublicationSafety(unittest.TestCase):
             self.assertEqual(p.publish(self.item,Path('synthetic.apk'),source),published)
             find.assert_called_once_with(self.item['tag'])
     def test_published_assets_are_never_overwritten(self):
-        release={'draft':False,'assets':[{'name':self.item['file'],'state':'uploaded','id':1},{'name':self.item['file']+'.sha256','state':'uploaded','id':2}]}
+        release={'draft':False,'prerelease':True,'assets':[{'name':self.item['file'],'state':'uploaded','id':1},{'name':self.item['file']+'.sha256','state':'uploaded','id':2}]}
         with patch.object(p,'api',side_effect=[release,b'tampered']),patch.object(p,'gh') as mutations:
             with self.assertRaises(ValueError):p.publish(self.item,Path('synthetic.apk'),'0'*40)
             mutations.assert_not_called()

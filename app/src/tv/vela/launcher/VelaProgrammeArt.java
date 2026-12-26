@@ -21,7 +21,14 @@ final class VelaProgrammeArt implements AutoCloseable {
     private final Runnable update=()->{scheduled=false;check();};
     private final ViewTreeObserver.OnScrollChangedListener scroll=this::schedule;private final ViewTreeObserver.OnGlobalLayoutListener layout=this::schedule;
     private static final class Binding {final String url,key;final int width,height;boolean attempted,mayRetry;final int frameHeight;Runnable retry;Bitmap shown;Future<?> task;final CancellationSignal signal=new CancellationSignal();Binding(String u,int w,int h,boolean retryOnce,int frame){frameHeight=frame;mayRetry=retryOnce;url=u;width=w;height=h;key=u+"|"+w+"x"+h+"@"+frame;}}
-    VelaProgrammeArt(Context c,View root){context=c.getApplicationContext();this.root=root;root.getViewTreeObserver().addOnScrollChangedListener(scroll);root.getViewTreeObserver().addOnGlobalLayoutListener(layout);}
+    VelaProgrammeArt(Context c,View root){context=c.getApplicationContext();this.root=root;
+        // A fixed hero has its own visibility and size callbacks. Do not visit its binding
+        // on every unrelated layout pass, list scroll or clock change in the launcher.
+        if(!(root instanceof VelaGuideBackdrop)){
+            root.getViewTreeObserver().addOnScrollChangedListener(scroll);
+            root.getViewTreeObserver().addOnGlobalLayoutListener(layout);
+        }
+    }
     static String url(String value){if(value==null||value.length()>2048)return "";try{URI u=new URI(value);if(u.getRawUserInfo()!=null||u.getFragment()!=null)return "";if(("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme()))&&u.getHost()!=null)return value;if("content".equals(u.getScheme())&&"android.media.tv".equals(u.getAuthority()))return value;}catch(Exception ignored){}return "";}
     void bind(ImageView view,String url){bind(view,url,640,360);}
     void bind(ImageView view,String url,int width,int height){
@@ -33,7 +40,8 @@ final class VelaProgrammeArt implements AutoCloseable {
         // Full and Lite draw the still in the top portion of a 1920 x 1080 stage.
         android.util.DisplayMetrics dm=view.getResources().getDisplayMetrics();
         float stageScale=Math.min(dm.widthPixels/1920f,dm.heightPixels/1080f);
-        int target=(int)Math.ceil(view.getHeight()*stageScale*1.08f);
+        // Decode at the real painted height, including the small inset in the hero.
+        int target=(int)Math.ceil(view.getHeight()*stageScale*VelaGuideBackdrop.PHOTO_HEIGHT);
         bindSized(view,url,small?960:1280,small?540:720,true,target);
     }
     private void bindSized(ImageView view,String url,int w,int h,boolean retryOnce,int frame){
@@ -71,7 +79,7 @@ final class VelaProgrammeArt implements AutoCloseable {
                 boolean retry=networkFailure;
                 main.post(()->{
                     if(closed||b.signal.isCanceled()||bindings.get(v)!=b){if(result!=null)result.recycle();return;}
-                    if(result!=null){if(result.getAllocationByteCount()<=cache.maxSize())cache.put(b.key,result);b.shown=result;v.setImageBitmap(result);}
+                    if(result!=null){if(result.getAllocationByteCount()<=(b.frameHeight>0?cache.maxSize()/2:cache.maxSize()))cache.put(b.key,result);b.shown=result;v.setImageBitmap(result);}
                     else if(retry&&b.mayRetry){
                         b.mayRetry=false;
                         b.retry=()->{
@@ -81,6 +89,8 @@ final class VelaProgrammeArt implements AutoCloseable {
                             }
                         };
                         main.postDelayed(b.retry,1200);
+                    }else if(v instanceof VelaGuideBackdrop){
+                        ((VelaGuideBackdrop)v).unavailable();
                     }
                     schedule();
                 });
@@ -193,6 +203,7 @@ final class VelaProgrammeArt implements AutoCloseable {
         spool.seek(0);
         return BitmapFactory.decodeFileDescriptor(spool.getFD(),null,o);
     }
+    void trimMemory(){cache.evictAll();}
     void clear(){for(Binding b:bindings.values())cancel(b);for(ImageView v:bindings.keySet())if(v!=null)v.setImageDrawable(null);bindings.clear();scheduled=false;main.removeCallbacks(update);worker.purge();}
-    public void close(){if(closed)return;closed=true;clear();worker.shutdownNow();cache.evictAll();if(root.getViewTreeObserver().isAlive()){root.getViewTreeObserver().removeOnScrollChangedListener(scroll);root.getViewTreeObserver().removeOnGlobalLayoutListener(layout);}}
+    public void close(){if(closed)return;closed=true;clear();worker.shutdownNow();cache.evictAll();if(!(root instanceof VelaGuideBackdrop)&&root.getViewTreeObserver().isAlive()){root.getViewTreeObserver().removeOnScrollChangedListener(scroll);root.getViewTreeObserver().removeOnGlobalLayoutListener(layout);}}
 }

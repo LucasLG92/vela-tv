@@ -1,18 +1,18 @@
 # Install Vela
 
-[Download Vela 2.7.58 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview) · [Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
+[Download Vela 3.0.0](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.0) · [Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
 
 **One APK supports Android TV and Google TV from Android 8.0.** Choose **Lite** for HDMI, antenna and apps, or **Full** for Plex, Jellyfin and IPTV as well. Full requires Android 11+. Non-Android Samsung/LG televisions still need an external Android TV device.
 
 ## Install or update
 
-1. Download the newest **`Vela-<version>-preview.apk`** from [Vela Releases](https://github.com/LucasLG92/vela-tv/releases). The unified APK is the one listed as **Vela**, without the **Lite** prefix.
+1. Download the newest **`Vela-<version>.apk`** from [Vela Releases](https://github.com/LucasLG92/vela-tv/releases). The unified APK is the one listed as **Vela**, without the **Lite** prefix.
 2. Transfer it to the television and open it with your usual file manager. Allow installation from that manager if Android asks.
 3. Open Vela, choose Full or Lite and preview a Home layout. Press OK to apply it. You can link services, add TV sources and set the weather later. Android 8–10 offers Lite. You can change the choice in **Settings → System → Launcher mode**; profiles and accounts remain saved.
 4. Existing Full users can install over their current signed app or use its updater. Their configured Full mode is preserved automatically.
 5. If you use the old separate Lite app, follow the [one-time migration steps](UNIFIED.md#moving-from-the-old-standalone-lite-app). Android cannot replace both old package identities with one APK in a normal update.
 
-To get the preview on your TV, open **Settings → Updates**. In **Full**, enable **Include preview releases** and choose **Check now**. In **Lite**, choose **Check for updates**. Both modes download the same signed APK. Android's installer still asks for installation permission and confirmation when required. Vela verifies the APK size, package, version and signature before installation. It clears completed downloads after an update.
+Open **Settings → Updates**. In **Full**, choose **Check now**. Stable updates are available even if previews are off. In **Lite**, choose **Check for updates**. Both modes download the same signed APK. Android's installer still asks for installation permission and confirmation when required. Vela verifies the APK size, package, version and signature before installation. It clears completed downloads after an update.
 
 ## Change your Home layout
 

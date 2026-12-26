@@ -18,7 +18,8 @@ final class LibraryClient {
     boolean connected(){if(homeChoice!=null&&homeChoice.equals("Jellyfin"))return jellyfin.connected();return both()||isJellyfin()?jellyfin.connected():plex.connected();}
     String provider(){return both()?"Plex + Jellyfin":isJellyfin()?"Jellyfin":"Plex";}
     String name(){return both()?plex.name()+" · "+jellyfin.name():isJellyfin()?jellyfin.name():plex.name();}
-    String nameFor(PlexClient.Film f){return jf(f)?jellyfin.name():plex.name();}
+    String serverName(boolean jelly){return jelly?jellyfin.name():plex.name();}
+    String nameFor(PlexClient.Film f){return serverName(jf(f));}
     String packageName(){return isJellyfin()?JellyfinClient.PACKAGE:"com.plexapp.android";}
     String identity(){return both()?"Both|"+plex.identity()+"|"+jellyfin.identity():provider()+"|"+(isJellyfin()?jellyfin.identity():plex.identity());}
     String identityFor(PlexClient.Film f){return jf(f)?"Jellyfin|"+jellyfin.identity():"Plex|"+plex.identity();}
@@ -42,7 +43,7 @@ final class LibraryClient {
     List<PlexClient.Film> homeFeed(String row)throws Exception{if(!row.equals("recent")&&!row.equals("library"))return homeRow(row);List<PlexClient.Film> out=new ArrayList<>();for(PlexClient.Film f:library())if(!f.continuing&&out.size()<12)out.add(f);return out;}
     List<PlexClient.Film> library()throws Exception{if(!both())return decorate(isJellyfin()?jellyfin.library():plex.library());List<PlexClient.Film> a,b;Exception failure=null;try{a=plex.library();}catch(Exception error){if(Thread.currentThread().isInterrupted())throw error;failure=error;a=plex.cached();}try{b=jellyfin.library();}catch(Exception error){if(Thread.currentThread().isInterrupted())throw error;b=jellyfin.cached();if(failure!=null&&a.isEmpty()&&b.isEmpty())throw error;}return decorate(merge(a,b));}
     List<PlexClient.Section> sections()throws Exception{if(!both())return isJellyfin()?jellyfin.sections():plex.sections();List<PlexClient.Section> out=new ArrayList<>();Exception failure=null;try{for(PlexClient.Section s:plex.sections())out.add(new PlexClient.Section("plex:"+s.key,"Plex · "+s.title,s.type));}catch(Exception e){failure=e;}try{for(PlexClient.Section s:jellyfin.sections())out.add(new PlexClient.Section("jellyfin:"+s.key,"Jellyfin · "+s.title,s.type));}catch(Exception e){if(failure!=null)throw e;}return out;}
-    private boolean sectionJf(PlexClient.Section s){return s.key.startsWith("jellyfin:")||!s.key.startsWith("plex:")&&isJellyfin();}
+    boolean sectionJf(PlexClient.Section s){return s.key.startsWith("jellyfin:")||!s.key.startsWith("plex:")&&isJellyfin();}
     private PlexClient.Section plain(PlexClient.Section s){int at=s.key.indexOf(':');return at<0?s:new PlexClient.Section(s.key.substring(at+1),s.title,s.type);}
     PlexClient.LibraryPage page(PlexClient.Section s,int offset)throws Exception{return page(s,offset,new CatalogFilters.Query());}
     static final class Search {final List<PlexClient.Film> films=new ArrayList<>();boolean more,partial;}

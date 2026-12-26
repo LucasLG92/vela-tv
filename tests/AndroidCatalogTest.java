@@ -21,6 +21,10 @@ public class AndroidCatalogTest extends Instrumentation {
     private void key(int code){sendKeyDownUpSync(code);waitForIdleSync();}
     private List<View> cards()throws Exception{return (List<View>)field(home,"cards");}
     private List<ImageView> images()throws Exception{return (List<ImageView>)field(home,"posterImages");}
+    private boolean releasedOrVisible(int slot)throws Exception{
+        ImageView image=images().get(slot);
+        return image.getDrawable()==null||image.getGlobalVisibleRect(new android.graphics.Rect());
+    }
     private interface Ready{boolean get()throws Exception;}
     private void await(Ready ready,String message)throws Exception{
         long until=SystemClock.uptimeMillis()+30_000;
@@ -76,16 +80,45 @@ public class AndroidCatalogTest extends Instrumentation {
             ui(()->{try{set("filter",4);set("catalogPage",new PlexClient.LibraryPage(Collections.emptyList(),0,0,0));invoke("showFilms");check(cards().isEmpty(),"Empty page retained old cards");check(!((View)field(home,"pageNext")).isEnabled()&&!((View)field(home,"pagePrevious")).isEnabled(),"Empty catalog has an invalid page action");home.reset();}catch(Exception e){throw new RuntimeException(e);}});
             await(()->!(Boolean)field(home,"loading"),"Feed refresh pending");saved=(List<PlexClient.Film>)field(home,"films");
             List<PlexClient.Film> staged=new ArrayList<>();List<PlexClient.Film> sample=plex.page(section,0).films;
-            for(int i=0;i<24;i++){PlexClient.Film f=new PlexClient.Film(),source=sample.get(i%sample.size());f.key="test-"+i;f.title=source.title;f.type=source.type;f.summary=source.summary;f.thumb=source.thumb;f.art=source.art;f.meta=source.meta;f.continuing=i<12;f.progress=i<12?.5f:-1;staged.add(f);}
-            ui(()->{try{set("films",staged);home.reset();cards().get(0).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});
-            check(((List)field(home,"shelves")).size()==2,"Continue watching was not separated from library");
+            List<String> order=VelaLayout.order(c);
+            boolean fold=VelaLayout.hero(c).equals("night")&&order.indexOf("resume")<Math.min(order.indexOf("recent"),order.indexOf("library"));
+            boolean stageRecent=fold||order.indexOf("recent")<order.indexOf("library");
+            for(int i=0;i<(fold?36:24);i++){
+                PlexClient.Film f=new PlexClient.Film(),source=sample.get(i%sample.size());
+                f.key="test-"+i;f.title=source.title;f.type=source.type;f.summary=source.summary;f.thumb=source.thumb;f.art=source.art;f.meta=source.meta;
+                f.continuing=i<12;f.progress=f.continuing?.5f:-1;f.recentlyAdded=stageRecent&&i>=12&&i<24;
+                staged.add(f);
+            }
+            // Night renders Resume in the hero. Stage a second portrait row for the recycling checks.
+            ui(()->{try{
+                Map<String,List<PlexClient.Film>> rows=(Map<String,List<PlexClient.Film>>)field(home,"homeRows");
+                List<PlexClient.Film> previous=rows.get("library");
+                try{
+                    set("films",staged.subList(0,24));
+                    if(fold)rows.put("library",staged.subList(24,36));
+                    invoke("showFilms");
+                }finally{
+                    if(previous==null)rows.remove("library");else rows.put("library",previous);
+                }
+                if(fold)((View)field(home,"play")).requestFocus();else cards().get(0).requestFocus();
+            }catch(Exception e){throw new RuntimeException(e);}});
+            check(((List<?>)field(home,"shelves")).size()==2&&cards().size()==24,"Expected two independently scrollable poster rows");
+            if(fold){
+                List<PlexClient.Film> queue=(List<PlexClient.Film>)field(home,"resumeQueue");
+                check(queue.size()==12&&field(home,"selected")==queue.get(0),"Staged resume titles missing from the hero");
+                for(PlexClient.Film f:(List<PlexClient.Film>)field(home,"posterFilms"))check(!f.continuing,"Resume duplicated in posters");
+                key(KeyEvent.KEYCODE_DPAD_DOWN);
+                await(()->cards().get(0).hasFocus(),"Down did not reach the first poster row");
+            }
             await(()->images().get(0).getDrawable()!=null,"Staged first row did not load real artwork");
-            check(images().get(12).getDrawable()==null,"Offscreen lower row decoded artwork");
+            await(()->releasedOrVisible(12)&&images().get(23).getDrawable()==null,"Offscreen lower posters decoded artwork");
             key(KeyEvent.KEYCODE_DPAD_DOWN);await(()->cards().get(12).hasFocus(),"Down did not focus the matching poster in the next row");await(()->images().get(12).getDrawable()!=null,"Next row artwork missing");await(()->images().get(0).getDrawable()==null,"Previous row artwork retained");
             ui(()->{try{cards().get(23).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});
             await(()->images().get(23).getDrawable()!=null&&images().get(12).getDrawable()==null,"Far horizontal posters were retained");
             int loaded=0;for(ImageView image:images())if(image.getDrawable()!=null)loaded++;check(loaded<=12,"Offscreen poster images accumulated");result.putInt("posters_retained_at_far_end",loaded);
-            key(KeyEvent.KEYCODE_DPAD_UP);await(()->cards().get(11).hasFocus()&&images().get(11).getDrawable()!=null&&images().get(23).getDrawable()==null,"Up navigation or row release failed");
+            key(KeyEvent.KEYCODE_DPAD_UP);
+            await(()->cards().get(11).hasFocus()&&images().get(11).getDrawable()!=null&&images().get(0).getDrawable()==null
+                    &&((ScrollView)field(home,"shelvesScroll")).getScrollY()==0&&releasedOrVisible(23),"Up navigation or row release failed");
             settings=(SettingsActivity)startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             await(()->{if(!(Boolean)field(home,"artReleased")||field(home,"heroBitmap")!=null)return false;for(ImageView image:images())if(image.getDrawable()!=null)return false;return true;},"Stopped home retained artwork");
             key(KeyEvent.KEYCODE_BACK);settings=null;await(()->field(home,"heroBitmap")!=null,"Home artwork did not return after settings");
