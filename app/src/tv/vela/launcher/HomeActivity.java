@@ -90,7 +90,7 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
     private boolean startPending;
     private String toolsStart;
     @Override protected void onResume() {
-        super.onResume();if(isFinishing()||home==null||VelaEdition.route(this,"full"))return;
+        super.onResume();VelaPerformance.foreground(this);if(isFinishing()||home==null||VelaEdition.route(this,"full"))return;
         foreground=true;Updates.automatic(this);if(voiceSearchUI!=null)voiceSearchUI.resume();toolsMain.removeCallbacks(programmeTick);programmeTick.run();
         if(home!=null&&hub==null){if(!startPending||!home.openStart())home.resume();startPending=false;if(!home.showingUpdates())Updates.resumeInstallation(this);}else if(home!=null)home.resumeTools();VelaShows.schedule(this);startSync();
         if(!deliverVoice()&&hub!=null)hub.resumeSearch();resumeAutoTune();
@@ -108,11 +108,11 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
         super.onStop();
     }
     @Override public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
+        super.onTrimMemory(level);VelaPerformance.trim(level);
         if(home!=null)home.trimMemory();
     }
     @Override public void onLowMemory() {
-        super.onLowMemory();
+        super.onLowMemory();VelaPerformance.pressure();
         if(home!=null)home.trimMemory();
     }
 

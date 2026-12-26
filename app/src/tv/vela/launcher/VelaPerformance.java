@@ -9,7 +9,51 @@ import java.util.*;
 
 /** Explicit, temporary measurements of this process. Never a background monitor. */
 final class VelaPerformance {
-    private static volatile long lastReady=-1;
+    private static volatile long lastReady=-1,lastGuide=-1,pressureUntil;
+    private static volatile boolean constrained;
+    private static volatile long sampledAt=-1;
+
+    // Sample on foreground entry only. No timer or background service.
+    static void foreground(Context c){
+        long now=SystemClock.elapsedRealtime();
+        if(sampledAt>=0&&now-sampledAt<15000)return;
+        android.app.ActivityManager am=c.getSystemService(android.app.ActivityManager.class);
+        if(am==null)return;
+        android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();
+        am.getMemoryInfo(info);
+        constrained=am.isLowRamDevice()||am.getMemoryClass()<=96;
+        if(info.lowMemory||info.availMem<info.threshold+48L*1024*1024)pressure();
+        sampledAt=now;
+    }
+    static void pressure(){pressureUntil=SystemClock.elapsedRealtime()+120000;}
+    static void trim(int level){
+        if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&
+                level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN||
+                level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)pressure();
+    }
+    private static android.content.SharedPreferences prefs(Context c){return VelaWorkspace.prefs(c,"visuals");}
+    static boolean light(Context c){
+        android.content.SharedPreferences p=prefs(c);
+        if(p.contains("light"))return p.getBoolean("light",false);
+        if(sampledAt<0)foreground(c);
+        return constrained||SystemClock.elapsedRealtime()<pressureUntil;
+    }
+    static boolean limitMotion(Context c){
+        return (constrained||SystemClock.elapsedRealtime()<pressureUntil)&&!prefs(c).contains("light");
+    }
+    static String quality(Context c){
+        String current=light(c)?L10n.text("Light"):L10n.text("High");
+        return prefs(c).contains("light")?current:L10n.text("Adaptive")+" · "+current;
+    }
+    static void cycle(Context c){
+        android.content.SharedPreferences p=prefs(c);
+        if(!p.contains("light"))p.edit().putBoolean("light",true).apply();
+        else if(p.getBoolean("light",false))p.edit().putBoolean("light",false).apply();
+        else p.edit().remove("light").apply();
+    }
+    static void guideReady(long start){lastGuide=Math.max(0,SystemClock.elapsedRealtime()-start);}
+    static int stride(int repeats){return repeats<6?1:repeats<15?2:3;}
+
     static void firstFrame(View root,long created){ViewTreeObserver.OnDrawListener listener=new ViewTreeObserver.OnDrawListener(){boolean done;public void onDraw(){if(done)return;done=true;lastReady=Math.max(0,(SystemClock.elapsedRealtimeNanos()-created)/1_000_000);root.post(()->{if(root.getViewTreeObserver().isAlive())root.getViewTreeObserver().removeOnDrawListener(this);});}};root.getViewTreeObserver().addOnDrawListener(listener);}
     static final class Session implements AutoCloseable {
         private final Window window;private final HandlerThread thread=new HandlerThread("vela-frame-measurement",android.os.Process.THREAD_PRIORITY_BACKGROUND);private final Handler main=new Handler(Looper.getMainLooper());
@@ -20,5 +64,5 @@ final class VelaPerformance {
         synchronized boolean active(){return !closed;}
         public synchronized void close(){if(closed)return;closed=true;main.removeCallbacks(stop);if(listening)window.removeOnFrameMetricsAvailableListener(listener);thread.quitSafely();}
     }
-    static String sample(Context c,CancellationSignal cancel){cancel.throwIfCanceled();float pss=Debug.getPss()/1024f;Runtime runtime=Runtime.getRuntime();float heap=(runtime.totalMemory()-runtime.freeMemory())/1048576f,nativeHeap=Debug.getNativeHeapAllocatedSize()/1048576f;long size=0;int visited=0;ArrayDeque<File> pending=new ArrayDeque<>();pending.add(c.getCacheDir());while(!pending.isEmpty()&&visited++<5000){cancel.throwIfCanceled();File f=pending.removeFirst();if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File child:children)if(pending.size()<5000)pending.add(child);}else size+=Math.max(0,f.length());}return String.format(Ui.locale(),L10n.text("This process: %.1f MiB PSS\nJava heap: %.1f MiB · Native heap: %.1f MiB\nDisk cache: %.1f MiB"),pss,heap,nativeHeap,size/1048576f)+"\n"+L10n.text("Last home first draw")+": "+(lastReady<0?"—":lastReady+" ms");}
+    static String sample(Context c,CancellationSignal cancel){cancel.throwIfCanceled();float pss=Debug.getPss()/1024f;Runtime runtime=Runtime.getRuntime();float heap=(runtime.totalMemory()-runtime.freeMemory())/1048576f,nativeHeap=Debug.getNativeHeapAllocatedSize()/1048576f;long size=0;int visited=0;ArrayDeque<File> pending=new ArrayDeque<>();pending.add(c.getCacheDir());while(!pending.isEmpty()&&visited++<5000){cancel.throwIfCanceled();File f=pending.removeFirst();if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File child:children)if(pending.size()<5000)pending.add(child);}else size+=Math.max(0,f.length());}return String.format(Ui.locale(),L10n.text("This process: %.1f MiB PSS\nJava heap: %.1f MiB · Native heap: %.1f MiB\nDisk cache: %.1f MiB"),pss,heap,nativeHeap,size/1048576f)+"\n"+L10n.text("Last home first draw")+": "+(lastReady<0?"—":lastReady+" ms")+"\n"+L10n.text("Guide load")+" · "+(lastGuide<0?"—":lastGuide+" ms")+"\n"+L10n.text("Image quality")+" · "+quality(c);}
 }

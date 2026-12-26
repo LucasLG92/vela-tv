@@ -1,4 +1,11 @@
 {
+  "Adaptive": "Adaptive",
+  "Guide load": "Guide load",
+  "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.": "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.",
+  "Cinema mode": "Cinema mode",
+  "After eight idle seconds on Night Home, hide secondary controls. Any key restores them.": "After eight idle seconds on Night Home, hide secondary controls. Any key restores them.",
+  "Comfortable reading": "Comfortable reading",
+  "Larger captions and stronger contrast on Continue watching cards.": "Larger captions and stronger contrast on Continue watching cards.",
   "Live now": "Live now",
   "Scan again": "Scan again",
   "Maintenance": "Maintenance",

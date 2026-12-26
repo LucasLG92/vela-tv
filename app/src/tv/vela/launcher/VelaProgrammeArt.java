@@ -29,7 +29,7 @@ final class VelaProgrammeArt implements AutoCloseable {
     }
     void bindBackdrop(ImageView view,String url){
         android.app.ActivityManager manager=context.getSystemService(android.app.ActivityManager.class);
-        boolean small=manager!=null&&manager.isLowRamDevice();
+        boolean small=VelaPerformance.light(context)||manager!=null&&manager.isLowRamDevice();
         bindSized(view,url,small?960:1280,small?540:720,true);
     }
     private void bindSized(ImageView view,String url,int w,int h,boolean retryOnce){
@@ -90,7 +90,7 @@ final class VelaProgrammeArt implements AutoCloseable {
             signal.throwIfCanceled();
             if(target.startsWith("content:")){
                 try(InputStream in=context.getContentResolver().openInputStream(Uri.parse(target))){
-                    return readBitmap(in,-1,signal,width,height);
+                    return readBitmap(context,in,-1,signal,width,height);
                 }
             }
             HttpURLConnection c=(HttpURLConnection)new URL(target).openConnection();
@@ -106,38 +106,74 @@ final class VelaProgrammeArt implements AutoCloseable {
                 if(code==408||code==429||code>=500)throw new IOException("Image temporarily unavailable");
                 long length=c.getContentLengthLong();
                 if(code!=200||length>MAX_ENCODED)throw new FileNotFoundException("Image unavailable");
-                try(InputStream in=c.getInputStream()){return readBitmap(in,length,signal,width,height);}
+                try(InputStream in=c.getInputStream()){return readBitmap(context,in,length,signal,width,height);}
             }finally{signal.setOnCancelListener(null);c.disconnect();}
         }
         throw new IOException("Image redirects");
     }
-    static Bitmap readBitmap(InputStream in,long expected,CancellationSignal signal,int width,int height)throws IOException{
+    private static final int MEMORY_LIMIT=64*1024;
+    private static void checkReading(CancellationSignal signal)throws InterruptedIOException{
+        signal.throwIfCanceled();
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+    }
+    static Bitmap readBitmap(Context context,InputStream in,long expected,CancellationSignal signal,int width,int height)throws IOException{
         if(in==null||expected>MAX_ENCODED)throw new IOException("Image unavailable");
-        byte[] data=new byte[expected>0?(int)expected:8192];
+        checkReading(signal);
+        // Keep ordinary thumbnails in memory. An absent or inaccurate Content-Length
+        // must never force a growing sequence of full-response copies.
+        int initial=expected>0?Math.min((int)expected,MEMORY_LIMIT):8192;
+        byte[] buffer=new byte[Math.max(8192,initial)];
         int length=0;
         while(true){
-            signal.throwIfCanceled();
-            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-            if(length==data.length){
-                int next=in.read();
-                if(next<0)break;
-                if(length==MAX_ENCODED)throw new IOException("Image limit");
-                data=Arrays.copyOf(data,Math.min(MAX_ENCODED,Math.max(8192,length*2)));
-                data[length++]=(byte)next;
-            }else{
-                int n=in.read(data,length,Math.min(16384,data.length-length));
+            checkReading(signal);
+            if(length==buffer.length){
+                if(length==MEMORY_LIMIT)break;
+                int extra=in.read();
+                if(extra<0)return decode(buffer,length,null,signal,width,height);
+                buffer=Arrays.copyOf(buffer,MEMORY_LIMIT);
+                buffer[length++]=(byte)extra;
+            }
+            int n=in.read(buffer,length,Math.min(16384,buffer.length-length));
+            if(n<0)break;
+            if(n==0)throw new IOException("Image stream stalled");
+            length+=n;
+        }
+        checkReading(signal);
+        int next=length==buffer.length?in.read():-1;
+        if(next<0)return decode(buffer,length,null,signal,width,height);
+        File temp=File.createTempFile("programme-", ".part",context.getCacheDir());
+        try(RandomAccessFile spool=new RandomAccessFile(temp,"rw")){
+            // Android keeps the open descriptor usable after unlink, even on cancellation.
+            if(temp.delete())temp=null;
+            spool.write(buffer,0,length);
+            spool.write(next);
+            length++;
+            while(true){
+                checkReading(signal);
+                int n=in.read(buffer,0,Math.min(buffer.length,MAX_ENCODED-length+1));
                 if(n<0)break;
                 if(n==0)throw new IOException("Image stream stalled");
+                if(length+n>MAX_ENCODED)throw new IOException("Image limit");
+                spool.write(buffer,0,n);
                 length+=n;
             }
-        }
+            return decode(null,length,spool,signal,width,height);
+        }finally{if(temp!=null)temp.delete();}
+    }
+    private static Bitmap decode(byte[] data,int length,RandomAccessFile spool,CancellationSignal signal,int width,int height)throws IOException{
+        checkReading(signal);
         BitmapFactory.Options o=new BitmapFactory.Options();
-        o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,length,o);
+        o.inJustDecodeBounds=true;
+        if(spool==null)BitmapFactory.decodeByteArray(data,0,length,o);
+        else{spool.seek(0);BitmapFactory.decodeFileDescriptor(spool.getFD(),null,o);}
         if(o.outWidth<=0||o.outHeight<=0||o.outWidth>16384||o.outHeight>16384)return null;
         o.inSampleSize=1;
         while(o.outWidth/o.inSampleSize>width||o.outHeight/o.inSampleSize>height)o.inSampleSize*=2;
+        checkReading(signal);
         o.inJustDecodeBounds=false;o.inPreferredConfig=Bitmap.Config.RGB_565;
-        return BitmapFactory.decodeByteArray(data,0,length,o);
+        if(spool==null)return BitmapFactory.decodeByteArray(data,0,length,o);
+        spool.seek(0);
+        return BitmapFactory.decodeFileDescriptor(spool.getFD(),null,o);
     }
     void clear(){for(Binding b:bindings.values())cancel(b);for(ImageView v:bindings.keySet())if(v!=null)v.setImageDrawable(null);bindings.clear();scheduled=false;main.removeCallbacks(update);worker.purge();}
     public void close(){if(closed)return;closed=true;clear();worker.shutdownNow();cache.evictAll();if(root.getViewTreeObserver().isAlive()){root.getViewTreeObserver().removeOnScrollChangedListener(scroll);root.getViewTreeObserver().removeOnGlobalLayoutListener(layout);}}

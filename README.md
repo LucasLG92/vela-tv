@@ -7,7 +7,7 @@
 Pick up an episode, see what’s on live or switch to your console.<br>
 You choose the first thing you see. No sponsored rows. No Vela account.
 
-**[Download the APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.53-preview/Vela-2.7.53-preview.apk)** &nbsp; · &nbsp; [2.7.53 preview notes](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.53-preview) &nbsp; · &nbsp; [Install](#get-started) &nbsp; · &nbsp; [Screenshot tour](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download the APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.54-preview/Vela-2.7.54-preview.apk)** &nbsp; · &nbsp; [2.7.54 preview notes](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.54-preview) &nbsp; · &nbsp; [Install](#get-started) &nbsp; · &nbsp; [Screenshot tour](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 [![Vela Home with a title in focus, Continue watching and Recently added](gallery/previews/170-home.webp)](gallery/170-home.webp)
 
@@ -102,7 +102,7 @@ Hold <kbd>OK</kbd> on **Home** in Full or **HDMI** in Lite to edit the layout. A
 
 ## Get started
 
-1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.53-preview/Vela-2.7.53-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.54-preview/Vela-2.7.54-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

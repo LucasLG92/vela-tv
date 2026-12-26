@@ -137,5 +137,12 @@ final class LiveTvLogos {
     }
     void page(){epoch++;for(Future<?> job:jobs.values())job.cancel(true);jobs.clear();bindings.clear();io.purge();}
     void close(){closed=true;page();io.shutdownNow();main.removeCallbacksAndMessages(null);cache.evictAll();}
-    static synchronized void prune(Context c){File folder=LiveTvData.cached(c,"epg.json").getParentFile();File[] parts=folder.listFiles((dir,name)->name.startsWith("fetch-")&&name.endsWith(".part"));if(parts!=null)for(File part:parts)if(System.currentTimeMillis()-part.lastModified()>3600_000)part.delete();File[] files=folder.listFiles((dir,name)->name.startsWith("logo-")&&name.endsWith(".img"));if(files==null)return;Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());long bytes=0;for(int i=0;i<files.length;i++){bytes+=files[i].length();if(i>=64||bytes>4*1024*1024)files[i].delete();}}
+    static synchronized void prune(Context c){
+        File folder=LiveTvData.cached(c,"epg.json").getParentFile();
+        File[] parts=folder.listFiles((dir,name)->name.startsWith("fetch-")&&name.endsWith(".part"));
+        long cutoff=System.currentTimeMillis()-3600_000;
+        if(parts!=null)for(File part:parts)if(part.lastModified()<cutoff)part.delete();
+        File[] logos=folder.listFiles((dir,name)->name.startsWith("logo-")&&name.endsWith(".img"));
+        ArtworkDiskBudget.trim(logos,64,4*1024*1024);
+    }
 }

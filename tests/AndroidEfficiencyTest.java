@@ -121,18 +121,35 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         phase="programme image stream bounds";
         byte[] image=png(320,180,false);
         for(long declared:new long[]{image.length,-1,4,image.length+32}){
-            Bitmap decoded=VelaProgrammeArt.readBitmap(new ByteArrayInputStream(image),declared,new android.os.CancellationSignal(),160,90);
+            Bitmap decoded=VelaProgrammeArt.readBitmap(context,new ByteArrayInputStream(image),declared,new android.os.CancellationSignal(),160,90);
             check(decoded!=null&&decoded.getWidth()==160&&decoded.getHeight()==90,"Programme image dimensions changed");
             decoded.recycle();
         }
+        // A valid small PNG plus padding models an unknown-size, high-byte-count feed.
+        byte[] padded=Arrays.copyOf(image,1536*1024);
+        long before=Long.parseLong(android.os.Debug.getRuntimeStat("art.gc.bytes-allocated"));
+        Bitmap scaled=VelaProgrammeArt.readBitmap(context,new ByteArrayInputStream(padded),-1,new android.os.CancellationSignal(),160,90);
+        long allocated=Long.parseLong(android.os.Debug.getRuntimeStat("art.gc.bytes-allocated"))-before;
+        result.putLong("guide_image_allocated_bytes",allocated);
+        check(scaled!=null&&scaled.getWidth()==160&&scaled.getHeight()==90,"Large guide photo changed shape");
+        scaled.recycle();
+        check(allocated<512*1024,"Guide response allocated full-size copies");
+        android.os.CancellationSignal mid=new android.os.CancellationSignal();
+        InputStream interrupted=new ByteArrayInputStream(padded){
+            @Override public int read(byte[] b,int off,int count){
+                int n=super.read(b,off,count);if(pos>80000)mid.cancel();return n;
+            }
+        };
+        try{VelaProgrammeArt.readBitmap(context,interrupted,-1,mid,160,90);throw new AssertionError("Spool ignored cancellation");}
+        catch(android.os.OperationCanceledException expected){}
         byte[] large=new byte[2*1024*1024+1];
         for(long declared:new long[]{large.length,-1}){
-            try{VelaProgrammeArt.readBitmap(new ByteArrayInputStream(large),declared,new android.os.CancellationSignal(),160,90);throw new AssertionError("Oversized image accepted");}
+            try{VelaProgrammeArt.readBitmap(context,new ByteArrayInputStream(large),declared,new android.os.CancellationSignal(),160,90);throw new AssertionError("Oversized image accepted");}
             catch(IOException expected){}
         }
         android.os.CancellationSignal stopped=new android.os.CancellationSignal();
         stopped.cancel();
-        try{VelaProgrammeArt.readBitmap(new ByteArrayInputStream(image),image.length,stopped,160,90);throw new AssertionError("Cancelled image decoded");}
+        try{VelaProgrammeArt.readBitmap(context,new ByteArrayInputStream(image),image.length,stopped,160,90);throw new AssertionError("Cancelled image decoded");}
         catch(android.os.OperationCanceledException expected){}
     }
     void profileLookup()throws Exception{
@@ -180,7 +197,25 @@ public final class AndroidEfficiencyTest extends Instrumentation {
     }
     @Override public void onCreate(Bundle args){super.onCreate(args);baseline="baseline".equals(args.getString("fixture"));start();}
     @Override public void onStart(){context=getTargetContext();try{
-        if(!baseline){guideImageStream();profileLookup();}
+        if(!baseline){
+            guideImageStream();profileLookup();
+            android.content.SharedPreferences prefs=Visuals.prefs(context);
+            boolean explicit=prefs.contains("light"),old=prefs.getBoolean("light",false);
+            try{
+                prefs.edit().remove("light").apply();
+                VelaPerformance.pressure();
+                check(Visuals.light(context)&&VelaPerformance.limitMotion(context),"Adaptive did not handle pressure");
+                VelaPerformance.cycle(context);
+                check(Visuals.light(context)&&prefs.contains("light"),"Light override");
+                VelaPerformance.cycle(context);
+                check(!Visuals.light(context)&&!VelaPerformance.limitMotion(context),"High override");
+                VelaPerformance.cycle(context);
+                check(!prefs.contains("light")&&Visuals.light(context),"Adaptive not restored");
+                check(VelaPerformance.stride(0)==1&&VelaPerformance.stride(6)==2&&VelaPerformance.stride(15)==3,"Remote repeat");
+            }finally{
+                if(explicit)prefs.edit().putBoolean("light",old).apply();else prefs.edit().remove("light").apply();
+            }
+        }
         if(android.os.Build.VERSION.SDK_INT<30){programmeRebind();clockFit();result.putString("result",baseline?"BASELINE shared programme/clock behaviour recorded":"PASS shared programme rebinding and six-language clock bounds on Android "+android.os.Build.VERSION.SDK_INT);finish(-1,result);return;}
         check(!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Synthetic test requires an account-free emulator");
         CinemaImages.purgeDisk(context);poster=png(2048,3072,false);panorama=png(4096,256,false);alpha=png(2000,400,true);

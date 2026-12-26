@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.54-preview
+
+- Let Night Home settle into Cinema mode after eight seconds. Comfortable reading and Cinema mode are separate options.
+- Reduce duplicate progress labels, adapt contrast to artwork and show extra library context on focus.
+- Preview sidebar destinations and accelerate longer remote presses in the library and TV guide.
+- Highlight the selected channel and include guide loading time in diagnostics.
+- Adapt image quality and motion to memory pressure. Scale cards to the display, bound guide image reads and trim disk caches in batches.
+
 ## 2.7.53-preview
 
 - Compact the Night Home header while browsing rows. Show available video, audio and rating details from Plex and Jellyfin.

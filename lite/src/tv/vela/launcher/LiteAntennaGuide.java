@@ -75,7 +75,22 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
     }
     private void drawPage(boolean focus){boolean mayFocus=host.ownsFocus();
         int toolbarFocus=body.indexOfChild(body.findFocus());
-        boolean restoreToolbar=toolbarFocus>=1&&toolbarFocus<=4&&body.getChildAt(toolbarFocus) instanceof TextView&&body.getChildAt(toolbarFocus).isClickable();boolean hadTimeline=timeline!=null&&timeline.hasFocus();boolean hadCard=body.findFocus()!=null&&body.findFocus().getTag() instanceof String;String focusCategory="";for(int i=0;i<categoryViews.size();i++)if(categoryViews.get(i)!=null&&categoryViews.get(i).hasFocus())focusCategory=""+i;setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);clearViews();body.removeAllViews();Context c=getContext();int cue=VelaTheme.cue(VelaReading.accent(c));status=text(c,t("Antenna","Antena")+" · "+filtered.size()+" "+t("channels","canales"),21,VelaTheme.SECONDARY);put(body,status,82,18,grid?520:370,50);TextView discover=tool(c,L10n.text("What to watch"),()->{if(c instanceof VelaHub.Owner)((VelaHub.Owner)c).tools(8);});put(body,discover,grid?610:468,18,grid?260:238,50);TextView manage=tool(c,t("Organize","Organizar"),this::organize);put(body,manage,grid?894:720,18,grid?230:194,50);TextView refresh=tool(c,t("Refresh","Actualizar"),()->{source.invalidateGuide();reload(true);});put(body,refresh,grid?1148:928,18,grid?230:212,50);TextView tune=tool(c,t("Original TV","TV original"),host::nativeTv);put(body,tune,grid?1402:1154,18,grid?326:314,50);for(View control:new View[]{discover,manage,refresh,tune})control.setOnKeyListener((v,k,e)->{if(k!=KeyEvent.KEYCODE_DPAD_UP)return false;if(e.getAction()==KeyEvent.ACTION_DOWN)return host.header(v);return true;});
+        boolean restoreToolbar=toolbarFocus>=1&&toolbarFocus<=4&&body.getChildAt(toolbarFocus) instanceof TextView&&body.getChildAt(toolbarFocus).isClickable();boolean hadTimeline=timeline!=null&&timeline.hasFocus();boolean hadCard=body.findFocus()!=null&&body.findFocus().getTag() instanceof String;String focusCategory="";for(int i=0;i<categoryViews.size();i++)if(categoryViews.get(i)!=null&&categoryViews.get(i).hasFocus())focusCategory=""+i;setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);clearViews();body.removeAllViews();Context c=getContext();int cue=VelaTheme.cue(VelaReading.accent(c));status=text(c,t("Antenna","Antena")+" · "+filtered.size()+" "+t("channels","canales"),21,VelaTheme.SECONDARY);put(body,status,82,18,258,50);
+        TextView manage=tool(c,t("Organize","Organizar"),this::organize);
+        TextView discover=tool(c,L10n.text("What to watch"),()->{if(c instanceof VelaHub.Owner)((VelaHub.Owner)c).tools(8);});
+        TextView refresh=tool(c,t("Refresh","Actualizar"),()->{source.invalidateGuide();reload(true);});
+        TextView tune=tool(c,t("Original TV","TV original"),host::nativeTv);
+        TextView[] tools={manage,discover,refresh,tune};
+        int x=350;
+        for(int i=0;i<tools.length;i++){
+            TextView control=tools[i];int width=i==1?218:i==3?216:174;
+            control.setId(View.generateViewId());
+            control.setSingleLine();control.setHorizontallyScrolling(false);
+            control.setAutoSizeTextTypeUniformWithConfiguration(16,21,1,android.util.TypedValue.COMPLEX_UNIT_PX);
+            put(body,control,x,18,width,50);x+=width+8;
+            if(i>0){control.setNextFocusLeftId(tools[i-1].getId());tools[i-1].setNextFocusRightId(control.getId());}
+        }
+        for(View control:tools)control.setOnKeyListener((v,k,e)->{if(k!=KeyEvent.KEYCODE_DPAD_UP)return false;if(e.getAction()==KeyEvent.ACTION_DOWN)return host.header(v);return true;});
         TextView heading=text(c,t("CATEGORIES","CATEGORÍAS"),19,cue);
         heading.setLetterSpacing(.075f);heading.setTypeface(Ui.semibold);put(body,heading,82,grid?92:282,264,40);
         ScrollView categories=new ScrollView(c);categories.setVerticalScrollBarEnabled(false);categories.setClipChildren(true);LinearLayout list=new LinearLayout(c);list.setOrientation(LinearLayout.VERTICAL);categories.addView(list);put(body,categories,70,grid?140:338,286,grid?596:528);String[] labels={t("All channels","Todos los canales"),"★ "+t("Favourites","Favoritos"),t("Television","Televisión"),t("Radio","Radio"),t("HD channels","Canales HD"),t("Recent","Recientes")};

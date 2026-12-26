@@ -121,7 +121,15 @@ class PlexClient {
         float progress = -1,thumbAspect;
         long durationMs,positionMs=-1,lastPlayedMs,addedAtMs;double homeRating;
         boolean continuing,tvSource,landscape,recentlyAdded,nextEpisode;
-        String seriesKey="",videoQuality="",audioFormat="";
+        String seriesKey="",videoQuality="",audioFormat="",genres="";
+        void genres(JSONArray values){
+            if(values==null)return;
+            for(int i=0;i<Math.min(3,values.length());i++){
+                JSONObject entry=values.optJSONObject(i);
+                String genre=entry!=null?entry.optString("tag"):values.optString(i,"");
+                if(!genre.isEmpty()&&genre.length()<=48)genres+= (genres.isEmpty()?"":" · ")+genre;
+            }
+        }
         void formats(int height,String resolution,String codec,int channels){
             if(height>=2000||"4k".equalsIgnoreCase(resolution)||"2160".equals(resolution))videoQuality="4K";
             else if(height>=1000||"1080".equals(resolution))videoQuality="1080p";
@@ -413,7 +421,7 @@ class PlexClient {
             if(guid!=null)film.addExternalId(guid.optString("id"));
         }
         film.title=item.optString(type.equals("episode")?"grandparentTitle":"title",item.optString("title"));
-        film.summary=item.optString("summary");film.detailTitle=item.optString("title");
+        film.genres(item.optJSONArray("Genre"));film.summary=item.optString("summary");film.detailTitle=item.optString("title");
         film.thumb=item.optString(type.equals("episode")?"grandparentThumb":"thumb",item.optString("thumb"));
         film.art=item.optString("art",item.optString("grandparentArt",film.thumb));
         JSONArray artwork=item.optJSONArray("Image");

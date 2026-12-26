@@ -44,6 +44,27 @@ final class CinemaImages {
     private final LruCache<String,Bitmap> images;
     private int generation;
     private boolean closed;
+    // Sample the cached file on the decoder worker. Hardware bitmaps cannot be
+    // read on the UI thread. Only the brightness, never the thumbnail, survives.
+    private float lastBrightness;
+    float brightness(){return lastBrightness;}
+    private static float brightness(File file){
+        android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+        options.inSampleSize=64;
+        options.inPreferredConfig=Bitmap.Config.RGB_565;
+        Bitmap tiny=null;
+        try{
+            tiny=android.graphics.BitmapFactory.decodeFile(file.getPath(),options);
+            if(tiny==null)return 0;
+            int total=0;
+            for(int y=1;y<=4;y++)for(int x=1;x<=4;x++){
+                int color=tiny.getPixel(tiny.getWidth()*x/10,tiny.getHeight()*y/6);
+                total+=3*android.graphics.Color.red(color)+6*android.graphics.Color.green(color)+android.graphics.Color.blue(color);
+            }
+            return total/40800f;
+        }catch(RuntimeException invalid){return 0;}
+        finally{if(tiny!=null)tiny.recycle();}
+    }
 
     CinemaImages(Context c,PlexClient plex){this(c,new LibraryClient(c,plex));}
     CinemaImages(Context c,LibraryClient plex) {
@@ -144,6 +165,8 @@ final class CinemaImages {
                     prune();
                 }
                 if(!wanted())return;
+                boolean large=width>=900&&height>=500;
+                float light=large?brightness(file):0;
                 Bitmap bitmap=decoded;
                 delivering=main.post(()->{
                     synchronized(pending) {
@@ -151,7 +174,8 @@ final class CinemaImages {
                             if(!wanted()){bitmap.recycle();return;}
                             // Home already holds the visible backdrop. Keep past backdrops on disk
                             // so a few swipes cannot evict the entire poster strip.
-                            if(!(width>=900&&height>=500)&&bitmap.getAllocationByteCount()/1024<=images.maxSize()/2)images.put(key,bitmap);
+                            if(large)lastBrightness=light;
+                            else if(bitmap.getAllocationByteCount()/1024<=images.maxSize()/2)images.put(key,bitmap);
                             // Detach before callbacks: a callback may clear/reload the same uncached image.
                             pending.remove(key);
                             List<Request> recipients=new ArrayList<>(requests);requests.clear();
@@ -178,13 +202,10 @@ final class CinemaImages {
         });
     }
     private synchronized void prune() {
-        File[] files=folder.listFiles((dir,name)->name.endsWith(".img"));if(files==null)return;
-        long bytes=0;for(File f:files)bytes+=f.length();
-        if(files.length<=48&&bytes<=24*1024*1024)return;
-        Arrays.sort(files,(a,b)->Long.compare(a.lastModified(),b.lastModified()));int remaining=files.length;
-        for(File f:files){if(remaining<=48&&bytes<=24*1024*1024)break;long size=f.length();if(f.delete()){remaining--;bytes-=size;}}
+        File[] files=folder.listFiles((dir,name)->name.endsWith(".img"));
+        ArtworkDiskBudget.trim(files,48,24*1024*1024);
     }
-    void trim(){images.evictAll();}
+    void trim(){images.evictAll();images.resize(Visuals.cacheKb(context));}
     static void purgeDisk(Context c){
         File folder=new File(c.getCacheDir(),"plex-art");File[] files=folder.listFiles();if(files==null)return;
         for(File file:files)if(file.isFile()&&(file.getName().endsWith(".img")||file.getName().endsWith(".part")))file.delete();
