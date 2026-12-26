@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.56-preview
+
+- Adapt direct live buffering to interruptions and transfer rates within the existing byte targets. Prefer device-appropriate signals and collapse rapid channel changes.
+- Detect video freezes independently of the playback clock. Support HLS query hints, bounded failover and half-rate sports timing metadata.
+- Show stream and tuner diagnostics in the player. Recover from antenna service interruptions without retrying weak or blocked signals.
+
 ## 2.7.55-preview
 
 - Preview recent channels, library picks, apps and device status in the Full Home sidebar.

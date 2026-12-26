@@ -1,4 +1,12 @@
-"""Owned-loopback playback fixture. Supply synthetic ffmpeg HLS segments; no real IPTV account is used."""
+"""Owned-loopback playback fixture. Supply synthetic ffmpeg HLS segments; no real IPTV account is used.
+
+For the optional ?sports run, also create sport50 and sport60 under --media-dir.
+From that directory in a POSIX shell:
+    for rate in 50 60; do
+      mkdir -p "sport$rate"
+      ffmpeg -y -f lavfi -i "testsrc2=size=480x270:rate=$rate" -f lavfi -i sine=frequency=480:sample_rate=48000 -t 18 -c:v libx264 -preset ultrafast -profile:v main -pix_fmt yuv420p -g "$rate" -keyint_min "$rate" -sc_threshold 0 -b:v 1100k -c:a aac -b:a 96k -f hls -hls_time 1 -hls_list_size 0 -hls_segment_filename "sport$rate/part%03d.ts" "sport$rate/game.m3u8"
+    done
+"""
 from argparse import ArgumentParser
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -84,6 +92,15 @@ class Handler(BaseHTTPRequestHandler):
             self.body(json.dumps(value).encode());return
         if path.endswith('/401.m3u8') or path.endswith('/401.ts') or path=='/denied.m3u8':self.body(b'',code=403);return
         if path.endswith('/101.m3u8') or path in ('/missing.m3u8','/broken.ts'):self.body(b'',code=404);return
+        if path=='/unhealthy.m3u8':self.body(b'',code=503);return
+        if path=='/watch.php' and url.query=='output=m3u8':path='/alternate.m3u8'
+        if path.startswith(('/sport50/','/sport60/')):
+            folder,part=path.strip('/').split('/',1)
+            if part=='game.m3u8' or (part.startswith('part') and part[4:7].isdigit() and part[7:]=='.ts'):
+                self.body((args.media_dir/folder/part).read_bytes(),
+                    'video/mp2t' if part.endswith('.ts') else 'application/vnd.apple.mpegurl')
+            else:self.body(b'',code=404)
+            return
         if path=='/late.m3u8':time.sleep(1.2);self.body(b'',code=404);return
         if path=='/transient.m3u8' and number==1:self.body(b'',code=503);return
         if path in ('/subtitled/master.m3u8','/subtitled/reversed.m3u8'):
@@ -139,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
             self.body(b'#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nsegment000.ts\n#EXTINF:2,\nsegment001.ts\n#EXT-X-ENDLIST\n','application/vnd.apple.mpegurl');return
         if path.endswith('.m3u8'):
             end=8+int((time.monotonic()-started)/2);begin=end-6
+            # A provider keeps returning a valid manifest without publishing new segments.
+            if path=='/frozen.m3u8':begin,end=1,7
             if replay:begin,end=0,len(segments)
             text='#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:'+str(begin)+'\n'
             subtitle=path in ('/subtitled/subtitles.m3u8','/subtitled/sdh.m3u8')

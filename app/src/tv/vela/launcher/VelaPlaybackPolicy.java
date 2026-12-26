@@ -9,13 +9,27 @@ final class VelaPlaybackPolicy {
     static final int AUTO=0,MEDIA3=1,SYSTEM=2,FAST=0,BALANCED=1,STABLE=2,MAX_HINTS=32;
     static final long HINT_TTL=7*86400_000L;
     static final class Buffer {
-        final int minMs,maxMs,startMs,rebufferMs,bytes;final long timeoutMs,stallMs;
+        final int profile,minMs,maxMs,startMs,rebufferMs,bytes;final long timeoutMs,stallMs;
         Buffer(int profile,boolean light){
+            this.profile=profile;
             minMs=new int[]{1000,3000,5000}[profile];maxMs=new int[]{3000,6000,12000}[profile];
             startMs=new int[]{300,700,1200}[profile];rebufferMs=new int[]{700,2000,3000}[profile];
             bytes=Math.min(new int[]{2,4,8}[profile],light?4:8)*1024*1024;
             timeoutMs=new int[]{12000,18000,25000}[profile];stallMs=new int[]{8000,12000,18000}[profile];
         }
+    }
+    static int capHeight(int physicalHeight,boolean constrained){
+        if(constrained||physicalHeight>0&&physicalHeight<=768)return 720;
+        return physicalHeight>=2160?2160:1080;
+    }
+    static int capHeight(android.app.Activity activity){
+        android.app.ActivityManager am=activity.getSystemService(android.app.ActivityManager.class);
+        int height=0;
+        try{
+            android.view.Display.Mode mode=activity.getWindowManager().getDefaultDisplay().getMode();
+            height=Math.min(mode.getPhysicalHeight(),mode.getPhysicalWidth());
+        }catch(RuntimeException unavailable){}
+        return capHeight(height,Visuals.light(activity)||am!=null&&am.isLowRamDevice());
     }
     static int engine(Context c){return Math.max(0,Math.min(2,VelaPlaybackPanel.prefs(c).getInt("engine",AUTO)));}
     static int profile(Context c){return Math.max(0,Math.min(2,VelaPlaybackPanel.prefs(c).getInt("buffer",BALANCED)));}
@@ -33,7 +47,29 @@ final class VelaPlaybackPolicy {
         String previous=hint.optString("signal"),format=hint.optString("format");List<String> out=new ArrayList<>(urls);
         out.sort(Comparator.comparingInt(u->LiveTvData.hash(u).equals(previous)?0:format(u).equals(format)&&!format.isEmpty()?1:2));return out;
     }
-    static String format(String url){try{String path=new java.net.URI(url).getPath().toLowerCase(Locale.ROOT);return path.endsWith(".m3u8")?"hls":path.endsWith(".ts")?"ts":"";}catch(Exception invalid){return "";}}
+    // Only explicit container hints. A signed URL may contain unrelated filenames and tokens.
+    static String format(String url){
+        try{
+            java.net.URI uri=new java.net.URI(url);
+            if(uri.getPath()==null)return "";
+            String path=uri.getPath().toLowerCase(Locale.ROOT);
+            if(path.endsWith(".m3u8"))return "hls";
+            if(path.endsWith(".ts"))return "ts";
+            if(path.endsWith(".mp4")||path.endsWith(".mkv")||path.endsWith(".mpd"))return "";
+            String query=uri.getRawQuery();
+            if(query==null)return "";
+            for(String part:query.split("&")){
+                int eq=part.indexOf('=');
+                if(eq<=0)continue;
+                String key=part.substring(0,eq);
+                if(!key.equalsIgnoreCase("output")&&!key.equalsIgnoreCase("format"))continue;
+                String value=part.substring(eq+1);
+                if(value.equalsIgnoreCase("hls")||value.equalsIgnoreCase("m3u8"))return "hls";
+                if(value.equalsIgnoreCase("ts")||value.equalsIgnoreCase("mpegts"))return "ts";
+            }
+        }catch(IllegalArgumentException|java.net.URISyntaxException invalid){}
+        return "";
+    }
     static void success(Context c,LiveTvData.Channel channel,String url,int engine){
         try{JSONObject values=document(c);long now=System.currentTimeMillis();List<String> remove=new ArrayList<>();for(Iterator<String> keys=values.keys();keys.hasNext();){String k=keys.next();JSONObject v=values.optJSONObject(k);long at=v==null?0:v.optLong("at");if(at<=0||at>now||now-at>=HINT_TTL)remove.add(k);}for(String k:remove)values.remove(k);
             String wanted=key(c,channel);while(values.length()>=MAX_HINTS&&!values.has(wanted)){String oldest=null;long at=Long.MAX_VALUE;for(Iterator<String> keys=values.keys();keys.hasNext();){String k=keys.next();long t=values.getJSONObject(k).optLong("at");if(t<at){at=t;oldest=k;}}if(oldest==null)break;values.remove(oldest);}

@@ -221,6 +221,22 @@ final class VelaPlaybackPanel extends FrameLayout {
             return matches==1?match:null;
         }catch(org.json.JSONException invalid){return null;}
     }
+    static Item tunerSignal(TvView tv,int interruptions){
+        String detail="—";
+        try{
+            List<TvTrackInfo> tracks=tv.getTracks(TvTrackInfo.TYPE_VIDEO);
+            String current=tv.getSelectedTrack(TvTrackInfo.TYPE_VIDEO);
+            if(tracks!=null)for(TvTrackInfo track:tracks){
+                if(current==null?tracks.size()!=1:!current.equals(track.getId()))continue;
+                int width=track.getVideoWidth(),height=track.getVideoHeight();
+                float rate=track.getVideoFrameRate();
+                if(width>0&&height>0)detail=width+" × "+height;
+                if(rate>0)detail+=String.format(Locale.ROOT," · %.2f fps",rate);
+                break;
+            }
+        }catch(RuntimeException unavailable){/* Some TV inputs expose no video tracks. */}
+        return new Item(L10n.text("Signal"),detail+" · "+L10n.text("Interruptions")+" "+interruptions,null);
+    }
     static void tvItems(Context c,TvView tv,LiveTvData.Channel channel,List<Item> out){
         if(tv==null)return;
         for(int type:new int[]{TvTrackInfo.TYPE_AUDIO,TvTrackInfo.TYPE_SUBTITLE}){

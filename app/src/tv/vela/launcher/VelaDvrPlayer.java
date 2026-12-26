@@ -8,6 +8,8 @@ import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DecoderCounters;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.*;
@@ -21,26 +23,82 @@ final class VelaDvrPlayer {
     private final Events events;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final VelaFrameRate frameRate;
+    private final VelaLiveLoadControl load;
+    private final boolean direct;
+    private final int displayCap;
+    private int cap,interruptions;
+    private long bandwidth,previousCut=-1;
+    private boolean seeking;
+    private final Runnable restoreQuality=this::restoreQuality;
+    private void restoreQuality(){applyCap(displayCap);}
     private final VideoCadence cadence=new VideoCadence();
     private Format observedFormat;private boolean sampled;private volatile boolean timingUnavailable;private int liveWindowRecoveries;
     VelaDvrPlayer(android.app.Activity c,VelaPlaybackPanel.ChannelChoices choices,Surface surface,String loopback,Events events){
         this(c,choices,surface,loopback,Collections.emptyMap(),VelaPlaybackPolicy.buffer(c),events);
     }
     VelaDvrPlayer(android.app.Activity c,VelaPlaybackPanel.ChannelChoices choices,Surface surface,String loopback,Map<String,String> headers,VelaPlaybackPolicy.Buffer profile,Events events){
+        this(c,choices,surface,loopback,headers,profile,events,false,false,0);
+    }
+    VelaDvrPlayer(android.app.Activity c,VelaPlaybackPanel.ChannelChoices choices,Surface surface,String loopback,
+            Map<String,String> headers,VelaPlaybackPolicy.Buffer profile,Events events,boolean direct,boolean zap,int heightLimit){
         this.choices=choices;this.events=events;
-        DefaultLoadControl limits=new DefaultLoadControl.Builder().setBufferDurationsMs(profile.minMs,profile.maxMs,profile.startMs,profile.rebufferMs).setTargetBufferBytes(profile.bytes).setPrioritizeTimeOverSizeThresholds(false).build();
+        this.direct=direct;displayCap=heightLimit;cap=displayCap;
+        load=new VelaLiveLoadControl(profile,zap,direct);
         int matching=VelaFrameRate.mode(c);frameRate=matching==VelaFrameRate.OFF?null:new VelaFrameRate(c,surface,matching);
-        engine=new ExoPlayer.Builder(c,new DefaultRenderersFactory(c).setEnableDecoderFallback(true)).setLoadControl(limits).setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF).build();
+        engine=new ExoPlayer.Builder(c,new DefaultRenderersFactory(c).setEnableDecoderFallback(true)).setLoadControl(load).setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF).build();
         try{
         engine.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),false);
         engine.setVideoSurface(surface);
+        if(direct&&cap>0)applyCap(cap);
+        if(direct)engine.addAnalyticsListener(new AnalyticsListener(){
+            @Override public void onBandwidthEstimate(EventTime event,int ms,long bytes,long estimate){
+                if(closed||ms<=0||bytes<=0||estimate<=0)return;
+                // Measure only transfers during this tune, without a speed test or a request log.
+                long sample=bytes*8000L/ms;
+                bandwidth=bandwidth==0?sample:(3*bandwidth+sample)/4;
+                Format format=engine.getVideoFormat();
+                if(format!=null&&format.bitrate>0&&bandwidth<format.bitrate*1.25)
+                    load.protect(android.os.SystemClock.elapsedRealtime());
+            }
+            @Override public void onDroppedVideoFrames(EventTime event,int count,long elapsedMs){
+                if(!closed&&count>=10&&elapsedMs>0&&count*1000L>=elapsedMs*3)reduceQuality();
+            }
+        });
         if(frameRate!=null)engine.setVideoFrameMetadataListener((presentationUs,releaseNs,format,mediaFormat)->{
             if(closed)return;
-            if(format!=observedFormat){observedFormat=format;cadence.reset();timingUnavailable=false;sampled=VideoCadence.valid(format.frameRate);if(sampled)postRate(format.frameRate);else main.post(()->{if(!closed)frameRate.unknown();});}
-            if(!sampled){float rate=cadence.sample(presentationUs);if(rate>0){sampled=true;postRate(rate);}else if(cadence.finished()){sampled=true;timingUnavailable=true;}}
+            if(format!=observedFormat){
+                observedFormat=format;cadence.reset();timingUnavailable=false;
+                sampled=VideoCadence.valid(format.frameRate)&&!(direct&&VideoCadence.checkBroadcastRate(format.frameRate));
+                if(sampled)postRate(format.frameRate);
+                else if(!VideoCadence.valid(format.frameRate))main.post(()->{if(!closed)frameRate.unknown();});
+            }
+            if(!sampled){
+                float measured=cadence.sample(presentationUs);
+                if(cadence.finished()){
+                    sampled=true;
+                    float rate=VideoCadence.broadcastRate(format.frameRate,measured);
+                    if(rate>0)postRate(rate);
+                    else timingUnavailable=true;
+                }
+            }
         });
         engine.addListener(new Player.Listener(){
-            @Override public void onPlaybackStateChanged(int state){if(closed)return;if(state==Player.STATE_READY&&!ready){ready=true;events.ready();}matchingState();if(state==Player.STATE_ENDED)events.ended();}
+            @Override public void onPlaybackStateChanged(int state){
+                if(closed)return;
+                if(state==Player.STATE_BUFFERING&&ready&&!seeking&&engine.getPlayWhenReady()){
+                    interruptions++;
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    load.protect(now);
+                    if(previousCut>=0&&now-previousCut<30_000)reduceQuality();
+                    previousCut=now;
+                }
+                if(state==Player.STATE_READY){
+                    seeking=false;
+                    if(!ready){ready=true;events.ready();}
+                }
+                matchingState();
+                if(state==Player.STATE_ENDED)events.ended();
+            }
             @Override public void onRenderedFirstFrame(){if(!closed)events.frame();}
             @Override public void onVideoSizeChanged(VideoSize size){if(!closed)events.size(size.height);}
             @Override public void onPlayerError(PlaybackException error){if(closed)return;if(error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW&&engine.getPlayWhenReady()&&liveWindowRecoveries++==0){try{engine.seekToDefaultPosition();engine.prepare();engine.play();return;}catch(RuntimeException unavailable){events.failed(VelaPlaybackRecovery.Failure.NETWORK);return;}}events.failed(classify(error));}
@@ -54,11 +112,47 @@ final class VelaDvrPlayer {
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady,int reason){matchingState();}
         });
         // Respect the source's advertised live position; a tiny forced offset can fall outside its HLS window.
-        MediaItem item=new MediaItem.Builder().setUri(loopback).setLiveConfiguration(new MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build();
+        MediaItem item=VelaIptvHttp.item(loopback).setLiveConfiguration(new MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build();
         DefaultHttpDataSource.Factory http=VelaIptvHttp.factory(headers);
         DefaultLoadErrorHandlingPolicy errors=new DefaultLoadErrorHandlingPolicy(1){@Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){VelaPlaybackRecovery.Failure type=classify(info.exception);return info.errorCount>1||type==VelaPlaybackRecovery.Failure.ACCESS||type==VelaPlaybackRecovery.Failure.MISSING?C.TIME_UNSET:Math.min(1000,250L*info.errorCount);}};
         engine.setMediaSource(new DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(errors).createMediaSource(item));engine.prepare();engine.play();
         }catch(RuntimeException failure){close();throw failure;}
+    }
+    private void applyCap(int height){
+        if(closed||height<=0)return;
+        if(!(engine.getTrackSelector() instanceof DefaultTrackSelector))return;
+        DefaultTrackSelector tracks=(DefaultTrackSelector)engine.getTrackSelector();
+        tracks.setParameters(tracks.buildUponParameters().setMaxVideoSize(height*16/9,height)
+            .setExceedVideoConstraintsIfNecessary(true));
+        cap=height;
+    }
+    private void reduceQuality(){
+        if(!direct||cap<=0)return;
+        Format video=engine.getVideoFormat();
+        if(video==null||video.height<=0)return;
+        int next=video.height>1080?1080:video.height>720?720:video.height>576?576:cap;
+        if(next<cap)applyCap(next);
+        if(cap<displayCap){
+            main.removeCallbacks(restoreQuality);
+            main.postDelayed(restoreQuality,60_000);
+        }
+    }
+    int interruptions(){return interruptions;}
+    int targetMs(long now){return load.targetMs(now);}
+    long frameCount(){
+        DecoderCounters video=engine.getVideoDecoderCounters();
+        if(video==null)return -1;
+        video.ensureUpdated();return video.renderedOutputBufferCount;
+    }
+    String diagnostics(){
+        DecoderCounters video=engine.getVideoDecoderCounters();
+        if(video!=null)video.ensureUpdated();
+        Format format=engine.getVideoFormat();
+        float fps=frameRate()>0?frameRate():format==null?0:VideoCadence.canonical(format.frameRate);
+        String speed=bandwidth<=0?"—":String.format(Locale.ROOT,"%.1f Mbps",bandwidth/1e6);
+        String rate=fps>0?String.format(Locale.ROOT,"%.2f fps",fps):"—";
+        return speed+" · "+String.format(Locale.ROOT,"%.1f s",engine.getTotalBufferedDuration()/1000d)
+            +" · "+rate+" · "+(video==null?"—":Integer.toString(video.droppedBufferCount));
     }
     static VelaPlaybackRecovery.Failure classify(Throwable error){
         Throwable cause=error;for(int i=0;cause!=null&&i<8;i++,cause=cause.getCause())if(cause instanceof DefaultHttpDataSource.InvalidResponseCodeException){int code=((DefaultHttpDataSource.InvalidResponseCodeException)cause).responseCode;return code==401||code==403?VelaPlaybackRecovery.Failure.ACCESS:code==404||code==410?VelaPlaybackRecovery.Failure.MISSING:VelaPlaybackRecovery.Failure.NETWORK;}
@@ -78,7 +172,8 @@ final class VelaDvrPlayer {
     float frameRate(){return frameRate==null?0:frameRate.rate();}
     void play(){engine.play();}void pause(){engine.pause();}boolean playing(){return engine.isPlaying();}
     long position(){return engine.getCurrentPosition();}long duration(){return engine.getDuration();}boolean seekable(){return engine.isCurrentMediaItemSeekable();}
-    void seek(long position){engine.seekTo(Math.max(0,position));}void live(){engine.seekToDefaultPosition();engine.play();}
+    void seek(long position){engine.seekTo(Math.max(0,position));seeking=engine.getPlaybackState()==Player.STATE_BUFFERING;}
+    void live(){engine.seekToDefaultPosition();seeking=engine.getPlaybackState()==Player.STATE_BUFFERING;engine.play();}
     float pixelAspectRatio(){return engine.getVideoSize().pixelWidthHeightRatio;}
     int width(){return engine.getVideoSize().width;}int height(){return engine.getVideoSize().height;}
     void close(){if(closed)return;closed=true;main.removeCallbacksAndMessages(null);try{engine.release();}finally{if(frameRate!=null)frameRate.close();}}

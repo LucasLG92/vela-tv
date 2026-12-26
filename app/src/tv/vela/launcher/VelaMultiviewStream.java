@@ -9,7 +9,6 @@ import android.view.Gravity;
 import android.view.SurfaceView;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
-import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
@@ -138,7 +137,7 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
             });
             DefaultHttpDataSource.Factory http=VelaIptvHttp.factory(VelaStreamHeaders.forSignal(signal.channel,signal.url));
             DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(LOAD_ERRORS);
-            current.setMediaSource(sources.createMediaSource(MediaItem.fromUri(signal.url)));
+            current.setMediaSource(sources.createMediaSource(VelaIptvHttp.item(signal.url).build()));
             current.prepare();
             current.play();
         } catch (RuntimeException unavailable) {

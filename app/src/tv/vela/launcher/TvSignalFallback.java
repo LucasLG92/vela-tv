@@ -16,15 +16,27 @@ final class TvSignalFallback {
     private List<String> urls=Collections.emptyList();
     private LiveTvData.Channel current;
     private int variant,index,attempts;
-    TvSignalFallback(LiveTvData.Channel selected){
+    TvSignalFallback(LiveTvData.Channel selected){this(selected,Integer.MAX_VALUE);}
+    TvSignalFallback(LiveTvData.Channel selected,int heightLimit){
         if(selected==null||selected.antenna())return;
         channels.add(selected);String family=TvChannelNames.family(selected);Set<String> ids=new HashSet<>();ids.add(selected.id);
         for(LiveTvData.Channel ch:TvChannelNames.variants(selected)){
             if(channels.size()>=TvChannelNames.MAX_VARIANTS)break;
             if(!ch.antenna()&&ch.playable()&&family.equals(TvChannelNames.family(ch))&&selected.xtreamAccount.equals(ch.xtreamAccount)&&selected.xtreamId.isEmpty()==ch.xtreamId.isEmpty()&&ids.add(ch.id))channels.add(ch);
         }
-        final int quality=height(selected.name);
-        channels.subList(1,channels.size()).sort((a,b)->Integer.compare(order(a.name,quality),order(b.name,quality)));
+        // Preserve the selected channel ID, EPG and history. Only move a usable
+        // signal of this family to the front, and keep the original as a fallback.
+        int quality=height(selected.name);
+        if(quality>heightLimit){
+            int best=0,bestHeight=0;
+            for(int i=1;i<channels.size();i++){
+                int h=height(channels.get(i).name);
+                if(h<=heightLimit&&h>bestHeight){best=i;bestHeight=h;}
+            }
+            if(best!=0)Collections.swap(channels,0,best);
+        }
+        final int preferred=height(channels.get(0).name);
+        channels.subList(1,channels.size()).sort((a,b)->Integer.compare(order(a.name,preferred),order(b.name,preferred)));
     }
     /** Try the other format of this variant first, then the nearest lower quality. */
     private static int order(String name,int selected){int h=height(name);if(selected==0)return 100-TvChannelNames.rank(name);if(h==selected)return 0;if(h>0&&h<selected)return 10_000-h;if(h==0)return 20_000;return 30_000+h;}
@@ -54,10 +66,25 @@ final class TvSignalFallback {
     }
     int attempts(){return attempts;}
 
+    /** Distinguish a stopped video decoder from ordinary network buffering or a user pause. */
+    static final class Picture {
+        private long frames=-1,position,stillSince;
+        boolean frozen(long now,long decoded,long clock,boolean playing){
+            boolean advancing=playing&&decoded>0&&frames==decoded&&clock>position;
+            frames=decoded;position=clock;
+            if(!advancing){stillSince=now;return false;}
+            return now-stillSince>=9000;
+        }
+    }
+
     /** Monotonic media position checks, suspended by explicit pause; no frame-by-frame polling. */
     static final class Progress {
         private long position,advancedAt;
         void reset(long now,long value){position=value;advancedAt=now;}
+        long nextCheck(long now,long limit){
+            // Check exactly at the deadline, even when it falls between two normal samples.
+            return Math.max(1,Math.min(CHECK_INTERVAL_MS,limit-(now-advancedAt)));
+        }
         boolean stalled(long now,long value,boolean paused){return stalled(now,value,paused,STALL_TIMEOUT_MS);}
         boolean stalled(long now,long value,boolean paused,long limit){if(paused||value!=position){reset(now,value);return false;}return now-advancedAt>=limit;}
     }

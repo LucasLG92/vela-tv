@@ -22,26 +22,59 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
     private boolean pickingMultiview;
     private String failedMultiviewInput="";
     private final VelaSleepTimer sleep;private Logo currentLogo;
-    private int signalHeight;private VelaPlaybackTray controls;private int controlsKey=-1;private boolean paused;private int timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;private long shiftStart,shiftCurrent;
+    private int signalHeight,interruptions;private VelaPlaybackTray controls;private int controlsKey=-1;private boolean paused;private int timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;private long shiftStart,shiftCurrent;
     private Future<?> job;private CancellationSignal cancellation;private int generation,pickerPage;private boolean closed,ready,failed,blocked,infoShown=true,pickerShown;
     private final Runnable hideInfo=this::hideInfoOverlay;
     private final Runnable hideBadge=this::hideBadgeOverlay;
     private void hideInfoOverlay(){if(!closed&&ready&&!failed&&!blocked&&!pickerShown){infoShown=false;info.fadeOut();}}
     private void hideBadgeOverlay(){badge.setVisibility(GONE);}
     private final LiteAntennaData.Updates updates=new LiteAntennaData.Updates();
-    private boolean retried;
+    private boolean retried,retryPending,weakSignal;
+    private final TvView.TvInputCallback tunerEvents;
+    private final Runnable stableTuner=()->{if(ready&&!blocked&&!closed&&multiview==null)retried=false;};
+    private void cancelRecovery(){
+        main.removeCallbacks(timeout);
+        main.removeCallbacks(retryTuner);
+        main.removeCallbacks(stableTuner);
+        retryPending=false;
+    }
+    private void tunerReady(boolean radio){
+        cancelRecovery();
+        ready=true;failed=false;weakSignal=false;
+        if(blocked)return;
+        if(retried)main.postDelayed(stableTuner,60_000);
+        if(radio)message.setText(t("Radio · audio playback","Radio · reproducción de audio"));
+        message.setVisibility(radio?VISIBLE:GONE);
+        intro();
+    }
+    private void waitingForTuner(){
+        main.removeCallbacks(stableTuner);
+        if(ready||weakSignal||blocked){
+            ready=false;failed=false;weakSignal=false;
+            main.removeCallbacks(timeout);main.postDelayed(timeout,15000);
+        }
+        message.setText(t("Tuning…","Sintonizando…"));message.setVisibility(VISIBLE);
+    }
     private final Runnable timeout=()->recoverTuner(t("The channel is not responding.","El canal no responde."));
     private void recoverTuner(String reason){
-        if(closed||blocked||failed||multiview!=null)return;
+        if(closed||blocked||failed||retryPending||multiview!=null)return;
         if(retried){failure(reason);return;}
-        retried=true;ready=false;
+        if(ready&&!paused)interruptions++;
+        retried=true;ready=false;retryPending=true;
         main.removeCallbacks(timeout);main.postDelayed(retryTuner,650);
     }
     private final Runnable retryTuner=()->{
+        retryPending=false;
         if(!closed&&!ready&&!blocked&&!failed&&multiview==null)startTuner();
     };
     private void startTuner(){
         try{
+            main.removeCallbacks(timeout);
+            if(retried){
+                timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;
+                paused=false;shiftStart=shiftCurrent=0;
+                television.reset();
+            }
             television.setStreamVolume(1f);
             television.tune(channel.inputId,TvContract.buildChannelUri(channel.providerId));
             main.postDelayed(timeout,25000);
@@ -58,13 +91,32 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         badge=new VelaPlayerUi.Signal(c);put(overlay,badge,88,56,LayoutParams.WRAP_CONTENT,48);
         message=text(c,"",25,VelaTheme.WHITE);message.setSingleLine(false);message.setGravity(Gravity.CENTER);message.setBackground(plate(0xE51A1B22,24));put(overlay,message,470,352,980,190);
         picker=new FrameLayout(c);picker.setBackground(VelaPlayerUi.wing());put(overlay,picker,1200,0,720,1080);picker.setVisibility(GONE);
-        television.setCallback(new TvView.TvInputCallback(){
-            public void onVideoAvailable(String input){if(!closed&&multiview==null){int mode=choices.picture();television.setScaleX(mode==1?1.08f:1);television.setScaleY(mode==1?1.08f:1);ready=true;failed=false;main.removeCallbacks(timeout);if(!blocked){message.setVisibility(GONE);intro();}}}
-            public void onVideoUnavailable(String input,int reason){if(closed||multiview!=null)return;if(reason==TvInputManager.VIDEO_UNAVAILABLE_REASON_AUDIO_ONLY){ready=true;failed=false;message.setText(t("Radio · audio playback","Radio · reproducción de audio"));message.setVisibility(VISIBLE);main.removeCallbacks(timeout);intro();}else if(reason==TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL)failure(t("No antenna signal. Check the antenna cable.","Sin señal de antena. Comprueba el cable de antena."));else if(reason==TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING||reason==TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING){if(ready&&!blocked)main.postDelayed(timeout,15000);ready=false;message.setText(t("Tuning…","Sintonizando…"));message.setVisibility(VISIBLE);}}
+        tunerEvents=new TvView.TvInputCallback(){
+            public void onVideoAvailable(String input){
+                if(closed||multiview!=null)return;
+                int mode=choices.picture();
+                television.setScaleX(mode==1?1.08f:1);television.setScaleY(mode==1?1.08f:1);
+                tunerReady(false);
+            }
+            public void onVideoUnavailable(String input,int reason){
+                if(closed||multiview!=null)return;
+                if(blocked){ready=false;return;}
+                if(reason==TvInputManager.VIDEO_UNAVAILABLE_REASON_AUDIO_ONLY){tunerReady(true);return;}
+                if(ready&&!paused)interruptions++;
+                if(reason==TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL){
+                    weakSignal=true;
+                    failure(t("No antenna signal. Check the antenna cable.","Sin señal de antena. Comprueba el cable de antena."));
+                }else if(!failed||weakSignal)waitingForTuner();
+            }
             public void onConnectionFailed(String input){if(!closed&&multiview==null)recoverTuner(t("The tuner could not be opened.","No se ha podido abrir el sintonizador."));}
             public void onDisconnected(String input){if(!closed&&multiview==null)recoverTuner(t("The tuner disconnected.","El sintonizador se ha desconectado."));}
-            public void onContentBlocked(String input,TvContentRating rating){if(closed||multiview!=null)return;blocked=true;ready=false;main.removeCallbacks(timeout);showInfo();message.setText(t("Blocked by the television's parental controls.\nOK · Open television","Bloqueado por el control parental de la televisión.\nOK · Abrir televisión"));message.setVisibility(VISIBLE);}
-            public void onContentAllowed(String input){if(!closed&&multiview==null){blocked=false;if(ready)message.setVisibility(GONE);}}
+            public void onContentBlocked(String input,TvContentRating rating){if(closed||multiview!=null)return;cancelRecovery();blocked=true;ready=false;showInfo();message.setText(t("Blocked by the television's parental controls.\nOK · Open television","Bloqueado por el control parental de la televisión.\nOK · Abrir televisión"));message.setVisibility(VISIBLE);}
+            public void onContentAllowed(String input){
+                if(closed||multiview!=null||!blocked)return;
+                if(!ready)waitingForTuner();
+                blocked=false;
+                if(ready)tunerReady(false);
+            }
             public void onTimeShiftStatusChanged(String input,int value){
                 if(closed||timeShiftStatus==value)return;
                 timeShiftStatus=value;
@@ -73,13 +125,14 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
             }
             public void onTrackSelected(String input,int type,String id){if(!closed&&controls!=null)controls.tracksChanged();}
             public void onTracksChanged(String input,List<TvTrackInfo> tracks){if(closed||multiview!=null)return;VelaPlaybackPanel.restoreTv(getContext(),television,channel);if(controls!=null)controls.tracksChanged();int height=0;if(tracks!=null)for(TvTrackInfo track:tracks)if(track.getType()==TvTrackInfo.TYPE_VIDEO&&track.getVideoHeight()>0){height=track.getVideoHeight();break;}signalHeight=height;badge.resolution(height);}
-        });
+        };
+        television.setCallback(tunerEvents);
         television.setTimeShiftPositionCallback(new TvView.TimeShiftPositionCallback(){public void onTimeShiftStartPositionChanged(String input,long value){shiftStart=value;}public void onTimeShiftCurrentPositionChanged(String input,long value){shiftCurrent=value;}});tune(selected);requestFocus();main.postDelayed(minute,60000-System.currentTimeMillis()%60000);
     }
-    private void tune(LiveTvData.Channel next){if(closed)return;closeMultiview();if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;paused=false;shiftStart=shiftCurrent=0;channel=next;choices=new VelaPlaybackPanel.ChannelChoices(getContext(),"antenna",next);historyNotified=false;VelaWorkspace.prefs(getContext(),"lite_tv").edit().putString("selected",next.identity).putString("selected_alias",next.alias).apply();ready=false;failed=false;blocked=false;programmes=Collections.emptyMap();main.removeCallbacks(timeout);main.removeCallbacks(hideInfo);main.removeCallbacks(hideBadge);message.setText(t("Tuning…","Sintonizando…"));message.setVisibility(VISIBLE);signalHeight=0;badge.reset(false);badge.setVisibility(VISIBLE);showInfo();retried=false;main.removeCallbacks(retryTuner);startTuner();load();}
+    private void tune(LiveTvData.Channel next){if(closed)return;closeMultiview();if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;paused=false;shiftStart=shiftCurrent=0;channel=next;choices=new VelaPlaybackPanel.ChannelChoices(getContext(),"antenna",next);historyNotified=false;VelaWorkspace.prefs(getContext(),"lite_tv").edit().putString("selected",next.identity).putString("selected_alias",next.alias).apply();ready=false;failed=false;blocked=false;programmes=Collections.emptyMap();main.removeCallbacks(timeout);main.removeCallbacks(hideInfo);main.removeCallbacks(hideBadge);message.setText(t("Tuning…","Sintonizando…"));message.setVisibility(VISIBLE);signalHeight=0;interruptions=0;badge.reset(false);badge.setVisibility(VISIBLE);showInfo();cancelRecovery();weakSignal=false;retried=false;startTuner();load();}
     private void intro(){if(!historyNotified){historyNotified=true;VelaRecentActivity.channel(getContext(),LiteChannelPersonal.key(channel,allChannels),channel.name,"antenna");new TvPersonalization(getContext(),"antenna").played(LiteChannelPersonal.key(channel,allChannels),channel.name);}badge.setVisibility(VISIBLE);showInfo();main.removeCallbacks(hideBadge);main.postDelayed(hideBadge,VelaPlayerUi.INTRO_MS);}
     private void showInfo(){infoShown=!pickerShown&&controls==null;if(infoShown)info.present();else info.setVisibility(GONE);main.removeCallbacks(hideInfo);if(ready&&!failed&&!blocked)main.postDelayed(hideInfo,VelaPlayerUi.INFO_MS);}
-    private void failure(String reason){main.removeCallbacks(timeout);ready=false;failed=true;showInfo();badge.setVisibility(GONE);message.setText(reason+"\n"+t("OK · Retry     Hold OK · Open television     Back · Guide","OK · Reintentar     Mantener OK · Abrir televisión     Atrás · Guía"));message.setVisibility(VISIBLE);}
+    private void failure(String reason){cancelRecovery();ready=false;failed=true;showInfo();badge.setVisibility(GONE);message.setText(reason+"\n"+t("OK · Retry     Hold OK · Open television     Back · Guide","OK · Reintentar     Mantener OK · Abrir televisión     Atrás · Guía"));message.setVisibility(VISIBLE);}
     private void load(){if(closed)return;generation++;if(cancellation!=null)cancellation.cancel();if(job!=null)job.cancel(true);cancellation=new CancellationSignal();CancellationSignal signal=cancellation;int token=generation;List<LiveTvData.Channel> page=new ArrayList<>();page.add(channel);if(pickerShown)for(int i=pickerPage*6;i<Math.min(pickerValues.size(),pickerPage*6+6);i++)if(!page.contains(pickerValues.get(i)))page.add(pickerValues.get(i));VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(getContext(),"antenna");long now=System.currentTimeMillis()/1000;job=worker.submit(()->{Map<String,List<LiveTvData.Programme>> values;try{values=nowNext(source.programmes(page,now,now+24*3600,signal),page,now);}catch(Exception unavailable){values=Collections.emptyMap();}Map<String,List<LiveTvData.Programme>> first=values;main.post(()->{if(!closed&&token==generation){switches.apply("antenna",first,allChannels);programmes=first;
             updates.check(source,allChannels,()->{if(!closed){logos.clear();load();}});
             updateInfo(Collections.emptyMap());if(pickerShown)drawPicker(Collections.emptyMap());}});Map<String,Bitmap> artwork=new HashMap<>();for(LiveTvData.Channel c:page){if(signal.isCanceled()||Thread.currentThread().isInterrupted())return;Bitmap b=logos.read(c);if(b!=null)artwork.put(c.id,b);}Map<String,List<LiveTvData.Programme>> result=values;main.post(()->{if(closed||token!=generation)return;programmes=result;updateInfo(artwork);if(pickerShown)drawPicker(artwork);});});updateInfo(Collections.emptyMap());}
@@ -142,7 +195,7 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         if(canStartMultiview())items.add(new VelaPlaybackPanel.Item(L10n.text("Multiview"),L10n.text("Watch channels from this antenna input"),()->{
             if(controls!=null)controls.close();pickMultiviewChannel();
         }));
-        LiveTvData.Programme on=current(programmes,channel,System.currentTimeMillis()/1000);VelaPlaybackPanel.tvItems(getContext(),television,channel,items);if(timeShiftStatus==TvInputManager.TIME_SHIFT_STATUS_AVAILABLE){items.add(new VelaPlaybackPanel.Item(paused?L10n.text("Resume"):L10n.text("Pause live TV"),L10n.text("Tuner buffer"),()->{if(paused)television.timeShiftResume();else television.timeShiftPause();paused=!paused;}));items.add(new VelaPlaybackPanel.Item(L10n.text("Rewind 30 seconds"),"",()->television.timeShiftSeekTo(Math.max(shiftStart,shiftCurrent-30000))));items.add(new VelaPlaybackPanel.Item(L10n.text("Return to live"),"",()->{television.timeShiftSeekTo(System.currentTimeMillis());television.timeShiftResume();paused=false;}));}else items.add(new VelaPlaybackPanel.Item(L10n.text("Antenna pause unavailable"),L10n.text("The manufacturer does not offer this feature to Vela."),null));items.add(new VelaPlaybackPanel.Item(L10n.text("Signal"),signalHeight==0?L10n.text("Antenna · Information not provided by the tuner"):signalHeight+"p",null));int aspect=choices.picture();VelaPlaybackPanel.pictureItems(items,true,aspect,next->{choices.setPicture(next);television.setScaleX(next==0?1:1.08f);television.setScaleY(next==0?1:1.08f);});items.add(new VelaPlaybackPanel.Item(L10n.text("Audio delay"),L10n.text("Use your television's sound settings."),null));sleep.updateProgramme(channel.id,on);sleep.items(items);return items;},()->{controls=null;controlsKey=-1;requestFocus();if(!closed)showInfo();});addView(controls,new LayoutParams(-1,-1));}
+        LiveTvData.Programme on=current(programmes,channel,System.currentTimeMillis()/1000);VelaPlaybackPanel.tvItems(getContext(),television,channel,items);if(timeShiftStatus==TvInputManager.TIME_SHIFT_STATUS_AVAILABLE){items.add(new VelaPlaybackPanel.Item(paused?L10n.text("Resume"):L10n.text("Pause live TV"),L10n.text("Tuner buffer"),()->{if(paused)television.timeShiftResume();else television.timeShiftPause();paused=!paused;}));items.add(new VelaPlaybackPanel.Item(L10n.text("Rewind 30 seconds"),"",()->television.timeShiftSeekTo(Math.max(shiftStart,shiftCurrent-30000))));items.add(new VelaPlaybackPanel.Item(L10n.text("Return to live"),"",()->{television.timeShiftSeekTo(System.currentTimeMillis());television.timeShiftResume();paused=false;}));}else items.add(new VelaPlaybackPanel.Item(L10n.text("Antenna pause unavailable"),L10n.text("The manufacturer does not offer this feature to Vela."),null));items.add(VelaPlaybackPanel.tunerSignal(television,interruptions));int aspect=choices.picture();VelaPlaybackPanel.pictureItems(items,true,aspect,next->{choices.setPicture(next);television.setScaleX(next==0?1:1.08f);television.setScaleY(next==0?1:1.08f);});items.add(new VelaPlaybackPanel.Item(L10n.text("Audio delay"),L10n.text("Use your television's sound settings."),null));sleep.updateProgramme(channel.id,on);sleep.items(items);return items;},()->{controls=null;controlsKey=-1;requestFocus();if(!closed)showInfo();});addView(controls,new LayoutParams(-1,-1));}
     private boolean canStartMultiview(){
         if(!ready||failed||blocked||failedMultiviewInput.equals(channel.inputId)||
                 VelaMultiviewAntenna.capacity(getContext(),channel)<2)return false;
@@ -168,7 +221,7 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         int capacity=VelaMultiviewAntenna.capacity(getContext(),channel);
         if(capacity<2)return;
         Context context=getContext();
-        sleep.close();main.removeCallbacks(timeout);main.removeCallbacks(hideInfo);main.removeCallbacks(hideBadge);
+        sleep.close();cancelRecovery();main.removeCallbacks(hideInfo);main.removeCallbacks(hideBadge);
         multiview=new VelaMultiview(context,new VelaMultiview.Host(){
             public void pickChannel(){pickMultiviewChannel();}
             public void singleChannel(LiveTvData.Channel channel){tune(channel);}

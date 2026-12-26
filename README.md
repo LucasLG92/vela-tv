@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
 
-**[Download Vela 2.7.55 Preview](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.55-preview/Vela-2.7.55-preview.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 47 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download Vela 2.7.56 Preview](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.56-preview/Vela-2.7.56-preview.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 47 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -18,7 +18,17 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 </div>
 
-## New in 2.7.55
+## New in 2.7.56 · Steadier live TV
+
+**For match night.** Vela checks the actual picture timing on supported 50 and 60 fps feeds. With frame-rate matching enabled, it can correct half-rate metadata. Your display determines the refresh rates available.
+
+**For unreliable streams.** Media3 adjusts the buffer within its existing memory targets. A frozen picture or a stale live playlist can trigger a switch to another signal of the same channel. Open **More** to check transfer speed, buffered time and dropped frames.
+
+**For antenna TV.** Full and Lite recover from temporary tuner interruptions and show the signal information your TV provides.
+
+[Read the release notes](guide/releases/2.7.56-preview.md) · [Choose playback settings](guide/PLAYBACK.md)
+
+## Explore Home and the guide
 
 | Before you open a section | When you look ahead |
 | --- | --- |
@@ -27,9 +37,9 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 **Tune the picture to your TV.** Keep Adaptive or choose Essential, Balanced or Cinematic. In Full, try Clean posters if your artwork has ratings printed along the edges. This zooms into portrait artwork and may trim part of the picture. Switch it off for the original framing.
 
-**What changed under the hood?** In our HD emulator test, a decoded guide photo went from 1.33 to 0.53 MiB and a full image cache from 6.00 to 2.92 MiB. Total process memory rose slightly on Home and in the guide. Results vary by device.
+**What changed under the hood?** In the 2.7.55 HD emulator test, a decoded guide photo went from 1.33 to 0.53 MiB and a full image cache from 6.00 to 2.92 MiB. Total process memory rose slightly on Home and in the guide. Results vary by device.
 
-[Release notes](guide/releases/2.7.55-preview.md) · [Performance settings](gallery/212-performance.webp) · [Measurements and method (ES)](guide/RENDIMIENTO.es.md)
+[Home and guide update](guide/releases/2.7.55-preview.md) · [Performance settings](gallery/212-performance.webp) · [Measurements and method (ES)](guide/RENDIMIENTO.es.md)
 
 <a id="one-download-two-ways-to-use-it"></a>
 
@@ -136,7 +146,7 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 
 ## Get started
 
-1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.55-preview/Vela-2.7.55-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.56-preview/Vela-2.7.56-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

@@ -16,6 +16,15 @@ final class VideoCadence {
         for(float rate:RATES)if(Math.abs(fps-rate)<0.012f)return rate;
         return fps;
     }
+    // Some live feeds declare the field pair rate instead of the picture rate.
+    static boolean checkBroadcastRate(float reported){
+        return Math.abs(reported-25)<0.02f||Math.abs(reported-30)<0.02f||Math.abs(reported-30000f/1001)<0.02f;
+    }
+    static float broadcastRate(float reported,float measured){
+        if(!valid(reported))return canonical(measured);
+        if(checkBroadcastRate(reported)&&Math.abs(reported*2-measured)<0.025f)return canonical(measured);
+        return canonical(reported);
+    }
     static boolean compatible(float fps,float hz){
         if(!valid(fps)||!valid(hz))return false;
         int multiple=Math.round(hz/fps);

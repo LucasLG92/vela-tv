@@ -1,4 +1,7 @@
 {
+  "Interruptions": "Interruptions",
+  "Interruptions / signal changes": "Interruptions / signal changes",
+  "Network / buffer / rate / dropped frames": "Network / buffer / rate / dropped frames",
   "Performance profile": "Performance profile",
   "Essential": "Essential",
   "Cinematic": "Cinematic",
