@@ -32,7 +32,8 @@ final class VelaDvrPlayer {
     private final Runnable restoreQuality=this::restoreQuality;
     private void restoreQuality(){applyCap(displayCap);}
     private final VideoCadence cadence=new VideoCadence();
-    private Format observedFormat;private boolean sampled;private volatile boolean timingUnavailable;private int liveWindowRecoveries;
+    private Format observedFormat;private boolean sampled;private volatile boolean timingUnavailable;
+    final VelaPlaybackRecovery.LiveWindow liveWindow=new VelaPlaybackRecovery.LiveWindow();
     VelaDvrPlayer(android.app.Activity c,VelaPlaybackPanel.ChannelChoices choices,Surface surface,String loopback,Events events){
         this(c,choices,surface,loopback,Collections.emptyMap(),VelaPlaybackPolicy.buffer(c),events);
     }
@@ -101,7 +102,18 @@ final class VelaDvrPlayer {
             }
             @Override public void onRenderedFirstFrame(){if(!closed)events.frame();}
             @Override public void onVideoSizeChanged(VideoSize size){if(!closed)events.size(size.height);}
-            @Override public void onPlayerError(PlaybackException error){if(closed)return;if(error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW&&engine.getPlayWhenReady()&&liveWindowRecoveries++==0){try{engine.seekToDefaultPosition();engine.prepare();engine.play();return;}catch(RuntimeException unavailable){events.failed(VelaPlaybackRecovery.Failure.NETWORK);return;}}events.failed(classify(error));}
+            @Override public void onPlayerError(PlaybackException error){
+                if(closed)return;
+                if(error.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW&&engine.getPlayWhenReady()&&liveWindow.claim()){
+                    try{
+                        engine.seekToDefaultPosition();
+                        engine.prepare();
+                        engine.play();
+                        return;
+                    }catch(RuntimeException unavailable){events.failed(VelaPlaybackRecovery.Failure.NETWORK);return;}
+                }
+                events.failed(classify(error));
+            }
             @Override public void onCues(CueGroup cues){
                 if(closed||engine.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))return;
                 events.captions(cues.cues);
@@ -114,7 +126,19 @@ final class VelaDvrPlayer {
         // Respect the source's advertised live position; a tiny forced offset can fall outside its HLS window.
         MediaItem item=VelaIptvHttp.item(loopback).setLiveConfiguration(new MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build();
         DefaultHttpDataSource.Factory http=VelaIptvHttp.factory(headers);
-        DefaultLoadErrorHandlingPolicy errors=new DefaultLoadErrorHandlingPolicy(1){@Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){VelaPlaybackRecovery.Failure type=classify(info.exception);return info.errorCount>1||type==VelaPlaybackRecovery.Failure.ACCESS||type==VelaPlaybackRecovery.Failure.MISSING?C.TIME_UNSET:Math.min(1000,250L*info.errorCount);}};
+        DefaultLoadErrorHandlingPolicy errors=new DefaultLoadErrorHandlingPolicy(1){
+            @Override public FallbackSelection getFallbackSelectionFor(FallbackOptions options,LoadErrorInfo info){
+                if(classify(info.exception)==VelaPlaybackRecovery.Failure.BUSY)return null;
+                return super.getFallbackSelectionFor(options,info);
+            }
+            @Override public long getRetryDelayMsFor(LoadErrorInfo info){
+                if(info.errorCount>1)return C.TIME_UNSET;
+                VelaPlaybackRecovery.Failure type=classify(info.exception);
+                if(type==VelaPlaybackRecovery.Failure.BUSY)return retryDelay(info.exception);
+                if(type==VelaPlaybackRecovery.Failure.ACCESS||type==VelaPlaybackRecovery.Failure.MISSING)return C.TIME_UNSET;
+                return 250;
+            }
+        };
         engine.setMediaSource(new DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(errors).createMediaSource(item));engine.prepare();engine.play();
         }catch(RuntimeException failure){close();throw failure;}
     }
@@ -154,8 +178,35 @@ final class VelaDvrPlayer {
         return speed+" · "+String.format(Locale.ROOT,"%.1f s",engine.getTotalBufferedDuration()/1000d)
             +" · "+rate+" · "+(video==null?"—":Integer.toString(video.droppedBufferCount));
     }
+    private static DefaultHttpDataSource.InvalidResponseCodeException response(Throwable error){
+        Throwable cause=error;
+        for(int i=0;cause!=null&&i<8;i++,cause=cause.getCause())
+            if(cause instanceof DefaultHttpDataSource.InvalidResponseCodeException)
+                return (DefaultHttpDataSource.InvalidResponseCodeException)cause;
+        return null;
+    }
+    private static String retryAfter(DefaultHttpDataSource.InvalidResponseCodeException response){
+        for(Map.Entry<String,List<String>> h:response.headerFields.entrySet()){
+            if("Retry-After".equalsIgnoreCase(h.getKey())&&!h.getValue().isEmpty())return h.getValue().get(0).trim();
+        }
+        return null;
+    }
+    // Only retry a short explicit provider delay. Longer or ambiguous limits need a manual retry.
+    private static long retryDelay(Throwable error){
+        String value=retryAfter(response(error));
+        if(value==null||value.length()!=1)return C.TIME_UNSET;
+        int seconds=value.charAt(0)-'0';
+        return seconds>=0&&seconds<=3?Math.max(250,seconds*1000):C.TIME_UNSET;
+    }
     static VelaPlaybackRecovery.Failure classify(Throwable error){
-        Throwable cause=error;for(int i=0;cause!=null&&i<8;i++,cause=cause.getCause())if(cause instanceof DefaultHttpDataSource.InvalidResponseCodeException){int code=((DefaultHttpDataSource.InvalidResponseCodeException)cause).responseCode;return code==401||code==403?VelaPlaybackRecovery.Failure.ACCESS:code==404||code==410?VelaPlaybackRecovery.Failure.MISSING:VelaPlaybackRecovery.Failure.NETWORK;}
+        DefaultHttpDataSource.InvalidResponseCodeException http=response(error);
+        if(http!=null){
+            int code=http.responseCode;
+            if(code==429||code==503&&retryAfter(http)!=null)return VelaPlaybackRecovery.Failure.BUSY;
+            if(code==401||code==403)return VelaPlaybackRecovery.Failure.ACCESS;
+            if(code==404||code==410)return VelaPlaybackRecovery.Failure.MISSING;
+            return VelaPlaybackRecovery.Failure.NETWORK;
+        }
         if(error instanceof PlaybackException){int code=((PlaybackException)error).errorCode;if(code>=4000&&code<6000)return VelaPlaybackRecovery.Failure.DECODER;if(code>=2000&&code<3000||code==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW||code==PlaybackException.ERROR_CODE_TIMEOUT)return VelaPlaybackRecovery.Failure.NETWORK;if(code>=3000&&code<4000)return VelaPlaybackRecovery.Failure.DECODER;}
         return error instanceof java.io.IOException?VelaPlaybackRecovery.Failure.NETWORK:VelaPlaybackRecovery.Failure.UNKNOWN;
     }
@@ -170,6 +221,7 @@ final class VelaDvrPlayer {
     private boolean audioOnly(){Tracks tracks=engine.getCurrentTracks();return tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)&&!tracks.isTypeSelected(C.TRACK_TYPE_VIDEO);}
     String frameRateDetail(){return frameRate==null?VelaFrameRate.name(VelaFrameRate.OFF):timingUnavailable?L10n.text("Unavailable for this signal"):frameRate.detail();}
     float frameRate(){return frameRate==null?0:frameRate.rate();}
+    void reclaim(long now,boolean pressure){if(!closed)load.reclaim(now,pressure);}
     void play(){engine.play();}void pause(){engine.pause();}boolean playing(){return engine.isPlaying();}
     long position(){return engine.getCurrentPosition();}long duration(){return engine.getDuration();}boolean seekable(){return engine.isCurrentMediaItemSeekable();}
     void seek(long position){engine.seekTo(Math.max(0,position));seeking=engine.getPlaybackState()==Player.STATE_BUFFERING;}

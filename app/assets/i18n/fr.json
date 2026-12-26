@@ -1,4 +1,6 @@
 {
+  "Waiting for the network… Press OK to retry.": "En attente du réseau… Appuyez sur OK pour réessayer.",
+  "The provider is busy. Wait before pressing OK to retry.": "Le fournisseur est occupé. Patientez puis appuyez sur OK pour réessayer.",
   "Interruptions": "Coupures",
   "Interruptions / signal changes": "Coupures / changements de signal",
   "Network / buffer / rate / dropped frames": "Réseau / tampon / FPS / images perdues",

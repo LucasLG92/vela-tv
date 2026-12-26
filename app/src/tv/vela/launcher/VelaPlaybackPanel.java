@@ -12,6 +12,35 @@ import java.util.function.Supplier;
 
 /** Disposable native control centre above the one existing decoder. */
 final class VelaPlaybackPanel extends FrameLayout {
+    static boolean transportKey(int key){
+        return key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_PLAY||
+            key==KeyEvent.KEYCODE_MEDIA_PAUSE||key==KeyEvent.KEYCODE_MEDIA_REWIND||
+            key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+    }
+
+    /** The tuner publishes absolute times. A zero or unknown position must never become a seek. */
+    static boolean tunerTransport(TvView tuner,int key,boolean paused,long start,long current){
+        if(key==KeyEvent.KEYCODE_MEDIA_REWIND){
+            if(start<=0||current<start)throw new IllegalStateException("Tuner position unavailable");
+            tuner.timeShiftSeekTo(Math.max(start,current-30_000L));
+            return paused;
+        }
+        if(key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD){
+            tuner.timeShiftSeekTo(System.currentTimeMillis());
+            tuner.timeShiftResume();
+            return false;
+        }
+        boolean pause=key==KeyEvent.KEYCODE_MEDIA_PAUSE||key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE&&!paused;
+        if(pause!=paused){
+            if(pause)tuner.timeShiftPause();else tuner.timeShiftResume();
+        }
+        return pause;
+    }
+
+    static void transportUnavailable(Context context){
+        Toast.makeText(context,L10n.text("This option is unavailable for the current signal."),Toast.LENGTH_SHORT).show();
+    }
+
     enum Group {
         AUDIO("Audio"), SUBTITLES("Subtitles"), PICTURE("Picture"), MORE("More");
         final String label;Group(String label){this.label=label;}

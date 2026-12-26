@@ -2,7 +2,7 @@ package tv.vela.launcher;
 
 /** One foreground tune. Counts starts, retries transient faults once and never probes another stream in parallel. */
 final class VelaPlaybackRecovery {
-    enum Failure {NETWORK,STALLED,DECODER,ACCESS,MISSING,START_TIMEOUT,ENDED,UNKNOWN}
+    enum Failure {NETWORK,STALLED,DECODER,ACCESS,BUSY,MISSING,START_TIMEOUT,ENDED,UNKNOWN}
     enum Action {RETRY,OTHER_ENGINE,NEXT_SIGNAL,STOP}
     static final int MAX_STARTS=10;
     static final long MAX_RECOVERY_MS=90_000;
@@ -13,7 +13,7 @@ final class VelaPlaybackRecovery {
         return failed(reason,engine,automatic,false);
     }
     Action failed(Failure reason,int engine,boolean automatic,boolean alternative){
-        if(starts>=MAX_STARTS)return Action.STOP;
+        if(starts>=MAX_STARTS||reason==Failure.BUSY)return Action.STOP;
         if(reason==Failure.ACCESS){accessDenied=true;return Action.NEXT_SIGNAL;}
         if(reason==Failure.MISSING||reason==Failure.START_TIMEOUT||reason==Failure.ENDED)return Action.NEXT_SIGNAL;
         if(reason==Failure.NETWORK||reason==Failure.STALLED){
@@ -26,6 +26,14 @@ final class VelaPlaybackRecovery {
         if(automatic&&(engines&(1<<other))==0)return Action.OTHER_ENGINE;
         return Action.NEXT_SIGNAL;
     }
+    private boolean waitedForLink;
+    boolean canWaitForLink(Failure failure){
+        return !waitedForLink&&starts<MAX_STARTS&&(failure==Failure.NETWORK||failure==Failure.STALLED||failure==Failure.START_TIMEOUT);
+    }
+    void linkReturned(long offlineMs){
+        waitedForLink=true;
+        if(began>=0)began+=Math.max(0,Math.min(60_000,offlineMs));
+    }
     boolean sameVariantOnly(){return accessDenied;}
     private long stableSince=-1,lastCheck,position;
     void playing(long now,long token){
@@ -33,15 +41,34 @@ final class VelaPlaybackRecovery {
         stableSince=lastCheck=now;
         position=token;
     }
-    void progress(int engine,long now,long token,boolean paused){
-        if(stableSince<0)return;
+    boolean progress(int engine,long now,long token,boolean paused){
+        if(stableSince<0)return false;
         // A user pause is not a network incident. A short clip must not renew its own retries.
         if(paused&&began>=0)began+=Math.max(0,now-lastCheck);
         if(paused||position==Long.MIN_VALUE||token<=position)stableSince=now;
-        else if(now-stableSince>=60_000){stable(engine);stableSince=-1;}
+        else if(now-stableSince>=60_000){stable(engine);stableSince=-1;return true;}
         position=token;
         lastCheck=now;
+        return false;
     }
-    void stable(int engine){accessDenied=false;starts=0;retries=0;engines=1<<engine;began=-1;}
+    void stable(int engine){waitedForLink=false;accessDenied=false;starts=0;retries=0;engines=1<<engine;began=-1;}
     int starts(){return starts;}
+
+    /** One seek to the live edge per incident, renewed by a minute of observed playback. */
+    static final class LiveWindow {
+        private boolean used;
+        private long since=-1,last;
+        boolean claim(){
+            if(used)return false;
+            used=true;since=-1;
+            return true;
+        }
+        void sample(long now,long position,boolean playing){
+            if(!used)return;
+            if(!playing||position==Long.MIN_VALUE)since=-1;
+            else if(since<0||position<=last)since=now;
+            else if(now-since>=60_000)used=false;
+            last=position;
+        }
+    }
 }

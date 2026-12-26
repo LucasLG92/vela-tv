@@ -90,6 +90,7 @@ final class VelaMultiviewStream extends VelaMultiview.Source {
             Context context = getContext();
             int bufferBytes = (main ? 4 : 2) * 1024 * 1024;
             DefaultLoadControl buffers = new DefaultLoadControl.Builder()
+                    .setAllocator(new androidx.media3.exoplayer.upstream.DefaultAllocator(true,VelaLiveLoadControl.PAGE_BYTES))
                     .setBufferDurationsMs(1200, 4000, 350, 800)
                     .setTargetBufferBytes(bufferBytes)
                     // Keep loading when a fast stream fills the byte target before the time minimum.

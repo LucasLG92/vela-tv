@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
 
-**[Download Vela 2.7.56 Preview](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.56-preview/Vela-2.7.56-preview.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 47 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download Vela 2.7.57 Preview](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.57-preview/Vela-2.7.57-preview.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 47 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -18,15 +18,15 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 </div>
 
-## New in 2.7.56 · Steadier live TV
+## New in 2.7.57 · Lighter live TV and smarter recovery
 
-**For match night.** Vela checks the actual picture timing on supported 50 and 60 fps feeds. With frame-rate matching enabled, it can correct half-rate metadata. Your display determines the refresh rates available.
+**Get back to a working channel.** When a signal fails and a backup works, Vela remembers it for ten minutes. If the TV drops off the network, the player waits for the connection to return.
 
-**For unreliable streams.** Media3 adjusts the buffer within its existing memory targets. A frozen picture or a stale live playlist can trigger a switch to another signal of the same channel. Open **More** to check transfer speed, buffered time and dropped frames.
+**Keep watching through small interruptions.** A brief dip in antenna reception no longer covers the picture with a warning. Use the remote to pause, rewind or return to live TV when the source supports it.
 
-**For antenna TV.** Full and Lite recover from temporary tuner interruptions and show the signal information your TV provides.
+**Leave more room for playback.** Closing the channel list shrinks its logo cache. Vela also releases spare Media3 memory after demand settles, keeping the video already queued.
 
-[Read the release notes](guide/releases/2.7.56-preview.md) · [Choose playback settings](guide/PLAYBACK.md)
+[Read the release notes](guide/releases/2.7.57-preview.md) · [Choose playback settings](guide/PLAYBACK.md)
 
 ## Explore Home and the guide
 
@@ -146,7 +146,7 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 
 ## Get started
 
-1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.56-preview/Vela-2.7.56-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed preview APK](https://github.com/LucasLG92/vela-tv/releases/download/v2.7.57-preview/Vela-2.7.57-preview.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

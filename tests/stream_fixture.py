@@ -21,7 +21,7 @@ parser.add_argument('--port-file',type=Path,required=True)
 args=parser.parse_args()
 segments=sorted(args.media_dir.glob('segment*.ts'))
 assert len(segments)>=8, 'Generate at least eight owned synthetic 2-second MPEG-TS segments'
-started=time.monotonic();lock=threading.Lock();hits=Counter();denied=Counter()
+started=time.monotonic();lock=threading.Lock();hits=Counter();denied=Counter();brief=[]
 png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQmPAAAAI0AYG/Mx05AAAAAElFTkSuQmCC')
 
 @lru_cache(maxsize=64)
@@ -63,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
         replay=path.startswith('/subtitled/replay/')
         if replay:path=path.replace('/subtitled/replay/','/subtitled/',1)
         if path=='/metrics':
-            with lock:payload={'hits':dict(hits),'denied':dict(denied)}
+            with lock:payload={'hits':dict(hits),'denied':dict(denied),'brief_delay_ms':round(1000*(brief[1]-brief[0])) if len(brief)==2 else -1}
             self.body(json.dumps(payload).encode());return
         if path=='/logo.png':self.body(png,'image/png');return
         if path.startswith(('/protected/','/protected2/')):
@@ -103,6 +103,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path=='/late.m3u8':time.sleep(1.2);self.body(b'',code=404);return
         if path=='/transient.m3u8' and number==1:self.body(b'',code=503);return
+        if path=='/brief.m3u8' and number<=2:
+            with lock:brief.append(time.monotonic())
+        if path in ('/quota.m3u8','/local-quota.m3u8') or path=='/brief.m3u8' and number==1:
+            self.send_response(429 if path.endswith('quota.m3u8') else 503)
+            self.send_header('retry-after','60' if path.endswith('quota.m3u8') else '1')
+            self.send_header('Content-Length','0')
+            self.end_headers();return
         if path in ('/subtitled/master.m3u8','/subtitled/reversed.m3u8'):
             renditions=[('Vela captions','subtitles'),('Vela SDH','sdh')]
             if path.endswith('/reversed.m3u8'):renditions.reverse()

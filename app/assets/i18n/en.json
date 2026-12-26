@@ -1,4 +1,6 @@
 {
+  "Waiting for the network… Press OK to retry.": "Waiting for the network… Press OK to retry.",
+  "The provider is busy. Wait before pressing OK to retry.": "The provider is busy. Wait before pressing OK to retry.",
   "Interruptions": "Interruptions",
   "Interruptions / signal changes": "Interruptions / signal changes",
   "Network / buffer / rate / dropped frames": "Network / buffer / rate / dropped frames",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.57-preview
+
+- Reuse working M3U and Xtream variants for up to ten minutes, recover after network outages and respect provider backoff.
+- Support dedicated transport keys, smoother antenna changes, brief reception dips and accurate programme transitions.
+- Reduce inactive logo caches, trim unused playback pages and reuse valid Lite listings.
+
 ## 2.7.56-preview
 
 - Adapt direct live buffering to interruptions and transfer rates within the existing byte targets. Prefer device-appropriate signals and collapse rapid channel changes.
