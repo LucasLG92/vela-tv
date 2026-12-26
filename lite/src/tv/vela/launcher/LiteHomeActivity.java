@@ -216,7 +216,12 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
                 put(content,text(L10n.text("Try the Input or Source button on your TV remote."),25,VelaTheme.SECONDARY),64,205,1560,60);
                 Intent inputs=new Intent("android.settings.TV_INPUT_SETTINGS");
                 boolean picker=inputs.resolveActivity(getPackageManager())!=null;
-                TextView retry=button(L10n.text("Scan again"),this::renderInputs);
+                TextView retry=button(L10n.text("Scan again"),()->{
+                    // Preserve the measured focus targets for the next remote event.
+                    // Rebuilding an unchanged empty screen can send Right to the clock.
+                    if(!inputSource.read().isEmpty())renderInputs();
+                    else footer.setText("HDMI   ·   "+android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date())+"   ·   "+L10n.text("No HDMI inputs reported by this TV."));
+                });
                 TextView settings=button(picker?L10n.text("Inputs"):t("Ajustes da televisão","TV settings","Ajustes de la televisión"),
                         ()->openSettings(picker?inputs.getAction():Settings.ACTION_SETTINGS));
                 TextView apps=button(L10n.text("Apps"),()->show(APPS,false));
