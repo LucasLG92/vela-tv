@@ -1,6 +1,6 @@
 # Qué puedes hacer con Vela
 
-[Descargar Vela 2.7.57 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.57-preview) · [Reproducción en directo](PLAYBACK.md) · [Rendimiento de 2.7.55](RENDIMIENTO.es.md) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
+[Descargar Vela 2.7.58 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview) · [Reproducción en directo](PLAYBACK.md) · [Rendimiento de 2.7.55](RENDIMIENTO.es.md) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
 
 Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **Completa** desde Android 11 y **Lite** desde Android 8. Puedes cambiar de modo en **Ajustes → Sistema → Modo de Vela**.
 
@@ -20,6 +20,10 @@ Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **
 - Busca con texto o con voz. Las fuentes disponibles dependen del modo y de las conexiones configuradas. Las sugerencias de otras apps dependen de lo que compartan con Android TV.
 
 ## Televisión y multivista
+
+La guía resalta el canal y el programa seleccionado en la misma fila. La cabecera indica cuánto queda y qué viene después. Si la guía no incluye foto, puede mostrar la sinopsis. Si consultas un programa futuro sin foto ni sinopsis, verás qué se emite ahora en ese canal cuando el dato esté disponible.
+
+Pulsa **Derecha** para explorar las próximas emisiones. **Atrás** vuelve al directo. Al regresar con **Izquierda** al programa en emisión, la selección vuelve a seguir el reloj.
 
 - Explora la guía horizontal o las tarjetas de canales. En **Qué ver**, consulta los programas de ahora, esta noche y las próximas 48 horas. Las tarjetas muestran la foto del programa y el logo del canal cuando están disponibles. Durante la emisión puedes ver el tiempo restante y el progreso. Ordena favoritos, oculta canales, recupera los recientes y corrige coincidencias o desfases de la guía.
 - Abre una emisión futura en **Qué ver** o en la guía y selecciona **Cambiar al empezar**. Si varias cadenas emiten lo mismo, elige una antes de programar el cambio. Mantén Vela en pantalla hasta que empiece. Para anularlo, vuelve a la ficha y pulsa **Cancelar cambio**.

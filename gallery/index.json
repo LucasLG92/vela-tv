@@ -2098,8 +2098,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.55-preview",
-    "sha256": "755e3e7a685a7b8bd2381c5287fea6ce694d3e664ef424f8b9f8080711941673"
+    "version": "2.7.58-preview",
+    "sha256": "b745ae54d1c7ed403b6250d06cf0cc939e5572804341d6851929b1159a2cdf3c"
   },
   {
     "file": "177-channels.webp",
@@ -2373,8 +2373,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.55-preview",
-    "sha256": "745a2f069ec18f9ca3579007fd3c7418747848a806932c9eb31c2b2c77bd483f"
+    "version": "2.7.58-preview",
+    "sha256": "a24ad00988d429304c28774c52832d692f5c4007c64368a887c65d3ee9faaa76"
   },
   {
     "file": "202-discovery-lite.webp",
@@ -2538,7 +2538,7 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.55-preview",
-    "sha256": "d99107c1de3909206e8b8e09b7e017970d3cf8414ef810bd7438c00fb9297c45"
+    "version": "2.7.58-preview",
+    "sha256": "cc880f2ec1d97a8e7b2e75a034abf1105a9f464fca58882ca5368fec648608c5"
   }
 ]

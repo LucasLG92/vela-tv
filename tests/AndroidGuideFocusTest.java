@@ -108,6 +108,32 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         ui(()->{try{show.invoke(activity,0,false);}catch(Exception e){throw new RuntimeException(e);}});
         check(art.getParent()==null,"Leaving Lite TV retained its backdrop");
     }
+    void checkMidnightHeader(){
+        long midnight=java.time.LocalDate.of(2026,10,26).atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond();
+        long begin=midnight-1800,live=midnight-600,browsed=midnight+1200;
+        java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("EEE d MMM",Ui.locale());
+        java.text.SimpleDateFormat clock=new java.text.SimpleDateFormat("HH:mm",Ui.locale());
+        String time=clock.format(new Date(browsed*1000));
+        String station=channel.name+"  ·  "+day.format(new Date(browsed*1000))+"  ·  "+time;
+        timeline.data(Collections.singletonList(channel),Collections.emptyMap(),begin,channel,true);
+        timeline.minute(live);timeline.followNow(live);
+        check(timeline.waiting()&&timeline.gapLabel().equals(L10n.text("Loading…")),"Loading was presented as a completed gap");
+        check(timeline.stationLine(channel.name,null).equals(channel.name),"Live gap showed a browsing time");
+        timeline.cursor(browsed);
+        check(timeline.stationLine(channel.name,null).equals(station),"Loading lost the browsed date or time");
+
+        LiveTvData.Programme overnight=new LiveTvData.Programme(midnight-900,midnight+900,"Overnight","");
+        timeline.data(Collections.singletonList(channel),Collections.singletonMap(channel.id,Collections.singletonList(overnight)),begin,channel,false);
+        timeline.minute(live);
+        check(!timeline.waiting()&&timeline.programme()==null&&timeline.gapLabel().equals(L10n.text("No programme information")),"Completed gap still showed loading");
+        check(timeline.stationLine(channel.name,null).equals(station)&&timeline.getContentDescription().toString().endsWith(timeline.gapLabel()+" · "+time),"Gap lost the browsed date or time");
+        timeline.followNow(live);
+        String range=clock.format(new Date(overnight.start*1000))+"–"+clock.format(new Date(overnight.end*1000));
+        check(timeline.stationLine(channel.name,timeline.programme()).equals(channel.name+"  ·  "+range),"Same-day programme used its end date");
+        timeline.minute(midnight+300);
+        String startDay=day.format(new Date(overnight.start*1000));
+        check(timeline.stationLine(channel.name,timeline.programme()).equals(channel.name+"  ·  "+startDay+"  ·  "+range),"Overnight programme lost its start date after midnight");
+    }
     void checkBackdrop(int sw,int sh,int h){
         int w=1920;
         VelaGuideBackdrop banner=new VelaGuideBackdrop(context);
@@ -228,6 +254,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
             ui(()->timeline.minute(fold));
             check(TvTimelineView.present(fold)==fold-6*60,"Quarter-hour time zone used UTC grid lines");
             check(timeline.getContentDescription().toString().contains("06:45–07:15"),"Guide retained cached times from the previous zone");
+            phase="midnight station line and browsed gaps";ui(this::checkMidnightHeader);
         }finally{TimeZone.setDefault(previousZone);}
         phase="honest empty guide";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from,channel,false));check(timeline.programme()==null&&described==null,"Completed empty guide retained stale listings");
         phase="visible focus in a gap";

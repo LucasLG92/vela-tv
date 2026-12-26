@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
-**47 native screenshots** from [Vela 2.7.55 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.55-preview). Select a picture to open it at full resolution. Start with Home or go straight to [live playback](#inside-a-channel).
+**47 native screenshots** from Vela [2.7.55](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.55-preview) and [2.7.58](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview). Select a picture to open it at full resolution. Start with Home or go straight to [the TV guide](#television-in-the-same-home).
 
 [Home layouts](#your-own-home) · [Library](#your-library) · [Live TV](#television-in-the-same-home) · [Search and apps](#apps-and-hdmi) · [Editor](#the-details-that-make-it-yours) · [Settings](#settings-that-stay-in-vela) · [Lite](#full-or-lite-from-one-app)
 

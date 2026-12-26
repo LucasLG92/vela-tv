@@ -21,6 +21,7 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
             for(int j=0;j<3;j++){
                 long end=at+(j==0?4200+i*180:3600+i*120);
                 xml.append("<programme channel='").append(channel.id).append("' start='").append(clock.format(new java.util.Date(at*1000))).append("' stop='").append(clock.format(new java.util.Date(end*1000))).append("'><title>").append(shows[i][j]).append("</title>");
+                if(i==1&&j==0)xml.append("<desc>Tres concursantes se enfrentan a los paneles de la ruleta. Solo uno llegará a la final para intentar llevarse el gran premio.</desc>");
                 if(i==0&&j==0)xml.append("<icon src='https://vela-fixture.invalid/art/sintel.jpg'/>");
                 xml.append("</programme>");
                 at=end;
@@ -45,6 +46,14 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         check(Math.abs(rect(art).bottom-firstChannelY)<=1&&((android.view.ViewGroup)tv).indexOfChild(art)==0,"Artwork covers the schedule or toolbar");
         shot("guia");
         int compactWidth=guide.getWidth();
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(()->((TvTimelineView)guide).programme()!=null&&((TvTimelineView)guide).programme().title.equals("La ruleta de la suerte"));
+        Object banner=field(tv,"guideHeader");
+        android.widget.TextView synopsis=(android.widget.TextView)field(banner,"contextBody");
+        check(synopsis.isShown()&&synopsis.getText().toString().contains("concursantes"),"Missing art did not reveal the listing summary");
+        shot("sinopsis");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        await(()->((TvTimelineView)guide).programme()!=null&&((TvTimelineView)guide).programme().title.equals("Sintel"));
         TvTimelineView grid=(TvTimelineView)guide;LiveTvData.Programme current=grid.programme();
         check(current!=null,"Missing live selection");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -54,6 +63,13 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         android.widget.TextView action=(android.widget.TextView)field(tv,"guideNext");
         check(hint.getLineCount()==1&&hint.getLayout().getEllipsisCount(0)==0&&hint.getLayout().getHeight()<=hint.getHeight(),"Future programme prompt clipped");
         check(hint.getRight()<action.getLeft()&&action.getLineCount()==1&&action.getLayout().getEllipsisCount(0)==0,"Future programme action overlaps prompt");
+        check(action.getText().toString().equals(L10n.text("Back to live guide")),"No route back to live in expanded guide");
+        check(synopsis.isShown()&&synopsis.getText().toString().equals(current.title),"Future slot without artwork lost the live programme");
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        await(()->grid.followsNow()&&grid.getWidth()==compactWidth&&grid.programme()==current);
+        check(!synopsis.isShown(),"The next slot's text leaked into live artwork");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(()->!grid.followsNow()&&grid.getWidth()>compactWidth);
         key(KeyEvent.KEYCODE_BACK);
         await(()->grid.hasFocus()&&grid.programme()!=null&&grid.programme().start==current.start&&grid.followsNow());
         await(()->guide.getWidth()==compactWidth);

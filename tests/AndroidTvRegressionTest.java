@@ -109,7 +109,9 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         check(((View)field(tv,"categoryList")).hasFocus(),"Down from What to watch did not reach guide categories");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
-        check(timeline().hasFocus(),"Right from categories did not reach the guide");
+        check(timeline().hasFocus(),"Right from categories did not reach the guide, category index "+
+                ((ListView)field(tv,"categoryList")).getSelectedItemPosition()+", loading "+field(tv,"loading")+
+                ", channels "+visible().size()+", focusable "+timeline().isFocusable());
         ui(()->{tv.pause();LiveTvData.guideView(context,false);tv.resume();});
         await(()->!(Boolean)field(tv,"loading")&&!((List<?>)field(tv,"cards")).isEmpty());
         ui(origin::requestFocus);

@@ -1,8 +1,8 @@
 # Vela guide
 
-[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.57-preview) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
 
-**[Vela 2.7.57 Preview — Lighter live TV and smarter recovery](releases/2.7.57-preview.md)**
+**[Vela 2.7.58 Preview — A clearer programme guide](releases/2.7.58-preview.md)**
 
 [Performance measurements and screenshots (ES)](RENDIMIENTO.es.md)
 

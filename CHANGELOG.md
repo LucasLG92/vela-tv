@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.58-preview
+
+- Highlight the selected channel and programme together in Full and Lite. A shared header shows the schedule, progress and next listing.
+- Use available guide text when artwork is absent. Show the start date for programmes outside the current day.
+- Restore the active category after What to watch, follow the clock again on returning to the live programme and distinguish loading from gaps in the schedule.
+
 ## 2.7.57-preview
 
 - Reuse working M3U and Xtream variants for up to ten minutes, recover after network outages and respect provider backoff.

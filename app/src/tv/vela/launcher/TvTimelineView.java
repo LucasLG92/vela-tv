@@ -58,7 +58,11 @@ final class TvTimelineView extends FrameLayout {
         remote=new TvRemotePress(this,()->performClick(),()->performLongClick());
         setOnClickListener(v->{if(!channels.isEmpty())actions.activate(channels.get(row),programme());});
         setOnLongClickListener(v->{if(!channels.isEmpty())actions.options(channels.get(row));return true;});
-        setOnFocusChangeListener((v,focused)->{if(!focused)remote.cancel();updateWidth();invalidate();if(focused)notifySelection();});
+        setOnFocusChangeListener((v,focused)->{
+            if(guideHelp!=null)guideHelp.setText(focused?programmeHint:categoryHint);
+            if(!focused)remote.cancel();else updateClockLabel();
+            updateWidth();invalidate();if(focused)notifySelection();
+        });
     }
     static long present(long now){
         long offset=TimeZone.getDefault().getOffset(now*1000)/1000;
@@ -68,11 +72,27 @@ final class TvTimelineView extends FrameLayout {
     private View[] categoryViews;
     private int gutter;
     private boolean expandedGuide;
+    private TextView guideHelp;
+    private CharSequence categoryHint,programmeHint;
+    void help(TextView label){
+        guideHelp=label;
+        categoryHint=label.getText();
+        programmeHint="OK  ·  "+L10n.text("Watch")+"\n"+L10n.text("Hold OK")+"  ·  "+L10n.text("Options");
+        label.setAutoSizeTextTypeUniformWithConfiguration(15,18,1,android.util.TypedValue.COMPLEX_UNIT_PX);
+        label.setText(hasFocus()?programmeHint:categoryHint);
+    }
+    // The full-screen guides have a header progress bar and a separate clock widget.
+    // The standalone guide can still show the time and progress inside the grid.
+    private String liveCaption="";
+    private void updateClockLabel(){
+        liveCaption=categoryViews!=null&&VelaWidgets.read(getContext()).has("clock")?L10n.text("Now"):"";
+    }
     // Keep the focus targets attached: Left at the first programme still
     // returns to the same category, including on slow or empty guides.
     void expandInto(int gutter,View... categories){
         this.gutter=gutter;
         categoryViews=categories;
+        updateClockLabel();
     }
     private void updateWidth(){
         if(categoryViews==null)return;
@@ -99,18 +119,21 @@ final class TvTimelineView extends FrameLayout {
                 names[i]=LiveTvActivity.displayName(channel.name);
                 qualities[i]=channel.antenna()?channel.number:TvChannelNames.quality(channel.name);
                 secondLines[i]=null;
-                if(qualities[i].isEmpty()){
-                    paint.setTypeface(Ui.semibold);
-                    paint.setTextSize(22*textScale);
-                    int fit=paint.breakText(names[i],true,CHANNEL_WIDTH,null);
-                    if(fit<names[i].length()){
-                        int split=names[i].lastIndexOf(' ',fit);
-                        if(split>0){
-                            secondLines[i]=names[i].substring(split+1);
-                            names[i]=names[i].substring(0,split);
-                        }
-                    }
+                paint.setTypeface(Ui.semibold);
+                paint.setTextSize(22*textScale);
+                int fit=paint.breakText(names[i],true,CHANNEL_WIDTH,null);
+                if(fit>=names[i].length())continue;
+                int split=names[i].lastIndexOf(' ',fit);
+                if(split<=0)continue;
+                String tail=names[i].substring(split+1);
+                if(qualities[i].isEmpty())secondLines[i]=tail;
+                else{
+                    String footer=tail+"  ·  "+qualities[i];
+                    paint.setTextSize(18*textScale);
+                    if(paint.measureText(footer)>CHANNEL_WIDTH)continue;
+                    qualities[i]=footer;
                 }
+                names[i]=names[i].substring(0,split);
             }
             Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);Arrays.fill(secondLines,count,ROWS,null);
         }
@@ -156,13 +179,14 @@ final class TvTimelineView extends FrameLayout {
         title.setAutoSizeTextTypeUniformWithConfiguration(26,48,2,android.util.TypedValue.COMPLEX_UNIT_PX);
     }
     private boolean fitsTiming(float width){return width>=180*textScale;}
-    boolean showsRemaining(){
-        ProgrammeSchedule.Slot slot=selectedSlot();
-        return slot!=null&&slot.start<=now&&now<slot.end&&
-                fitsTiming(Math.min(getWidth(),x(slot.end))-Math.max(LABEL,x(slot.start))-6);
+    LiveTvData.Programme onAir(long at){
+        if(channels.isEmpty()||at<start||at>=start+SECONDS)return null;
+        for(ProgrammeSchedule.Slot slot:rowSlots.get(row))if(slot.start<=at&&at<slot.end)return slot.programme;
+        return null;
     }
     LiveTvData.Programme programme(){ProgrammeSchedule.Slot slot=selectedSlot();return slot==null?null:slot.programme;}
-    private String gapLabel(){return loading?Ui.tr("Carregando…","Loading…","Cargando…"):Ui.tr("Sem programação","No programme information","Sin programación");}
+    String gapLabel(){return L10n.text(loading?"Loading…":"No programme information");}
+    boolean waiting(){return loading;}
     private void describe(){
         if(channels.isEmpty()){setContentDescription(null);return;}
         LiveTvData.Programme p=programme();
@@ -172,7 +196,20 @@ final class TvTimelineView extends FrameLayout {
     private void notifySelection(){updateWidth();describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
     private final android.util.LongSparseArray<String> times=new android.util.LongSparseArray<>(48);
     private final Date stamp=new Date();
-    private String time(long value){
+    String stationLine(String channel,LiveTvData.Programme p){
+        long at=p==null?cursor:p.start;
+        if(p==null&&followClock)return channel;
+        TimeZone zone=clock.getTimeZone();
+        long day=Math.floorDiv(at+zone.getOffset(at*1000)/1000,86400L);
+        long today=Math.floorDiv(now+zone.getOffset(now*1000)/1000,86400L);
+        String dayLabel="";
+        if(day!=today){
+            stamp.setTime(at*1000);
+            dayLabel=date.format(stamp)+"  ·  ";
+        }
+        return channel+"  ·  "+dayLabel+time(at)+(p==null?"":"–"+time(p.end));
+    }
+    String time(long value){
         long minute=value/60;String cached=times.get(minute);
         if(cached==null){stamp.setTime(value*1000);cached=clock.format(stamp);if(times.size()>=96)times.clear();times.put(minute,cached);}
         return cached;
@@ -285,7 +322,9 @@ final class TvTimelineView extends FrameLayout {
         label(c,dateLabel,12,31,LABEL-24,20,VelaTheme.WHITE,Ui.semibold);
         boolean onAir=now>=start&&now<start+SECONDS&&!channels.isEmpty();
         float hand=onAir?x(now):-200;
-        float tagWidth=22+62*textScale;
+        paint.setTextSize(20*textScale);paint.setTypeface(Ui.semibold);
+        String marker=onAir?(liveCaption.isEmpty()?time(now):liveCaption):"";
+        float tagWidth=28+paint.measureText(marker);
         float tag=Math.min(w-tagWidth-4,Math.max(LABEL+4,hand-tagWidth/2));
         for(int i=0;i<6;i++){
             float px=LABEL+(w-LABEL)*i/6f;
@@ -298,11 +337,12 @@ final class TvTimelineView extends FrameLayout {
         for(int i=0;i<channels.size();i++){
             float top=HEADER+i*rowHeight;
             boolean focused=hasFocus()&&row==i;
-            paint.setColor(VelaTheme.LINE);
-            c.drawRect(0,top-5,w,top-4,paint);
             if(focused){
-                paint.setColor(VelaTheme.tint(cue,22));
-                c.drawRoundRect(0,top,w,top+rowHeight-8,16,16,paint);
+                // Connect the station and the selected slot without outlining every row.
+                paint.setColor(VelaTheme.tint(cue,15));
+                c.drawRoundRect(0,top,w,top+rowHeight-8,17,17,paint);
+                paint.setColor(VelaTheme.tint(cue,18));
+                c.drawRoundRect(0,top,LABEL-6,top+rowHeight-8,17,17,paint);
                 paint.setColor(cue);
                 c.drawRoundRect(0,top+21,4,top+rowHeight-29,2,2,paint);
             }
@@ -325,17 +365,17 @@ final class TvTimelineView extends FrameLayout {
         }
         if(onAir){
             float px=hand;
-            paint.setColor(VelaTheme.RAISED);
+            paint.setColor(VelaTheme.tint(cue,40));
             c.drawRoundRect(tag,4,tag+tagWidth,42,19,19,paint);
             paint.setColor(cue);
             c.drawRect(px-1,42,px+1,HEADER-5,paint);
             c.drawCircle(px,HEADER-5,3,paint);
-            String currentTime=time(now);
+            String currentTime=marker;
             paint.setTextSize(20*textScale);
             paint.setTypeface(Ui.semibold);
             paint.setColor(VelaTheme.WHITE);
             c.drawText(currentTime,tag+(tagWidth-paint.measureText(currentTime))/2,23-(paint.ascent()+paint.descent())/2,paint);
-            paint.setColor(VelaTheme.tint(cue,0x80));
+            paint.setColor(VelaTheme.tint(cue,0x60));
             for(int i=1;i<=channels.size();i++){
                 float bottom=HEADER+i*rowHeight;
                 c.drawRect(px-1,bottom-7,px+1,bottom-1,paint);
@@ -358,11 +398,8 @@ final class TvTimelineView extends FrameLayout {
         }
         boolean live=p!=null&&from<=now&&now<to;
         boolean ending=live&&p.end-now<=300;
-        int color=chosen?focusColor:live?VelaTheme.tint(cue,ending?28:13):Color.TRANSPARENT;
-        if(!chosen){
-            paint.setColor(VelaTheme.LINE);
-            c.drawRect(left-3,top+14,left-2,top+rowHeight-22,paint);
-        }
+        int color=chosen?focusColor:live?VelaTheme.tint(cue,ending?37:22):
+                p==null?0x05FFFFFF:p.end<=now?0x08FFFFFF:0x0CFFFFFF;
         paint.setColor(color);
         c.drawRoundRect(left,top,right,top+rowHeight-8,16,16,paint);
         if(ending){
@@ -394,10 +431,10 @@ final class TvTimelineView extends FrameLayout {
         if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.semibold);paint.setTextSize(TITLE_SIZE*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);}
         else label(c,title,left+14,titleBaseline,right-left-28,TITLE_SIZE,chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,chosen?Ui.semibold:Ui.medium);
         if(p!=null&&showTime){
-            String timing=timing(p,live,ending||right-left<350*reading);
+            String timing=timing(p,live,ending||categoryViews!=null||right-left<350*reading);
             label(c,timing,left+14,timingBaseline,right-left-28,subtitleSize,chosen?0xFF393F40:live?cue:VelaTheme.SECONDARY,ending?Ui.semibold:Ui.regular);
         }
-        if(live&&chosen){
+        if(live&&chosen&&categoryViews==null){
             float bottom=top+rowHeight-12;
             paint.setColor(0x30171819);
             c.drawRoundRect(left+14,bottom-4,right-14,bottom,2,2,paint);
@@ -410,7 +447,28 @@ final class TvTimelineView extends FrameLayout {
         if(remote.key(event))return true;
         if(channels.isEmpty())return super.onKeyDown(key,event);
         if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){int direction=key==KeyEvent.KEYCODE_DPAD_UP?-1:1,target=row+direction;if(target<0||target>=channels.size()){if(actions.channels(direction))return true;return super.onKeyDown(key,event);}row=Math.max(0,Math.min(channels.size()-1,row+direction*VelaPerformance.stride(event.getRepeatCount())));invalidate();notifySelection();return true;}
-        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;long target=horizontalTarget(direction);if(target<start||target>=start+SECONDS){if(direction<0&&start<=present(now)&&!actions.history()){return super.onKeyDown(key,event);}actions.time(direction,target);}else cursor(target);return true;}
+        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
+            int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;
+            long target=horizontalTarget(direction);
+            if(target<start||target>=start+SECONDS){
+                if(direction<0&&start<=present(now)&&!actions.history())return super.onKeyDown(key,event);
+                actions.time(direction,target);
+            }else{
+                // Moving back onto the live slot should follow the clock again. Otherwise
+                // the next channel is selected at the end of the show, not at the current time.
+                boolean live=false;
+                if(categoryViews!=null&&!followClock){
+                    for(ProgrammeSchedule.Slot s:rowSlots.get(row)){
+                        if(s.start<=target&&target<s.end){
+                            live=s.programme!=null&&s.start<=now&&now<s.end;
+                            break;
+                        }
+                    }
+                }
+                if(live)followNow(now);else cursor(target);
+            }
+            return true;
+        }
         return super.onKeyDown(key,event);
     }
     @Override protected void onDetachedFromWindow(){remote.cancel();super.onDetachedFromWindow();}

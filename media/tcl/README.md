@@ -2,7 +2,7 @@
 
 A **5-minute continuous walkthrough** of Vela Full on a TCL Android TV: Home, Continue watching, Recently added, Movies, Series, library filters, the programme guide, future programme actions, channel controls, favourites, What to watch, apps, HDMI and integrated settings.
 
-**[Watch or download the full video](vela-continuous.mp4)** · [Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.57-preview) · [Vela Lite](../../lite/README.md)
+**[Watch or download the full video](vela-continuous.mp4)** · [Download Vela](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.58-preview) · [Vela Lite](../../lite/README.md)
 
 [![Vela running on a real TCL](preview.jpg)](vela-continuous.mp4)
 
