@@ -1,6 +1,8 @@
 # Images and credits
 
-## Vela 2.7.55 Preview · captures 170–216
+## Vela 2.7.55 and 2.7.58 Preview · captures 170–216
+
+Captures 176, 201 and 216 show the updated programme guide from Vela 2.7.58. The HD and 4K screenshots were captured separately, so times can differ. The guide uses a still from [Sintel](https://durian.blender.org/) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with Vela’s gradient and guide information over it.
 
 The [current tour](README.md) uses native Android 16 emulator captures in English. Forty-four are 3840 × 2160 and three are 1920 × 1080. Each capture has a 1280 × 720 preview. The [inventory](index.json) records the full-size WebP dimensions and checksum. The playback views use a local excerpt of [Sintel](https://durian.blender.org/) © Blender Foundation, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with Vela’s player controls overlaid.
 

@@ -29,6 +29,7 @@ final class HomeLiveTvView extends FrameLayout {
     private boolean rowsReady;
     private final XtreamClient xtream;private final M3uClient m3u;private final AntennaClient antenna;
     private final VelaGuideBackdrop guideBackdrop;
+    private final VelaGuideHeader guideHeader;
     private final FrameLayout hero,channelPane,guidePane,sheet;private final LinearLayout channelRow;
     private final HorizontalScrollView rail;private final TvTimelineView timeline;
     private final FrameLayout categoryViewport;private final ListView categoryList;private final BaseAdapter categoryAdapter;private final TextView categoryHelp,emptyChannels;
@@ -62,7 +63,8 @@ final class HomeLiveTvView extends FrameLayout {
         super(activity);this.startPage=startPage;this.forceGuide=forceGuide;this.activity=activity;this.videoHost=videoHost;this.host=host;xtream=new XtreamClient(activity);m3u=new M3uClient(activity);antenna=new AntennaClient(activity);setClipChildren(false);
         int cue=VelaTheme.cue(Appearance.accent(activity));
         guideBackdrop=new VelaGuideBackdrop(activity);put(this,guideBackdrop,0,0,1920,GUIDE_TOP+TIMELINE_TOP+TvTimelineView.HEADER);
-        origin=button("",19);put(this,origin,194,138,178,46);origin.setOnClickListener(v->sourcePicker());TextView organize=tool(t("Organizar","Organize","Organizar"),20);organizeAction=organize;put(this,organize,384,138,200,46);organize.setOnClickListener(v->organize());
+        origin=button("",19);put(this,origin,194,138,178,46);origin.setOnClickListener(v->sourcePicker());TextView organize=tool(t("Organizar","Organize","Organizar"),20);organizeAction=organize;
+        VelaGuideHeader.action(organize,VelaTheme.Mark.ORGANIZE);put(this,organize,384,138,200,46);organize.setOnClickListener(v->organize());
         hero=new FrameLayout(activity);put(this,hero,194,220,1646,448);
         TextView live=text(t("EM DIRETO","LIVE NOW","EN DIRECTO"),18,cue);
         live.setLetterSpacing(.11f);live.setTypeface(Ui.semibold);
@@ -85,7 +87,9 @@ final class HomeLiveTvView extends FrameLayout {
         heroLogo=new LiveTvLogos.LogoView(activity,"");heroLogo.onFilm();
         heroLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);heroLogo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);put(hero,heroLogo,1200,82,284,190);
         channelPane=new FrameLayout(activity);put(this,channelPane,182,690,1658,390);
-        section=text(t("Seus canais","Your channels","Tus canales"),30,WHITE);section.setTypeface(Ui.displaySemibold);section.setSingleLine();section.setEllipsize(TextUtils.TruncateAt.END);put(channelPane,section,12,0,740,44);TextView discover=tool(L10n.text("What to watch"),20);discoverAction=discover;put(this,discover,596,138,262,46);discover.setOnClickListener(v->{if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).tools(8);});
+        section=text(t("Seus canais","Your channels","Tus canales"),30,WHITE);section.setTypeface(Ui.displaySemibold);section.setSingleLine();section.setEllipsize(TextUtils.TruncateAt.END);put(channelPane,section,12,0,740,44);TextView discover=tool(L10n.text("What to watch"),20);discoverAction=discover;
+        VelaGuideHeader.action(discover,VelaTheme.Mark.PLAY);
+        put(this,discover,596,138,242,46);discover.setOnClickListener(v->{if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).tools(8);});
         if(startPage){
             homeGuide=tool(L10n.text("Programme guide"),20);
             homePrevious=tool(L10n.text("Previous channel"),20);
@@ -111,9 +115,21 @@ final class HomeLiveTvView extends FrameLayout {
         detailProgress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);detailProgress.setMax(1000);detailProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(cue));detailProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));put(guidePane,detailProgress,12,160,368,4);
         guideNextWhen=text("",22,VelaTheme.SECONDARY);guideNextWhen.setSingleLine();guideNextWhen.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideNextWhen,12,174,232,36);
         guideNext=text("",28,WHITE);guideNext.setTypeface(Ui.medium);guideNext.setSingleLine();guideNext.setEllipsize(TextUtils.TruncateAt.END);put(guidePane,guideNext,246,171,620,42);
+        guideHeader=new VelaGuideHeader(12,TIMELINE_TOP,guideStation,guideDetail,guideTiming,detailProgress,guideNextWhen,guideNext);
+        guideHeader.logo(detailLogo);
         timeline=new TvTimelineView(activity,new TvTimelineView.Actions(){public void selected(LiveTvData.Channel ch,LiveTvData.Programme p){if(player!=null)return;selected=ch;detailProgramme=p;updateDetail();}public void activate(LiveTvData.Channel ch,LiveTvData.Programme p){if(p==null||p.current(System.currentTimeMillis()/1000))play(ch);else upcoming(ch,p);}public void options(LiveTvData.Channel ch){selected=ch;channelOptions(ch);}public boolean history(){return VelaReplay.available(selected);}public void correction(LiveTvData.Channel ch){if(activity instanceof VelaHub.Owner)((VelaHub.Owner)activity).toolsGuide(ch.name);}public boolean channels(int direction){return guideMove(direction);}public void time(int direction,long cursor){moveTime(TvTimelineView.windowFor(guideStart,direction,cursor),cursor);}});timeline.rowHeight(TvTimelineView.GUIDE_ROWS_HEIGHT/VelaReading.rows(activity));put(guidePane,timeline,326,TIMELINE_TOP,1332,TvTimelineView.HEADER+TvTimelineView.GUIDE_ROWS_HEIGHT);
         timeline.expandInto(326,category,categoryViewport,categoryHelp);
-        origin.setNextFocusRightId(organizeAction.getId());organizeAction.setNextFocusLeftId(origin.getId());organizeAction.setNextFocusRightId(discoverAction.getId());discoverAction.setNextFocusLeftId(organizeAction.getId());for(View control:new View[]{origin,organizeAction,discoverAction})control.setOnKeyListener((v,k,e)->{if(k!=KeyEvent.KEYCODE_DPAD_UP)return false;if(e.getAction()==KeyEvent.ACTION_DOWN)return host.header(v);return true;});watch.setNextFocusUpId(origin.getId());favorite.setNextFocusUpId(organizeAction.getId());
+        timeline.help(categoryHelp);
+        origin.setNextFocusRightId(organizeAction.getId());organizeAction.setNextFocusLeftId(origin.getId());organizeAction.setNextFocusRightId(discoverAction.getId());discoverAction.setNextFocusLeftId(organizeAction.getId());for(View control:new View[]{origin,organizeAction,discoverAction})control.setOnKeyListener((v,k,e)->{
+            if(guideMode&&k==KeyEvent.KEYCODE_DPAD_DOWN){
+                // ListView's nearest child can be a different category after returning from widgets.
+                if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)focusCategories();
+                return true;
+            }
+            if(k!=KeyEvent.KEYCODE_DPAD_UP)return false;
+            if(e.getAction()==KeyEvent.ACTION_DOWN)return host.header(v);
+            return true;
+        });watch.setNextFocusUpId(origin.getId());favorite.setNextFocusUpId(organizeAction.getId());
         if(startPage){
             discoverAction.setNextFocusRightId(homeGuide.getId());
             homeGuide.setNextFocusLeftId(discoverAction.getId());
@@ -375,8 +391,7 @@ final class HomeLiveTvView extends FrameLayout {
         timeline.setVisibility(channels.isEmpty()?GONE:VISIBLE);
         if(selected==null){
             guideBackdrop.show("");
-            guideStation.setText("");guideNext.setText("");guideNextWhen.setText("");
-            detailProgress.setVisibility(INVISIBLE);
+            detailProgress.setProgress(0);
             String heading,hint="";
             if(catalogFailed){
                 heading=L10n.text("Unavailable");
@@ -393,21 +408,15 @@ final class HomeLiveTvView extends FrameLayout {
                 heading=displayGroup(groupName(groups,group));
                 hint=L10n.text("No channels in this selection. Choose another category.");
             }
-            guideDetail.setText(heading);guideTiming.setText(hint);
+            guideHeader.empty(heading,hint);
             return;
         }
         LiveTvData.Programme p=detailProgramme;
         guideBackdrop.show(active&&player==null&&p!=null?p.image:"");long now=System.currentTimeMillis()/1000;
         String name=selected==null?"":TvChannelNames.display(selected.name);
-        guideDetail.setText(p==null?t("Sem programação","No programme information","Sin programación"):p.title);
-        guideStation.setText(name+(p==null?"":"  ·  "+clock(p.start)+"–"+clock(p.end)));
-        guideTiming.setText(p==null?"":p.current(now)?t("Em direto","Live now","En emisión")+(timeline.showsRemaining()?"":"  ·  "+LiveTvActivity.remainingText(p.remainingMinutes(now))):p.start>now?TvTimelineView.startsIn(p.start-now)+(selected!=null&&VelaAutoTune.scheduled(activity,source,selected.id,p)?" · "+L10n.text("Automatic switch"):""):t("Terminado","Ended","Finalizado"));
-        ProgrammeSchedule.Slot next=timeline==null?null:timeline.following(p);
-        boolean future=p!=null&&p.start>now;
-        guideNextWhen.setText(future?"OK  ·  "+L10n.text("Programme details"):next==null?"":L10n.text("Coming up")+"  ·  "+clock(next.start));
-        guideNext.setText(future?L10n.text("Switch when it starts"):next==null?"":next.programme.title);
-        TvTimelineView.alignNext(guideNextWhen,guideNext,892);
-        detailProgress.setVisibility(p!=null&&p.current(now)?VISIBLE:INVISIBLE);detailProgress.setProgress(p==null?0:p.end<=now?1000:p.progress(now));
+        boolean planned=p!=null&&p.start>now&&VelaAutoTune.scheduled(activity,source,selected.id,p);
+        guideHeader.show(timeline,name,p,now,planned);
+        detailProgress.setProgress(p==null?0:p.end<=now?1000:p.progress(now));
         String key=selected==null?"":selected.id+":"+selected.logo;
         if(!key.equals(detailLogoId)){detailLogoId=key;detailLogo.setImageDrawable(null);if(selected!=null&&logos!=null)logos.load(selected,detailLogo);}
     }
