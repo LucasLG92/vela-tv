@@ -1,4 +1,4 @@
-# M3U and Xtream playback
+# M3U, Xtream and antenna playback
 
 IPTV playback is available in Full mode. Open **Settings → Television** or hold OK while watching and open playback controls. The guide and player keep Vela's existing design.
 
@@ -26,7 +26,21 @@ The guide keeps the previous complete XMLTV schedule available during updates. X
 | Balanced (default) | 0.7 / 2 seconds | 3 / 6 seconds | 4 MiB |
 | Stable | 1.2 / 3 seconds | 5 / 12 seconds | 8 MiB |
 
-These are Media3 load-control targets, not guaranteed start times. The byte target takes precedence when reached. Light mode and Android's low-RAM flag clamp it to 4 MiB. Network responses, codecs, video surfaces and the rest of Home use additional memory; these numbers do not cap total process RAM. Source segment lengths and throughput affect behaviour. The system player manages its own buffer.
+These are Media3 load-control targets, not guaranteed start times. The byte target takes precedence when reached. Essential mode and Android's low-RAM flag clamp it to 4 MiB. Network responses, codecs, video surfaces and the rest of Home use additional memory; these numbers do not cap total process RAM. Source segment lengths and throughput affect behaviour. The system player manages its own buffer.
+
+### Automatic adjustments
+
+For direct live Media3 playback, the current time target starts one third of the way from the minimum to the maximum. A slow transfer or a rebuffer opens the full target for 45 seconds. The encoded-data budget stays the same. In Balanced, switching between live channels uses a 450 ms startup threshold. Rapid presses within 300 ms leave a 120 ms window for the next selection so intermediate channels need not open.
+
+Vela chooses a suitable variant within the same channel family, when available. It uses the active display mode and memory profile, targeting up to 720p on constrained devices, 1080p on Full HD displays and 2160p on capable 4K displays. A saved variant takes priority. Media3 can temporarily lower its resolution ceiling after repeated buffering or heavy frame loss, then restore it after a quiet minute. A single available track can exceed the preferred resolution.
+
+### Check the signal
+
+Press **OK**, then **Left** while the programme information is visible, and open **More**. Direct Media3 playback shows a transfer estimate in Mbps, buffered seconds, video frame rate and dropped frames. The transfer estimate uses stream traffic and excludes local timeshift. Counts are local to the current tune or decoder. A dash means information is unavailable. The open panel refreshes the network readings every two seconds.
+
+The player compares the video frame counter with the playback clock to catch a picture that has stopped even while audio continues. Paused, audio-only and unsupported signals do not trigger this additional check. A stream that encodes identical pictures as new frames is indistinguishable from a genuine still scene.
+
+For sports, choose **Match content frame rate → Seamless only**. A short sample of timestamps can distinguish feeds declared at 25, 29.97 or 30 fps from pictures arriving at twice that rate. Android decides whether it can honour the request. Switching display modes remains opt-in.
 
 ## Remember what works
 
@@ -36,7 +50,18 @@ The preference does not pin a lower-quality variant above the normal channel-qua
 
 ## Recover without looping
 
-A transient network failure or stopped progress gets one application-level retry before the next existing signal. Media3 may also retry a failed HTTP load once. Missing resources skip to another signal; access refusals only try the current variant's remaining formats and then stop. Automatic mode can try the compatibility engine for codec/format failures. Recovery has a ten-start and 90-second incident budget. A minute of continuous playback renews that budget. If an alternative is available, a startup timeout of up to 12 seconds sends playback directly to the next signal.
+| What happens | How Vela responds |
+| --- | --- |
+| The playlist service has a temporary error | Media3 can retry an HTTP request once. If playback still fails and another signal is available, Vela moves on without reopening the failed address. |
+| A live picture stops advancing | After the stall limit, Vela tries another available signal. With a single signal it allows one reconnect. Explicit pauses suspend the stall check. |
+| A live source ends | Vela tries the next signal when available. Completed HLS clips and finished archives do not restart from the beginning. |
+| The channel has no picture yet | When alternatives exist, the startup wait is capped at 12 seconds per attempt. |
+| A resource is missing or access is denied | Missing resources advance to the next signal. An access refusal limits attempts to the remaining formats of the current variant. |
+| A codec or format cannot play | Automatic mode can try the other engine after closing the first. |
+
+Fast, Balanced and Stable use stall limits of 8, 12 and 18 seconds from the last observed progress. The check runs every five seconds or sooner when near the deadline. System players vary in the progress data they provide. The incident budget allows up to ten starts within 90 seconds. A minute of continuous playback renews it.
+
+Live signals with an explicit `output=m3u8`, `format=hls` or equivalent query can open through Media3 even when the path has no playlist extension. Vela sends the original URL and headers to the provider.
 
 Vela respects an HLS source's advertised live position. A behind-window failure gets one seek back to the live window before normal recovery. When a finite HLS playlist ends on a live channel, Vela tries the next available signal instead of repeating the clip. An ended archive stays ended. Quality alternatives, archives, codecs and audio tracks depend on the provider and device.
 
@@ -52,6 +77,8 @@ M3U imports accept allow-listed User-Agent, Referer/Referrer and Origin values f
 
 Values are bounded and control characters are rejected. Headers stay inside the encrypted source catalogue. Personal sources, keys, learned hints and signal headers are excluded from preference export/sync and release files. Provider-specific authentication not represented by these passive headers may still require a compatible source URL.
 
-Lite keeps native antenna playback and does not start the Full network player. The antenna service controls its own buffering and supported tracks. Both modes allow one automatic retune after a tuner connection failure or timeout. If the tuner reports weak reception or a parental restriction, Vela leaves the warning on screen.
+## Antenna in Full and Lite
+
+The TV controls tuner buffering, reception and supported tracks. Vela allows one automatic retune after a connection failure or timeout. A minute of stable reception makes another retune available for a later outage. Neither mode retries while the tuner reports weak reception or a parental block. When the block clears, Vela waits for a new picture or audio signal with a timeout. Lite keeps the network player inactive.
 
 Implementation references: [Media3 load-control targets](https://developer.android.com/reference/androidx/media3/exoplayer/DefaultLoadControl.Builder), [Media3 live windows and recovery](https://developer.android.com/media/media3/exoplayer/live-streaming).

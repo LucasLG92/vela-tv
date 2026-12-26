@@ -1,4 +1,7 @@
 {
+  "Interruptions": "Cortes",
+  "Interruptions / signal changes": "Cortes / cambios de señal",
+  "Network / buffer / rate / dropped frames": "Red / búfer / FPS / fotogramas perdidos",
   "Performance profile": "Perfil de rendimiento",
   "Essential": "Esencial",
   "Cinematic": "Cinemático",

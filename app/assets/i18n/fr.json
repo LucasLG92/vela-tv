@@ -1,4 +1,7 @@
 {
+  "Interruptions": "Coupures",
+  "Interruptions / signal changes": "Coupures / changements de signal",
+  "Network / buffer / rate / dropped frames": "Réseau / tampon / FPS / images perdues",
   "Performance profile": "Profil de performances",
   "Essential": "Essentiel",
   "Cinematic": "Cinéma",

@@ -88,6 +88,28 @@ public final class AndroidPlaybackTracksTest extends Instrumentation {
             android.os.Handler handler=(android.os.Handler)member("main").get(player);
             handler.removeCallbacks(timeout);handler.removeCallbacks(retry);
             retried.setBoolean(player,false);failed.setBoolean(player,false);
+            if(liteMode){
+                TvView.TvInputCallback callback=(TvView.TvInputCallback)member("tunerEvents").get(player);
+                callback.onVideoAvailable("test");
+                callback.onVideoUnavailable("test",android.media.tv.TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL);
+                check(failed.getBoolean(player),"Weak reception needs a warning");
+                callback.onVideoUnavailable("test",android.media.tv.TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING);
+                check(!failed.getBoolean(player),"Tuner could not recover after the weak signal cleared");
+                if(android.os.Build.VERSION.SDK_INT>=29)check(handler.hasCallbacks(timeout),"Weak-to-tuning transition lost watchdog");
+                callback.onContentBlocked("test",null);
+                callback.onVideoUnavailable("test",android.media.tv.TvInputManager.VIDEO_UNAVAILABLE_REASON_AUDIO_ONLY);
+                check(blocked.getBoolean(player)&&!member("ready").getBoolean(player),"Radio hid a parental block");
+                if(android.os.Build.VERSION.SDK_INT>=29)check(!handler.hasCallbacks(timeout),"Parental block left timeout running");
+                callback.onContentAllowed("test");
+                if(android.os.Build.VERSION.SDK_INT>=29)check(handler.hasCallbacks(timeout),"Unblocking lost timeout");
+                callback.onConnectionFailed("test");
+                callback.onDisconnected("test");
+                check(!failed.getBoolean(player),"Duplicate callback exhausted pending retune");
+                callback.onVideoAvailable("test");
+                if(android.os.Build.VERSION.SDK_INT>=29)check(!handler.hasCallbacks(retry)&&!handler.hasCallbacks(timeout),"Recovered tuner still scheduled to restart");
+                ((Runnable)member("stableTuner").get(player)).run();
+                check(!retried.getBoolean(player),"Stable tuner could not recover from a later outage");
+            }
             blocked.setBoolean(player,true);
             timeout.run();
             check(!retried.getBoolean(player),"Parental block retried");
@@ -99,7 +121,14 @@ public final class AndroidPlaybackTracksTest extends Instrumentation {
             check(retried.getBoolean(player),"Tuner timeout not retried");
             if(android.os.Build.VERSION.SDK_INT>=29)check(handler.hasCallbacks(retry),"Retune not scheduled");
             handler.removeCallbacks(retry);
-            if(!liteMode)full.tuner=tuner;
+            if(!liteMode){
+                full.tuner=tuner;
+                full.rendered=true;
+                ((Runnable)member("stableTuner").get(player)).run();
+                check(!retried.getBoolean(player),"Stable Full tuner did not renew retry");
+                retried.setBoolean(player,true);
+                full.rendered=false;
+            }
             timeout.run();
             if(android.os.Build.VERSION.SDK_INT>=29)check(!handler.hasCallbacks(retry),"Unbounded tuner retry");
         }catch(ReflectiveOperationException error){throw new AssertionError(error);}

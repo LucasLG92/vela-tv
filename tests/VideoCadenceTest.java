@@ -7,6 +7,11 @@ public final class VideoCadenceTest {
     private static float estimate(float fps){VideoCadence sample=new VideoCadence();float result=0;for(int i=0;i<100;i++){float value=sample.sample(Math.round(i*1000000d/fps));if(value>0)result=value;}return result;}
     public static void main(String[] args){
         for(float fps:new float[]{10,24000f/1001,24,25,30000f/1001,30,48,50,60000f/1001,60,100,120,240})check(Math.abs(estimate(fps)-fps)<0.02f,"Wrong cadence: "+fps);
+        for(float rate:new float[]{25,30000f/1001,30}){
+            check(Math.abs(VideoCadence.broadcastRate(rate,estimate(rate*2))-rate*2)<0.015f,"Missed a half-rate sports feed");
+            check(Math.abs(VideoCadence.broadcastRate(rate,0)-rate)<0.015f,"Lost timing on a noisy feed");
+        }
+        check(VideoCadence.broadcastRate(25,60)==25,"Unrelated rate should not override the provider");
         check(VideoCadence.canonical(59.94f)!=60,"Fractional broadcast rate rounded to 60");
         check(VideoCadence.compatible(24,120)&&VideoCadence.compatible(25,50),"Compatible integer cadence rejected");
         check(!VideoCadence.compatible(24,60)&&!VideoCadence.compatible(25,60),"Judder-prone cadence accepted");

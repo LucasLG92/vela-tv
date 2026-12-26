@@ -10,10 +10,18 @@ final class VelaPlaybackRecovery {
     boolean start(String key,int engine){return start(key,engine,0);}
     boolean start(String key,int engine,long now){if(began<0)began=now;if(starts>=MAX_STARTS||now-began>=MAX_RECOVERY_MS)return false;starts++;if(!signal.equals(key)){signal=key;engines=0;retries=0;}engines|=1<<engine;return true;}
     Action failed(Failure reason,int engine,boolean automatic){
+        return failed(reason,engine,automatic,false);
+    }
+    Action failed(Failure reason,int engine,boolean automatic,boolean alternative){
         if(starts>=MAX_STARTS)return Action.STOP;
         if(reason==Failure.ACCESS){accessDenied=true;return Action.NEXT_SIGNAL;}
         if(reason==Failure.MISSING||reason==Failure.START_TIMEOUT||reason==Failure.ENDED)return Action.NEXT_SIGNAL;
-        if(reason==Failure.NETWORK||reason==Failure.STALLED){if(retries++==0)return Action.RETRY;return Action.NEXT_SIGNAL;}
+        if(reason==Failure.NETWORK||reason==Failure.STALLED){
+            // Media3 already retries a transient HTTP error. Do not spend a second
+            // startup or freeze timeout on the same address if another one is ready.
+            if(alternative&&(reason==Failure.STALLED||engine==VelaPlaybackPolicy.MEDIA3))return Action.NEXT_SIGNAL;
+            return retries++==0?Action.RETRY:Action.NEXT_SIGNAL;
+        }
         int other=engine==VelaPlaybackPolicy.MEDIA3?VelaPlaybackPolicy.SYSTEM:VelaPlaybackPolicy.MEDIA3;
         if(automatic&&(engines&(1<<other))==0)return Action.OTHER_ENGINE;
         return Action.NEXT_SIGNAL;
