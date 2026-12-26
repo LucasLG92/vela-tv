@@ -23,7 +23,13 @@ final class Visuals {
             shader.setFilterMode(linear?android.graphics.BitmapShader.FILTER_MODE_LINEAR:android.graphics.BitmapShader.FILTER_MODE_NEAREST);
         }
     }
-    static int cacheKb(Context c) { return light(c)?3072:6144; }
+    static int cacheKb(Context c) {
+        // HD needs about 1.8 MiB for two populated rows. Keep a little headroom
+        // for reversing direction, without paying a Full HD cache budget.
+        int pixels=c.getResources().getDisplayMetrics().widthPixels;
+        boolean hd=pixels>0&&pixels<=1280;
+        return light(c)?(hd?2048:3072):hd?3072:VelaPerformance.balanced(c)?4096:6144;
+    }
     static ThreadPoolExecutor worker(int threads) {
         ThreadPoolExecutor pool=new ThreadPoolExecutor(threads,threads,10,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(32),r->new Thread(()->{Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);r.run();},"vela-io"));

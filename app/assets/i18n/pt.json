@@ -1,4 +1,11 @@
 {
+  "Performance profile": "Perfil de desempenho",
+  "Essential": "Essencial",
+  "Cinematic": "Cinematográfico",
+  "Clean posters": "Cartazes limpos",
+  "Zooms into the artwork to hide edge labels. Part of the artwork may be cropped.": "Amplia o cartaz para ocultar etiquetas nas bordas. Parte da imagem pode ficar cortada.",
+  "Hold OK for updates": "Segure OK para atualizar",
+  "Adaptive follows available memory. A check marks the recommended profile.": "O modo adaptativo ajusta-se à memória disponível. A marca indica o perfil recomendado.",
   "Adaptive": "Adaptativa",
   "Guide load": "Carga do guia",
   "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.": "A opção adaptativa reduz a resolução das imagens e o movimento quando há pouca memória. Leve e Alta são fixas.",

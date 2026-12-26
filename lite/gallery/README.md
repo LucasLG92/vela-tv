@@ -2,7 +2,7 @@
 
 [About Lite](../README.md) · [Install Vela](../../guide/INSTALL.md) · [Full gallery](../../gallery/README.md)
 
-These native screenshots show Lite in Vela 2.7.50 Preview. Select any image to open it at full resolution.
+These native screenshots show Lite in Vela 2.7.55 Preview. Select any image to open it at full resolution.
 
 ## Start with the device you use most
 

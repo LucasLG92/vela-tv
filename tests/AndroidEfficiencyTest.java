@@ -127,6 +127,15 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         }
         // A valid small PNG plus padding models an unknown-size, high-byte-count feed.
         byte[] padded=Arrays.copyOf(image,1536*1024);
+        for(byte[] input:new byte[][]{image,padded}){
+            for(int[] expected:new int[][]{{72,128,72},{90,160,90},{400,320,180},{0,320,180}}){
+                Bitmap still=VelaProgrammeArt.readBitmap(context,new ByteArrayInputStream(input),-1,
+                        new android.os.CancellationSignal(),1280,720,expected[0]);
+                check(still!=null&&still.getWidth()==expected[1]&&still.getHeight()==expected[2],
+                        "Wrong still size for guide frame "+expected[0]);
+                still.recycle();
+            }
+        }
         long before=Long.parseLong(android.os.Debug.getRuntimeStat("art.gc.bytes-allocated"));
         Bitmap scaled=VelaProgrammeArt.readBitmap(context,new ByteArrayInputStream(padded),-1,new android.os.CancellationSignal(),160,90);
         long allocated=Long.parseLong(android.os.Debug.getRuntimeStat("art.gc.bytes-allocated"))-before;
@@ -200,19 +209,23 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         if(!baseline){
             guideImageStream();profileLookup();
             android.content.SharedPreferences prefs=Visuals.prefs(context);
+            boolean wasBalanced=prefs.getBoolean("balanced",false);
             boolean explicit=prefs.contains("light"),old=prefs.getBoolean("light",false);
             try{
-                prefs.edit().remove("light").apply();
+                prefs.edit().remove("light").remove("balanced").apply();
                 VelaPerformance.pressure();
                 check(Visuals.light(context)&&VelaPerformance.limitMotion(context),"Adaptive did not handle pressure");
                 VelaPerformance.cycle(context);
                 check(Visuals.light(context)&&prefs.contains("light"),"Light override");
                 VelaPerformance.cycle(context);
-                check(!Visuals.light(context)&&!VelaPerformance.limitMotion(context),"High override");
+                check(VelaPerformance.balanced(context)&&!Visuals.light(context),"Balanced override");
+                VelaPerformance.cycle(context);
+                check(!Visuals.light(context)&&!VelaPerformance.limitMotion(context)&&!VelaPerformance.balanced(context),"High override");
                 VelaPerformance.cycle(context);
                 check(!prefs.contains("light")&&Visuals.light(context),"Adaptive not restored");
                 check(VelaPerformance.stride(0)==1&&VelaPerformance.stride(6)==2&&VelaPerformance.stride(15)==3,"Remote repeat");
             }finally{
+                prefs.edit().putBoolean("balanced",wasBalanced).apply();
                 if(explicit)prefs.edit().putBoolean("light",old).apply();else prefs.edit().remove("light").apply();
             }
         }

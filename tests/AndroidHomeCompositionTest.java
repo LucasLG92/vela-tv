@@ -98,6 +98,10 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         check(play.getBottom()<((ScrollView)field(home,"shelvesScroll")).getTop(),"The action overlaps the gallery");
         check(!label(firstResume,ContinueWatching.remaining(hero)).isShown(),"Header and card repeat time");
         shot("home");
+        TextView options=(TextView)field(home,"link");
+        ui(options::requestFocus);
+        check(options.getText().toString().equals(L10n.text("Options")),"Focused option label missing");
+        ui(play::requestFocus);
         check((Boolean)field(home,"comfortable"),"Reading preference missing");
         await(()->(Boolean)field(home,"quiet")&&((View)field(home,"shelvesScroll")).getAlpha()==0f);
         shot("cinema");
@@ -154,6 +158,9 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         check(foreground.getAlpha()==0f&&((View)field(home,"wallpaper")).getAlpha()==1f
                 &&((TextView)field(home,"captionTitle")).getText().toString().equals(L10n.text("Live TV")),
                 "Television must replace the previous video caption without loading a second backdrop");
+        ui(sections.get(1)::requestFocus);shot("movie-preview");
+        check(!((TextView)field(home,"captionDetail")).getText().toString().isEmpty(),"No local movies in preview");
+        ui(sections.get(6)::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         check(!caption.isShown()&&foreground.getAlpha()==1f,"Closing the menu lost the shelves");
         check(activity.getCurrentFocus()==play&&!((Boolean)field(home,"sidebarOpen")),"Right should restore Home without opening Live TV");
@@ -183,7 +190,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         catalog=new JSONArray(new String(RefinementHttp.asset(getContext(),"catalog.json"),java.nio.charset.StandardCharsets.UTF_8));RefinementHttp.install(this::reply);
         previous=VelaWorkspace.active(context);profile=VelaWorkspace.create(context,"Demo");VelaWorkspace.select(context,profile);L10n.choose(context,captureLanguage);Ui.init(context);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();VelaStyle.apply(context,VelaStyle.CINEMA);
         if(fixture.equals("night")&&!memorySample){
-            Visuals.prefs(context).edit().putBoolean("comfortable",true).putBoolean("cinemaIdle",true).commit();
+            Visuals.prefs(context).edit().putBoolean("comfortable",true).putBoolean("cleanPosters",true).putBoolean("cinemaIdle",true).commit();
         }
         if(!fixture.equals("night"))VelaLayout.save(context,VelaLayout.read(context).put("hero","cinema"));
         String eveningShow=captureLanguage.equals("en")?"Movie night":"Cine de noche";
@@ -200,6 +207,61 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
             sampleCards();
             System.gc();System.runFinalization();SystemClock.sleep(350);
             result.putLong("loaded_home_pss_kib",Debug.getPss());
+            List<View> posters=(List<View>)field(((List<?>)field(home,"shelves")).get(1),"items");
+            List<ImageView> pictures=(List<ImageView>)field(home,"posterImages");
+            List<View> cards=(List<View>)field(home,"cards");
+            android.util.LruCache<?,?> cache=(android.util.LruCache<?,?>)field(field(home,"images"),"images");
+            result.putInt("before_cache_kib",cache.size());
+            ui(posters.get(0)::requestFocus);
+            for(int i=1;i<posters.size();i++){
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);
+                check(activity.getCurrentFocus()==posters.get(i),"Focus skipped a poster");
+            }
+            int last=cards.indexOf(posters.get(posters.size()-1));
+            await(()->pictures.get(last).getDrawable()!=null);
+            SystemClock.sleep(650);
+            System.gc();System.runFinalization();SystemClock.sleep(350);
+            result.putLong("end_pss_kib",Debug.getPss());
+            result.putInt("end_cache_kib",cache.size());
+            int misses=cache.missCount();
+            for(int i=posters.size()-2;i>=0;i--)key(KeyEvent.KEYCODE_DPAD_LEFT);
+            check(activity.getCurrentFocus()==posters.get(0),"First card not restored");
+            int first=cards.indexOf(posters.get(0));
+            await(()->pictures.get(first).getDrawable()!=null);
+            SystemClock.sleep(650);
+            result.putInt("return_cache_misses",cache.missCount()-misses);
+            System.gc();System.runFinalization();SystemClock.sleep(350);
+            result.putLong("return_pss_kib",Debug.getPss());
+            // Isolate synchronous focus work from display timing and network latency.
+            // Warm up both cards, then measure identical changes in one UI turn.
+            ui(()->{
+                for(int n=0;n<6;n++)check(posters.get(1-n%2).requestFocus(),"Focus warm-up failed");
+                long before=Long.parseLong(Debug.getRuntimeStat("art.gc.bytes-allocated"));
+                long start=Debug.threadCpuTimeNanos();
+                for(int n=0;n<32;n++)check(posters.get(1-n%2).requestFocus(),"Focus move failed");
+                result.putLong("focus_cpu_ns",(Debug.threadCpuTimeNanos()-start)/32);
+                result.putLong("focus_allocated_bytes",(Long.parseLong(Debug.getRuntimeStat("art.gc.bytes-allocated"))-before)/32);
+            });
+            // Exercise a longer browsing session without changing the visible shelf.
+            // Use 12 fixture files with 40 distinct URLs, five at a time. This
+            // measures cache saturation separately from the real D-pad route.
+            SystemClock.sleep(500);
+            CinemaImages loader=(CinemaImages)field(home,"images");
+            for(int page=0;page<8;page++){
+                int startIndex=page*5;
+                java.util.concurrent.CountDownLatch batch=new java.util.concurrent.CountDownLatch(5);
+                ui(()->{
+                    for(int i=startIndex;i<startIndex+5;i++){
+                        String url="https://vela-fixture.invalid/image/poster-"+(i%12+1)+".jpg?entry="+i;
+                        loader.loadTv(url,168,252,b->batch.countDown());
+                    }
+                });
+                check(batch.await(6,java.util.concurrent.TimeUnit.SECONDS),"Poster batch did not finish");
+            }
+            System.gc();System.runFinalization();SystemClock.sleep(350);
+            result.putLong("saturated_pss_kib",Debug.getPss());
+            result.putInt("saturated_cache_kib",cache.size());
+            check(cache.size()<=cache.maxSize(),"Artwork cache exceeded budget");
             result.putString("result","PASS populated Home memory sample");
         }else if(fixture.equals("night"))nightChecks();else{
         ui(()->{try{((View)field(home,"play")).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});if(!fixture.equals("before"))compositionChecks();shot("home");

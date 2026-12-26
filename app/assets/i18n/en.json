@@ -1,4 +1,11 @@
 {
+  "Performance profile": "Performance profile",
+  "Essential": "Essential",
+  "Cinematic": "Cinematic",
+  "Clean posters": "Clean posters",
+  "Zooms into the artwork to hide edge labels. Part of the artwork may be cropped.": "Zooms into the artwork to hide edge labels. Part of the artwork may be cropped.",
+  "Hold OK for updates": "Hold OK for updates",
+  "Adaptive follows available memory. A check marks the recommended profile.": "Adaptive follows available memory. A check marks the recommended profile.",
   "Adaptive": "Adaptive",
   "Guide load": "Guide load",
   "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.": "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.",

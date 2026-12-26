@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 422" width="1600" height="422" role="img" aria-labelledby="name description">
+  <title id="name">Vela</title>
+  <desc id="description">Your library. Live TV. One remote. A home screen for Android TV and Google TV.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2=".16">
+      <stop stop-color="#090a0d"/><stop offset=".58" stop-color="#171a1c"/><stop offset="1" stop-color="#0b1014"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#e0f6ee" stop-opacity=".85"/><stop offset=".35" stop-color="#a9b8b9" stop-opacity=".45"/><stop offset="1" stop-color="#33434f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sat" x1="0" x2=".42" y1=".98" y2="0">
+      <stop stop-color="#14191e"/><stop offset=".38" stop-color="#414c50"/><stop offset=".58" stop-color="#d5e0dc"/><stop offset=".6" stop-color="#829091"/><stop offset=".81" stop-color="#22282e"/><stop offset="1" stop-color="#111519"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".2" y1=".28" x2=".4" y2=".96">
+      <stop stop-color="#d8e8df"/><stop offset=".2" stop-color="#455557"/><stop offset=".65" stop-color="#141b1f"/><stop offset="1" stop-color="#06080a"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#090a0d"/><stop offset=".42" stop-color="#101214" stop-opacity="1"/><stop offset=".72" stop-color="#101214" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="422" fill="url(#base)"/>
+  <ellipse cx="1268" cy="158" rx="620" ry="356" fill="url(#glow)"/>
+  <path d="M470 -70 C960 -125 1010 525 1380 103 Q1530 -60 1680 -104 V460 H440Z" fill="url(#sat)"/>
+  <path d="M490 299 C1240 570 1338 -76 1690 18 L1680 485 H490Z" fill="url(#fold)" stroke="#daede4" stroke-width="1.5"/>
+  <path d="M770 425 C1340 596 1380 118 1670 95 L1660 450Z" fill="#121619" fill-opacity=".72"/>
+  <rect width="1600" height="422" fill="url(#shade)"/>
+  <g transform="translate(48 46) scale(1.11)">
+    <path fill="#f4f6fa" d="M42,48 C40,44 43,40 47,40 H62 C65,40 68,42 69,45 L93,108 L116,45 C117,42 120,40 123,40 H138 C142,40 145,44 143,48 L106,143 C101,155 85,155 80,143 Z"/>
+    <path fill="#adc4d0" d="M116,45 C117,42 120,40 123,40 H138 C142,40 145,44 143,48 L106,143 C104,148 100,151 95,152 L85,129 Z"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="251" y="215" font-weight="700" font-size="168" fill="#f4f6fa" letter-spacing="-8">Vela</text>
+    <text x="97" y="293" font-size="46" font-weight="500" letter-spacing="-1.7" fill="#f1f3f5">Your library. Live TV. One remote.</text>
+    <text x="99" y="349" font-size="27" letter-spacing=".1" fill="#b5bfbe">Open-source launcher for Android TV and Google TV</text>
+  </g>
+</svg>

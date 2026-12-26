@@ -27,7 +27,18 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         ui(()->VelaWidgets.save(context,state));
         TvTimelineView guide=(TvTimelineView)timeline();
         await(()->guide.programme()!=null);
-        ui(guide::requestFocus);shot("guia");ui(entry::requestFocus);
+        ui(guide::requestFocus);shot("guia");
+        int width=guide.getWidth();
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(()->guide.getWidth()>width);
+        key(KeyEvent.KEYCODE_BACK);
+        await(()->guide.hasFocus()&&guide.getWidth()==width&&guide.followsNow());
+        ui(entry::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->field(field(home,"guide"),"modal")!=null);
+        shot("lite-options");key(KeyEvent.KEYCODE_BACK);
+        await(()->field(field(home,"guide"),"modal")==null);
+        ui(entry::requestFocus);
     }
     public static final class Home extends LiteHomeActivity {Data data;protected boolean allowAutomaticChecks(){return false;}protected LiteAntennaData createAntennaData(){if(data==null)data=new Data(this);return data;}}
     public Activity newActivity(ClassLoader l,String n,Intent i)throws InstantiationException,IllegalAccessException,ClassNotFoundException{return n.equals(LiteHomeActivity.class.getName())?new Home():super.newActivity(l,n,i);}

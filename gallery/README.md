@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
-**42 native screenshots** from [Vela 2.7.50 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.50-preview). Select a picture to open it at full resolution. Start with Home or go straight to [live playback](#inside-a-channel).
+**47 native screenshots** from [Vela 2.7.55 Preview](https://github.com/LucasLG92/vela-tv/releases/tag/v2.7.55-preview). Select a picture to open it at full resolution. Start with Home or go straight to [live playback](#inside-a-channel).
 
 [Home layouts](#your-own-home) · [Library](#your-library) · [Live TV](#television-in-the-same-home) · [Search and apps](#apps-and-hdmi) · [Editor](#the-details-that-make-it-yours) · [Settings](#settings-that-stay-in-vela) · [Lite](#full-or-lite-from-one-app)
 
@@ -27,6 +27,10 @@ Move across a row to change the title in focus. Move down to see the next shelf.
 | Compact | Minimal |
 | --- | --- |
 | [![Compact Home with a smaller backdrop](previews/185-compact.webp)](185-compact.webp) | [![Minimal Home with posters and no backdrop](previews/186-minimal.webp)](186-minimal.webp) |
+
+| Check the latest movies from the sidebar | Let Cinema mode settle on one title |
+| --- | --- |
+| [![Movie picks from the sidebar](previews/215-preview.webp)](215-preview.webp) | [![Home with Cinema mode active](previews/214-cinema.webp)](214-cinema.webp) |
 
 ## Your library
 
@@ -61,6 +65,10 @@ The guide lines up channel logos with the schedule. The top area shows the selec
 | Schedule a switch | Review or cancel it |
 | --- | --- |
 | [![Future broadcast and scheduled switch action](previews/179-upcoming.webp)](179-upcoming.webp) | [![A switch scheduled for a future programme](previews/208-scheduled.webp)](208-scheduled.webp) |
+
+**Look ahead.** Move right from the current show to explore a wider schedule. Press Back to return to the current time.
+
+[![Programme guide expanded across the categories column](previews/216-expanded.webp)](216-expanded.webp)
 
 ## Inside a channel
 
@@ -119,6 +127,8 @@ Move up or down to switch categories. Press Right to enter the options, then Lef
 
 [Earlier captures on a physical Mecool](previous-tour.md#on-a-mecool-android-tv-box) · [Screensavers](previous-tour.md#when-you-step-away)
 
+[![Performance profiles, motion and optional clean poster framing](previews/212-performance.webp)](212-performance.webp)
+
 ## Full or Lite, from one app
 
 Select a mode, then choose what the TV should open first. On Android 8–10 the available mode is Lite. Android 11 and above supports both.
@@ -143,10 +153,12 @@ Select a mode, then choose what the TV should open first. On Android 8–10 the 
 
 [![Lite sidebar with HDMI, TV, apps and settings](previews/210-lite-sidebar.webp)](210-lite-sidebar.webp)
 
+[![Lite antenna menu with Refresh and Original TV](previews/213-lite-options.webp)](213-lite-options.webp)
+
 [Explore Lite](../lite/README.md) · [HDMI layouts](../guide/HDMI.md) · [Hardware requirements](../guide/COMPATIBILITY.md)
 
 ---
 
-**About these captures.** The app ran in Android 16 emulators with English menus. Profiles, libraries, progress, programme listings, weather, speech input and HDMI states use demonstration data. Original media titles and channel names keep their own language. The captures show interface behaviour, not a live schedule or HDMI signal. The 39 native 4K captures and three Full HD player views use the original aspect ratio. The player shows a local clip of *Sintel* by the Blender Foundation. Inline previews are 1280 × 720.
+**About these captures.** The app ran in Android 16 emulators with English menus. Profiles, libraries, progress, programme listings, weather, speech input and HDMI states use demonstration data. Original media titles and channel names keep their own language. The captures show interface behaviour, not a live schedule or HDMI signal. The 44 native 4K captures and three Full HD player views use the original aspect ratio. The player shows a local clip of *Sintel* by the Blender Foundation. Inline previews are 1280 × 720.
 
 [Credits](CREDITS.md) · [Dimensions and hashes](index.json) · [Previous tour](previous-tour.md) · [Older captures](ARCHIVE.md)

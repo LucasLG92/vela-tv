@@ -48,7 +48,7 @@ class SettingsScreen extends VelaScreen {
             view.accountDestination=-1;
             int target=getIntent().getIntExtra("page",0);getIntent().removeExtra("page");
             returnToSetup=getIntent().getBooleanExtra("fromSetup",false);getIntent().removeExtra("fromSetup");
-            if(target==1||target==3||target==4||target==9||target==11||target==14||target==15||target==17||target==21||target==22||target==23||target==25){entryPage=target;view.render(target);}
+            if(target==1||target==2||target==3||target==4||target==9||target==11||target==14||target==15||target==17||target==21||target==22||target==23||target==25){entryPage=target;view.render(target);}
         }
         else if(view.page==14||view.page==15||view.page==21||view.page==22)view.render(view.page);
         if(getIntent().getBooleanExtra("plex",false)){getIntent().removeExtra("plex");startActivity(new Intent(this,PlexLinkActivity.class));}
@@ -314,7 +314,7 @@ class SettingsScreen extends VelaScreen {
                 note(L10n.text("Your accounts, favourites and television settings are kept."),0);
             }else if(page==2){
                 section(L10n.text("PICTURE AND PERFORMANCE"),0);
-                row(L10n.text("Image quality"),VelaPerformance.quality(activity),54,L10n.text("The picture you prefer."),L10n.text("Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed."),()->{VelaPerformance.cycle(activity);render(2);rows.get(0).requestFocus();});
+                row(L10n.text("Performance profile"),VelaPerformance.quality(activity),54,L10n.text("The picture you prefer."),L10n.text("Adaptive follows available memory. A check marks the recommended profile."),()->{VelaPerformance.cycle(activity);render(2);rows.get(0).requestFocus();});
                 row(L10n.text("Reduce motion"),Visuals.reducedMotion(activity)?L10n.text("Yes"):L10n.text("No"),134,L10n.text("Calmer focus movement."),L10n.text("Remove focus scaling and transitions. Vela also respects Android's animation settings."),()->{Visuals.prefs(activity).edit().putBoolean("reducedMotion",!Visuals.reducedMotion(activity)).apply();render(2);rows.get(1).requestFocus();});
                 section(L10n.text("MEMORY"),270);
                 Debug.MemoryInfo memory=new Debug.MemoryInfo();Debug.getMemoryInfo(memory);
@@ -323,6 +323,10 @@ class SettingsScreen extends VelaScreen {
                 row(Ui.tr("Personalizar aparência","Customize appearance","Personalizar apariencia"),"›",684,Ui.tr("Seu estilo.","Your style.","Tu estilo."),Ui.tr("Escolha cor, tamanho dos cartazes e intensidade do fundo. O desenho original fica disponível.","Choose color, poster size and background intensity. The original design stays available.","Elige color, tamaño de carteles e intensidad del fondo. El diseño original sigue disponible."),()->open(17,3));
                 row(L10n.text("Cinema mode"),Visuals.prefs(activity).getBoolean("cinemaIdle",false)?L10n.text("Yes"):L10n.text("No"),0,L10n.text("Cinema mode"),L10n.text("After eight idle seconds on Night Home, hide secondary controls. Any key restores them."),()->{Visuals.prefs(activity).edit().putBoolean("cinemaIdle",!Visuals.prefs(activity).getBoolean("cinemaIdle",false)).apply();render(2);rows.get(4).requestFocus();});
                 row(L10n.text("Comfortable reading"),Visuals.prefs(activity).getBoolean("comfortable",false)?L10n.text("Yes"):L10n.text("No"),0,L10n.text("Comfortable reading"),L10n.text("Larger captions and stronger contrast on Continue watching cards."),()->{Visuals.prefs(activity).edit().putBoolean("comfortable",!Visuals.prefs(activity).getBoolean("comfortable",false)).apply();render(2);rows.get(5).requestFocus();});
+                row(L10n.text("Clean posters"),Visuals.prefs(activity).getBoolean("cleanPosters",false)?L10n.text("Yes"):L10n.text("No"),0,L10n.text("Clean posters"),L10n.text("Zooms into the artwork to hide edge labels. Part of the artwork may be cropped."),()->{
+                    android.content.SharedPreferences v=Visuals.prefs(activity);
+                    v.edit().putBoolean("cleanPosters",!v.getBoolean("cleanPosters",false)).apply();render(2);rows.get(6).requestFocus();
+                });
                 note(L10n.text("Image cache: up to ")+Visuals.cacheKb(activity)/1024+L10n.text(" MB. Cleared when you leave Home. No videos or animated backgrounds play on Home."),440);
             }else if(page==17){
                 section(Ui.tr("APARÊNCIA","APPEARANCE","APARIENCIA"),0);row(L10n.text("Visual styles"),VelaStyle.name(VelaStyle.selected(activity)),0,L10n.text("A complete look, with a preview"),L10n.text("Cinema, Compact or Minimal. Review before saving."),()->{if(activity.owner instanceof VelaHub.Owner)((VelaHub.Owner)activity.owner).toolsStyles();else tools(6);});

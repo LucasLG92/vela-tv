@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.55-preview
+
+- Preview recent channels, library picks, apps and device status in the Full Home sidebar.
+- Add optional clean poster framing, smoother backdrops and named options on focus.
+- Expand the guide for upcoming programmes, highlight the last five minutes and group Lite antenna actions.
+- Offer Essential, Balanced and Cinematic profiles alongside adaptive performance.
+- Reduce focus work and decoded guide image memory. [Benchmark results and limits](guide/RENDIMIENTO.es.md).
+
 ## 2.7.54-preview
 
 - Let Night Home settle into Cinema mode after eight seconds. Comfortable reading and Cinema mode are separate options.
