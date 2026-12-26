@@ -19,6 +19,8 @@ final class VelaPosterCard extends FrameLayout {
     void context(boolean dim,boolean visible){
         if(dimmed==dim)return;
         dimmed=dim;
+        // A focused card is always bright. Its focus animation already targets this state.
+        if(focused)return;
         transition(visible&&!VelaFocus.reduced(getContext()));
     }
     private void transition(boolean animated){

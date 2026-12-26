@@ -108,7 +108,15 @@ public final class AndroidNavigationCostTest extends AndroidDiscoveryUiTest {
                 TvTimelineView grid=(TvTimelineView)timeline();ui(grid::requestFocus);
                 phase="programme image "+i;
                 await(()->((android.widget.ImageView)field(field(home,"liveTv"),"guideBackdrop")).getDrawable()!=null);
-                if(i>=0){enter[i]=elapsed;pss[i]=settledMemory();}
+                if(i>=0){
+                    enter[i]=elapsed;pss[i]=settledMemory();
+                    if(i==0){
+                        android.widget.ImageView picture=(android.widget.ImageView)field(field(home,"liveTv"),"guideBackdrop");
+                        Bitmap still=((android.graphics.drawable.BitmapDrawable)picture.getDrawable()).getBitmap();
+                        out.putInt("guide_still_bytes",still.getAllocationByteCount());
+                        out.putString("guide_still_size",still.getWidth()+"x"+still.getHeight());
+                    }
+                }
                 start=SystemClock.elapsedRealtimeNanos();ui(()->home.navigateSection(0));settled();
                 check(field(home,"liveTv")==null,"Guide not released on return");
                 if(i>=0){back[i]=(SystemClock.elapsedRealtimeNanos()-start)/1000000;homePss[i]=settledMemory();}

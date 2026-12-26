@@ -20,27 +20,31 @@ final class VelaProgrammeArt implements AutoCloseable {
     private final Map<ImageView,Binding> bindings=new WeakHashMap<>();private final Rect visible=new Rect();private boolean closed,scheduled;
     private final Runnable update=()->{scheduled=false;check();};
     private final ViewTreeObserver.OnScrollChangedListener scroll=this::schedule;private final ViewTreeObserver.OnGlobalLayoutListener layout=this::schedule;
-    private static final class Binding {final String url,key;final int width,height;boolean attempted,mayRetry;Runnable retry;Bitmap shown;Future<?> task;final CancellationSignal signal=new CancellationSignal();Binding(String u,int w,int h,boolean retryOnce){mayRetry=retryOnce;url=u;width=w;height=h;key=u+"|"+w+"x"+h;}}
+    private static final class Binding {final String url,key;final int width,height;boolean attempted,mayRetry;final int frameHeight;Runnable retry;Bitmap shown;Future<?> task;final CancellationSignal signal=new CancellationSignal();Binding(String u,int w,int h,boolean retryOnce,int frame){frameHeight=frame;mayRetry=retryOnce;url=u;width=w;height=h;key=u+"|"+w+"x"+h+"@"+frame;}}
     VelaProgrammeArt(Context c,View root){context=c.getApplicationContext();this.root=root;root.getViewTreeObserver().addOnScrollChangedListener(scroll);root.getViewTreeObserver().addOnGlobalLayoutListener(layout);}
     static String url(String value){if(value==null||value.length()>2048)return "";try{URI u=new URI(value);if(u.getRawUserInfo()!=null||u.getFragment()!=null)return "";if(("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme()))&&u.getHost()!=null)return value;if("content".equals(u.getScheme())&&"android.media.tv".equals(u.getAuthority()))return value;}catch(Exception ignored){}return "";}
     void bind(ImageView view,String url){bind(view,url,640,360);}
     void bind(ImageView view,String url,int width,int height){
-        bindSized(view,url,Math.max(32,Math.min(640,width)),Math.max(32,Math.min(360,height)),false);
+        bindSized(view,url,Math.max(32,Math.min(640,width)),Math.max(32,Math.min(360,height)),false,0);
     }
     void bindBackdrop(ImageView view,String url){
         android.app.ActivityManager manager=context.getSystemService(android.app.ActivityManager.class);
         boolean small=VelaPerformance.light(context)||manager!=null&&manager.isLowRamDevice();
-        bindSized(view,url,small?960:1280,small?540:720,true);
+        // Full and Lite draw the still in the top portion of a 1920 x 1080 stage.
+        android.util.DisplayMetrics dm=view.getResources().getDisplayMetrics();
+        float stageScale=Math.min(dm.widthPixels/1920f,dm.heightPixels/1080f);
+        int target=(int)Math.ceil(view.getHeight()*stageScale*1.08f);
+        bindSized(view,url,small?960:1280,small?540:720,true,target);
     }
-    private void bindSized(ImageView view,String url,int w,int h,boolean retryOnce){
+    private void bindSized(ImageView view,String url,int w,int h,boolean retryOnce,int frame){
         String safe=url(url);
         Binding old=bindings.get(view);
-        if(!closed&&old!=null&&old.url.equals(safe)&&old.width==w&&old.height==h){schedule();return;}
+        if(!closed&&old!=null&&old.url.equals(safe)&&old.width==w&&old.height==h&&old.frameHeight==frame){schedule();return;}
         bindings.remove(view);if(old!=null)cancel(old);
         // Recycled programme cards must never keep artwork belonging to the previous programme.
         view.setImageDrawable(null);
         if(closed||safe.isEmpty())return;
-        bindings.put(view,new Binding(safe,w,h,retryOnce));schedule();
+        bindings.put(view,new Binding(safe,w,h,retryOnce,frame));schedule();
     }
     private void cancel(Binding binding){if(binding.retry!=null)main.removeCallbacks(binding.retry);binding.signal.cancel();if(binding.task!=null){binding.task.cancel(true);if(binding.task instanceof Runnable)worker.remove((Runnable)binding.task);}}
     private void schedule(){if(!closed&&!scheduled){scheduled=true;main.post(update);}}
@@ -49,7 +53,7 @@ final class VelaProgrammeArt implements AutoCloseable {
         for(Map.Entry<ImageView,Binding> e:new ArrayList<>(bindings.entrySet())){
             ImageView v=e.getKey();Binding b=e.getValue();
             if(v==null||!v.isAttachedToWindow()||!v.isShown()||!v.getGlobalVisibleRect(visible)){
-                if(v!=null&&(b.shown!=null||b.task!=null&&!b.task.isDone())){cancel(b);v.setImageDrawable(null);bindings.put(v,new Binding(b.url,b.width,b.height,b.mayRetry));}
+                if(v!=null&&(b.shown!=null||b.task!=null&&!b.task.isDone())){cancel(b);v.setImageDrawable(null);bindings.put(v,new Binding(b.url,b.width,b.height,b.mayRetry,b.frameHeight));}
                 continue;
             }
             Bitmap hit=cache.get(b.key);if(hit!=null){if(b.shown!=hit){b.shown=hit;v.setImageBitmap(hit);}continue;}
@@ -59,7 +63,7 @@ final class VelaProgrammeArt implements AutoCloseable {
             try{b.task=worker.submit(()->{
                 Bitmap image=null;
                 boolean networkFailure=false;
-                try{image=load(b.url,b.signal,b.width,b.height);}
+                try{image=load(b.url,b.signal,b.width,b.height,b.frameHeight);}
                 catch(FileNotFoundException unavailable){/* The source has no picture here. */}
                 catch(IOException interrupted){networkFailure=true;}
                 catch(RuntimeException unavailable){/* The source or decode was cancelled. */}
@@ -84,13 +88,13 @@ final class VelaProgrammeArt implements AutoCloseable {
         }
     }
     private static final int MAX_ENCODED=2*1024*1024;
-    private Bitmap load(String value,CancellationSignal signal,int width,int height)throws IOException{
+    private Bitmap load(String value,CancellationSignal signal,int width,int height,int frame)throws IOException{
         String target=value;
         for(int redirects=0;redirects<4;redirects++){
             signal.throwIfCanceled();
             if(target.startsWith("content:")){
                 try(InputStream in=context.getContentResolver().openInputStream(Uri.parse(target))){
-                    return readBitmap(context,in,-1,signal,width,height);
+                    return readBitmap(context,in,-1,signal,width,height,frame);
                 }
             }
             HttpURLConnection c=(HttpURLConnection)new URL(target).openConnection();
@@ -106,7 +110,7 @@ final class VelaProgrammeArt implements AutoCloseable {
                 if(code==408||code==429||code>=500)throw new IOException("Image temporarily unavailable");
                 long length=c.getContentLengthLong();
                 if(code!=200||length>MAX_ENCODED)throw new FileNotFoundException("Image unavailable");
-                try(InputStream in=c.getInputStream()){return readBitmap(context,in,length,signal,width,height);}
+                try(InputStream in=c.getInputStream()){return readBitmap(context,in,length,signal,width,height,frame);}
             }finally{signal.setOnCancelListener(null);c.disconnect();}
         }
         throw new IOException("Image redirects");
@@ -117,6 +121,9 @@ final class VelaProgrammeArt implements AutoCloseable {
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
     }
     static Bitmap readBitmap(Context context,InputStream in,long expected,CancellationSignal signal,int width,int height)throws IOException{
+        return readBitmap(context,in,expected,signal,width,height,0);
+    }
+    static Bitmap readBitmap(Context context,InputStream in,long expected,CancellationSignal signal,int width,int height,int frame)throws IOException{
         if(in==null||expected>MAX_ENCODED)throw new IOException("Image unavailable");
         checkReading(signal);
         // Keep ordinary thumbnails in memory. An absent or inaccurate Content-Length
@@ -129,7 +136,7 @@ final class VelaProgrammeArt implements AutoCloseable {
             if(length==buffer.length){
                 if(length==MEMORY_LIMIT)break;
                 int extra=in.read();
-                if(extra<0)return decode(buffer,length,null,signal,width,height);
+                if(extra<0)return decode(buffer,length,null,signal,width,height,frame);
                 buffer=Arrays.copyOf(buffer,MEMORY_LIMIT);
                 buffer[length++]=(byte)extra;
             }
@@ -140,7 +147,7 @@ final class VelaProgrammeArt implements AutoCloseable {
         }
         checkReading(signal);
         int next=length==buffer.length?in.read():-1;
-        if(next<0)return decode(buffer,length,null,signal,width,height);
+        if(next<0)return decode(buffer,length,null,signal,width,height,frame);
         File temp=File.createTempFile("programme-", ".part",context.getCacheDir());
         try(RandomAccessFile spool=new RandomAccessFile(temp,"rw")){
             // Android keeps the open descriptor usable after unlink, even on cancellation.
@@ -157,10 +164,10 @@ final class VelaProgrammeArt implements AutoCloseable {
                 spool.write(buffer,0,n);
                 length+=n;
             }
-            return decode(null,length,spool,signal,width,height);
+            return decode(null,length,spool,signal,width,height,frame);
         }finally{if(temp!=null)temp.delete();}
     }
-    private static Bitmap decode(byte[] data,int length,RandomAccessFile spool,CancellationSignal signal,int width,int height)throws IOException{
+    private static Bitmap decode(byte[] data,int length,RandomAccessFile spool,CancellationSignal signal,int width,int height,int frame)throws IOException{
         checkReading(signal);
         BitmapFactory.Options o=new BitmapFactory.Options();
         o.inJustDecodeBounds=true;
@@ -170,6 +177,17 @@ final class VelaProgrammeArt implements AutoCloseable {
         o.inSampleSize=1;
         while(o.outWidth/o.inSampleSize>width||o.outHeight/o.inSampleSize>height)o.inSampleSize*=2;
         checkReading(signal);
+        // Downsample whole powers first, then let the decoder finish the
+        // remaining scale. Never enlarge a small still or change its aspect.
+        if(frame>0){
+            while(o.outHeight/(2*o.inSampleSize)>=frame)o.inSampleSize*=2;
+            int sampled=o.outHeight/o.inSampleSize;
+            if(sampled>frame+frame/8){
+                o.inScaled=true;
+                o.inDensity=sampled;
+                o.inTargetDensity=frame;
+            }
+        }
         o.inJustDecodeBounds=false;o.inPreferredConfig=Bitmap.Config.RGB_565;
         if(spool==null)return BitmapFactory.decodeByteArray(data,0,length,o);
         spool.seek(0);

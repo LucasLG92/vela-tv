@@ -30,7 +30,7 @@ Open an image to view the full capture. Use the original dimensions for publicat
 | --- | --- |
 | [![Programme cards with artwork and station logos](../gallery/previews/178-discover.webp)](../gallery/178-discover.webp) | [![Progress and next show over the player](../gallery/previews/200-player.webp)](../gallery/200-player.webp) |
 
-These native captures show Vela 2.7.50 Preview. For coverage of the signed 2.7.49 preview, see the [previous tour](../gallery/previous-tour.md#multiview). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
+These native captures show Vela 2.7.55 Preview. For coverage of the signed 2.7.49 preview, see the [previous tour](../gallery/previous-tour.md#multiview). The [TCL walkthrough](../media/tcl/README.md) and [Home layout video](../media/home/vela-home-layouts.mp4) show earlier builds.
 
 ## Project facts
 

@@ -2032,8 +2032,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "ac68c9d3075514e100ac8560fda6d9e270ec3f7e2d07f8e92609f1c2372b781e"
+    "version": "2.7.55-preview",
+    "sha256": "45b791fa5f26fa5131e0d9f87706fe63c3740d14a146f483342e322e4aa11aef"
   },
   {
     "file": "171-recent.webp",
@@ -2043,8 +2043,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "85523b4d441af2dcaec17c7956f6ee99324b54440a5d7fe1fec519fab1412de7"
+    "version": "2.7.55-preview",
+    "sha256": "35f1c9c0c10ddb279fe2afe45eadda31b4ee3fcb7fb4b9732889d985b5d5fd88"
   },
   {
     "file": "172-sidebar.webp",
@@ -2054,8 +2054,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "ec8d5e76f0391e63a82024959425f5e7d434dc7ef26fdb0aaaac247838cf5b7b"
+    "version": "2.7.55-preview",
+    "sha256": "8d3790615ba1238334aa2e42b16d3289338a0e6baa204d48cc1797785a9462c5"
   },
   {
     "file": "173-movies.webp",
@@ -2065,8 +2065,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "816021fefa35245fd36ed346484126d136a94b49d5ab45bd281a66fe1cc5f6b1"
+    "version": "2.7.55-preview",
+    "sha256": "16a19c3fad79e76e299418d671e4c6fe3f1b0fe5f844581fc59073bc0680f780"
   },
   {
     "file": "174-series.webp",
@@ -2076,8 +2076,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "1b0145bb19bbba081c9b4d6894aa904a3a76e4d12afe58d3318cb521c80b7859"
+    "version": "2.7.55-preview",
+    "sha256": "7ac92ed3daa228122a305ea3b2b110b2dd1ec53a1879d242f18c4487fdce2ec4"
   },
   {
     "file": "175-details.webp",
@@ -2087,8 +2087,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "f8fe645e7ab431575327575cc9a12fe4d3d43db87d4c605ea5593e072ebdbd92"
+    "version": "2.7.55-preview",
+    "sha256": "28302df2e511ce9c912e217c7ac380ac8626fd65da9600c4d991987d1bc82dcb"
   },
   {
     "file": "176-guide.webp",
@@ -2098,8 +2098,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "6fc02ed685ef0edae31cae1491682a8fe431beccb79c49905a130a1b48bd1fb1"
+    "version": "2.7.55-preview",
+    "sha256": "755e3e7a685a7b8bd2381c5287fea6ce694d3e664ef424f8b9f8080711941673"
   },
   {
     "file": "177-channels.webp",
@@ -2109,8 +2109,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "681630e00ad56fd693e8b68e9c0f038086504b503766729cd877a6e31d85efd4"
+    "version": "2.7.55-preview",
+    "sha256": "fb7396a652618e5ef772cdd741e113886687367b7f47814fca5594fcddbae8f5"
   },
   {
     "file": "178-discover.webp",
@@ -2120,8 +2120,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "2bbb456d2f6e8ea1d6b9160672f6689330615a7eec9ebe549077c7cebb0e43e0"
+    "version": "2.7.55-preview",
+    "sha256": "fe60d5e69f107229d02bb7a2b771d77f45c1cbdf6ed0aa4c62f81805f63fb3bb"
   },
   {
     "file": "179-upcoming.webp",
@@ -2131,8 +2131,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "1589c21af64aaa334b0d9eaadda3266730670ae1d0d39efa9ce28dfdfea7311c"
+    "version": "2.7.55-preview",
+    "sha256": "3d93eff9dc342a38c625a89550c2fb933fee7ef0ce2e169f64638d1e8be17d3d"
   },
   {
     "file": "180-search.webp",
@@ -2142,8 +2142,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "a0eebc0b286f462c6ecc2f6cb720b1168cf1dc27bfdb87194ed96a924dae94b2"
+    "version": "2.7.55-preview",
+    "sha256": "a33f287195a7ac96fdb714cce6af3abf68c53c3add342e59b37fb048f1d800e0"
   },
   {
     "file": "181-television.webp",
@@ -2153,8 +2153,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "f502ad32c2e63beab313c8c0e5438934ee2a25002ab11f0387172c49b20401b8"
+    "version": "2.7.55-preview",
+    "sha256": "31d55da4b789924dedc64c47e2453aa38fcbdc0c8c75490182ce074939114ca5"
   },
   {
     "file": "182-appearance.webp",
@@ -2164,8 +2164,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "cd25644599164d75c4ab3eb410de3a38b77db7aaac07d49f6a236c29198d0668"
+    "version": "2.7.55-preview",
+    "sha256": "d07c0d78467fff55966bba163673f36f5b811dc852d98a794d2862784d1359cf"
   },
   {
     "file": "183-reading.webp",
@@ -2175,8 +2175,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "7cb6daac7439f81b3fce0ebe9e3d92b55b57e5a6d1574018af365daa6e247036"
+    "version": "2.7.55-preview",
+    "sha256": "dcaa6a9ef8b2bbd806fb321e690df041d7d836df79d4fe7a25dab194640c3b4a"
   },
   {
     "file": "184-apps.webp",
@@ -2186,8 +2186,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "5c9940e0dbfbe7f3758720c85defa5c567fbac0b54f4ddf2d29fe1573a876e7e"
+    "version": "2.7.55-preview",
+    "sha256": "e3e7013e9baf85b237085f38fa9ca0a16a01fb4d433c16632f1e62f4e910e570"
   },
   {
     "file": "185-compact.webp",
@@ -2197,8 +2197,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "d3decfcffd723b09f50d5ec32d57548784248b73370c8e71093f135e72f4146c"
+    "version": "2.7.55-preview",
+    "sha256": "004da3b28504f07554add1599a21055f3f582ab8715e063372750af11282af5e"
   },
   {
     "file": "186-minimal.webp",
@@ -2208,8 +2208,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "ba3513009481d54006b60823fe246ee558fc3c7d67a24a263e04748f941f9deb"
+    "version": "2.7.55-preview",
+    "sha256": "2fdc60d227fe183e56a97b237f2e28ed9d7d89e538ec289386a40ef7cb3680d5"
   },
   {
     "file": "187-modes.webp",
@@ -2219,8 +2219,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "783924a4f6742e0bf5c5c283146df709993d28319b14546dc999bff2cd596727"
+    "version": "2.7.55-preview",
+    "sha256": "82407be28427c2035e07209683a24778e1b539e74697d837e897a9f4ca03dbd6"
   },
   {
     "file": "188-layouts.webp",
@@ -2230,8 +2230,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "0c7baf71f5c9bcef5c94c7aabb520ced6e5f194c68df3aa1e80de46f127178cc"
+    "version": "2.7.55-preview",
+    "sha256": "09d4b5568806d2b1f2f67f907632bf4da31586885e9c5eda7ef1e1074a45eb65"
   },
   {
     "file": "189-inputs.webp",
@@ -2241,8 +2241,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "7825a147f05bfad27146711ae67ce2b9e39f900ca420f2f6c293d7a19f32ba4f"
+    "version": "2.7.55-preview",
+    "sha256": "2ba6052e0fe10f781cad17b6c5942cdca667266f1e58c384bf19b152444ebe05"
   },
   {
     "file": "190-lite-home.webp",
@@ -2252,8 +2252,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "bcf5aaa4644f7449b36c2e9e9111a11cd0dcb3da3fefd235ae26c62bd8be3557"
+    "version": "2.7.55-preview",
+    "sha256": "dd3249baf76c444b0df22041af73e0ce1717228fb2cda7e5545c43d0370c8d73"
   },
   {
     "file": "191-lite-tv.webp",
@@ -2263,8 +2263,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "cd80081c552883b271314fde19ddc7e7312a3186bc80ac1fca55c0c962a2cce5"
+    "version": "2.7.55-preview",
+    "sha256": "0ae0482eb0eb81560b60a50a14ae37500cf44be7876516807168325dcd4ad31f"
   },
   {
     "file": "192-lite-appearance.webp",
@@ -2274,8 +2274,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "fa463972a72e2c7e967683adb96cd14c182660c51842ae40c88d91432e588964"
+    "version": "2.7.55-preview",
+    "sha256": "8e7a4bec9ded896c3f1414bd37e9cbcb0c8c13f989004f36c0562f2e14f4f006"
   },
   {
     "file": "193-lite-system.webp",
@@ -2285,8 +2285,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "8b1e5d9f859ea51990d938c4d0ae90d82423498db12283910296375883d519e8"
+    "version": "2.7.55-preview",
+    "sha256": "14db10040fcb088d6082cc36918b36e2edf9648879cd535e4bc5051e97140df7"
   },
   {
     "file": "194-editor.webp",
@@ -2296,8 +2296,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "31f6c12c46a638cf509666322eed64d71391c881a7a1ef30ed7ea6e39328b99d"
+    "version": "2.7.55-preview",
+    "sha256": "16e11e45eec309f49367602d8cf7329da26a5cb89629db5df07f9fa9dcb233a1"
   },
   {
     "file": "195-services.webp",
@@ -2307,8 +2307,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "f836ad75b48271f00b56d18ff1943c321bb7b836b620eacc93dfb686429a6c3d"
+    "version": "2.7.55-preview",
+    "sha256": "208318d7e3f886e9051a3802ce110d72a63ada13a4d0b72a0b4875d23552de0f"
   },
   {
     "file": "196-voice.webp",
@@ -2318,8 +2318,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "35d3b6213652953b6b4418d5bd99440c84fcb24e07b7fb4df3ab333f82a3a2e3"
+    "version": "2.7.55-preview",
+    "sha256": "4041cc68199035ff79b5c959d4c74e1b26a13ee43c094d60ba82f94fd1c37582"
   },
   {
     "file": "197-add-section.webp",
@@ -2329,8 +2329,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "fd96d78a5955512c8c757f47e8ce4eb4471b50d7a4c25eae48df5922ba05993e"
+    "version": "2.7.55-preview",
+    "sha256": "36289e53a7854bf311570020df5ddd3a3decfbcb3706908ff897c84aaa362c98"
   },
   {
     "file": "198-lite-editor.webp",
@@ -2340,8 +2340,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "b0b27eb941091ef61f790eb3aba566628bf041553e4c1e691c9f205ec02dbc7d"
+    "version": "2.7.55-preview",
+    "sha256": "a5f53f0f7b766cb3470c607a891d014a95d37e9282e31dbc76e59874871ddc46"
   },
   {
     "file": "199-continue.webp",
@@ -2351,8 +2351,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "3b68eef7eefd0e75bae48c8239efd42718934617c48488456782e3a3d41a2b77"
+    "version": "2.7.55-preview",
+    "sha256": "574dca6b3ebc3ddee2e13f177e5c9a99f51fae6ff83dfa8b9a9146592857acb4"
   },
   {
     "file": "200-player.webp",
@@ -2362,8 +2362,8 @@
     "personal_data": false,
     "width": 1920,
     "height": 1080,
-    "version": "2.7.50-preview",
-    "sha256": "78fb6d035317a0ff7b392f427bfb2be48465e7384cd405c92bb7c04130da0798"
+    "version": "2.7.55-preview",
+    "sha256": "47d3b300f30c14ffcda8d362c90ef7a7f39cf04d3762b98e023bc70fc652ab54"
   },
   {
     "file": "201-guide-lite.webp",
@@ -2373,8 +2373,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "10cf691a7e4c5dc4dfc086f2ab4f6cb124ecd2b56bedfe5d2d50becdfbb20243"
+    "version": "2.7.55-preview",
+    "sha256": "745a2f069ec18f9ca3579007fd3c7418747848a806932c9eb31c2b2c77bd483f"
   },
   {
     "file": "202-discovery-lite.webp",
@@ -2384,8 +2384,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "b10ce78f216dc4c762d9ec60ae591921c5e3c85cd9cb63b1e8d2cb5c7489a5ae"
+    "version": "2.7.55-preview",
+    "sha256": "214a5107d4bcab1678f302968edc3b7f706a2902e22d4490cc0350c87d39cdea"
   },
   {
     "file": "203-details-tv.webp",
@@ -2395,8 +2395,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "effc84a9e34ba2195e8631140f38904506dbd39346fac6202e87b40b9ba043df"
+    "version": "2.7.55-preview",
+    "sha256": "ca6a3cf618793876a0ee965bd92cfb60d943dd56ce18af2c436cc3f12c049124"
   },
   {
     "file": "204-controls.webp",
@@ -2406,8 +2406,8 @@
     "personal_data": false,
     "width": 1920,
     "height": 1080,
-    "version": "2.7.50-preview",
-    "sha256": "d23e1b0d39162ba3f17024ebb01acb37ac57216ef84c47bd0f1559d55e618a86"
+    "version": "2.7.55-preview",
+    "sha256": "659a49ac6708aac19718e0035bc51f702fe4b4c767b2962ad013a53555f2ed6a"
   },
   {
     "file": "205-live-channels.webp",
@@ -2417,8 +2417,8 @@
     "personal_data": false,
     "width": 1920,
     "height": 1080,
-    "version": "2.7.50-preview",
-    "sha256": "6d075b57769d0fecf4a86300402a8d1c35a5c49bcd3aa42fefa0d52dcd9bf2fd"
+    "version": "2.7.55-preview",
+    "sha256": "be49590e37f49ae3a7207b089da8712b1cdaccece1f1c70c46d363b1bdcb3b8f"
   },
   {
     "file": "206-hdmi-styles.webp",
@@ -2428,8 +2428,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "9971e4354cf1ba6318b048c3209097dc98ee3cc07016970cd845c0af1f763a2b"
+    "version": "2.7.55-preview",
+    "sha256": "d2a710990d801c528fb3c8417f739f65ada825c031b963dd6dc190a8c2ff733e"
   },
   {
     "file": "207-episode-picker.webp",
@@ -2439,8 +2439,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "a5f5b42e714797347027b1f04153157527169b2a5ad3b87c7d1aa8f3ac97bf13"
+    "version": "2.7.55-preview",
+    "sha256": "2557b315f6cc509d86f659313032cd4289bc1fa5218585a51dfff554f2cd1864"
   },
   {
     "file": "208-scheduled.webp",
@@ -2450,8 +2450,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "85917bff946ccf8a440932094d585bcfbf6ac5c3e28a172aad721d9eb67aa9d0"
+    "version": "2.7.55-preview",
+    "sha256": "95105553cfd828333b28b68cbe49a0d902aa7ab755757c02cbc48d7ebb6dc28f"
   },
   {
     "file": "209-season-picker.webp",
@@ -2461,8 +2461,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "686a5e9403d7905cbc46e891df5754f903e31f061464019c91aa93e4c0369c82"
+    "version": "2.7.55-preview",
+    "sha256": "35217f5570d515ebe538f8cba2df55238079b183934af411777ba9bf795704ae"
   },
   {
     "file": "210-lite-sidebar.webp",
@@ -2472,8 +2472,8 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "62c687d9ec33ae232059f05b904a10e1f447ea28af8cd56b6cd48e20428595f4"
+    "version": "2.7.55-preview",
+    "sha256": "1f3c9204cd1000787e581d63c634bf98c169fb115ba2897e2f85dd6720801c6d"
   },
   {
     "file": "211-sources.webp",
@@ -2483,7 +2483,62 @@
     "personal_data": false,
     "width": 3840,
     "height": 2160,
-    "version": "2.7.50-preview",
-    "sha256": "5ac37f4a4f03e21bfa29e0ad7963e2ebca45deee9faa70d6a838f470e676151c"
+    "version": "2.7.55-preview",
+    "sha256": "54e27b4b011f48ce83320f136e7c26218c05b98dd87f59e26b806bbfc773e63e"
+  },
+  {
+    "file": "212-performance.webp",
+    "title": "Adaptive and manual performance profiles",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.55-preview",
+    "sha256": "6c61287ff73d870770226e53bf165a46cd3b576be94a237ebe88e8e2586c6389"
+  },
+  {
+    "file": "213-lite-options.webp",
+    "title": "Antenna actions in Lite",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.55-preview",
+    "sha256": "3e71fb58e41169851f617a71bfaaf382b696cd2936e71e22d9834892fa2a5f46"
+  },
+  {
+    "file": "214-cinema.webp",
+    "title": "Cinema mode on Home",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.55-preview",
+    "sha256": "8ae5d1ca60b8569c79450fcb315e446a97c1c60842f8a377688ec00c7c7a18d3"
+  },
+  {
+    "file": "215-preview.webp",
+    "title": "Movie picks in the sidebar",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.55-preview",
+    "sha256": "73e3b4cb6274a3f96213bb7347accb55fff57ceece9d097d2d69abc67d50dc6f"
+  },
+  {
+    "file": "216-expanded.webp",
+    "title": "The wider programme guide",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration libraries, programmes, profiles and hardware. No personal accounts.",
+    "language": "en",
+    "personal_data": false,
+    "width": 3840,
+    "height": 2160,
+    "version": "2.7.55-preview",
+    "sha256": "d99107c1de3909206e8b8e09b7e017970d3cf8414ef810bd7438c00fb9297c45"
   }
 ]

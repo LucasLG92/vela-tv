@@ -1,4 +1,11 @@
 {
+  "Performance profile": "Perfil de rendimiento",
+  "Essential": "Esencial",
+  "Cinematic": "Cinemático",
+  "Clean posters": "Carteles limpios",
+  "Zooms into the artwork to hide edge labels. Part of the artwork may be cropped.": "Amplía el cartel para ocultar etiquetas de los bordes. Puede recortar parte del dibujo.",
+  "Hold OK for updates": "Mantén OK para actualizar",
+  "Adaptive follows available memory. A check marks the recommended profile.": "El modo adaptativo se ajusta a la memoria disponible. La marca indica el perfil recomendado.",
   "Adaptive": "Adaptativa",
   "Guide load": "Carga de la guía",
   "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.": "Adaptativa reduce la resolución de las imágenes y el movimiento si falta memoria. Ligera y Alta son fijas.",

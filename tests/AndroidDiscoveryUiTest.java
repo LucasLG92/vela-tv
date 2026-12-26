@@ -44,16 +44,19 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         int firstChannelY=rect(guide).top+Math.round(TvTimelineView.HEADER*(float)rect(guide).height()/guide.getHeight());
         check(Math.abs(rect(art).bottom-firstChannelY)<=1&&((android.view.ViewGroup)tv).indexOfChild(art)==0,"Artwork covers the schedule or toolbar");
         shot("guia");
+        int compactWidth=guide.getWidth();
         TvTimelineView grid=(TvTimelineView)guide;LiveTvData.Programme current=grid.programme();
         check(current!=null,"Missing live selection");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(()->grid.programme()!=null&&grid.programme().start>=current.end);await(()->art.getDrawable()==null);shot("guia-despues");
+        check(guide.getWidth()>compactWidth,"Future schedule did not expand");
         android.widget.TextView hint=(android.widget.TextView)field(tv,"guideNextWhen");
         android.widget.TextView action=(android.widget.TextView)field(tv,"guideNext");
         check(hint.getLineCount()==1&&hint.getLayout().getEllipsisCount(0)==0&&hint.getLayout().getHeight()<=hint.getHeight(),"Future programme prompt clipped");
         check(hint.getRight()<action.getLeft()&&action.getLineCount()==1&&action.getLayout().getEllipsisCount(0)==0,"Future programme action overlaps prompt");
         key(KeyEvent.KEYCODE_BACK);
         await(()->grid.hasFocus()&&grid.programme()!=null&&grid.programme().start==current.start&&grid.followsNow());
+        await(()->guide.getWidth()==compactWidth);
         android.view.ViewGroup pane=(android.view.ViewGroup)field(tv,"guidePane");
         for(View control:pane.getFocusables(View.FOCUS_FORWARD))
             check(!(control instanceof android.widget.TextView),"Unexpected focusable guide footer");
