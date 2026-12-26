@@ -65,7 +65,10 @@ final class TvTimelineView extends FrameLayout {
         return now-Math.floorMod(now+offset,1800L);
     }
     void rowHeight(int pixels){refreshStyle();rowHeight=Math.max(ROW,Math.min(180,pixels));requestLayout();invalidate();}
+    private long loadStarted=android.os.SystemClock.elapsedRealtime();
     void data(List<LiveTvData.Channel> visible,Map<String,List<LiveTvData.Programme>> values,long from,LiveTvData.Channel selected,boolean waiting){
+        if(waiting&&loadStarted<0)loadStarted=android.os.SystemClock.elapsedRealtime();
+        if(!waiting&&!visible.isEmpty()&&loadStarted>=0){VelaPerformance.guideReady(loadStarted);loadStarted=-1;}
         float oldScale=textScale;refreshStyle();
         int count=Math.min(VelaReading.rows(getContext()),visible.size());boolean pageChanged=channels.size()!=count,sameRecords=!pageChanged;for(int i=0;i<Math.min(channels.size(),count);i++){pageChanged|=!channels.get(i).id.equals(visible.get(i).id);sameRecords&=channels.get(i)==visible.get(i);}
         boolean changed=from!=start;
@@ -278,6 +281,8 @@ final class TvTimelineView extends FrameLayout {
             paint.setColor(VelaTheme.LINE);
             c.drawRect(0,top-5,w,top-4,paint);
             if(focused){
+                paint.setColor(VelaTheme.tint(cue,22));
+                c.drawRoundRect(0,top,w,top+rowHeight-8,16,16,paint);
                 paint.setColor(cue);
                 c.drawRoundRect(0,top+21,4,top+rowHeight-29,2,2,paint);
             }
@@ -287,7 +292,7 @@ final class TvTimelineView extends FrameLayout {
             float middle=top+rowHeight/2f;
             float lineOffset=14*textScale;
             float width=favorite?CHANNEL_WIDTH-18:CHANNEL_WIDTH;
-            label(c,names[i],CHANNEL_X,middle+3-(quality||secondLines[i]!=null?lineOffset:0),width,22,VelaTheme.WHITE,Ui.semibold);
+            label(c,names[i],CHANNEL_X,middle+3-(quality||secondLines[i]!=null?lineOffset:0),width,22,focused?cue:VelaTheme.WHITE,Ui.semibold);
             if(quality)label(c,qualities[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,18,focused?cue:VelaTheme.SECONDARY,Ui.medium);
             else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,22,VelaTheme.WHITE,Ui.semibold);
             c.save();c.clipRect(LABEL,top,w,top+rowHeight-2);
@@ -379,7 +384,7 @@ final class TvTimelineView extends FrameLayout {
         if(key==KeyEvent.KEYCODE_INFO&&!channels.isEmpty()){if(event.getRepeatCount()==0)actions.correction(channels.get(row));return true;}
         if(remote.key(event))return true;
         if(channels.isEmpty())return super.onKeyDown(key,event);
-        if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){int direction=key==KeyEvent.KEYCODE_DPAD_UP?-1:1,target=row+direction;if(target<0||target>=channels.size()){if(actions.channels(direction))return true;return super.onKeyDown(key,event);}row=target;invalidate();notifySelection();return true;}
+        if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN){int direction=key==KeyEvent.KEYCODE_DPAD_UP?-1:1,target=row+direction;if(target<0||target>=channels.size()){if(actions.channels(direction))return true;return super.onKeyDown(key,event);}row=Math.max(0,Math.min(channels.size()-1,row+direction*VelaPerformance.stride(event.getRepeatCount())));invalidate();notifySelection();return true;}
         if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;long target=horizontalTarget(direction);if(target<start||target>=start+SECONDS){if(direction<0&&start<=present(now)&&!actions.history()){return super.onKeyDown(key,event);}actions.time(direction,target);}else cursor(target);return true;}
         return super.onKeyDown(key,event);
     }

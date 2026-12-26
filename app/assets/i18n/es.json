@@ -1,4 +1,11 @@
 {
+  "Adaptive": "Adaptativa",
+  "Guide load": "Carga de la guía",
+  "Adaptive lowers artwork resolution and motion when memory is tight. Light and High stay fixed.": "Adaptativa reduce la resolución de las imágenes y el movimiento si falta memoria. Ligera y Alta son fijas.",
+  "Cinema mode": "Modo cine",
+  "After eight idle seconds on Night Home, hide secondary controls. Any key restores them.": "Tras ocho segundos en el inicio nocturno se ocultan los controles secundarios. Cualquier tecla los recupera.",
+  "Comfortable reading": "Lectura cómoda",
+  "Larger captions and stronger contrast on Continue watching cards.": "Texto más grande y más contraste en las tarjetas de Seguir viendo.",
   "Live now": "En emisión",
   "Scan again": "Volver a buscar",
   "Maintenance": "Mantenimiento",

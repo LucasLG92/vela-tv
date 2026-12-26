@@ -123,10 +123,29 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     }
     void select(LiveTvData.Channel ch){selectReplay(ch,null,"");}
     void selectReplay(LiveTvData.Channel ch,LiveTvData.Programme recording,String url){closeMultiview();replayUrl=url;replayProgramme=recording;liveBadge.reset(recording!=null);frameworkSignal="";if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;timeShiftStart=timeShiftCurrent=0;closeChannels(false);selected=ch;choices=channelChoices(ch);historyNotified=false;panel.artAvailable(false);metadata(null,null);channelLogo.label(ch.antenna()&&!ch.number.isEmpty()?ch.number:LiveTvActivity.displayName(ch.name));channelLogo.setImageDrawable(null);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.page();artwork.load(ch,channelLogo);intro.setVisibility(VISIBLE);resetNetworkSession();signals=new TvSignalFallback(ch);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(ch,replayUrl);paused=false;panel.channelName((ch.antenna()&&!ch.number.isEmpty()?ch.number+" · ":"")+LiveTvActivity.displayName(ch.name));showControls();if(active)startSignal();}
+    private static final class Airing{
+        final String profile,id,title;final long start,end;
+        Airing(String profile,String id,LiveTvData.Programme item){
+            this.profile=profile;this.id=id;title=item.title;start=item.start;end=item.end;
+        }
+    }
+    private static volatile Airing lastAiring;
+    static String preview(android.content.Context c,String id){
+        Airing a=lastAiring;
+        long now=System.currentTimeMillis()/1000;
+        if(a==null||!id.equals(a.id)||!a.profile.equals(VelaWorkspace.active(c))||now<a.start||now>=a.end)return "";
+        java.text.DateFormat clock=android.text.format.DateFormat.getTimeFormat(c);
+        return clock.format(new java.util.Date(a.start*1000))+"–"+clock.format(new java.util.Date(a.end*1000))+"   ·   "+a.title;
+    }
     void metadata(LiveTvData.Programme current,LiveTvData.Programme next){
         long now=System.currentTimeMillis()/1000;
         boolean live=selected!=null&&replayProgramme==null;
         LiveTvData.Programme on=live&&current!=null&&current.current(now)?current:null;
+        if(on!=null){
+            Airing old=lastAiring;
+            if(old==null||old.start!=on.start||old.end!=on.end||!old.id.equals(selected.id)||!old.title.equals(on.title)||!old.profile.equals(VelaWorkspace.active(activity)))
+                lastAiring=new Airing(VelaWorkspace.active(activity),selected.id,on);
+        }
         if(sleep.updateProgramme(live?selected.id:"",on)&&controls!=null)controls.moreOptionsChanged();
         panel.bind(current,next,replayProgramme,now);
         if(quickDrawer.getVisibility()==VISIBLE)quickAdapter.notifyDataSetChanged();

@@ -10,13 +10,10 @@ import java.util.concurrent.*;
 final class Visuals {
     private Visuals() {}
     static SharedPreferences prefs(Context c) { return VelaWorkspace.prefs(c,"visuals"); }
-    static boolean light(Context c) {
-        ActivityManager m=(ActivityManager)c.getSystemService(Context.ACTIVITY_SERVICE);
-        return prefs(c).getBoolean("light",m!=null&&m.isLowRamDevice());
-    }
+    static boolean light(Context c) { return VelaPerformance.light(c); }
     static boolean reducedMotion(Context c) { return prefs(c).getBoolean("reducedMotion",false); }
     static int duration(Context c,int millis) {
-        return reducedMotion(c)||!android.animation.ValueAnimator.areAnimatorsEnabled()?0:millis;
+        return reducedMotion(c)||VelaPerformance.limitMotion(c)||!android.animation.ValueAnimator.areAnimatorsEnabled()?0:millis;
     }
     static void filterShader(android.graphics.BitmapShader shader,boolean linear) {
         if(android.os.Build.VERSION.SDK_INT>=33)Api33.filterShader(shader,linear);

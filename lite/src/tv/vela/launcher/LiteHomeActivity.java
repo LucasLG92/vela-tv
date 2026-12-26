@@ -115,7 +115,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         buildShell();VelaPerformance.firstFrame(shell,homeCreated);int tools=state==null?getIntent().getIntExtra("velaTools",-1):state.getInt("velaTools",-1);getIntent().removeExtra("velaTools");if(tools>=0)tools(tools);
         receiveSearch(getIntent());
     }
-    @Override public void onResume(){super.onResume();if(isFinishing()||shell==null||VelaEdition.route(this,"lite"))return;visible=true;if(voiceSearchUI!=null)voiceSearchUI.resume();hideSystemBars();packageReceiver=LiteCatalog.watchPackages(this,this::packagesChanged);
+    @Override public void onResume(){super.onResume();VelaPerformance.foreground(this);if(isFinishing()||shell==null||VelaEdition.route(this,"lite"))return;visible=true;if(voiceSearchUI!=null)voiceSearchUI.resume();hideSystemBars();packageReceiver=LiteCatalog.watchPackages(this,this::packagesChanged);
         if(hub==null)show(section==PROFILE?INPUTS:section,false);
         else{stage.setVisibility(View.VISIBLE);if(headerWidgets!=null)headerWidgets.start();}
         startMinuteUpdates();
@@ -124,7 +124,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     }
     @Override public void onPause(){if(shell==null){super.onPause();return;}visible=false;inputApps=null;inputAppStrip=null;if(voiceSearchUI!=null)voiceSearchUI.pause();if(autoTune!=null)autoTune.pause();if(remote!=null)remote.cancel();if(headerWidgets!=null)headerWidgets.stop();stopSync();if(programmes!=null)programmes.pause();if(hub!=null)hub.pause();updates.forget(updateListener);main.removeCallbacksAndMessages(null);closeTelevision();inputSource.stop();releaseImages();content.removeAllViews();settingsView=null;tiles.clear();if(packageReceiver!=null){unregisterReceiver(packageReceiver);packageReceiver=null;}if(channelMenu!=null)channelMenu.close();super.onPause();}
     @Override public void onDestroy(){if(shell==null){super.onDestroy();return;}destroying=true;if(voiceSearchUI!=null)voiceSearchUI.cancel();if(headerWidgets!=null)headerWidgets.stop();if(programmes!=null)programmes.close();if(hub!=null)hub.close();if(shell!=null&&shell.getViewTreeObserver().isAlive())shell.getViewTreeObserver().removeOnGlobalLayoutListener(reading);main.removeCallbacksAndMessages(null);closeTelevision();inputSource.stop();releaseImages();if(shell!=null&&shell.getViewTreeObserver().isAlive()){shell.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);shell.getViewTreeObserver().removeOnGlobalLayoutListener(reading);}super.onDestroy();}
-    @Override public void onTrimMemory(int level){super.onTrimMemory(level);appIcons.evictAll();}
+    @Override public void onTrimMemory(int level){super.onTrimMemory(level);VelaPerformance.trim(level);appIcons.evictAll();}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);voice.save(out);out.putInt("section",section==PROFILE?INPUTS:section);out.putInt("input_page",inputPage);out.putInt("app_page",appPage);out.putInt("settings_category",settingsCategory);if(hub!=null)out.putInt("velaTools",hub.page());}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
