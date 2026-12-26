@@ -3,17 +3,17 @@
   "releases": [
     {
       "package": "tv.vela.launcher",
-      "version": "3.0.0",
-      "code": 157,
-      "tag": "v3.0.0",
-      "title": "Vela 3.0.0 \u2014 Live TV, from the guide to the remote",
-      "file": "Vela-3.0.0.apk",
+      "version": "3.0.1",
+      "code": 158,
+      "tag": "v3.0.1",
+      "title": "Vela 3.0.1 \u2014 Programme photos on Android TV",
+      "file": "Vela-3.0.1.apk",
       "size": 5569393,
-      "sha256": "18eb8e400d56dab585523d17b8e7334a27624b631881caf14413bc022b525543",
-      "blob_sha": "37637f1b28fabe5e1d71a3fb493ce2c370b46fe7",
+      "sha256": "bbb5fd5e3715986b81cfe6a287f3375f69e61e6616eb60986fd579025d2d8a1f",
+      "blob_sha": "dfc244d24cd0c6a9738661e9e5bb57e2d66015ab",
       "chunks": [
         {
-          "sha": "f35ede08733112b16720884bb0144cd9fd90f909",
+          "sha": "94148c72c0018e7db1fd7990ea65f9fa9c0228bc",
           "size": 196608
         },
         {
@@ -53,7 +53,7 @@
           "size": 196608
         },
         {
-          "sha": "c7174386c14593f6e4bdc04601231ebc12df2d1f",
+          "sha": "5b4d570c1827562237c774b08bf4a372ef9a1c10",
           "size": 196608
         },
         {
@@ -97,7 +97,7 @@
           "size": 196608
         },
         {
-          "sha": "a5fef67e8a6a91b570b5354308e29eb0ae7c00d9",
+          "sha": "efd5afcb227154480a024a86cfd6d68826670c19",
           "size": 196608
         },
         {
@@ -105,7 +105,7 @@
           "size": 196608
         },
         {
-          "sha": "6a24f78ee34acd254510967af9ab30c8e737a749",
+          "sha": "356453d26fdd12c19dfcdb4e9ad6815dfb24d2e2",
           "size": 196608
         },
         {
@@ -125,11 +125,11 @@
           "size": 196608
         },
         {
-          "sha": "a144b4b3a7927cc594541fecd78d81625e3f4777",
+          "sha": "7f0bb5d69d9e4ce10cf45566817a01bb77358d3e",
           "size": 64369
         }
       ],
-      "notes": "guide/releases/3.0.0.md"
+      "notes": "guide/releases/3.0.1.md"
     }
   ]
 }

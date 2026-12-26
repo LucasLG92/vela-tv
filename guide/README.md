@@ -1,8 +1,8 @@
 # Vela guide
 
-[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.0) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.1) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
 
-**[Vela 3.0.0 — Live TV, from the guide to the remote](releases/3.0.0.md)**
+**[Vela 3.0.1 — Programme photos on Android TV](releases/3.0.1.md)**
 
 [Performance measurements and screenshots (ES)](RENDIMIENTO.es.md)
 

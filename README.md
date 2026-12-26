@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
 
-**[Download Vela 3.0.0](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.0/Vela-3.0.0.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 49 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download Vela 3.0.1](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.1/Vela-3.0.1.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore 55 screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -18,7 +18,11 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 </div>
 
-## New in 3.0.0 · Live TV at a glance
+## Live TV on a TCL · Vela 3.0.1
+
+[![Airing now on La 1 in the programme guide](gallery/previews/219-tcl-live.webp)](gallery/219-tcl-live.webp)
+
+**See the programme as you browse.** Version 3.0.1 restores guide photos on affected Android TVs. We checked the fix on a TCL running Android 11. [Explore six captures from the TV](gallery/README.md#on-a-tcl-with-android-11).
 
 **Browse without leaving the picture.** Press **Right** while watching to check what’s on other channels and what starts next. The list opens on demand. **OK** brings back the programme title, time left and next show.
 
@@ -26,7 +30,7 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 **Make the guide yours.** Compare Guide and Channels side by side in Settings. Preview text size, row density, margins and contrast before settling back on the sofa.
 
-[Release notes](guide/releases/3.0.0.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
+[Release notes](guide/releases/3.0.1.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
 
 ## Explore Home and the guide
 
@@ -146,7 +150,7 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 
 ## Get started
 
-1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.0/Vela-3.0.0.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.1/Vela-3.0.1.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

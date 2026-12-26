@@ -111,7 +111,10 @@ final class VelaGuideBackdrop extends ImageView {
         edges = new LinearGradient(left, 0, left + width, 0,
             new int[]{start, start & 0xffffff, end & 0xffffff, left + width < w - 1 ? end : end & 0xffffff},
             new float[]{0, .16f, .90f, 1}, Shader.TileMode.CLAMP);
-        if (Build.VERSION.SDK_INT >= 28) {
+        // Android 11 TV (Mali-G31) can return fully transparent pixels for
+        // this nested ComposeShader even though the bitmap decoded successfully.
+        // On those releases use separate passes and limit the layer to the fade.
+        if (Build.VERSION.SDK_INT >= 31) {
             Shader art = new ComposeShader(photo, edges, PorterDuff.Mode.SRC_OVER);
             art = new ComposeShader(art, leftShade, PorterDuff.Mode.SRC_OVER);
             art = new ComposeShader(art, topShade, PorterDuff.Mode.SRC_OVER);

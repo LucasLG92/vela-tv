@@ -1,5 +1,11 @@
 # Images and credits
 
+## Vela 3.0.1 · captures 219–224
+
+These 1080p screenshots came directly from a TCL Smart TV Pro running Android 11. A capture build used a generic avatar and hid location and other widgets except the clock. The release keeps your chosen profile and widgets.
+
+The guide shows live listings with programme art from [EPG_dobleM](https://github.com/davidmuma/EPG_dobleM). The Movies and Series screens show artwork supplied through Plex. Programme art, channel logos, posters and trademarks belong to their respective owners. Vela does not bundle the channels or media shown.
+
 ## Vela 3.0.0 · captures 217–218
 
 Native 4K screenshots from the Android emulator with simulated schedules. The still from [Sintel](https://www.sintel.org/) © Blender Foundation is used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped and shaded in the guide. The station marks identify sample channels. No personal accounts or viewing history were used.

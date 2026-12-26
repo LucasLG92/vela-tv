@@ -2,7 +2,23 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
-**49 native screenshots** from Vela 3.0.0 and the 2.7.55 and 2.7.58 previews. Select a picture to open it at full resolution.
+**55 native screenshots** from Vela 3.0.1, 3.0.0 and the 2.7.55 and 2.7.58 previews. Select a picture to open it at full resolution.
+
+### On a TCL with Android 11
+
+Vela 3.0.1 · Spanish · 1920 × 1080. Captured directly on a TV with a generic avatar and the clock as the only widget. [Capture details and credits](CREDITS.md).
+
+| Now playing on La 1 | Plan a channel switch |
+| --- | --- |
+| [![Now playing on La 1](previews/219-tcl-live.webp)](219-tcl-live.webp) | [![Plan a channel switch](previews/220-tcl-next.webp)](220-tcl-next.webp) |
+
+| Movies | Series |
+| --- | --- |
+| [![Movies](previews/221-tcl-movies.webp)](221-tcl-movies.webp) | [![Series](previews/222-tcl-series.webp)](222-tcl-series.webp) |
+
+| Live TV settings | Appearance |
+| --- | --- |
+| [![Live TV settings](previews/223-tcl-settings.webp)](223-tcl-settings.webp) | [![Appearance](previews/224-tcl-appearance.webp)](224-tcl-appearance.webp) |
 
 ### Live TV in 3.0.0
 

@@ -29,7 +29,19 @@ public abstract class DiscoveryUiContract extends Instrumentation {
     protected void verifyLoadingNavigation()throws Exception{}
     protected void verifyGuideEntry()throws Exception{}
     protected void captureGuideViews(View entry)throws Exception{}
-    protected void shot(String label)throws Exception{java.util.concurrent.CountDownLatch drawn=new java.util.concurrent.CountDownLatch(1);ui(()->activity.getWindow().getDecorView().postOnAnimation(()->activity.getWindow().getDecorView().postOnAnimation(drawn::countDown)));check(drawn.await(3,java.util.concurrent.TimeUnit.SECONDS),"No rendered frame");Thread.sleep(250);Bitmap b=getUiAutomation().takeScreenshot();try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"discovery-"+label+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}finally{b.recycle();}}
+    // A non-null Drawable can still render as a blank header on TV GPUs.
+    // Sample the known bright Sintel fixture, below the clock and clear of all labels.
+    private void verifyGuidePicture(Bitmap screen){
+        int lo=255,hi=0,lit=0;
+        for(int y=12;y<28;y++)for(int x=64;x<90;x++){
+            int c=screen.getPixel(screen.getWidth()*x/100,screen.getHeight()*y/100);
+            int luma=(Color.red(c)*3+Color.green(c)*6+Color.blue(c))/10;
+            lo=Math.min(lo,luma);hi=Math.max(hi,luma);
+            if(luma>72)lit++;
+        }
+        check(hi-lo>48&&lit>20,"Decoded guide image not visible in the rendered header");
+    }
+    protected void shot(String label)throws Exception{java.util.concurrent.CountDownLatch drawn=new java.util.concurrent.CountDownLatch(1);ui(()->activity.getWindow().getDecorView().postOnAnimation(()->activity.getWindow().getDecorView().postOnAnimation(drawn::countDown)));check(drawn.await(3,java.util.concurrent.TimeUnit.SECONDS),"No rendered frame");Thread.sleep(250);Bitmap b=getUiAutomation().takeScreenshot();try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"discovery-"+label+".png"))){if("guia".equals(label))verifyGuidePicture(b);b.compress(Bitmap.CompressFormat.PNG,100,out);}finally{b.recycle();}}
     public void onCreate(Bundle b){super.onCreate(b);arguments=b;start();}
     public void onStart(){Bundle result=new Bundle();context=getTargetContext();try{
         try(ParcelFileDescriptor f=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(f)){check(in.read()=='1',"Owned emulator required");}

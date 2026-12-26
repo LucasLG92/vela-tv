@@ -34,6 +34,7 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         check(categories.get((Integer)field(field(home,"guide"),"category")).hasFocus(),"Down missed the loaded antenna category");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(guide::hasFocus);
+        await(()->((ImageView)field(field(home,"guide"),"guideBackdrop")).getDrawable()!=null);
         shot("guia");
         int width=guide.getWidth();
         key(KeyEvent.KEYCODE_DPAD_RIGHT);

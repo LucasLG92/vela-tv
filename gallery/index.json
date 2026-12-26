@@ -2562,5 +2562,71 @@
     "height": 2160,
     "version": "3.0.0",
     "sha256": "fd50093c2a9cf6d68adfd92fd0398eb50c889a4a74dffba729d9fbd8e148cd43"
+  },
+  {
+    "file": "219-tcl-live.webp",
+    "title": "Vela 3.0.1 · Now playing on La 1",
+    "source": "TCL Smart TV Pro, Android 11. Native TV capture with a generic avatar and clock only.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "3.0.1",
+    "sha256": "7ffd27c601adb1b8df8daefc4c624320c8ff31243a677168d4927b53f0dc0b86"
+  },
+  {
+    "file": "220-tcl-next.webp",
+    "title": "Vela 3.0.1 · Plan a channel switch",
+    "source": "TCL Smart TV Pro, Android 11. Native TV capture with a generic avatar and clock only.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "3.0.1",
+    "sha256": "ef955bb5156cd229e58db5c9a1f891f32ed425124c358de5af4fb5bffb383013"
+  },
+  {
+    "file": "221-tcl-movies.webp",
+    "title": "Vela 3.0.1 · Movies",
+    "source": "TCL Smart TV Pro, Android 11. Native TV capture with a generic avatar and clock only.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "3.0.1",
+    "sha256": "318c52f60c27f5afc660ca6e214c8fa985252023afe3caaa9c07cf6730db925a"
+  },
+  {
+    "file": "222-tcl-series.webp",
+    "title": "Vela 3.0.1 · Series",
+    "source": "TCL Smart TV Pro, Android 11. Native TV capture with a generic avatar and clock only.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "3.0.1",
+    "sha256": "2bdae1277693f7edc0a0fee41dd1b275eb70a5e6a8d66567cb97e126bcfd0e4a"
+  },
+  {
+    "file": "223-tcl-settings.webp",
+    "title": "Vela 3.0.1 · Live TV settings",
+    "source": "TCL Smart TV Pro, Android 11. Native TV capture with a generic avatar and clock only.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "3.0.1",
+    "sha256": "966cbf040f62c7e567e93b03e0f5a4d33a966f47d3496235a87228662cf3ec74"
+  },
+  {
+    "file": "224-tcl-appearance.webp",
+    "title": "Vela 3.0.1 · Appearance",
+    "source": "TCL Smart TV Pro, Android 11. Native TV capture with a generic avatar and clock only.",
+    "language": "es",
+    "personal_data": false,
+    "width": 1920,
+    "height": 1080,
+    "version": "3.0.1",
+    "sha256": "293b0b2f7104c064b7f48781d9b730113f66d8abd1b108e46e636d01cef20af6"
   }
 ]

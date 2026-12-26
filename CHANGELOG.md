@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.1
+
+- Fixed invisible programme photos in the live TV guide on affected TVs, verified on a TCL with Android 11. The compatibility path draws the gradients separately without duplicating the photo.
+- Added a screenshot check for the rendered artwork in Full and Lite and six [captures from the TCL](gallery/README.md).
+
 ## 3.0.0
 
 - Stable unified APK with a more legible programme guide, responsive now/next overlay and on-demand channel drawer.
