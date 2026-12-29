@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.4
+
+- Restore live stream retries after a minute of measured playback progress, even with brief stalls. Paused time does not count.
+- Share channel logos already on screen after Android trims the image cache. Changing pages still invalidates the old bindings.
+- Load Plex seasons as their parent series without copying entire metadata records. Read external IDs directly when restoring Plex and Jellyfin rows.
+- In Lite, ignore duplicate input notifications. Reuse app shortcuts and keep remote focus on the right HDMI input when ports change.
+
 ## 3.0.3
 
 - During rapid channel changes, show the selected name immediately and defer logo loading and stream selection until the last press. Clear the previous channel’s error when switching.

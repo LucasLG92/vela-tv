@@ -69,12 +69,32 @@ public final class AndroidTvLogoTest extends Instrumentation {
         check(((ThreadPoolExecutor)field(loader[0],"io")).getTaskCount()==1,"The header and row decoded the same channel twice");
         check(((BitmapDrawable)header[0].getDrawable()).getBitmap()==decoded,"The header and row retained different bitmaps for the same logo");
         check(decoded.getWidth()<=128&&decoded.getHeight()<=128,"Oversized decoded logo retained");
+        ThreadPoolExecutor executor=(ThreadPoolExecutor)field(loader[0],"io");
+        long before=executor.getTaskCount();
+        ImageView secondRow=new ImageView(c);
+        runOnMainSync(()->{
+            loader[0].trim();
+            loader[0].load(channel,view[0]);
+            loader[0].load(channel,secondRow);
+        });
+        await(()->secondRow.getDrawable()!=null);
+        long rereads=executor.getTaskCount()-before;
+        result.putLong("logo_reloads",rereads);
+        check(rereads==0,"Reloaded a logo still in use after memory pressure");
+        check(((BitmapDrawable)secondRow.getDrawable()).getBitmap()==decoded,"New row retained a duplicate bitmap");
+        runOnMainSync(()->{
+            loader[0].page();
+            loader[0].load(channel,secondRow);
+        });
+        await(()->secondRow.getDrawable()!=null);
+        check(executor.getTaskCount()==before+1,"Bindings from a previous page were reused");
+        check(((BitmapDrawable)secondRow.getDrawable()).getBitmap()!=decoded,"Old page artwork leaked through");
         canvas.eraseColor(Color.TRANSPARENT);runOnMainSync(()->view[0].draw(new Canvas(canvas)));check(pixels(canvas)==0,"Initials bleed through transparent artwork");canvas.recycle();
         check(((android.util.LruCache<?,?>)field(loader[0],"cache")).size()<=768,"Artwork cache budget changed");
         runOnMainSync(()->{cancelled[0]=new LiveTvLogos.LogoView(c,"Cancelled");loader[0].load(new LiveTvData.Channel("cancelled","Cancelled","Tests",cancelUrl,Collections.emptyList(),"2","fixture"),cancelled[0]);loader[0].page();});
         await(()->((ThreadPoolExecutor)field(loader[0],"io")).getActiveCount()==0);waitForIdleSync();check(cancelled[0].getDrawable()==null,"Old page received stale artwork");
         cacheRecovery(c,loader[0]);
-        result.putString("result","PASS cached logo repair and offline fallback, public HTTP/HTTPS logos, unchanged account transport, cross-origin credential and downgrade rejection, transparent artwork replaces initials, 128px decoded images, 768KiB memory cache, stale-page cancellation. Synthetic images only; no personal account accessed.");
+        result.putString("result","PASS visible logo reuse after trim, page invalidation, cached logo repair and offline fallback, public HTTP/HTTPS logos, unchanged account transport, cross-origin credential and downgrade rejection, transparent artwork replaces initials, 128px decoded images, 768KiB memory cache, stale-page cancellation. Synthetic images only; no personal account accessed.");
     }catch(Throwable failure){result.putString("error",android.util.Log.getStackTraceString(failure));}
     finally{if(loader[0]!=null)runOnMainSync(()->loader[0].close());for(File file:files)if(file!=null)file.delete();}
     finish(result.containsKey("error")?1:-1,result);}

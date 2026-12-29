@@ -60,13 +60,34 @@ final class LiveTvLogos {
     LiveTvLogos(Context c){context=c.getApplicationContext();}
     void load(String url,ImageView view){load(url,view,false,false,null);}
     void load(LiveTvData.Channel channel,ImageView view){if(view instanceof LogoView)((LogoView)view).label(channel.antenna()&&!channel.number.isEmpty()?channel.number:TvChannelNames.display(channel.name));load(channel.logo,view,true,channel.antenna(),channel);}
+    private static Bitmap displayed(ImageView view){
+        android.graphics.drawable.Drawable shown=view.getDrawable();
+        if(!(shown instanceof android.graphics.drawable.BitmapDrawable))return null;
+        Bitmap image=((android.graphics.drawable.BitmapDrawable)shown).getBitmap();
+        return image==null||image.isRecycled()?null:image;
+    }
     private void load(String url,ImageView view,boolean privateLogo,boolean local,LiveTvData.Channel channel){
-        if(closed)return;String mapping=channel==null?"":VelaGuideFix.alias(context,channel.name);String key=channel==null?url:channel.id+":"+url+":"+mapping;String previous=bindings.put(view,key);if(!key.equals(previous))view.setImageDrawable(null);Bitmap ready=cache.get(key);if(ready!=null){
-            android.graphics.drawable.Drawable shown=view.getDrawable();
-            if(!(shown instanceof android.graphics.drawable.BitmapDrawable)||((android.graphics.drawable.BitmapDrawable)shown).getBitmap()!=ready)view.setImageBitmap(ready);
+        if(closed)return;
+        String mapping=channel==null?"":VelaGuideFix.alias(context,channel.name);
+        String key=channel==null?url:channel.id+":"+url+":"+mapping;
+        boolean same=key.equals(bindings.put(view,key));
+        if(!same)view.setImageDrawable(null);
+        Bitmap current=same?displayed(view):null;
+        Bitmap ready=cache.get(key);
+        if(ready!=null){
+            if(current!=ready)view.setImageBitmap(ready);
             return;
-        }final int generation=epoch;
-        if(jobs.containsKey(key))return;
+        }
+        // A trim drops the cache, but the header and rows can still display the
+        // same bitmap. Share it without repopulating the LRU or retaining views.
+        if(current!=null||jobs.containsKey(key))return;
+        for(Map.Entry<ImageView,String> entry:bindings.entrySet()){
+            ImageView other=entry.getKey();
+            if(other==null||other==view||!key.equals(entry.getValue()))continue;
+            Bitmap visible=displayed(other);
+            if(visible!=null){view.setImageBitmap(visible);return;}
+        }
+        final int generation=epoch;
         try{
             jobs.put(key,io.submit(()->{
                 Bitmap decoded=null;

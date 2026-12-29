@@ -66,6 +66,7 @@ final class VelaHomeRows {
             return out;
         }catch(Exception invalid){return Collections.emptyList();}
     }
+    private static final String[] ID_SOURCES={"tmdb","imdb","tvdb"};
     private static void readCachedIds(PlexClient.Film film,JSONObject entry){
         // Old recent-season records carry their series key but their season's external ID.
         if("show".equals(film.type)&&film.key.equals(film.seriesKey))return;
@@ -74,11 +75,11 @@ final class VelaHomeRows {
             film.addExternalId(entry.optString("external"));
             return;
         }
-        for(String source:Arrays.asList("tmdb","imdb","tvdb")){
+        for(String source:ID_SOURCES){
             if(!ids.has(source))continue;
             String value=ids.optString(source);
             if(value.isEmpty())film.externalIds.put(source,"");
-            else film.addExternalId(source+"://"+value);
+            else film.addExternalId(source,value);
         }
     }
     static String type(String row)throws IOException{

@@ -35,18 +35,28 @@ final class VelaPlaybackRecovery {
         if(began>=0)began+=Math.max(0,Math.min(60_000,offlineMs));
     }
     boolean sameVariantOnly(){return accessDenied;}
-    private long stableSince=-1,lastCheck,position;
+    private long advancingMs=-1,lastCheck,position;
     void playing(long now,long token){
         accessDenied=false;
-        stableSince=lastCheck=now;
+        advancingMs=0;
+        lastCheck=now;
         position=token;
     }
     boolean progress(int engine,long now,long token,boolean paused){
-        if(stableSince<0)return false;
-        // A user pause is not a network incident. A short clip must not renew its own retries.
-        if(paused&&began>=0)began+=Math.max(0,now-lastCheck);
-        if(paused||position==Long.MIN_VALUE||token<=position)stableSince=now;
-        else if(now-stableSince>=60_000){stable(engine);stableSince=-1;return true;}
+        if(advancingMs<0)return false;
+        long elapsed=Math.max(0,now-lastCheck);
+        if(paused&&began>=0)began+=elapsed;
+        // A brief hold must not erase a minute's worth of progress. Never pool
+        // samples across a rewind, unknown position or separate tune.
+        if(position==Long.MIN_VALUE||token<position)advancingMs=0;
+        else if(!paused&&token>position){
+            advancingMs+=elapsed;
+            if(advancingMs>=60_000){
+                stable(engine);
+                advancingMs=-1;
+                return true;
+            }
+        }
         position=token;
         lastCheck=now;
         return false;

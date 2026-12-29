@@ -6,6 +6,8 @@ public class PlexFeedTest {
     public static void main(String[] args) throws Exception {
         links();
         compactCache();
+        cachedIds();
+        recentSeasons();
         continueWatchingHubs();
         latestResumePosition();
         refreshEmptyRecent();
@@ -198,6 +200,39 @@ public class PlexFeedTest {
     }
     private static JSONObject page(JSONArray items,int offset,int total)throws Exception{return new JSONObject().put("MediaContainer",new JSONObject().put("Metadata",items).put("offset",offset).put("totalSize",total));}
     private static void require(boolean value,String message) { if(!value)throw new AssertionError(message); }
+    private static void cachedIds()throws Exception{
+        PlexClient.Film film=new PlexClient.Film();
+        film.key="1";film.title="Demo";film.type="movie";
+        String limit=String.join("",Collections.nCopies(10,"x_8-"));
+        for(String invalid:new String[]{"",limit+"x","a/b","abc?","123\n","abc\uFF10"})film.addExternalId("imdb://"+invalid);
+        film.addExternalId("unknown://ok");
+        require(film.externalIds.isEmpty(),"Invalid external identifiers accepted");
+        film.addExternalId("imdb://"+limit);
+        film.addExternalId("tmdb://1");film.addExternalId("tmdb://2");
+        require(limit.equals(film.externalIds.get("imdb"))&&"".equals(film.externalIds.get("tmdb")),"External ID boundary or conflict lost");
+        String cache=VelaHomeRows.cache(Collections.singletonList(film));
+        require(VelaHomeRows.restore(cache,false).get(0).externalIds.equals(film.externalIds),"Cached external ID conflict lost");
+        require(!VelaHomeRows.restore(cache.replace(limit,"bad?value"),false).get(0).externalIds.containsKey("imdb"),
+                "Structured cached IDs bypassed the validation used for Plex URIs");
+    }
+    private static void recentSeasons()throws Exception{
+        JSONObject season=new JSONObject(){
+            @Override public String toString(){throw new AssertionError("Re-serialized whole season metadata");}
+        };
+        season.put("type","season").put("ratingKey","123").put("title","Season 2")
+                .put("parentRatingKey","456").put("parentTitle","Demo").put("thumb","/fallback")
+                .put("Guid",new JSONArray().put(new JSONObject().put("id","tmdb://123")))
+                .put("Media",new JSONArray().put(new JSONObject().put("height",2160).put("Part",new JSONArray())));
+        JSONObject hub=new JSONObject().put("hubIdentifier","home.shows.recent")
+                .put("Metadata",new JSONArray().put(season).put(season));
+        List<PlexClient.Film> row=PlexClient.parseHubs(new JSONObject().put("MediaContainer",new JSONObject().put("Hub",new JSONArray().put(hub))));
+        require(row.size()==1,"Repeated seasons should yield one series");
+        PlexClient.Film f=row.get(0);
+        require("456".equals(f.key)&&"show".equals(f.type)&&"Demo".equals(f.title)&&f.title.equals(f.detailTitle)
+                &&"/fallback".equals(f.thumb)&&f.externalIds.isEmpty(),"Wrong projection of season onto parent series");
+        require("season".equals(season.getString("type"))&&"123".equals(season.getString("ratingKey"))
+                &&season.getJSONArray("Guid").length()==1,"Home mutated the source season");
+    }
     private static void compactCache()throws Exception{
         JSONArray recent=new JSONArray(),resume=new JSONArray();
         String unused=String.join("",Collections.nCopies(64,"discarded-stream-metadata"));

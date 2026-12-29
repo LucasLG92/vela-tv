@@ -173,9 +173,9 @@ final class JellyfinClient {
         String series=id(item.optString("SeriesId"));if(season&&series.isEmpty())return null;PlexClient.Film f=new PlexClient.Film();f.provider="Jellyfin";f.packageName=PACKAGE;f.key=season&&recent?series:key;f.type=episode?"episode":season&&!recent?"season":type.equals("Series")||season?"show":"movie";
         JSONObject ids=item.optJSONObject("ProviderIds");
         if(ids!=null&&!(season&&recent)){
-            for(String source:Arrays.asList("Tmdb","Imdb","Tvdb")){
-                f.addExternalId(source.toLowerCase(Locale.ROOT)+"://"+ids.optString(source));
-            }
+            f.addExternalId("tmdb",ids.optString("Tmdb"));
+            f.addExternalId("imdb",ids.optString("Imdb"));
+            f.addExternalId("tvdb",ids.optString("Tvdb"));
         }
         f.seriesKey=episode||season?series:"";f.detailTitle=shortText(item.optString("Name"),320);f.title=shortText(item.optString(episode||season?"SeriesName":"Name",item.optString("Name")),320);if(f.title.isEmpty())return null;if(season&&!recent)f.title=shortText(item.optString("Name"),320);f.genres(item.optJSONArray("Genres"));f.summary=shortText(item.optString("Overview"),1600);
         JSONObject tags=item.optJSONObject("ImageTags");
@@ -209,11 +209,7 @@ final class JellyfinClient {
     }
     static String imagePath(String item,String type,String tag){
         String key=id(item);
-        if(key.isEmpty()||tag==null||tag.isEmpty()||tag.length()>128)return "";
-        for(int i=0;i<tag.length();i++){
-            char ch=tag.charAt(i);
-            if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||ch=='_'||ch=='-'))return "";
-        }
+        if(key.isEmpty()||!PlexClient.Film.validIdPart(tag,128))return "";
         return "/Items/"+key+"/Images/"+type+"?tag="+tag;
     }
     static long time(String text){try{return Math.max(0,Instant.parse(text).toEpochMilli());}catch(Exception invalid){return 0;}}

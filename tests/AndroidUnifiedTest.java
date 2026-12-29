@@ -188,17 +188,44 @@ public final class AndroidUnifiedTest extends Instrumentation {
     void verifyHotplugFocus(Activity lite)throws Exception{
         FixtureInputs source=(FixtureInputs)field(lite,"inputSource");
         List<TvInputs.Entry> original=source.entries;
+        VelaHdmiBrowser browser=(VelaHdmiBrowser)field(lite,"hdmi");
+        VelaStartApps strip=(VelaStartApps)field(lite,"inputAppStrip");
+        List<TvInputs.Entry> repeated=new ArrayList<>();
+        for(TvInputs.Entry e:original)
+            repeated.add(new TvInputs.Entry(e.key,e.inputId,e.port,e.title,e.model,e.state,e.assigned));
+        int initialReads=source.reads;
+        ui(()->{source.entries=repeated;source.changed.run();});
+        await(()->source.reads>initialReads);
+        check(field(lite,"hdmi")==browser&&browser.initial.hasFocus(),
+                "Repeated HDMI metadata restarted the preview or lost the selected port");
+
+        // A replacement may have the very same label, port and state but a different CEC route.
+        TvInputs.Entry first=original.get(0);
+        repeated.set(0,new TvInputs.Entry(first.key,"fixture-new-child",first.port,first.title,
+                first.model,first.state,first.assigned));
+        View shortcut=strip.getChildAt(0);
+        ui(shortcut::requestFocus);
+        check(shortcut.hasFocus(),"Cannot focus the app shortcut before hotplug");
+        int routeReads=source.reads;
+        ui(source.changed);
+        await(()->source.reads>routeReads);
+        VelaHdmiBrowser replacement=(VelaHdmiBrowser)field(lite,"hdmi");
+        check(replacement!=browser&&"fixture-new-child".equals(((TvInputs.Entry)field(replacement,"selected")).inputId),
+                "A new HDMI route was ignored because the display name had not changed");
+        check(field(lite,"inputAppStrip")==strip&&shortcut.hasFocus(),
+                "Changing a port recreated app shortcuts or interrupted the remote");
+
         View apps=((View[])field(lite,"navigation"))[2];
         ui(apps::requestFocus);
         check(apps.hasFocus(),"Could not focus Apps in the sidebar");
         int before=source.reads;
         ui(()->{source.entries=Collections.emptyList();source.changed.run();});
         await(()->source.reads>before);
-        check(apps.hasFocus(),"Unplugging HDMI pulled focus away from Apps");
+        check(field(lite,"hdmi")==null&&apps.hasFocus(),"Unplugging HDMI kept the old preview or pulled focus away from Apps");
         int emptyReads=source.reads;
         ui(()->{source.entries=original;source.changed.run();});
         await(()->source.reads>emptyReads);
-        check(apps.hasFocus(),"Reconnecting HDMI pulled focus away from Apps");
+        check(field(lite,"hdmi")!=null&&apps.hasFocus(),"Reconnecting HDMI failed to restore the preview or pulled focus away from Apps");
     }
     void verifyPortNumbers(){
         TvInputs.Raw reported=new TvInputs.Raw("b",null,"HDMI 1","",TvInputs.CONNECTED);

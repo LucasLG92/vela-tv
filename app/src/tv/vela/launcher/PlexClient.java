@@ -161,8 +161,18 @@ class PlexClient {
         void addExternalId(String uri) {
             int end=uri.indexOf("://");
             if(end<0)return;
-            String source=uri.substring(0,end), value=uri.substring(end+3);
-            if(!Arrays.asList("tmdb","imdb","tvdb").contains(source)||!value.matches("[A-Za-z0-9_-]{1,40}"))return;
+            addExternalId(uri.substring(0,end),uri.substring(end+3));
+        }
+        static boolean validIdPart(String value,int limit){
+            if(value==null||value.isEmpty()||value.length()>limit)return false;
+            for(int i=0;i<value.length();i++){
+                char ch=value.charAt(i);
+                if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||ch=='_'||ch=='-'))return false;
+            }
+            return true;
+        }
+        void addExternalId(String source,String value){
+            if(!("tmdb".equals(source)||"imdb".equals(source)||"tvdb".equals(source))||!validIdPart(value,40))return;
             String previous=externalIds.get(source);
             // A contradictory pair from one source cannot identify this item reliably.
             externalIds.put(source,previous==null||previous.equals(value)?value:"");
@@ -390,16 +400,14 @@ class PlexClient {
         if(hasRecent)candidates.sort((a,b)->Long.compare(b.optLong("addedAt"),a.optLong("addedAt")));
         for(JSONObject item:candidates){
             String type=item.optString("type");
-            if(hasRecent&&type.equals("season")){
-                item=new JSONObject(item.toString()).put("type","show").put("ratingKey",item.optString("parentRatingKey")).put("title",item.optString("parentTitle")).put("thumb",item.optString("parentThumb",item.optString("thumb")));
-                item.remove("Guid"); // IDs on this metadata belong to the season.
-                type="show";
-            }
-            String key=item.optString("ratingKey");
-            if(!(type.equals("movie")||type.equals("episode")||type.equals("show"))||key.isEmpty()||!seen.add(key))continue;
-            String series=seriesKey(item);
+            // Project a new season onto its parent series without serializing the
+            // season's entire Media/Part/Stream tree, even for duplicate entries.
+            boolean parentShow=hasRecent&&type.equals("season");
+            String key=item.optString(parentShow?"parentRatingKey":"ratingKey");
+            if(!(parentShow||type.equals("movie")||type.equals("episode")||type.equals("show"))||key.isEmpty()||!seen.add(key))continue;
+            String series=parentShow?key:seriesKey(item);
             if(!series.isEmpty()&&!seriesSeen.add(series))continue;
-            Film film=parseFilm(item,false);
+            Film film=parseFilm(item,false,parentShow);
             film.recentlyAdded=hasRecent;
             films.add(film);
             if(films.size()==resume.size()+12)break;
@@ -409,20 +417,27 @@ class PlexClient {
     private static boolean recentHub(String id){return id.equals("vela.recent")||id.endsWith(".recent")||id.contains("recentlyadded");}
     Film item(String key)throws Exception{if(!key.matches("[0-9]{1,20}"))throw new IOException("Invalid item");JSONObject root=catalogJson("/library/metadata/"+key+"?includeGuids=1",2*1024*1024);JSONObject container=root.optJSONObject("MediaContainer");JSONArray items=container==null?null:container.optJSONArray("Metadata");return items==null||items.length()!=1?null:parseFilm(items.getJSONObject(0),false);}
     private static Film parseFilm(JSONObject item,boolean resume) {
-        String type=item.optString("type"),key=item.optString("ratingKey");if(resume&&type.equals("season"))return null;
+        return parseFilm(item,resume,false);
+    }
+    private static Film parseFilm(JSONObject item,boolean resume,boolean parentShow){
+        String type=parentShow?"show":item.optString("type"),key=item.optString(parentShow?"parentRatingKey":"ratingKey");
+        if(resume&&type.equals("season"))return null;
         if(key.isEmpty()||(!type.equals("movie")&&!type.equals("show")&&!type.equals("episode")&&!type.equals("season")))return null;
         Film film=new Film();film.key=key;film.type=type;film.continuing=resume;
         JSONArray variants=item.optJSONArray("Media");
         JSONObject media=variants==null?null:variants.optJSONObject(0);
         if(media!=null)film.formats(media.optInt("height"),media.optString("videoResolution"),media.optString("audioCodec"),media.optInt("audioChannels"));
-        JSONArray guids=item.optJSONArray("Guid");
+        JSONArray guids=parentShow?null:item.optJSONArray("Guid"); // Season IDs do not identify their parent.
         for(int i=0;guids!=null&&i<guids.length();i++){
             JSONObject guid=guids.optJSONObject(i);
             if(guid!=null)film.addExternalId(guid.optString("id"));
         }
-        film.title=item.optString(type.equals("episode")?"grandparentTitle":"title",item.optString("title"));
-        film.genres(item.optJSONArray("Genre"));film.summary=item.optString("summary");film.detailTitle=item.optString("title");
-        film.thumb=item.optString(type.equals("episode")?"grandparentThumb":"thumb",item.optString("thumb"));
+        film.detailTitle=item.optString(parentShow?"parentTitle":"title");
+        film.title=type.equals("episode")?item.optString("grandparentTitle",film.detailTitle):film.detailTitle;
+        film.genres(item.optJSONArray("Genre"));film.summary=item.optString("summary");
+        film.thumb=item.optString("thumb");
+        if(parentShow)film.thumb=item.optString("parentThumb",film.thumb);
+        else if(type.equals("episode"))film.thumb=item.optString("grandparentThumb",film.thumb);
         film.art=item.optString("art",item.optString("grandparentArt",film.thumb));
         JSONArray artwork=item.optJSONArray("Image");
         for(int a=0;artwork!=null&&a<artwork.length();a++){

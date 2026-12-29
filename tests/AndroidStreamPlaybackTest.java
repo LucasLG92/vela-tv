@@ -275,7 +275,41 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(metrics().getJSONObject("hits").optInt("/late.m3u8")==1,"Obsolete signal was retried");
         stop();
     }
+    static void longSessionRecovery(){
+        for(int engine:new int[]{VelaPlaybackPolicy.MEDIA3,VelaPlaybackPolicy.SYSTEM}){
+            VelaPlaybackRecovery session=new VelaPlaybackRecovery();
+            session.start("live",engine,0);
+            session.linkReturned(0);
+            session.playing(0,0);
+            long token=0;
+            int renewedAt=0;
+            for(int seconds=5;seconds<=100;seconds+=5){
+                // One held sample every 30 s is too short to trip the stall watchdog.
+                if(seconds%30!=0)token++;
+                if(session.progress(engine,seconds*1000L,token,false)){
+                    check(renewedAt==0,"A single tune renewed twice");
+                    renewedAt=seconds;
+                }
+            }
+            check(session.start("live",engine,101000),"Brief stalls exhausted recovery during long playback");
+            check(renewedAt==70&&session.starts()==1,"Only advancing intervals should renew the budget");
+            check(session.canWaitForLink(VelaPlaybackRecovery.Failure.NETWORK),"Network listener stayed exhausted");
+
+            VelaPlaybackRecovery clip=new VelaPlaybackRecovery();
+            clip.start("short",engine,0);
+            clip.playing(0,0);
+            clip.progress(engine,35000,1,false);
+            clip.progress(engine,40000,0,false);
+            check(!clip.progress(engine,75000,1,false),"A looping clip renewed recovery after a rewind");
+            clip.start("next",engine,76000);
+            clip.playing(76000,0);
+            check(!clip.progress(engine,111000,2,false),"Separate attempts shared healthy playback");
+            check(!clip.progress(engine,151000,3,true),"Paused playback renewed recovery");
+            check(!clip.start("late",engine,152000),"Short clips bypassed the overall retry limit");
+        }
+    }
     void policy()throws Exception{
+        longSessionRecovery();
         phase="bounded recovery policy";
         VelaPlaybackRecovery.LiveWindow window=new VelaPlaybackRecovery.LiveWindow();
         check(window.claim()&&!window.claim(),"Unlimited live-edge jumps");

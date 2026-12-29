@@ -36,7 +36,10 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         scanProgrammes();
     }
     private final Runnable tick=new Runnable(){public void run(){if(!visible)return;main.postDelayed(this,60000-System.currentTimeMillis()%60000);scanProgrammes();if(headerWidgets!=null)headerWidgets.updateClock();}};
-    private final Runnable inputsChanged=()->{if(this.visible&&this.section==INPUTS)renderInputs(true);};
+    private final Runnable inputsChanged=()->{if(this.visible&&this.hub==null&&this.section==INPUTS)renderInputs(true);};
+    private List<TvInputs.Entry> renderedPorts;
+    private TvInputs.Layout renderedStyle;
+    private boolean renderedAppsHome,renderedAllHidden;
     private BroadcastReceiver packageReceiver;
     private VelaStartApps inputAppStrip;
     private void packagesChanged(String pkg){
@@ -104,7 +107,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private List<LiteCatalog.App> inputApps;
     private View inputApps(int y){
         if(inputApps==null)inputApps=VelaStartApps.read(this);
-        inputAppStrip=new VelaStartApps(this,inputApps,()->show(APPS,false));
+        if(inputAppStrip==null)inputAppStrip=new VelaStartApps(this,inputApps,()->show(APPS,false));
         put(content,inputAppStrip,64,y,1654,70);
         return inputAppStrip;
     }
@@ -139,7 +142,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     }
     @Override public void onConfigurationChanged(Configuration configuration){super.onConfigurationChanged(configuration);if(voiceSearchUI!=null)voiceSearchUI.cancel();if(hub!=null){recreate();return;}buildShell();if(visible){show(section==PROFILE?INPUTS:section,false);startMinuteUpdates();}}
     private void hideSystemBars(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
-    private void releaseImages(){closePreview();generation++;for(Future<?> job:jobs)job.cancel(true);jobs.clear();if(worker!=null){worker.shutdownNow();worker=null;}for(ImageView image:appImages)image.setImageDrawable(null);appImages.clear();if(devices!=null){devices.close();devices=null;}apps=Collections.emptyList();}
+    private void releaseImages(){main.removeCallbacks(inputsChanged);renderedPorts=null;closePreview();generation++;for(Future<?> job:jobs)job.cancel(true);jobs.clear();if(worker!=null){worker.shutdownNow();worker=null;}for(ImageView image:appImages)image.setImageDrawable(null);appImages.clear();if(devices!=null){devices.close();devices=null;}apps=Collections.emptyList();}
     private void resetContent(){VelaFocus.settle(content);contentReturnFocus=null;settingsView=null;closeTelevision();releaseImages();content.removeAllViews();pager.removeAllViews();tiles.clear();footer.setText("");}
     private void closeTelevision(){if(guide!=null){guide.close();guide=null;}if(player!=null){player.close();if(windowRoot!=null)windowRoot.removeView(player);player=null;}if(stage!=null)stage.setVisibility(hub==null?View.VISIBLE:View.INVISIBLE);}
     private TextView text(String value,int size,int color){TextView view=new TextView(this);view.setText(value);view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);view.setTextColor(color);view.setTypeface(Ui.medium);view.setIncludeFontPadding(false);view.setGravity(Gravity.CENTER_VERTICAL);view.setSingleLine();view.setEllipsize(android.text.TextUtils.TruncateAt.END);return view;}
@@ -226,21 +229,47 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private boolean widgetsUp(View v,int key,KeyEvent event){if(key!=KeyEvent.KEYCODE_DPAD_UP||headerWidgets==null)return false;if(event.getAction()==KeyEvent.ACTION_DOWN){headerWidgets.returnTo(v);return headerWidgets.focusFirst();}return headerWidgets.hasFocus();}
     private void edgeNavigation(View view,int index,int columns){view.setOnKeyListener((v,key,event)->{if(index<columns&&v.getNextFocusUpId()==View.NO_ID&&widgetsUp(v,key,event))return true;if(event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_LEFT&&index%columns==0){railTarget(section).requestFocus();return true;}return false;});}
     private void renderInputs(){renderInputs(false);}
+    private static boolean samePorts(List<TvInputs.Entry> previous,List<TvInputs.Entry> current){
+        if(previous==null||previous.size()!=current.size())return false;
+        for(int i=0;i<current.size();i++){
+            TvInputs.Entry a=previous.get(i),b=current.get(i);
+            if(a.state!=b.state||a.assigned!=b.assigned||!Objects.equals(a.key,b.key)
+                    ||!Objects.equals(a.inputId,b.inputId)||!Objects.equals(a.title,b.title)
+                    ||!Objects.equals(a.port,b.port)||!Objects.equals(a.model,b.model))return false;
+        }
+        return true;
+    }
     private void feature(TvInputs.Entry entry){
         featured=entry;heroName.setText(entry.title);heroPort.setText(entry.port+"  ·  "+TvInputs.status(entry.state));heroOpen.setText(L10n.text("Open")+"  →");
         if(devices!=null){inputLight.tint(devices.lightColor(entry.model));devices.load(entry.model,heroImage,true);heroPlaceholder.setVisibility(heroImage.getDrawable()==null?View.VISIBLE:View.GONE);}
     }
-    private void renderInputs(boolean preserveNavigation){
-        closePreview();rebuildingInputs=true;final String restorePort=selectedPort;
-        boolean keepOutsideFocus=preserveNavigation&&getCurrentFocus()!=null&&!content.hasFocus();
-        if(devices==null)devices=new DeviceIcons(this);else devices.clearViews();content.removeAllViews();tiles.clear();pager.removeAllViews();
-        List<TvInputs.Entry> all=inputSource.read();
+    private void renderInputs(boolean preserveNavigation){renderInputs(preserveNavigation,inputSource.read());}
+    private void renderInputs(boolean preserveNavigation,List<TvInputs.Entry> all){
         List<TvInputs.Entry> entries=TvInputs.visible(this,all);
         boolean appsHome=VelaLayout.DEVICES.equals(VelaLayout.start(this));
+        boolean allHidden=entries.isEmpty()&&!all.isEmpty();
         TvInputs.Layout style=TvInputs.Layout.selected(this);
+        // Android can notify for unrelated tuner updates or repeat the same CEC state.
+        // Leave the active preview, its tuning timer and the user's focus untouched.
+        if(preserveNavigation&&style==renderedStyle&&appsHome==renderedAppsHome
+                &&allHidden==renderedAllHidden&&samePorts(renderedPorts,entries))return;
+        renderedPorts=entries;
+        renderedStyle=style;
+        renderedAppsHome=appsHome;
+        renderedAllHidden=allHidden;
+        View shortcut=appsHome&&inputAppStrip!=null?inputAppStrip.findFocus():null;
+        boolean keepOutsideFocus=preserveNavigation&&getCurrentFocus()!=null&&!content.hasFocus();
+        closePreview();rebuildingInputs=true;
+        if(devices==null)devices=new DeviceIcons(this);else devices.clearViews();
+        content.removeAllViews();tiles.clear();pager.removeAllViews();
+        populateInputs(entries,style,allHidden,appsHome,keepOutsideFocus||shortcut!=null);
+        if(shortcut!=null)shortcut.requestFocus();
+    }
+    private void populateInputs(List<TvInputs.Entry> entries,TvInputs.Layout style,boolean allHidden,
+                                boolean appsHome,boolean keepOutsideFocus){
+        final String restorePort=selectedPort;
         if(!entries.isEmpty()&&style!=TvInputs.Layout.CARDS){liveInputs(entries,style,keepOutsideFocus,appsHome);return;}
         if(entries.isEmpty()){
-            boolean allHidden=!all.isEmpty();
             if(allHidden){
                 put(content,text(L10n.text("All HDMI inputs are hidden"),36,VelaTheme.WHITE),64,110,1560,70);
                 put(content,text(L10n.text("Choose which ports to show for this profile."),25,VelaTheme.SECONDARY),64,205,1560,60);
@@ -254,7 +283,8 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
                 TextView retry=button(L10n.text("Scan again"),()->{
                     // Preserve the measured focus targets for the next remote event.
                     // Rebuilding an unchanged empty screen can send Right to the clock.
-                    if(!inputSource.read().isEmpty())renderInputs();
+                    List<TvInputs.Entry> scanned=inputSource.read();
+                    if(!scanned.isEmpty())renderInputs(false,scanned);
                     else footer.setText("HDMI   ·   "+android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date())+"   ·   "+L10n.text("No HDMI inputs reported by this TV."));
                 });
                 TextView settings=button(picker?L10n.text("Inputs"):t("Ajustes da televisão","TV settings","Ajustes de la televisión"),
@@ -284,7 +314,10 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
             TvInputs.Entry entry=entries.get(i);FrameLayout card=new FrameLayout(this);card.setFocusable(true);card.setFocusableInTouchMode(true);card.setDefaultFocusHighlightEnabled(false);card.setClipChildren(false);float cardSize=new float[]{.84f,1f,1.04f}[VelaLayout.size(this,"inputs",1)];card.setScaleX(cardSize);card.setScaleY(cardSize);LinearLayout.LayoutParams position=new LinearLayout.LayoutParams(232,294);position.rightMargin=28;strip.addView(card,position);tiles.add(card);FrameLayout well=new FrameLayout(this);put(card,well,8,0,216,216);well.setBackground(devices.surface(entry.model,false,37));ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);devices.load(entry.model,icon);
             if(icon.getDrawable()==null){Glyph generic=new Glyph(0);generic.setAlpha(entry.state==TvInputs.CONNECTED?1f:.42f);put(well,generic,43,43,130,130);}else{icon.setAlpha(entry.state==TvInputs.CONNECTED?1f:.42f);put(well,icon,43,43,130,130);}TextView port=text(entry.port,15,VelaTheme.WHITE);VelaTheme.inputPort(port);put(well,port,16,12,100,25);
             TextView name=text(entry.title,21,VelaTheme.SECONDARY);put(card,name,4,230,224,30);put(card,text(TvInputs.status(entry.state),18,VelaTheme.SECONDARY),4,264,224,29);card.setContentDescription(entry.title+", "+entry.port+", "+TvInputs.status(entry.state));
-            card.setOnFocusChangeListener((v,f)->{if(devices!=null)well.setBackground(devices.surface(entry.model,f,37));name.setTextColor(f?VelaTheme.WHITE:VelaTheme.SECONDARY);VelaFocus.card(well,f);if(f&&section==INPUTS&&!rebuildingInputs){selectedPort=entry.key;preferences().edit().putString("selected_port",selectedPort).apply();feature(entry);}});
+            card.setOnFocusChangeListener((v,f)->{if(devices!=null)well.setBackground(devices.surface(entry.model,f,37));name.setTextColor(f?VelaTheme.WHITE:VelaTheme.SECONDARY);VelaFocus.card(well,f);if(f&&section==INPUTS&&!rebuildingInputs){
+                if(!entry.key.equals(selectedPort)){selectedPort=entry.key;preferences().edit().putString("selected_port",selectedPort).apply();}
+                if(featured!=entry)feature(entry);
+            }});
             card.setOnClickListener(v->launchInput(entry));card.setOnLongClickListener(v->{consumeOkUp=true;chooseProfile(entry);return true;});if(i==0)edgeNavigation(card,0,1);if(entry.key.equals(restorePort)){restored=card;initial=entry;}if(connected==null&&entry.state==TvInputs.CONNECTED){connected=card;if(restored==null)initial=entry;}
         }
         feature(initial);

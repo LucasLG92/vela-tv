@@ -1,6 +1,6 @@
 # Instalar y actualizar Vela
 
-[Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.3) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
+[Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.4) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
 
 Usa la misma APK para los dos modos. En Android TV o Google TV con Android 11 o posterior puedes elegir **Completa** o **Lite**. Los equipos con Android 8, 9 o 10 admiten Lite.
 
@@ -28,4 +28,4 @@ Abre **Ajustes → Actualizaciones**. En **Completa**, pulsa **Buscar ahora**. C
 
 Si todavía usas la aplicación Lite independiente, conserva esa instalación hasta haber importado el perfil y comprobado el nuevo Inicio. [Migrar desde Lite](UNIFIED.md#moving-from-the-old-standalone-lite-app).
 
-[Ver capturas](../gallery/README.md) · [Novedades de Vela 3.0.3](releases/3.0.3.md) · [Historial de versiones](../CHANGELOG.md)
+[Ver capturas](../gallery/README.md) · [Novedades de Vela 3.0.4](releases/3.0.4.md) · [Historial de versiones](../CHANGELOG.md)
