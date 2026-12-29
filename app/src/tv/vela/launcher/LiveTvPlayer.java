@@ -25,7 +25,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     private boolean pickingMultiview;
     private String failedMultiviewInput="";
     private final LiveTvLogos.LogoView channelLogo;
-    private ListView quickList;private BaseAdapter quickAdapter;
+    private ListView quickList;private BaseAdapter quickAdapter;private int pickerGeneration;
     private TextView quickAll,quickFavorites,quickRecent;private final TvRemotePress selectPress;private TvRemotePress pickerPress;
     private Set<String> favoriteIds=Collections.emptySet();boolean pickerFavorites,pickerRecent;private boolean historyNotified;
     private LiveTvLogos artwork;private boolean pickerLoading;private int pickerDirection,requestedPickerPage,failedPickerPage=-1;
@@ -485,32 +485,45 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     }
     private void styleChannelRows(){previewSelection();for(int i=0;i<quickList.getChildCount();i++)if(quickList.getChildAt(i) instanceof ChannelRow)((ChannelRow)quickList.getChildAt(i)).highlight(quickList.hasFocus()&&quickList.getFirstVisiblePosition()+i==quickList.getSelectedItemPosition());}
     private final class ChannelRow extends FrameLayout {
-        final LiveTvLogos.LogoView logo;final TextView name,show,remaining,state;final ProgressBar bar;String bound="";boolean playing;private int focusState=-1;
+        final LiveTvLogos.LogoView logo;final TextView name,show,remaining,state;final ProgressBar bar;
+        private String boundLogo;
+        private int logoGeneration=-1,focusState=-1;
+        private float rowScale;
+        boolean playing;
         ChannelRow(){super(activity);logo=new LiveTvLogos.LogoView(activity,"");logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);logo.plated();addView(logo);name=text("",22,VelaTheme.WHITE,Ui.medium);show=text("",23,VelaTheme.WHITE,Ui.displaySemibold);remaining=text("",16,VelaTheme.SECONDARY,Ui.medium);for(TextView label:new TextView[]{name,show,remaining}){label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);addView(label);}state=text("",18,VelaTheme.WHITE,Ui.medium);state.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);addView(state);bar=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(VelaTheme.INK));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x2817181E));addView(bar);}
         private void at(View view,int x,int y,int w,int h){
             LayoutParams p=(LayoutParams)view.getLayoutParams();
             p.width=Math.round(w*uiScale);p.height=Math.round(h*uiScale);
             p.leftMargin=Math.round(x*uiScale);p.topMargin=Math.round(y*uiScale);
         }
-        void bind(LiveTvData.Channel ch,int index){
+        private void scaleRow(){
+            if(rowScale==uiScale)return;
+            rowScale=uiScale;
             if(getLayoutParams()==null||getLayoutParams().height!=Math.round(110*uiScale))
                 setLayoutParams(new AbsListView.LayoutParams(-1,Math.round(110*uiScale)));
             at(logo,26,21,68,68);at(state,5,39,16,32);
             at(name,116,14,260,30);at(remaining,382,14,212,30);
             at(show,116,47,478,38);at(bar,116,91,478,6);
-            logo.label(ch.antenna()&&!ch.number.isEmpty()?ch.number:LiveTvActivity.displayName(ch.name));
-            playing=selected!=null&&(pickingMultiview?alreadyInMultiview(ch):selected.id.equals(ch.id));
-            state.setText(playing?"●":"");state.setContentDescription(playing?L10n.text("Watching"):null);
             state.setTextSize(TypedValue.COMPLEX_UNIT_PX,12*uiScale);
             name.setTextSize(TypedValue.COMPLEX_UNIT_PX,20*uiScale);
             show.setTextSize(TypedValue.COMPLEX_UNIT_PX,26*uiScale);
             remaining.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
             remaining.setTextSize(TypedValue.COMPLEX_UNIT_PX,20*uiScale);
+        }
+        void bind(LiveTvData.Channel ch,int index){
+            scaleRow();
+            playing=selected!=null&&(pickingMultiview?alreadyInMultiview(ch):selected.id.equals(ch.id));
+            state.setText(playing?"●":"");state.setContentDescription(playing?L10n.text("Watching"):null);
             name.setText((TvChannelNames.favorite(ch,favoriteIds)?"★ ":"")+LiveTvActivity.displayName(ch.name));
+            // A new page cancels pending logo jobs, including those for stations
+            // appearing on both pages. Rebind those as well as recycled rows.
+            if(logoGeneration!=pickerGeneration||!ch.id.equals(station)||!Objects.equals(ch.logo,boundLogo)){
+                logoGeneration=pickerGeneration;
+                boundLogo=ch.logo;
+                if(artwork!=null)artwork.load(ch,logo);
+            }
             station=ch.id;
             updateProgramme(System.currentTimeMillis()/1000,true);
-            String key=ch.id+":"+ch.logo;
-            if(!key.equals(bound)){bound=key;logo.setImageDrawable(null);if(artwork!=null)artwork.load(ch,logo);}
             highlight(quickList.hasFocus()&&index==quickList.getSelectedItemPosition());
         }
         private String station;
@@ -546,24 +559,52 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
 
     }
     void channels(List<LiveTvData.Channel> values,Map<String,LiveTvData.Guide> programmes,String group,int page,int total){
-        String focused="";int oldPosition=quickList==null?-1:quickList.getSelectedItemPosition(),oldTop=quickList==null||quickList.getSelectedView()==null?0:quickList.getSelectedView().getTop();if(oldPosition>=0&&oldPosition<pickerChannels.size())focused=pickerChannels.get(oldPosition).id;boolean samePage=pickerPage==page;View retainedFocus=quickDrawer.findFocus();boolean enterRows=pickerLoading||pickerDirection!=0||quickList==null||quickList.hasFocus()||retainedFocus==null;
-        pickerChannels=new ArrayList<>(values.subList(0,Math.min(12,values.size())));pickerGuide=new HashMap<>(programmes);pickerPage=page;pickerTotal=total;pickerLoading=false;failedPickerPage=-1;pickerGroup=group;if(quickGroup!=null)quickGroup.setText(group);updatePickerStatus();
-        if(quickDrawer.getVisibility()==VISIBLE){quickList.setAdapter(null);if(artwork!=null)artwork.page();if(channelLogo.getDrawable()==null&&artwork!=null&&selected!=null)artwork.load(selected,channelLogo);quickList.setAdapter(quickAdapter);int focus=pickerDirection<0?Math.max(0,pickerChannels.size()-1):samePage?Math.max(0,Math.min(oldPosition,pickerChannels.size()-1)):0;if(samePage&&pickerDirection==0)for(int i=0;i<pickerChannels.size();i++)if(pickerChannels.get(i).id.equals(focused))focus=i;quickList.setSelectionFromTop(focus,samePage&&pickerDirection==0?oldTop:0);if(pickerChannels.isEmpty())activePickerTab().requestFocus();else if(enterRows)quickList.requestFocus();else if(retainedFocus.isAttachedToWindow())retainedFocus.requestFocus();}
+        boolean open=quickDrawer.getVisibility()==VISIBLE;
+        boolean restore=open&&pickerPage==page&&pickerDirection==0;
+        View retainedFocus=open?quickDrawer.findFocus():null;
+        boolean enterRows=open&&(pickerLoading||pickerDirection!=0||retainedFocus==null||quickList.hasFocus());
+        int oldPosition=restore?quickList.getSelectedItemPosition():-1;
+        String focused=oldPosition>=0&&oldPosition<pickerChannels.size()?pickerChannels.get(oldPosition).id:null;
+        View previous=restore?quickList.getSelectedView():null;
+        int oldTop=previous==null?0:previous.getTop();
+        pickerChannels=new ArrayList<>(values.subList(0,Math.min(12,values.size())));
+        pickerGuide=programmes.isEmpty()?Collections.emptyMap():new HashMap<>(programmes);
+        pickerPage=page;pickerTotal=total;pickerLoading=false;failedPickerPage=-1;pickerGroup=group;
+        if(quickGroup!=null)quickGroup.setText(group);
+        updatePickerStatus();
+        if(open){
+            // Keep the ListView recycler alive across pages. Closing the drawer
+            // still detaches the adapter and releases all of its channel rows.
+            pickerGeneration++;
+            if(artwork!=null)artwork.page();
+            if(channelLogo.getDrawable()==null&&artwork!=null&&selected!=null)artwork.load(selected,channelLogo);
+            quickAdapter.notifyDataSetChanged();
+            int last=pickerChannels.size()-1;
+            int focus=pickerDirection<0?Math.max(0,last):Math.max(0,Math.min(oldPosition,last));
+            if(focused!=null)for(int i=0;i<=last;i++)if(pickerChannels.get(i).id.equals(focused)){focus=i;break;}
+            quickList.setSelectionFromTop(focus,oldTop);
+            if(pickerChannels.isEmpty())activePickerTab().requestFocus();
+            else if(enterRows)quickList.requestFocus();
+            else if(retainedFocus.isAttachedToWindow())retainedFocus.requestFocus();
+        }
         pickerDirection=0;
-        if(quickDrawer.getVisibility()==VISIBLE)refreshPickerGuide();
+        // ListView still holds the previous rows until its next layout. The
+        // adapter will populate their new programmes when it rebinds them.
+        if(open)refreshPickerGuide(false);
     }
     void channelGuide(Map<String,LiveTvData.Guide> programmes){
-        pickerGuide=new HashMap<>(programmes);
+        pickerGuide=programmes.isEmpty()?Collections.emptyMap():new HashMap<>(programmes);
         if(quickDrawer.getVisibility()==VISIBLE)refreshPickerGuide();
     }
     // A browsed station can roll over between the playing channel's minute ticks.
     // Share one deadline across the open page and update attached labels in place.
     private final Runnable pickerTick=this::refreshPickerGuide;
-    private void refreshPickerGuide(){
+    private void refreshPickerGuide(){refreshPickerGuide(true);}
+    private void refreshPickerGuide(boolean updateRows){
         main.removeCallbacks(pickerTick);
         if(quickDrawer.getVisibility()!=VISIBLE)return;
         long ms=System.currentTimeMillis(),now=ms/1000;
-        for(int i=0;i<quickList.getChildCount();i++){
+        if(updateRows)for(int i=0;i<quickList.getChildCount();i++){
             View row=quickList.getChildAt(i);
             if(row instanceof ChannelRow)((ChannelRow)row).updateProgramme(now,false);
         }

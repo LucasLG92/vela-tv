@@ -44,7 +44,7 @@ final class TvTimelineView extends FrameLayout {
     private Map<String,List<LiveTvData.Programme>> programmes=Collections.emptyMap();
     private final List<List<ProgrammeSchedule.Slot>> rowSlots=new ArrayList<>();
     private final Actions actions;
-    private final String[] names=new String[ROWS],qualities=new String[ROWS],secondLines=new String[ROWS];
+    private final String[] fullNames=new String[ROWS],names=new String[ROWS],qualities=new String[ROWS],secondLines=new String[ROWS];
     private String dateLabel="";
     private long start,cursor,now;
     private int row,rowHeight=ROW;
@@ -117,7 +117,7 @@ final class TvTimelineView extends FrameLayout {
     private static int nameWidth(boolean favorite){return CHANNEL_WIDTH-(favorite?18:0);}
     // The star reserves room on the first line only. Reflow just the changed station.
     private void bindLabel(int i,LiveTvData.Channel channel){
-        names[i]=LiveTvActivity.displayName(channel.name);
+        names[i]=fullNames[i]=LiveTvActivity.displayName(channel.name);
         qualities[i]=channel.antenna()?channel.number:TvChannelNames.quality(channel.name);
         secondLines[i]=null;
         paint.setTypeface(Ui.semibold);
@@ -146,7 +146,7 @@ final class TvTimelineView extends FrameLayout {
         updateDate(from,changed);
         if(!sameRecords||oldScale!=textScale){
             for(int i=0;i<count;i++)bindLabel(i,visible.get(i));
-            Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);Arrays.fill(secondLines,count,ROWS,null);
+            Arrays.fill(fullNames,count,ROWS,null);Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);Arrays.fill(secondLines,count,ROWS,null);
         }
         Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;
         start=from;now=System.currentTimeMillis()/1000;loading=waiting;
@@ -220,7 +220,7 @@ final class TvTimelineView extends FrameLayout {
         if(channels.isEmpty()){setContentDescription(null);return;}
         LiveTvData.Programme p=programme();
         String detail=p==null?gapLabel()+" · "+time(cursor):p.title+" · "+time(p.start)+"–"+time(p.end);
-        setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+LiveTvActivity.displayName(channels.get(row).name)+" · "+detail);
+        setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+fullNames[row]+" · "+detail);
     }
     private void notifySelection(){updateWidth();describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
     private final android.util.LongSparseArray<String> times=new android.util.LongSparseArray<>(48);
@@ -307,17 +307,32 @@ final class TvTimelineView extends FrameLayout {
         public void setColorFilter(ColorFilter f){pen.setColorFilter(f);}
         public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     }
+    // Header and station rows have independent chains. A second title line, gap
+    // clock or star changes the number of labels in its own row only.
     private static final class Label {
         String value,display;float width,size;Typeface font;
+        Label next;
     }
-    private final ArrayList<Label> labels=new ArrayList<>();
-    private int labelCursor;
+    private final Label[] labelRows=new Label[ROWS+1];
+    private int labelRow;
+    private Label lastLabel;
+    private void finishLabels(){
+        if(lastLabel==null)labelRows[labelRow]=null;
+        else lastLabel.next=null;
+        lastLabel=null;
+        labelRow++;
+    }
     private void label(Canvas c,String value,float x,float baseline,float width,int size,int color,Typeface font){
         if(width<12)return;
         float pixels=size*textScale;
         paint.setTypeface(font);paint.setTextSize(pixels);paint.setColor(color);
-        if(labelCursor==labels.size())labels.add(new Label());
-        Label cached=labels.get(labelCursor++);
+        Label cached=lastLabel==null?labelRows[labelRow]:lastLabel.next;
+        if(cached==null){
+            cached=new Label();
+            if(lastLabel==null)labelRows[labelRow]=cached;
+            else lastLabel.next=cached;
+        }
+        lastLabel=cached;
         if(cached.width!=width||cached.size!=pixels||cached.font!=font||!value.equals(cached.value)){
             cached.width=width;cached.size=pixels;cached.font=font;cached.value=value;
             cached.display=TextUtils.ellipsize(value,paint,width,TextUtils.TruncateAt.END).toString();
@@ -363,7 +378,7 @@ final class TvTimelineView extends FrameLayout {
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         int w=getWidth();
-        labelCursor=timingCursor=0;
+        labelRow=timingCursor=0;lastLabel=null;
         label(c,dateLabel,12,31,LABEL-24,20,VelaTheme.WHITE,Ui.semibold);
         boolean onAir=now>=start&&now<start+SECONDS&&!channels.isEmpty();
         float hand=onAir?x(now):-200;
@@ -379,6 +394,7 @@ final class TvTimelineView extends FrameLayout {
                 c.drawRect(px,HEADER-14,px+2,HEADER-5,paint);
             }
         }
+        finishLabels();
         for(int i=0;i<channels.size();i++){
             float top=HEADER+i*rowHeight;
             boolean focused=hasFocus()&&row==i;
@@ -407,7 +423,9 @@ final class TvTimelineView extends FrameLayout {
                 block(c,Math.max(start,slot.start),Math.min(start+SECONDS,slot.end),top,slot.programme,focused);
             }
             c.restore();
+            finishLabels();
         }
+        Arrays.fill(labelRows,labelRow,labelRows.length,null);
         if(onAir){
             float px=hand;
             paint.setColor(VelaTheme.tint(cue,56));
@@ -427,7 +445,6 @@ final class TvTimelineView extends FrameLayout {
             }
         }
         while(timings.size()>timingCursor)timings.remove(timings.size()-1);
-        while(labels.size()>labelCursor)labels.remove(labels.size()-1);
     }
     // A ten-minute listing is just 56 px wide. Prefer a complete short title, then
     // a start time. Never ellipsize a clock or shrink the entire programme row.

@@ -84,8 +84,13 @@ final class CinemaImages {
     }
     Request loadLogo(String path,Ready ready) {
         if(path==null||path.isEmpty())return new Request(null);
-        return enqueue(plex.imageIdentity(path)+path+":logo:650x182",650,182,
-            out->plex.writeImage(path,650,182,true,out),ready);
+        // The largest title box is 650 units wide. The queue also uses a taller
+        // 286-unit box, so shrinking both dimensions in lockstep blurs tall logos.
+        int pixels=context.getResources().getDisplayMetrics().widthPixels;
+        int width=CinemaHomeView.cardWidth(650,pixels);
+        int height=Math.min(182,CinemaHomeView.cardWidth(286,pixels));
+        return enqueue(plex.imageIdentity(path)+path+":logo:"+width+"x"+height,width,height,
+            out->plex.writeImage(path,width,height,true,out),ready);
     }
     Request loadAvatar(Ready ready) {
         String key=plex.profileKey();if(key.isEmpty())return new Request(null);

@@ -203,10 +203,38 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         rendered.recycle();source.recycle();
     }
     LiveTvData.Channel demo(boolean lite)throws Exception{return demo(lite,"Demo");}
-    LiveTvData.Channel demo(boolean lite,String name)throws Exception{
+    LiveTvData.Channel demo(boolean lite,String name)throws Exception{return demo(lite,name,1);}
+    LiveTvData.Channel demo(boolean lite,String name,long id)throws Exception{
         Constructor<?> constructor;
-        if(lite){constructor=LiveTvData.Channel.class.getDeclaredConstructor(long.class,String.class,String.class,String.class,boolean.class,boolean.class,boolean.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance(1L,"fixture.input","1",name,false,true,false);}
-        constructor=LiveTvData.Channel.class.getDeclaredConstructor(String.class,String.class,String.class,String.class,List.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance("demo",name,"Demo","",Collections.emptyList());
+        if(lite){constructor=LiveTvData.Channel.class.getDeclaredConstructor(long.class,String.class,String.class,String.class,boolean.class,boolean.class,boolean.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance(id,"fixture.input",Long.toString(id),name,false,true,false);}
+        constructor=LiveTvData.Channel.class.getDeclaredConstructor(String.class,String.class,String.class,String.class,List.class);constructor.setAccessible(true);return (LiveTvData.Channel)constructor.newInstance(id==1?"demo":"demo"+id,name,"Demo","",Collections.emptyList());
+    }
+    void labelReuse(boolean lite)throws Exception{
+        List<LiveTvData.Channel> stations=new ArrayList<>();
+        Map<String,List<LiveTvData.Programme>> listings=new HashMap<>();
+        stations.add(channel);
+        listings.put(channel.id,Collections.singletonList(new LiveTvData.Programme(from+5400,from+10800,"Late news","")));
+        for(int i=1;i<VelaReading.rows(context);i++){
+            LiveTvData.Channel station=demo(lite,"Station "+i,i+1);
+            stations.add(station);
+            List<LiveTvData.Programme> shows=new ArrayList<>();
+            for(int j=0;j<6;j++)shows.add(new LiveTvData.Programme(from+1800*j,from+1800*(j+1),
+                    "Show "+i+"-"+j+" with a title that always needs shortening",""));
+            listings.put(station.id,shows);
+        }
+        // The focused gap in the top row adds a line. No subsequent row changed.
+        ui(()->{timeline.data(stations,listings,from,channel,false);timeline.cursor(from+6000);timeline.requestFocus();});
+        RecordingCanvas before=draw();
+        ui(()->timeline.cursor(from+600));
+        RecordingCanvas after=draw();
+        int expected=0,reused=0;
+        for(Text title:before.text)if(title.value.startsWith("Show ")){
+            check(title.value.endsWith("…"),"Fixture title was not shortened");
+            expected++;
+            for(Text t:after.text)if(t.x==title.x&&t.y==title.y&&t.value==title.value){reused++;break;}
+        }
+        result.putString("guide_label_reused",reused+"/"+expected);
+        check(expected==6*(stations.size()-1)&&reused==expected,"Moving into a gap rebuilt unchanged titles in other channels");
     }
     private boolean unifiedLite;private String priorMode;public void onCreate(Bundle args){super.onCreate(args);unifiedLite="unified-lite".equals(args.getString("fixture"));start();}
     public void onStart(){context=getTargetContext();try{
@@ -238,6 +266,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
             ui(parking::requestFocus);Text unfocused=draw().timing(239);check(timing.y==unfocused.y,"Reading preference reintroduced a focus jump");
         }
         ui(()->{VelaReading.prefs(context).edit().putInt("text",0).commit();timeline.rowHeight(106);timeline.requestFocus();});
+        phase="guide row label reuse";labelReuse(lite);
         phase="short listings and starred station reflow";
         LiveTvData.Channel coast=demo(lite,"Costa Norte");
         LiveTvData.Programme arts=new LiveTvData.Programme(from+3600,from+4500,"Arte","");

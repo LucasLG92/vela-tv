@@ -1,6 +1,6 @@
 # Install Vela
 
-[Download Vela 3.0.8](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.8) · [Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
+[Download Vela 3.0.9](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.9) · [Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
 
 **One APK supports Android TV and Google TV from Android 8.0.** Choose **Lite** for HDMI, antenna and apps, or **Full** for Plex, Jellyfin and IPTV as well. Full requires Android 11+. Non-Android Samsung/LG televisions still need an external Android TV device.
 

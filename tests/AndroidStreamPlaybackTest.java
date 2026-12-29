@@ -127,7 +127,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         List<LiveTvData.Channel> list=new ArrayList<>();
         list.add(tuned);
         for(int i=1;i<12;i++)list.add(channel("drawer-"+i,"/plain.ts"));
-        ui(()->player.channels(list,Collections.emptyMap(),"Fixture",0,13));
+        ui(()->player.channels(list,Collections.emptyMap(),"Fixture",0,25));
         pressPlayerKey(KeyEvent.KEYCODE_DPAD_RIGHT);
         android.widget.ListView rows=(android.widget.ListView)field(player,"quickList");
         ui(()->{rows.requestFocusFromTouch();rows.setSelection(1);});
@@ -158,14 +158,40 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
                 &&row.getContentDescription().toString().contains("Later listing"),"Drawer kept an expired programme");
         check(row==rows.getSelectedView()&&resets[0]==0,"Programme refresh reset the list or rebound unchanged stations");
         ui(()->rows.getAdapter().unregisterDataSetObserver(observer));
+        phase="reuse live drawer rows across channels";
+        Set<View> before=new HashSet<>();
+        ui(()->{for(int i=0;i<rows.getChildCount();i++)before.add(rows.getChildAt(i));});
+        List<LiveTvData.Channel> second=new ArrayList<>();
+        for(int i=0;i<12;i++)second.add(channel("station-"+i,"/plain.ts"));
         pressPlayerKey(KeyEvent.KEYCODE_CHANNEL_UP);
         check(drawerPage==1,"CH+ did not request the next drawer page");
-        ui(()->player.channels(Collections.singletonList(channel("drawer-end","/plain.ts")),Collections.emptyMap(),"Fixture",1,13));
+        ui(()->player.channels(second,Collections.emptyMap(),"Fixture",1,25));
+        await(()->rows.getSelectedItemPosition()==0&&rows.getSelectedView()!=null
+                &&second.get(0).id.equals(field(rows.getSelectedView(),"station")));
+        int reused=0;
+        for(int i=0;i<rows.getChildCount();i++){
+            View child=rows.getChildAt(i);
+            if(before.contains(child))reused++;
+            check(second.get(rows.getFirstVisiblePosition()+i).id.equals(field(child,"station"))
+                    &&!child.getContentDescription().toString().contains("Later listing"),
+                    "Recycled row kept the previous channel or programme");
+        }
+        result.putString("drawer_rows_reused",reused+"/"+rows.getChildCount());
+        check(reused>0,"Paging rebuilt the entire drawer");
+        pressPlayerKey(KeyEvent.KEYCODE_PAGE_DOWN);
+        check(drawerPage==2,"Page Down did not advance to the partial page");
+        ui(()->player.channels(Collections.singletonList(channel("drawer-end","/plain.ts")),Collections.emptyMap(),"Fixture",2,25));
+        await(()->rows.getChildCount()==1&&rows.getSelectedItemPosition()==0);
+        pressPlayerKey(KeyEvent.KEYCODE_PAGE_UP);
+        check(drawerPage==1,"Page Up did not return from the partial page");
+        ui(()->player.channels(second,Collections.emptyMap(),"Fixture",1,25));
+        await(()->rows.getSelectedItemPosition()==11);
         pressPlayerKey(KeyEvent.KEYCODE_PAGE_UP);
         check(drawerPage==0,"Page Up did not return to the previous drawer page");
-        ui(()->player.channels(list,Collections.emptyMap(),"Fixture",0,13));
+        ui(()->player.channels(list,Collections.emptyMap(),"Fixture",0,25));
         await(()->rows.getSelectedItemPosition()==11);
         pressPlayerKey(KeyEvent.KEYCODE_BACK);
+        check(rows.getChildCount()==0&&rows.getAdapter()==null,"Closed drawer retained channel views");
         check(player.selected==tuned&&player.dvr==engine&&player.rendered,"Browsing the drawer disturbed playback");
         result.putString("drawer","PASS focused row, mid-minute rollover, page keys, no adapter reset or decoder change");
     }

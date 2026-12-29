@@ -60,6 +60,35 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         ui(images::close);
         check(!p.isRecycled()&&!logo.isRecycled(),"Closing the cache recycled a bitmap already delivered to a view");
     }
+    void homeTitleArtwork()throws Exception{
+        phase="display-sized Home title";
+        AtomicInteger downloads=new AtomicInteger();
+        final int[] requested=new int[2];
+        CinemaImages images=new CinemaImages(context,new PlexClient(context){
+            @Override void writeImage(String path,int width,int height,boolean transparent,OutputStream out)throws IOException{
+                if(!transparent)throw new IOException("Missing logo alpha");
+                requested[0]=width;requested[1]=height;downloads.incrementAndGet();out.write(alpha);
+            }
+        });
+        loaders.add(images);
+        Bitmap[] art=new Bitmap[2];
+        ui(()->images.loadLogo("vela-plex:/title",b->art[0]=b));
+        await(()->art[0]!=null);
+        ui(()->images.loadLogo("vela-plex:/title",b->art[1]=b));
+        check(art[0]==art[1]&&downloads.get()==1,"Repeated title bypassed the image cache");
+        Bitmap logo=art[0];
+        int screen=context.getResources().getDisplayMetrics().widthPixels;
+        result.putString("home_title_pixels",screen+" / "+logo.getWidth()+"x"+logo.getHeight());
+        result.putInt("home_title_bytes",logo.getAllocationByteCount());
+        if(!baseline){
+            int minWidth=Math.min(650,(int)Math.ceil(650*screen/1920d));
+            int minHeight=Math.min(182,(int)Math.ceil(286*screen/1920d));
+            check(logo.getWidth()>=minWidth&&requested[1]>=minHeight,"Title blurred below the visible footprint");
+            check(logo.getWidth()<=CinemaHomeView.cardWidth(650,screen)&&requested[0]==logo.getWidth(),"Title exceeds the physical display budget");
+            check(logo.hasAlpha()&&Math.abs(logo.getWidth()-5*logo.getHeight())<=2,"Title alpha or aspect lost");
+        }
+        ui(images::close);
+    }
     void cancellation()throws Exception{
         phase="cancelled queue";CinemaImages images=loader();AtomicInteger cancelled=new AtomicInteger(),visible=new AtomicInteger();
         ui(()->{images.loadTv(url("block/1"),64,96,b->{});images.loadTv(url("block/2"),64,96,b->{});});
@@ -257,7 +286,7 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         final byte[] padded=Arrays.copyOf(poster,3*1024*1024);
         byte[] landscape=png(1600,900,false);
         RefinementHttp.install(u->{String path=u.getPath();if(path.endsWith("landscape"))return landscape;if(path.endsWith("/large-photo"))return padded;calls.computeIfAbsent(path,k->new AtomicInteger()).incrementAndGet();if(path.contains("/block/")){entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IOException("Controlled download timed out");}if(path.endsWith("/concurrent")){concurrent.countDown();if(!concurrent.await(10,TimeUnit.SECONDS))throw new IOException("Independent writers did not overlap");}return path.endsWith("panorama")?panorama:path.endsWith("alpha")?alpha:poster;});
-        sizing();
+        sizing();homeTitleArtwork();
         if(!baseline){
             phase="display-sized Home artwork";
             CinemaImages heroes=loader();

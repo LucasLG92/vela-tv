@@ -1520,7 +1520,7 @@ final class CinemaHomeView extends FrameLayout {
                 selectFilm(resumeQueue.get(resumeIndex));
             }
         }else if(!compact&&selected!=null){
-            layoutMovieInfo(selected,providerBrand(selected));
+            layoutMovieInfo(selected,providerMark.getDrawable());
             layoutPlaybackAction();
             main.post(synopsisJob);
         }
@@ -1843,6 +1843,11 @@ final class CinemaHomeView extends FrameLayout {
         if(!expanded)play.setContentDescription(null);
         stylePlaybackAction();
     }
+    // A held D-pad key often changes the title without changing the action
+    // or metadata. Keep the existing TextView layout for identical labels.
+    private static void bindLabel(TextView view,String value){
+        if(!android.text.TextUtils.equals(value,view.getText()))view.setText(value);
+    }
     private void layoutQueue(PlexClient.Film film,Drawable service){
         connection.setVisibility(GONE);
         if(toolsLayer==null&&panels==null&&!livePage&&overlay.getVisibility()!=VISIBLE){
@@ -1859,7 +1864,7 @@ final class CinemaHomeView extends FrameLayout {
         if(film.tvSource&&info.isEmpty()&&film.title.length()>24){
             int split=film.title.indexOf(" · ");
             if(split>0&&split+3<film.title.length()){
-                title.setText(film.title.substring(0,split));
+                bindLabel(title,film.title.substring(0,split));
                 info=film.title.substring(split+3);
             }
         }
@@ -1872,7 +1877,7 @@ final class CinemaHomeView extends FrameLayout {
             setBounds(providerMark,left,470,width,39);
             left+=width+30;
         }
-        meta.setText(info);
+        bindLabel(meta,info);
         setBounds(meta,left,469,1088-left,42);
         int width=Math.min(440,Math.max(244,(int)Math.ceil(play.getPaint().measureText(play.getText().toString()))+108));
         setBounds(play,194,QUEUE_ACTION,width,68);
@@ -1887,7 +1892,7 @@ final class CinemaHomeView extends FrameLayout {
             start+=length+26;
             showProgress(heroProgress,film);
         }
-        remainingTime.setText(until);
+        bindLabel(remainingTime,until);
         setBounds(remainingTime,start,QUEUE_ACTION+11,room,46);
         remainingTime.setVisibility(timed?VISIBLE:GONE);heroProgress.setVisibility(progress?VISIBLE:GONE);
         play.setContentDescription(play.getText()+", "+film.title+", "+film.provider+", "+info+(timed?", "+until:"")+", "+(resumeIndex+1)+" / "+resumeQueue.size());
@@ -1952,9 +1957,9 @@ final class CinemaHomeView extends FrameLayout {
             int tenths=(int)Math.round(10*film.homeRating);
             info=appendInfo(info,"★ "+tenths/10+"."+tenths%10,available);
         }
-        meta.setText(info);
+        bindLabel(meta,info);
         if(timed){
-            remainingTime.setText(until);
+            bindLabel(remainingTime,until);
             int textWidth=Math.min(available,10+(int)Math.ceil(meta.getPaint().measureText(info)));
             int x=start+(info.isEmpty()?0:textWidth+22);
             if(bar>0){
@@ -2011,22 +2016,28 @@ final class CinemaHomeView extends FrameLayout {
         boolean reuseBackdrop=same||shared;
         boolean sameTitle=(shared||same&&sameFilm(selected,film))&&Objects.equals(film.logo,selected.logo)
                 &&(film.logo==null||film.logo.isEmpty()||titleLogo.getDrawable()!=null);
+        // The header owns this drawable. Keep it across titles from the same
+        // service instead of rebuilding a vector or bitmap wrapper on each key.
+        Drawable provider=selected!=null&&Objects.equals(film.packageName,selected.packageName)
+                ?providerMark.getDrawable():null;
         selected=film;
         if(sidebarOpen)syncSidebarScene();
-        title.setText(film.title);
-        Drawable provider=providerBrand(film);
-        providerMark.setImageDrawable(provider);
+        bindLabel(title,film.title);
+        if(provider==null){
+            provider=providerBrand(film);
+            providerMark.setImageDrawable(provider);
+        }
         providerMark.setVisibility(provider==null?GONE:VISIBLE);
         // Night Home has its own short description and action, bound to the selected poster.
         if(nightHome){
-            play.setText(film.continuing&&!film.nextEpisode?L10n.text("Resume"):Ui.tr("Ver em ","Watch in ","Ver en ")+film.provider);
+            bindLabel(play,film.continuing&&!film.nextEpisode?L10n.text("Resume"):Ui.tr("Ver em ","Watch in ","Ver en ")+film.provider);
         }else if(browsing()){
-            summary.setText(film.summary);
-            play.setText(film.continuing&&!film.nextEpisode?L10n.text("Resume"):L10n.text("Open in ")+film.provider);
+            bindLabel(summary,film.summary);
+            bindLabel(play,film.continuing&&!film.nextEpisode?L10n.text("Resume"):L10n.text("Open in ")+film.provider);
         }else{
-            connection.setText((film.packageName.equals(JellyfinClient.PACKAGE)?film.continuing?Ui.tr("Continuar assistindo","Continue watching","Seguir viendo"):film.recentlyAdded?Ui.tr("Adicionados recentemente","Recently added","Últimas subidas"):Ui.tr("Sua biblioteca","Your library","Tu biblioteca"):film.section)+(!film.tvSource?" · "+(filter==0?homeLibrary:plex).nameFor(film):provider==null?" · "+film.provider:""));
-            summary.setText(film.summary);
-            play.setText(film.nextEpisode?Ui.tr("Ver em ","Watch in ","Ver en ")+film.provider:film.continuing?Ui.tr("Continuar em ","Resume in ","Continuar en ")+film.provider:Ui.tr("Abrir ","Open ","Abrir ")+film.provider);
+            bindLabel(connection,(film.packageName.equals(JellyfinClient.PACKAGE)?film.continuing?Ui.tr("Continuar assistindo","Continue watching","Seguir viendo"):film.recentlyAdded?Ui.tr("Adicionados recentemente","Recently added","Últimas subidas"):Ui.tr("Sua biblioteca","Your library","Tu biblioteca"):film.section)+(!film.tvSource?" · "+(filter==0?homeLibrary:plex).nameFor(film):provider==null?" · "+film.provider:""));
+            bindLabel(summary,film.summary);
+            bindLabel(play,film.nextEpisode?Ui.tr("Ver em ","Watch in ","Ver en ")+film.provider:film.continuing?Ui.tr("Continuar em ","Resume in ","Continuar en ")+film.provider:Ui.tr("Abrir ","Open ","Abrir ")+film.provider);
         }
         if(queueHero())layoutQueue(film,provider);
         else if(nightHome||sectionArtwork)layoutMovieInfo(film,provider);

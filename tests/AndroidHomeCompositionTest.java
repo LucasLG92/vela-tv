@@ -77,6 +77,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         ImageView card=((List<ImageView>)field(home,"posterImages")).get(0);
         await(()->card.getDrawable()!=null&&(!demoLogo||mark.getDrawable()!=null));
         Object bg=field(home,"heroBitmap"),logo=mark.getDrawable();
+        ImageView service=(ImageView)field(home,"providerMark");
+        Object initialBadge=service.getDrawable();
         PlexClient.Film episode=hero.withAlternative(null);
         episode.key="episode-next";episode.title="Episode four";
         episode.positionMs=hero.positionMs+180000;episode.episodeLabel="S1 E4";
@@ -85,6 +87,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         await(()->(episode.provider+episode.key).equals(field(home,"heroKey")));
         check(bg!=null&&field(home,"heroBitmap")==bg&&mark.getDrawable()==logo,
                 "Selecting an episode with the same artwork decoded it again");
+        check(initialBadge!=null&&initialBadge==service.getDrawable(),"Same service rebuilt its header icon");
+        result.putString("provider_mark","PASS same-service drawable reuse");
         check(episode.title.contentEquals(mark.getContentDescription())&&
                 ContinueWatching.remaining(episode).contentEquals(((TextView)field(home,"remainingTime")).getText()),
                 "Reusing an episode backdrop left stale title or playback time");

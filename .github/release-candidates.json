@@ -3,17 +3,17 @@
   "releases": [
     {
       "package": "tv.vela.launcher",
-      "version": "3.0.8",
-      "code": 166,
-      "tag": "v3.0.8",
-      "title": "Vela 3.0.8 \u2014 Lighter Home and smoother live TV",
-      "file": "Vela-3.0.8.apk",
+      "version": "3.0.9",
+      "code": 167,
+      "tag": "v3.0.9",
+      "title": "Vela 3.0.9 \u2014 Smoother browsing from Home to live TV",
+      "file": "Vela-3.0.9.apk",
       "size": 5585777,
-      "sha256": "4782259a5d3d6a04fd963a63b2a07f709bff84d2e4077b56d0415fa274665ae2",
-      "blob_sha": "2a54b7ee5d5afa8eda73f0c53f0c8c0855f7d66c",
+      "sha256": "b3b0ee6d04321ce30d6c15c6c4f07bf557504fe31a9b8856ee07ea247cdcda0f",
+      "blob_sha": "88fdc26212bf203655ad9c89fa840207e1669677",
       "chunks": [
         {
-          "sha": "7f6b2ad6c5d9cca29f4727383b3d7178d9b67d77",
+          "sha": "7f468f0261470a375ca0f71ed2d8d3f9e52ccd91",
           "size": 196608
         },
         {
@@ -53,83 +53,83 @@
           "size": 196608
         },
         {
-          "sha": "6ddf65b8fd45fb213dd8b687f84948e8c78e804a",
+          "sha": "b0b13d3ee6605c9818eb490f09677912190ec328",
           "size": 196608
         },
         {
-          "sha": "caf1dff3d7c9a452a64ee69406bbf82fe4ce3c39",
+          "sha": "01e52766355efa8d5778051d386e8def941f53df",
           "size": 196608
         },
         {
-          "sha": "ff799567b9e5d56d747ecdf5e6bf6919fd81b378",
+          "sha": "2f076b7aa74387362a1193ef7fd38e963bc60bb4",
           "size": 196608
         },
         {
-          "sha": "e2b4794d21ab54fff49074de80fd61469709d094",
+          "sha": "2604a328d18628e97fd88debdb566e95a3b551e9",
           "size": 196608
         },
         {
-          "sha": "a9aad22bc2846cd7ff3e79530325f7a629f146d4",
+          "sha": "722e2fc241cdc9d0a2a83e00b8fd193e651d872a",
           "size": 196608
         },
         {
-          "sha": "6b89228d9acc251fc61304310c75a27fba96025c",
+          "sha": "a9d9b9cd2bae3fbd74e324d708f76ba6ea3b305a",
           "size": 196608
         },
         {
-          "sha": "4751e2098bc5ddd555e3bd9cea3dd047ccd029c1",
+          "sha": "6b39a0f6fb77deec1169cda487ce24faefc5c19e",
           "size": 196608
         },
         {
-          "sha": "25a3c0e1e538dd3861dde0d8cdb0461d24d4a74d",
+          "sha": "a7cdb3ccbb01d29521803034c60a3860fbe7c009",
           "size": 196608
         },
         {
-          "sha": "d3540f987b7973ee9c094c41ebef3dfe244b0fb9",
+          "sha": "7d4bd473ceeb7bab353429eb849f7adde05328ff",
           "size": 196608
         },
         {
-          "sha": "19693d339f493d08cd7e1380d89bdc5619da1d1b",
+          "sha": "8f505320d22ff0861689e7b0efbdc5e80de33eaf",
           "size": 196608
         },
         {
-          "sha": "421a5fe79c2f119b2aa2059f76074e227fa5f969",
+          "sha": "5049ad9c45e775bd3f010f98d5a13ad831faa346",
           "size": 196608
         },
         {
-          "sha": "cf3418e28fb78c836ad3ab5851fe12c3c8f5eda7",
+          "sha": "f95e68b6da76e9c89467c890fdaf29cd9d1afe64",
           "size": 196608
         },
         {
-          "sha": "e9a9d31832c8f9dce6438e8605dc8b0136b5a49e",
+          "sha": "444741267e3b9fb7f834a6a4a31ccfcfdb5235bf",
           "size": 196608
         },
         {
-          "sha": "5c3b43043222094ba0dfbb92b0a855f5b7e6adc7",
+          "sha": "358fdb0da6071b3e369615c0c50ec30cbab8ad97",
           "size": 196608
         },
         {
-          "sha": "2b04a7254b4f1bf0c84270e9b886694a646f8569",
+          "sha": "deba97a84c773c21538e0b32f408893548ff16d8",
           "size": 196608
         },
         {
-          "sha": "5601d30d6ffba100de32e76edc2f644c91a638a9",
+          "sha": "e5a2ed9632c7755be9c7d38b0bc6f60ed50b0f80",
           "size": 196608
         },
         {
-          "sha": "901cb2824da065e34516641cbce2cb45a0126e50",
+          "sha": "b887a53e77c236208d2999bcbdc119448aa44b68",
           "size": 196608
         },
         {
-          "sha": "1ea76731441ff9f702631157b1c9104038901f1c",
+          "sha": "d477c9f9ae89d9fa24dcabc7b1e95b9d5bf911c3",
           "size": 196608
         },
         {
-          "sha": "542b3d464d08fb6b3b7de19bf97d949ac16124af",
+          "sha": "ac3f797a32b20f42849c5665f8b12ae106c262e6",
           "size": 80753
         }
       ],
-      "notes": "guide/releases/3.0.8.md"
+      "notes": "guide/releases/3.0.9.md"
     }
   ]
 }

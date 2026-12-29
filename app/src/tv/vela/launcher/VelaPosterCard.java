@@ -26,9 +26,8 @@ final class VelaPosterCard extends FrameLayout {
     }
     VelaPosterCard(Context c,int height,boolean night){super(c);this.night=night;pictureHeight=height;accent=VelaReading.accent(c);clear=VelaLayout.clearFocus(c)||VelaReading.prefs(c).getBoolean("contrast",false);setClipChildren(false);}
     void focus(boolean yes){
-        focused=yes;animate().cancel();boolean reduced=VelaFocus.reduced(getContext());
-        float scale=yes&&!reduced?(night&&!clear?1.035f:1.055f):1;
-        animate().scaleX(scale).scaleY(scale).translationY(yes&&night&&!reduced?-5:0).translationZ(yes?12:0).setDuration(reduced?0:160).setInterpolator(EASE).start();transition(!reduced);
+        focused=yes;
+        transition(!VelaFocus.reduced(getContext()));
     }
     void context(boolean dim,boolean visible){
         if(dimmed==dim)return;
@@ -37,10 +36,38 @@ final class VelaPosterCard extends FrameLayout {
         if(focused)return;
         transition(visible&&!VelaFocus.reduced(getContext()));
     }
+    private void frame(float light,float dark,boolean move){
+        float scale=move?1f+(night&&!clear?.035f:.055f)*light:1f;
+        setScaleX(scale);
+        setScaleY(scale);
+        setTranslationY(move&&night?-5f*light:0f);
+        setTranslationZ(12f*light);
+        emphasis=light;
+        shade=dark;
+        updateArt();
+        invalidate();
+    }
     private void transition(boolean animated){
-        if(motion!=null){motion.cancel();motion=null;}float target=focused?1:0,dark=dimmed&&!focused?1:0;
-        if(!animated){emphasis=target;shade=dark;updateArt();invalidate();return;}if(emphasis==target&&shade==dark)return;
-        final float from=emphasis,fromShade=shade;motion=ValueAnimator.ofFloat(0,1);motion.setDuration(160);motion.setInterpolator(EASE);motion.addUpdateListener(a->{float t=(Float)a.getAnimatedValue();emphasis=from+(target-from)*t;shade=fromShade+(dark-fromShade)*t;updateArt();invalidate();});motion.addListener(new android.animation.AnimatorListenerAdapter(){public void onAnimationEnd(android.animation.Animator a){if(motion==a)motion=null;}});motion.start();
+        if(motion!=null)motion.cancel();
+        float target=focused?1:0,dark=dimmed&&!focused?1:0;
+        if(!animated||emphasis==target&&shade==dark){
+            frame(target,dark,animated);
+            return;
+        }
+        // One clock keeps the border, artwork, shadow and lift in step, even
+        // when a new D-pad event reverses an animation before the next frame.
+        final float from=emphasis,fromShade=shade;
+        motion=ValueAnimator.ofFloat(0,1);
+        motion.setDuration(160);
+        motion.setInterpolator(EASE);
+        motion.addUpdateListener(a->{
+            float t=a.getAnimatedFraction();
+            frame(from+(target-from)*t,fromShade+(dark-fromShade)*t,true);
+        });
+        motion.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a){if(motion==a)motion=null;}
+        });
+        motion.start();
     }
     protected void dispatchDraw(Canvas c){super.dispatchDraw(c);
         // Draw a small tint over existing pixels: no view-alpha layer or duplicate artwork bitmap.
@@ -49,5 +76,5 @@ final class VelaPosterCard extends FrameLayout {
         float inset=clear?3:2;rect.set(-inset,-inset,getWidth()+inset,pictureHeight+inset);paint.setColor(0xFF090A0D);paint.setAlpha(Math.round((clear?242:160)*emphasis));paint.setStrokeWidth(clear?11:8);c.drawRoundRect(rect,19+inset,19+inset,paint);
         paint.setColor(clear?Color.WHITE:accent);paint.setAlpha(Math.round((clear?255:246)*emphasis));paint.setStrokeWidth(clear?5:3.5f);c.drawRoundRect(rect,19+inset,19+inset,paint);
     }
-    protected void onDetachedFromWindow(){if(motion!=null){motion.cancel();motion=null;}animate().cancel();super.onDetachedFromWindow();}
+    protected void onDetachedFromWindow(){if(motion!=null)motion.cancel();super.onDetachedFromWindow();}
 }

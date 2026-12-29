@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.9
+
+- Full and Lite keep the guide labels of unchanged rows when the selection crosses a gap in the schedule.
+- Full sizes Home title artwork for HD displays and keeps the service badge across titles from the same provider. A single animation coordinates poster focus, lift and shading.
+- Full reuses the visible channel rows when paging in the live player and releases them when the panel closes.
+
+[Release notes in English and Spanish](guide/releases/3.0.9.md)
+
 ## 3.0.8
 
 - Full retries missing HLS segments before skipping repeated 404 or 410 responses with a later segment available. The local pause buffer marks the break in the stream.
