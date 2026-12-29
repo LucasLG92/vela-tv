@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v3.0.8",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "Vela-3.0.8.apk",
+        "state": "uploaded",
+        "size": 5585777,
+        "digest": "sha256:4782259a5d3d6a04fd963a63b2a07f709bff84d2e4077b56d0415fa274665ae2",
+        "browser_download_url": "https://github.com/LucasLG92/vela-tv/releases/download/v3.0.8/Vela-3.0.8.apk"
+      }
+    ]
+  },
+  {
     "tag_name": "v3.0.7",
     "draft": false,
     "prerelease": false,
