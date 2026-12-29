@@ -69,6 +69,24 @@ public final class AndroidIntegratedSettingsTest extends Instrumentation {
         View[] rail=(View[])field(view,"categories");
         check(rail[0].hasFocus(),"Selecting TV from its own category reused a stale Accounts link");
     }
+    void verifyResume(HomeScreenHost host)throws Exception{
+        category(host,Ui.tr("Televisão","Television","Televisión"));
+        View buffer=labeled(rows(host),L10n.text("Buffering profile"));
+        ui(()->{buffer.requestFocus();host.pause();host.resume();});
+        check(buffer.hasFocus()&&buffer.isAttachedToWindow(),"Unchanged TV options lost focus or were rebuilt");
+        boolean guide=LiveTvData.guideView(activity);
+        try{
+            ui(()->{host.pause();LiveTvData.guideView(activity,!guide);host.resume();});
+            View refreshed=labeled(rows(host),L10n.text("Buffering profile"));
+            check(refreshed!=buffer&&refreshed.hasFocus(),"Changed TV options did not restore the selected control");
+            key(KeyEvent.KEYCODE_DPAD_LEFT);
+            View rail=activity.getCurrentFocus();
+            ui(()->{host.pause();LiveTvData.guideView(activity,guide);host.resume();});
+            check(rail!=null&&rail.hasFocus(),"Refreshing the panel stole category focus");
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check(labeled(rows(host),L10n.text("Buffering profile")).hasFocus(),"Category forgot its option");
+        }finally{LiveTvData.guideView(activity,guide);}
+    }
     void category(HomeScreenHost host,String title)throws Exception{
         View[] rail=(View[])field(field(host.screen,"view"),"categories");
         View target=labeled(Arrays.asList(rail),title);
@@ -80,9 +98,11 @@ public final class AndroidIntegratedSettingsTest extends Instrumentation {
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();Map<SharedPreferences,Map<String,?>> saved=new LinkedHashMap<>();List<ActivityMonitor> monitors=new ArrayList<>();try{
         check(TestEmulator.running(this),"Owned clean emulator required");check(!new PlexClient(c).connected()&&!new JellyfinClient(c).connected()&&!new XtreamClient(c).connected(),"Personal accounts must not be used");
-        for(SharedPreferences p:new SharedPreferences[]{Personalization.prefs(c),SidebarApps.prefs(c),Visuals.prefs(c),AmbientPrefs.get(c),AmbientWeather.prefs(c),VelaWidgets.prefs(c),Updates.prefs(c),LiveTvData.prefs(c)})saved.put(p,new HashMap<>(p.getAll()));
+        for(SharedPreferences p:new SharedPreferences[]{VelaEdition.prefs(c),Personalization.prefs(c),SidebarApps.prefs(c),Visuals.prefs(c),AmbientPrefs.get(c),AmbientWeather.prefs(c),VelaWidgets.prefs(c),Updates.prefs(c),LiveTvData.prefs(c)})saved.put(p,new HashMap<>(p.getAll()));
         if(!VelaWidgets.read(c).has("clock"))VelaWidgets.prefs(c).edit()
                 .putString("document",new JSONObject().put("items",new org.json.JSONArray().put("clock")).toString()).commit();
+        VelaEdition.prefs(c).edit().putString("mode","full").commit();
+        Personalization.prepare(c);
         Personalization.complete(c);Updates.prefs(c).edit().putBoolean("automatic",false).putBoolean("download",false).commit();AmbientWeather.select(c,new AmbientWeather.Place("Reikiavik · Demo","",64.15,-21.94,"Atlantic/Reykjavik"));
         List<String> apps=new ArrayList<>();apps.add(SidebarApps.YOUTUBE);for(String p:SidebarApps.slots(c))if(!p.equals(SidebarApps.YOUTUBE)&&SidebarApps.launchable(c,p)&&apps.size()<3)apps.add(p);SidebarApps.prefs(c).edit().putString("slots",new org.json.JSONArray(apps).toString()).commit();
         activity=(HomeActivity)startActivitySync(new Intent(c,HomeActivity.class).putExtra("velaEntry","settings").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));await(activity::hasWindowFocus,"Home window missing");CinemaHomeView home=(CinemaHomeView)field(activity,"home");Object sidebar=field(home,"sidebar"),header=field(home,"headerStatus");List<View> side=(List<View>)field(home,"sideButtons");
@@ -90,6 +110,7 @@ public final class AndroidIntegratedSettingsTest extends Instrumentation {
         for(int i=0;i<apps.size();i++){Intent intent=HomeApps.launchIntent(c.getPackageManager(),apps.get(i));check(intent!=null&&intent.getComponent()!=null,"Fixture application missing");ActivityMonitor monitor=addMonitor(intent.getComponent().getClassName(),new ActivityResult(Activity.RESULT_CANCELED,null),true);monitors.add(monitor);click(pinned.get(i));check(monitor.getHits()==1,"OK did not directly launch the pinned application");removeMonitor(monitor);}
         ui(()->pinned.get(0).requestFocus());key(KeyEvent.KEYCODE_DPAD_RIGHT);check((Integer)field(home,"filter")==3&&panels(home)==null,"Right did not keep YouTube content inside Home");check(activity.hasWindowFocus(),"YouTube preview opened another application");
         phase="settings";click(labeled(side,L10n.text("Settings")));HomeScreenHost host=panels(home);check(host!=null&&host.screen instanceof SettingsScreen,"Settings did not mount in Home");check(field(home,"sidebar")==sidebar&&field(home,"headerStatus")==header&&field(home,"heroBitmap")==null,"Settings replaced shared chrome or retained hidden artwork");check(activity.getCurrentFocus()!=null&&activity.getCurrentFocus().isShown(),"Settings content has no visible focus");capture("01-ajustes");
+        phase="settings-resume";verifyResume(host);
         phase="settings-shortcuts";
         ui(()->pinned.get(0).requestFocus());
         long pressed=SystemClock.uptimeMillis();

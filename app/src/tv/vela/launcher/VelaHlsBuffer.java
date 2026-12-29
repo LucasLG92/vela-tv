@@ -33,7 +33,7 @@ final class VelaHlsBuffer implements AutoCloseable {
     static Playlist parse(String text,URI base)throws IOException{
         if(text.length()>128*1024||!text.trim().startsWith("#EXTM3U"))throw new IOException("Unsupported HLS");
         Playlist out=new Playlist();out.address=base;
-        double seconds=0;boolean variant=false,discontinuity=false;long seq=0;
+        double seconds=0;boolean variant=false,discontinuity=false,gap=false;long seq=0;int segments=0;
         URI activeInit=null;
         Map<String,String> variantAttributes=Collections.emptyMap();
         List<Map<String,String>> externalTracks=new ArrayList<>();
@@ -57,13 +57,16 @@ final class VelaHlsBuffer implements AutoCloseable {
             else if(line.startsWith("#EXTINF:")){
                 try{seconds=Double.parseDouble(line.substring(8).split(",",2)[0]);if(!Double.isFinite(seconds)||seconds<=0||seconds>120)throw new NumberFormatException();}catch(NumberFormatException e){throw new IOException("Invalid HLS duration");}
             }else if(line.equals("#EXT-X-DISCONTINUITY"))discontinuity=true;
+            else if(line.equals("#EXT-X-GAP"))gap=true;
             else if(line.equals("#EXT-X-ENDLIST"))out.end=true;
             else if(!line.isEmpty()&&!line.startsWith("#")){
-                URI u=resolve(base,line);
-                if(variant){if(out.variant==null)out.variant=u;variant=false;}
+                if(variant){if(out.variant==null)out.variant=resolve(base,line);variant=false;}
                 else if(seconds>0){
-                    if(out.parts.size()>=1000||seq==Long.MAX_VALUE)throw new IOException("HLS segment limit");
-                    out.add(new Part(seq++,seconds,u,discontinuity),activeInit);seconds=0;discontinuity=false;
+                    if(++segments>1000||seq==Long.MAX_VALUE)throw new IOException("HLS segment limit");
+                    // Advance the origin sequence without requesting unavailable media.
+                    // The disk ring marks a single discontinuity at the next playable part.
+                    if(!gap)out.add(new Part(seq,seconds,resolve(base,line),discontinuity),activeInit);
+                    seq++;seconds=0;discontinuity=gap;gap=false;
                 }
             }
         }

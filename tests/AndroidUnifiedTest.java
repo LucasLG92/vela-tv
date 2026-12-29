@@ -11,7 +11,9 @@ import java.lang.reflect.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.json.*;
 
 /** Actual first run and reversible native controllers, including the Android 8 boundary. */
@@ -32,13 +34,22 @@ public final class AndroidUnifiedTest extends Instrumentation {
         protected boolean allowAutomaticChecks(){return false;}
         protected TvInputs.Source createInputsSource(){return new FixtureInputs();}
         volatile int gridRevision;
+        volatile CountDownLatch scanStarted,scanRelease;
         protected LiteAntennaData createAntennaData(){
             return new LiteAntennaData(this){
                 boolean permitted(){return true;}
                 boolean refreshGuide(List<LiveTvData.Channel> all,CancellationSignal cancel){return false;}
-                List<LiveTvData.Channel> channels(CancellationSignal cancel){
-                    return Arrays.asList(new LiveTvData.Channel(1,"fixture","1","One",false,true,false),
-                            new LiveTvData.Channel(2,"fixture","2","Two",false,true,false));
+                List<LiveTvData.Channel> channels(CancellationSignal cancel)throws InterruptedException{
+                    CountDownLatch gate=scanRelease;
+                    if(gate!=null){
+                        scanStarted.countDown();
+                        if(!gate.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Blocked scan");
+                        cancel.throwIfCanceled();
+                    }
+                    List<LiveTvData.Channel> list=new ArrayList<>();
+                    for(int i=1;i<=(gate==null?14:15);i++)list.add(new LiveTvData.Channel(i,"fixture",""+i,
+                            i==1?"One":i==2?"Two":"Channel "+i,false,true,false));
+                    return list;
                 }
                 Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal cancel){
                     Map<String,List<LiveTvData.Programme>> result=new HashMap<>();
@@ -253,10 +264,15 @@ public final class AndroidUnifiedTest extends Instrumentation {
             LiteAntennaGuide guide=(LiteAntennaGuide)field(activity,"guide");
             // Some emulator images have no TV provider. The fixture supplies both lists.
             Field observing=LiteAntennaGuide.class.getDeclaredField("observing");observing.setAccessible(true);
-            if(!observing.getBoolean(guide))ui(()->{
-                try{observing.setBoolean(guide,true);try{guide.reload(true);}finally{observing.setBoolean(guide,false);}}
+            Runnable rescan=()->{
+                try{
+                    boolean registered=observing.getBoolean(guide);
+                    observing.setBoolean(guide,true);
+                    try{guide.reload(true);}finally{observing.setBoolean(guide,registered);}
+                }
                 catch(Exception e){throw new AssertionError(e);}
-            });
+            };
+            if(!observing.getBoolean(guide))ui(rescan);
             await(()->findText(guide,"One live 0")!=null);
             View first=guide.findViewWithTag("ant-1"),second=guide.findViewWithTag("ant-2");
             TextView detail=(TextView)field(guide,"title");
@@ -269,7 +285,7 @@ public final class AndroidUnifiedTest extends Instrumentation {
             check(first.hasFocus()&&"One live 1".contentEquals(detail.getText()),"EPG refresh replaced the active card or left stale details");
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
             check(second.hasFocus()&&"Two live 1".contentEquals(detail.getText()),"Moving after an EPG refresh restored the old programme");
-            View pager=findText(guide,"1 / 1");
+            View pager=findText(guide,"1 / 2");
             Runnable minute=(Runnable)field(guide,"minute");
             Handler main=(Handler)field(guide,"main");
             Field from=LiteAntennaGuide.class.getDeclaredField("from");from.setAccessible(true);
@@ -282,10 +298,64 @@ public final class AndroidUnifiedTest extends Instrumentation {
             await(()->findText(guide,"Two live 2")!=null);
             check(pager.hasFocus()&&first.isAttachedToWindow(),"Minute tick replaced cards or lost pager focus");
             result.putString("antenna_grid","PASS same cards, fresh details, live window and pager focus");
+            ui(()->guide.findViewWithTag("ant-12").requestFocus());
+            antennaPage(guide,KeyEvent.KEYCODE_DPAD_RIGHT,13);
+            antennaPage(guide,KeyEvent.KEYCODE_CHANNEL_UP,13); // No wrap at the end.
+            antennaPage(guide,KeyEvent.KEYCODE_DPAD_LEFT,12);
+            antennaPage(guide,KeyEvent.KEYCODE_CHANNEL_UP,13);
+            antennaPage(guide,KeyEvent.KEYCODE_PAGE_UP,12);
+            antennaPage(guide,KeyEvent.KEYCODE_PAGE_DOWN,13);
+            antennaPage(guide,KeyEvent.KEYCODE_CHANNEL_DOWN,12);
+            antennaPage(guide,KeyEvent.KEYCODE_PAGE_UP,12);
+            result.putString("antenna_paging","PASS horizontal boundaries and CH/Page keys on a partial final page");
+
+            phase="paging while the tuner rescans";
+            activity.scanStarted=new CountDownLatch(1);
+            activity.scanRelease=new CountDownLatch(1);
+            try{
+                ui(rescan);
+                check(activity.scanStarted.await(5,TimeUnit.SECONDS),"Antenna rescan did not start");
+                sendKeyDownUpSync(KeyEvent.KEYCODE_CHANNEL_UP);waitForIdleSync();
+                View card=guide.findViewWithTag("ant-13");
+                check(card!=null&&card.hasFocus(),"Rescan blocked browsing cached channels");
+            }finally{
+                activity.scanRelease.countDown();
+                activity.scanRelease=null;
+            }
+            await(()->findText(guide,"Channel 15 live 2")!=null);
+            check(guide.findViewWithTag("ant-13").hasFocus(),"Rescan reverted the selected page");
+            ui(()->{activity.gridRevision=3;refresh.run();});
+            await(()->findText(guide,"Channel 13 live 3")!=null);
+            activity.gridRevision=2;
+            antennaPage(guide,KeyEvent.KEYCODE_CHANNEL_DOWN,12);
+            result.putString("antenna_rescan","PASS browsed while scanning, received new channel and subsequent EPG");
+
+            // The test input cannot produce video, but the channel drawer must work even while tuning.
+            ui(()->guide.findViewWithTag("ant-12").performClick());
+            LiteAntennaPlayer player=(LiteAntennaPlayer)field(activity,"player");
+            antennaPicker(player,KeyEvent.KEYCODE_DPAD_RIGHT,12);
+            antennaPicker(player,KeyEvent.KEYCODE_CHANNEL_UP,13);
+            antennaPicker(player,KeyEvent.KEYCODE_PAGE_DOWN,13);
+            antennaPicker(player,KeyEvent.KEYCODE_DPAD_UP,12);
+            antennaPicker(player,KeyEvent.KEYCODE_CHANNEL_DOWN,6);
+            antennaPicker(player,KeyEvent.KEYCODE_PAGE_DOWN,7);
+            check("ant-12".equals(((LiveTvData.Channel)field(player,"channel")).id),"Paging retuned the antenna");
+            result.putString("antenna_picker","PASS CH/Page and arrow keys browse without retuning");
         }finally{
             ui(()->{try{show.invoke(activity,0,false);}catch(Exception e){throw new AssertionError(e);}});
             restoreUpdates(prefs,saved);
         }
+    }
+    private void antennaPicker(LiteAntennaPlayer player,int key,int expected)throws Exception{
+        sendKeyDownUpSync(key);waitForIdleSync();
+        View focused=player.findFocus();
+        check(focused!=null&&("ant-"+expected).equals(focused.getTag()),"Drawer key "+key+" missed channel "+expected);
+    }
+    private void antennaPage(LiteAntennaGuide guide,int key,int expected)throws Exception{
+        sendKeyDownUpSync(key);waitForIdleSync();
+        await(()->findText(guide,"Channel "+expected+" live 2")!=null);
+        View card=guide.findViewWithTag("ant-"+expected);
+        check(card!=null&&card.hasFocus(),"Antenna key "+key+" lost focus on channel "+expected);
     }
     void verifyPortNumbers(){
         TvInputs.Raw reported=new TvInputs.Raw("b",null,"HDMI 1","",TvInputs.CONNECTED);

@@ -6,6 +6,7 @@ final class VelaPlaybackRecovery {
     enum Action {RETRY,OTHER_ENGINE,NEXT_SIGNAL,STOP}
     static final int MAX_STARTS=10;
     static final long MAX_RECOVERY_MS=90_000;
+    private static final long HEALTHY_PLAYBACK_MS=60_000;
     private String signal="";private int engines,retries,starts;private boolean accessDenied;private long began=-1;
     boolean start(String key,int engine){return start(key,engine,0);}
     boolean start(String key,int engine,long now){if(began<0)began=now;if(starts>=MAX_STARTS||now-began>=MAX_RECOVERY_MS)return false;starts++;if(!signal.equals(key)){signal=key;engines=0;retries=0;}engines|=1<<engine;return true;}
@@ -51,7 +52,7 @@ final class VelaPlaybackRecovery {
         if(position==Long.MIN_VALUE||token<position)advancingMs=0;
         else if(!paused&&token>position){
             advancingMs+=elapsed;
-            if(advancingMs>=60_000){
+            if(advancingMs>=HEALTHY_PLAYBACK_MS){
                 stable(engine);
                 advancingMs=-1;
                 return true;
@@ -66,18 +67,24 @@ final class VelaPlaybackRecovery {
 
     /** One seek to the live edge per incident, renewed by a minute of observed playback. */
     static final class LiveWindow {
-        private boolean used;
-        private long since=-1,last;
+        private long advancingMs=-1,lastCheck,last;
         boolean claim(){
-            if(used)return false;
-            used=true;since=-1;
+            if(advancingMs>=0)return false;
+            advancingMs=0;
+            lastCheck=-1;
+            last=Long.MIN_VALUE;
             return true;
         }
         void sample(long now,long position,boolean playing){
-            if(!used)return;
-            if(!playing||position==Long.MIN_VALUE)since=-1;
-            else if(since<0||position<=last)since=now;
-            else if(now-since>=60_000)used=false;
+            if(advancingMs<0)return;
+            // Keep earned time across short holds. After a pause the first
+            // playing sample only establishes a baseline for the next one.
+            if(position==Long.MIN_VALUE||position<last)advancingMs=0;
+            else if(playing&&lastCheck>=0&&position>last){
+                advancingMs+=Math.max(0,now-lastCheck);
+                if(advancingMs>=HEALTHY_PLAYBACK_MS)advancingMs=-1;
+            }
+            lastCheck=playing&&position!=Long.MIN_VALUE?now:-1;
             last=position;
         }
     }

@@ -259,7 +259,16 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         requestFocus();
     }
     private void clearPicker(){pickerSignature="";pickerCaption=null;for(Iterator<Logo> it=logoViews.iterator();it.hasNext();){Logo logo=it.next();if(logo.getParent()!=info){logo.clear();it.remove();}}pickerRows.clear();picker.removeAllViews();}
-    private void drawPicker(Map<String,Bitmap> artwork){
+    private boolean movePickerPage(int direction){
+        int target=pickerPage+direction;
+        if(target<0||target*6>=pickerValues.size())return false;
+        pickerPage=target;
+        drawPicker(Collections.emptyMap(),direction);
+        load();
+        return true;
+    }
+    private void drawPicker(Map<String,Bitmap> artwork){drawPicker(artwork,0);}
+    private void drawPicker(Map<String,Bitmap> artwork,int pageDirection){
         int from=pickerPage*6,to=Math.min(pickerValues.size(),from+6);
         StringBuilder key=new StringBuilder().append(pickerPage).append(':').append(pickerFavorites)
                 .append(':').append(pickerRecent).append(':').append(pickingMultiview).append(':').append(pickerValues.size());
@@ -312,7 +321,8 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
             if(item.id.equals(focused)||focused.isEmpty()&&item.id.equals(channel.id))target=card;
         }
         updatePickerRows(artwork);
-        if(target==null&&!pickerRows.isEmpty())target=pickerRows.get(Math.min(oldRow,pickerRows.size()-1));
+        if(pageDirection!=0&&!pickerRows.isEmpty())target=pickerRows.get(pageDirection>0?0:pickerRows.size()-1);
+        else if(target==null&&!pickerRows.isEmpty())target=pickerRows.get(Math.min(oldRow,pickerRows.size()-1));
         if(tab.equals("@list"))listTab.requestFocus();
         else if(tab.equals("@favorites"))favTab.requestFocus();
         else if(tab.equals("@recent"))recentTab.requestFocus();
@@ -343,9 +353,15 @@ final class LiteAntennaPlayer extends FrameLayout implements AutoCloseable {
         card.setOnLongClickListener(v->{if(!pickingMultiview)channelOptions(item);return true;});
         TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);
         card.setOnKeyListener((v,k,e)->{
-            if(press.key(e))return true;if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
-            if(k==KeyEvent.KEYCODE_DPAD_UP&&row==0&&pickerPage>0){pickerPage--;drawPicker(Collections.emptyMap());pickerRows.get(pickerRows.size()-1).requestFocus();load();return true;}
-            if(k==KeyEvent.KEYCODE_DPAD_DOWN&&row==5&&(pickerPage+1)*6<pickerValues.size()){pickerPage++;drawPicker(Collections.emptyMap());pickerRows.get(0).requestFocus();load();return true;}
+            if(press.key(e))return true;
+            int direction=TvTimelineView.pageDirection(k);
+            if(direction!=0){
+                if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)movePickerPage(direction);
+                return true;
+            }
+            if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            if(k==KeyEvent.KEYCODE_DPAD_UP&&row==0)return movePickerPage(-1);
+            if(k==KeyEvent.KEYCODE_DPAD_DOWN&&row==5)return movePickerPage(1);
             if(k==KeyEvent.KEYCODE_DPAD_LEFT){closePicker();return true;}
             return false;
         });

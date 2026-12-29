@@ -390,10 +390,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(plan.hasAlternative(true)&&plan.next(c->c.streams,true).url.equals(active.url)
             &&!plan.hasAlternative(false),"Renewal did not refresh the remaining signals");
     }
-    void policy()throws Exception{
-        longSessionRecovery();
-        duplicateFallbacks(base);
-        phase="bounded recovery policy";
+    static void liveWindowRecovery(){
         VelaPlaybackRecovery.LiveWindow window=new VelaPlaybackRecovery.LiveWindow();
         check(window.claim()&&!window.claim(),"Unlimited live-edge jumps");
         window.sample(1000,1,true);window.sample(61000,1,true);
@@ -402,6 +399,36 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(!window.claim(),"Pause renewed live-edge jump");
         window.sample(185000,4,true);
         check(window.claim()&&!window.claim(),"Stable playback failed to renew one live-edge jump");
+
+        // Count only intervals with observed progress, even if a short hold interrupts them.
+        window.sample(0,0,true);
+        for(int seconds=5,token=0;seconds<=70;seconds+=5){
+            if(seconds%30!=0)token++;
+            window.sample(seconds*1000L,token,true);
+            if(seconds<70)check(!window.claim(),"Held frames counted as playback");
+        }
+        check(window.claim()&&!window.claim(),"Short holds permanently disabled live-edge recovery");
+
+        window.sample(0,0,true);window.sample(20000,1,true);
+        window.sample(25000,1,false);window.sample(125000,2,true);
+        check(!window.claim(),"Resume counted an unobserved pause");
+        window.sample(165000,3,true);
+        check(window.claim(),"Buffering discarded healthy playback");
+
+        for(long reset:new long[]{0,Long.MIN_VALUE}){
+            window.sample(0,0,true);window.sample(35000,1,true);
+            window.sample(40000,reset,true);window.sample(45000,2,true);
+            window.sample(80000,3,true);
+            check(!window.claim(),"Rewound or unknown position renewed live-edge recovery");
+            window.sample(105000,4,true);
+            check(window.claim(),"Fresh playback after a rewind did not recover");
+        }
+    }
+    void policy()throws Exception{
+        longSessionRecovery();
+        duplicateFallbacks(base);
+        phase="bounded recovery policy";
+        liveWindowRecovery();
         check(VelaPlaybackPolicy.capHeight(2160,true)==720&&VelaPlaybackPolicy.capHeight(720,false)==720
             &&VelaPlaybackPolicy.capHeight(1080,false)==1080&&VelaPlaybackPolicy.capHeight(2160,false)==2160,
             "The player ignored the native screen or low RAM");

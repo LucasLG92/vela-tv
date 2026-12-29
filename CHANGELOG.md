@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.7
+
+- Keep the selected search page and column through a refresh, leaving the cursor and filter focus in place.
+- Full keeps the active control in Television and Accounts when returning from Android. Only refresh the source status when TV controls are unchanged.
+- Lite antenna browsing crosses page boundaries with the remote and keeps the selected channel through a tuner refresh. Channel and page keys also work in the player list.
+- Full skips HLS segments marked with `EXT-X-GAP` in the local pause buffer. A minute of cumulative playback restores live recovery after a previous jump.
+
+[Release notes in English and Spanish](guide/releases/3.0.7.md)
+
 ## 3.0.6
 
 - Full and Lite keep the live guide selection in sync across delayed responses and let the remote reach short gaps in the schedule. Manual selections stay put.

@@ -55,14 +55,50 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
         body=new FrameLayout(c);put(this,body,0,0,1790,940);reload(true);main.postDelayed(minute,60000-System.currentTimeMillis()%60000);}
     private void cancel(){generation++;if(cancellation!=null)cancellation.cancel();if(job!=null)job.cancel(true);cancellation=new CancellationSignal();}
     private void observe(){if(observing)return;getContext().getContentResolver().registerContentObserver(TvContract.Channels.CONTENT_URI,true,channelObserver);getContext().getContentResolver().registerContentObserver(TvContract.Programs.CONTENT_URI,true,programmeObserver);observing=true;}
-    void reload(boolean catalogue){if(closed)return;if(!source.permitted()){permissionPanel();return;}try{observe();}catch(SecurityException unavailable){permissionPanel();return;}if(!catalogue){loadPage(false);return;}cancel();loading=true;int token=generation;CancellationSignal signal=cancellation;String old=selected==null?VelaWorkspace.prefs(getContext(),"lite_tv").getString("selected",""):selected.identity,alias=selected==null?VelaWorkspace.prefs(getContext(),"lite_tv").getString("selected_alias",""):selected.alias;final int requestedCategory=category;readingCatalog=true;if(all.isEmpty())drawPage(false);job=worker.submit(()->{try{List<LiveTvData.Channel> found=source.channels(signal);main.post(()->{if(closed||token!=generation)return;readingCatalog=false;all=found;selected=null;if(requestedCategory==category)for(LiveTvData.Channel c:all)if(c.identity.equals(old)){selected=c;break;}if(requestedCategory==category&&selected==null&&!alias.isEmpty()){LiveTvData.Channel match=null;int count=0;for(LiveTvData.Channel c:all)if(c.alias.equals(alias)){match=c;count++;}if(count==1)selected=match;}logos.clear();filter(true);});}catch(Exception e){main.post(()->{if(!closed&&token==generation){readingCatalog=false;errorPanel(e instanceof SecurityException);}});}});}
+    void reload(boolean catalogue){
+        if(closed)return;
+        if(!source.permitted()){permissionPanel();return;}
+        try{observe();}catch(SecurityException unavailable){permissionPanel();return;}
+        if(!catalogue){loadPage(false);return;}
+        cancel();loading=true;readingCatalog=true;
+        int token=generation,requestedCategory=category;
+        CancellationSignal signal=cancellation;
+        if(all.isEmpty())drawPage(false);
+        job=worker.submit(()->{
+            try{
+                List<LiveTvData.Channel> found=source.channels(signal);
+                main.post(()->{
+                    if(closed||token!=generation)return;
+                    readingCatalog=false;
+                    // Paging and category changes can move the selection while the tuner scans.
+                    boolean restore=selected!=null||requestedCategory==category;
+                    String old=selected==null?VelaWorkspace.prefs(getContext(),"lite_tv").getString("selected",""):selected.identity;
+                    String alias=selected==null?VelaWorkspace.prefs(getContext(),"lite_tv").getString("selected_alias",""):selected.alias;
+                    all=found;selected=null;
+                    if(restore)for(LiveTvData.Channel c:all)if(c.identity.equals(old)){selected=c;break;}
+                    if(restore&&selected==null&&!alias.isEmpty()){
+                        LiveTvData.Channel match=null;int count=0;
+                        for(LiveTvData.Channel c:all)if(c.alias.equals(alias)){match=c;count++;}
+                        if(count==1)selected=match;
+                    }
+                    logos.clear();filter(true);
+                });
+            }catch(Exception e){
+                main.post(()->{if(!closed&&token==generation){readingCatalog=false;errorPanel(e instanceof SecurityException);}});
+            }
+        });
+    }
     private void statusPanel(String value){clearViews();body.removeAllViews();put(body,text(getContext(),value,28,VelaTheme.SECONDARY),82,110,1480,70);}
     private void errorPanel(boolean permission){if(permission){permissionPanel();return;}statusPanel(t("The television could not share its channels.","La televisión no ha podido compartir sus canales."));TextView retry=button(getContext(),t("Try again","Reintentar"),()->reload(true));put(body,retry,82,220,320,68);TextView nativeTv=button(getContext(),t("Open television","Abrir televisión"),host::nativeTv);put(body,nativeTv,426,220,420,68);retry.requestFocus();}
     private void permissionPanel(){statusPanel(t("Your antenna guide, inside Vela.","Tu guía de antena, dentro de Vela."));put(body,text(getContext(),t("Allow access to the channels and programmes saved by your television.","Permite leer los canales y programas guardados por tu televisión."),24,VelaTheme.SECONDARY),82,200,1510,58);TextView allow=button(getContext(),t("Allow TV guide access","Permitir acceso a la guía"),host::permission);put(body,allow,82,310,560,74);TextView nativeTv=button(getContext(),t("Open television","Abrir televisión"),host::nativeTv);put(body,nativeTv,668,310,420,74);allow.setOnKeyListener((v,k,e)->{if(k==KeyEvent.KEYCODE_DPAD_LEFT&&e.getAction()==0){host.navigation();return true;}return false;});allow.requestFocus();}
     private void filter(boolean preserve){if(new TvPersonalization(getContext(),"antenna").groupHidden(""+category))category=0;List<LiveTvData.Channel> next=new ArrayList<>();for(LiveTvData.Channel c:LiteChannelPersonal.visible(getContext(),all))if(category==0||category==1&&favourites.has(c,all)||category==2&&!c.radio||category==3&&c.radio||category==4&&c.hd&&!c.radio)next.add(c);if(category==5)next=LiteChannelPersonal.recent(getContext(),all);if(category==1)LiteChannelPersonal.sort(getContext(),next,all);if(preserve&&selected!=null&&all.contains(selected)&&!next.contains(selected)){category=0;next=LiteChannelPersonal.visible(getContext(),all);}filtered=next;int count=grid?12:VelaReading.rows(getContext());if(preserve&&selected!=null){int index=filtered.indexOf(selected);if(index>=0)page=index/count;}page=Math.max(0,Math.min(page,Math.max(0,(filtered.size()-1)/count)));loadPage(true);}
     private void loadPage(boolean focus){loadPage(focus,false);}
     private void loadPage(boolean focus,boolean pageOnly){
-        if(organizer!=null)return;if(closed||!source.permitted())return;cancel();int count=grid?12:VelaReading.rows(getContext()),start=Math.min(page*count,filtered.size());List<LiveTvData.Channel> nextPage=new ArrayList<>(filtered.subList(start,Math.min(start+count,filtered.size())));
+        if(organizer!=null||closed||!source.permitted())return;
+        // The catalogue and page share one worker. Keep the scan alive, draw
+        // cached channels now and fetch the new page's EPG once the scan ends.
+        if(!readingCatalog)cancel();
+        int count=grid?12:VelaReading.rows(getContext()),start=Math.min(page*count,filtered.size());List<LiveTvData.Channel> nextPage=new ArrayList<>(filtered.subList(start,Math.min(start+count,filtered.size())));
         boolean repaint=focus||!visible.equals(nextPage)||(!grid&&(timeline==null||from!=shownFrom));
         shownFrom=from;
         visible=nextPage;if(selected==null||!visible.contains(selected))selected=visible.isEmpty()?null:visible.get(0);loading=!visible.isEmpty();
@@ -81,7 +117,7 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
                 addTimelineLogos();
             }else drawPage(focus);
         }
-        if(visible.isEmpty())return;
+        if(visible.isEmpty()||readingCatalog)return;
         int token=generation;CancellationSignal signal=cancellation;List<LiveTvData.Channel> query=new ArrayList<>(visible),catalog=new ArrayList<>(all);long window=from;VelaAutoTune.GuideRead switches=new VelaAutoTune.GuideRead(getContext(),"antenna");
         job=worker.submit(()->{
             Map<String,List<LiveTvData.Programme>> values;try{values=source.programmes(query,window,window+TvTimelineView.SECONDS,signal);}catch(Exception unavailable){values=Collections.emptyMap();}Map<String,List<LiveTvData.Programme>> result=values;
@@ -238,7 +274,15 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
             TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);
             card.setOnKeyListener((v,k,e)->{
                 if(press.key(e))return true;
-                if(e.getAction()!=0)return false;
+                int direction=TvTimelineView.pageDirection(k);
+                if(direction!=0){
+                    if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)page(direction);
+                    return true;
+                }
+                if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                // Continue across pages like Full, keeping Left from the first channel for categories.
+                if(k==KeyEvent.KEYCODE_DPAD_RIGHT&&index==visible.size()-1){page(1);return true;}
+                if(k==KeyEvent.KEYCODE_DPAD_LEFT&&index==0&&page>0)return page(-1);
                 if(k==KeyEvent.KEYCODE_DPAD_LEFT&&index%4==0){categoryViews.get(category).requestFocus();return true;}
                 if(k==KeyEvent.KEYCODE_DPAD_DOWN&&index+4>=visible.size())return page(1);
                 if(k==KeyEvent.KEYCODE_DPAD_UP&&index<4)return page(-1);
@@ -277,7 +321,6 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
         if(index==category){if(!visible.isEmpty())focusGuide();return;}
         category=index;page=0;selected=null;
         if(readingCatalog&&all.isEmpty()){drawPage(false);return;}
-        readingCatalog=false;
         filter(false);
         if(!visible.isEmpty())focusGuide();
     }

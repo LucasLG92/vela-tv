@@ -26,6 +26,10 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
             else if(path.equals("/p/edge/live.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\none.ts\n#EXTINF:4,\ntwo.ts\n#EXT-X-ENDLIST\n");
             else if(path.equals("/p/edge/two.ts")){status=302;location="chunks/two.ts";body=new byte[0];}
             else if(path.equals("/p/edge/one.ts")||path.equals("/p/edge/chunks/two.ts")||path.equals("/p/edge/init.mp4")){body=new byte[188*4];Arrays.fill(body,(byte)0x47);}
+            else if(path.equals("/gaps/live.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:20\n"
+                +"#EXTINF:4,\none.ts\n#EXTINF:4,\n#EXT-X-GAP\nmissing.ts\n"
+                +"#EXT-X-GAP\n#EXTINF:4,\nabsent.ts\n#EXTINF:4,\nfour.ts\n#EXT-X-ENDLIST\n");
+            else if(path.equals("/gaps/one.ts")||path.equals("/gaps/four.ts"))body=text(path);
             else if(path.equals("/partial/live.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\none.ts\n#EXTINF:4,\ntwo.ts\n#EXT-X-ENDLIST\n");
             else if(path.equals("/partial/one.ts"))body=emptyHits.incrementAndGet()==1?new byte[0]:text("first");
             else if(path.equals("/partial/two.ts"))body=text("second");
@@ -145,6 +149,18 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
             check(pruned.contains("#EXT-X-MEDIA-SEQUENCE:17\n")&&pruned.contains("#EXT-X-DISCONTINUITY-SEQUENCE:1\n"),"Pruning changed the identity of the retained segments");
         }finally{buffer.close();buffer=null;}
     }
+    void declaredGaps()throws Exception{
+        phase="declared HLS gaps";
+        buffer=new VelaHlsBuffer(context,fixture.url("/gaps/live.m3u8"));
+        try{
+            await(()->(Boolean)field(buffer,"end")||fixture.paths.contains("/gaps/missing.ts")||fixture.paths.contains("/gaps/absent.ts"));
+            check(!fixture.paths.contains("/gaps/missing.ts")&&!fixture.paths.contains("/gaps/absent.ts"),"Requested an unavailable segment");
+            String list=read(buffer.url());
+            check(buffer.seconds()==8&&list.contains("20.seg\n#EXT-X-DISCONTINUITY\n#EXTINF:4.0,\n21.seg\n#EXT-X-ENDLIST"),
+                "Declared gaps changed playable duration or lost the discontinuity");
+            check(read(new URL(new URL(buffer.url()),"21.seg").toString()).equals("/gaps/four.ts"),"Wrong content after declared gap");
+        }finally{buffer.close();buffer=null;}
+    }
     void incompleteSegments()throws Exception{
         phase="empty and truncated HTTP 200 media";
         buffer=new VelaHlsBuffer(context,fixture.url("/partial/live.m3u8"));
@@ -206,7 +222,7 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
         check(fixture.paths.containsAll(Arrays.asList("/p/master/live.m3u8","/p/master/levels/live.m3u8","/p/edge/live.m3u8","/p/edge/init.mp4","/p/edge/one.ts","/p/edge/two.ts","/p/edge/chunks/two.ts")),"Relative URLs were not resolved against the final playlist location");
         String playlist=read(buffer.url());check(playlist.contains("10.seg")&&playlist.contains("11.seg")&&playlist.contains("#EXT-X-MAP")&&playlist.contains("#EXT-X-ENDLIST"),"Loopback playlist lost buffered media");File dir=(File)field(buffer,"directory");buffer.close();buffer=null;check(!dir.exists(),"Closed buffer retained its files");
         checkMapRotation();
-        queryResources();temporaryOutage();checkRenditions();missedSegments();encoderRestart();incompleteSegments();
+        queryResources();temporaryOutage();checkRenditions();declaredGaps();missedSegments();encoderRestart();incompleteSegments();
         phase="redirect-loop";int before=redirected.get();buffer=new VelaHlsBuffer(context,"https://vela-fixture.invalid/cycle.m3u8");await(()->(Boolean)field(buffer,"failed"));check(redirected.get()-before<=6,"Redirect loop was not bounded");buffer.close();buffer=null;
         phase="unsafe-redirect";buffer=new VelaHlsBuffer(context,"https://vela-fixture.invalid/unsafe.m3u8");await(()->(Boolean)field(buffer,"failed"));check(buffer.bytes()==0,"Unsupported redirect scheme loaded data");buffer.close();buffer=null;success=true;result.putString("result","PASS HTTPS-to-HTTP media redirect, master/media/segment redirects, final URI resolution, bounded loop, invalid scheme, query-only resources, stable and rotating maps, temporary outage recovery, linked audio fallback and disk cleanup");
     }catch(Throwable e){result.putString("result","FAIL "+phase+": "+e.getClass().getSimpleName()+" · "+e.getMessage());}finally{if(buffer!=null)buffer.close();if(fixture!=null)fixture.close();}finish(success?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);}

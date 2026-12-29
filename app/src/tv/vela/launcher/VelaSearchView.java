@@ -31,7 +31,7 @@ final class VelaSearchView extends FrameLayout {
     private int lastTile,pageKey=-1;
     private int resumeAt=-1;
     private String resumeName,resumeType;
-    private boolean gallery;
+    private boolean gallery,refresh,returnToCards;
     private final ArrayList<OnAir> timings=new ArrayList<>(6);
     private final Runnable clock=this::updateAirings;
     private final ArrayList<VelaHub.Hit> all=new ArrayList<>(),visible=new ArrayList<>();
@@ -191,18 +191,24 @@ final class VelaSearchView extends FrameLayout {
             v.setTypeface(selected?Ui.displaySemibold:Ui.medium);
         }
     }
+    private void forgetSelection(){resumeAt=-1;resumeName=resumeType=null;}
     void loading(String query,boolean returning){
         if(!lastQuery.isEmpty()&&!query.equals(lastQuery))filter=0;
-        resumeAt=-1;resumeName=resumeType=null;
-        if(cards.hasFocus()||next.hasFocus()||previous.hasFocus()){
+        refresh=returning&&query.equals(lastQuery);
+        boolean detachFocus=cards.hasFocus()||next.hasFocus()||previous.hasFocus();
+        // Keep the row even while the viewer is editing or using a tab. A second
+        // refresh can start before the first has put the cards back.
+        if(!refresh||!loading){
+            forgetSelection();
+            returnToCards=detachFocus;
             int at=localPage*pageSize+lastTile;
-            if(returning&&at<visible.size()&&!tiles.isEmpty()){
+            if(refresh&&at<visible.size()&&!tiles.isEmpty()){
                 VelaHub.Hit item=visible.get(at);
                 resumeAt=at;resumeName=item.title;resumeType=item.kind;
             }
-            // Detaching the focused row otherwise gives the first widget the D-pad.
-            submit.requestFocus();
         }
+        // Detaching the focused row otherwise gives the first widget the D-pad.
+        if(detachFocus)submit.requestFocus();
         lastQuery=query;
         loading=true;
         shortcuts.setVisibility(GONE);
@@ -211,6 +217,7 @@ final class VelaSearchView extends FrameLayout {
         empty.setText(L10n.text("Searching…"));empty.setVisibility(VISIBLE);count.setText("");pager();
     }
     void idle(){
+        forgetSelection();
         resetFilter.setVisibility(GONE);
         shortcuts.setVisibility(VISIBLE);
         for(View tab:filters)tab.setContentDescription(null);
@@ -220,7 +227,7 @@ final class VelaSearchView extends FrameLayout {
         releaseCards();all.clear();visible.clear();
         empty.setText(prompt());empty.setVisibility(VISIBLE);count.setText("");pager();
     }
-    void error(int page){loading=false;more=false;localPage=0;backendPage=page;empty.setText(L10n.text("Could not search. Try again."));empty.setVisibility(VISIBLE);pager();}
+    void error(int page){forgetSelection();loading=false;more=false;localPage=0;backendPage=page;empty.setText(L10n.text("Could not search. Try again."));empty.setVisibility(VISIBLE);pager();}
     void results(java.util.List<VelaHub.Hit> values,int page,boolean hasMore,boolean returningToPreviousPage){
         if(closed)return;
         loading=false;
@@ -234,7 +241,7 @@ final class VelaSearchView extends FrameLayout {
         // A server page can itself contain several rows of posters. Enter its
         // final row at the right edge, just as when paging through local results.
         int position=returningToPreviousPage&&gallery&&!visible.isEmpty()?visible.size()-1:0;
-        if(resumeAt>=0&&submit.hasFocus()&&!visible.isEmpty()){
+        if(resumeAt>=0&&!visible.isEmpty()){
             position=Math.min(resumeAt,visible.size()-1);
             for(int i=0;i<visible.size();i++){
                 VelaHub.Hit item=visible.get(i);
@@ -245,10 +252,12 @@ final class VelaSearchView extends FrameLayout {
             }
             localPage=position/pageSize;
         }
-        resumeAt=-1;resumeName=resumeType=null;
+        forgetSelection();
         // An answer may arrive after the viewer has moved on to the mic, a tab or a draft.
-        boolean submitted=input.hasFocus()&&lastQuery.equals(input.getText().toString().trim());
-        render(submitted||submit.hasFocus()||next.hasFocus()||previous.hasFocus()||cards.hasFocus(),position%pageSize);
+        boolean focus=refresh ? returnToCards&&submit.hasFocus()
+                : submit.hasFocus()||next.hasFocus()||previous.hasFocus()||cards.hasFocus()
+                  ||input.hasFocus()&&lastQuery.equals(input.getText().toString().trim());
+        render(focus,position%pageSize);
     }
     private void filterResults(){
         visible.clear();
@@ -266,6 +275,7 @@ final class VelaSearchView extends FrameLayout {
     }
     private void chooseFilter(int at){
         if(filter==at&&!all.isEmpty()){if(!tiles.isEmpty())focusRemembered();return;}
+        if(filter!=at)forgetSelection();
         filter=at;localPage=0;paintFilters();
         if(!all.isEmpty()){filterResults();render(false);}
     }
@@ -282,7 +292,8 @@ final class VelaSearchView extends FrameLayout {
         if(!timings.isEmpty())updateAirings();
         updateCount();
         pager();
-        if(focus&&!tiles.isEmpty()&&isShown())tiles.get(Math.min(position,tiles.size()-1)).requestFocus();
+        if(!tiles.isEmpty())lastTile=Math.min(position,tiles.size()-1);
+        if(focus&&isShown())focusRemembered();
     }
     private void updateCount(){
         int start=localPage*pageSize;
