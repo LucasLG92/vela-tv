@@ -42,6 +42,20 @@ final class TvPlayerCatalog {
         if(age>=0&&age<15*60_000&&store.fresh(key,15*60_000))return null;
         return store.fresh(key,limit)?store.page(key,null,"",null,page):null;
     }
+    // The drawer takes shallow snapshots. Identity of each channel and guide record
+    // matters: a newly loaded page can have the same station IDs but different data.
+    static boolean canKeepGuide(LiveTvPlayer picker,LiveTvData.Channel chosen,
+            List<LiveTvData.Channel> channels,Map<String,LiveTvData.Guide> guide,
+            int page,int total,long refreshedAt,boolean reading){
+        if(page!=picker.pickerPage||total!=picker.pickerTotal||!channels.equals(picker.pickerChannels)
+                ||!guide.equals(picker.pickerGuide))return false;
+        LiveTvData.Guide entry=guide.get(chosen.id);
+        long now=System.currentTimeMillis()/1000;
+        if(entry==null||entry.current(now)==null)return false;
+        if(reading)return true;
+        long age=android.os.SystemClock.elapsedRealtime()-refreshedAt;
+        return refreshedAt>0&&age>=0&&age<60_000&&entry.next!=null&&entry.next.start>now;
+    }
     static void updateSwitches(VelaAutoTune.GuideRead read,String source,Map<String,LiveTvData.Guide> guide){
         if(!read.pending())return;
         Map<String,List<LiveTvData.Programme>> rows=new HashMap<>();

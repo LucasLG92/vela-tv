@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.3
+
+- During rapid channel changes, show the selected name immediately and defer logo loading and stream selection until the last press. Clear the previous channel’s error when switching.
+- Reuse the current guide when tuning from the same channel page. Changes to the source, group, page or programme still trigger fresh lookups.
+- Keep the latest Continue Watching data when returning to Home after a background refresh. Reduce temporary allocations when reading Jellyfin identifiers and artwork.
+- In Lite, Left and Back can leave Apps even when it is hidden on the sidebar. Profile and section navigation now follow the visible order.
+
 ## 3.0.2
 
 - Recover live HLS after a stream restarts its sequence while local pause is active. Reject empty or truncated media and bound retries.

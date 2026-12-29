@@ -945,7 +945,9 @@ final class CinemaHomeView extends FrameLayout {
         refreshSidebarApps();
         String id=libraryIdentity();
         if(!id.equals(displayedServer)){homePoster=homeResume=null;cancelCatalog();catalogError=false;catalogSections=Collections.emptyList();catalogSection=null;resetCatalogPage();catalogQueries.clear();catalogQuery=new CatalogFilters.Query();requestedSection="";requestedOffset=0;selected=null;images.clear();displayedServer=id;collectionGeneration++;if(collectionWork!=null)collectionWork.cancel(true);collectionRows.clear();homeRows.clear();extraResume=Collections.emptyList();collectionSignature="";films=homeLibrary.cached();refreshedAt=0;libraryDirty=false;rebuild=true;}
-        else if(libraryDirty){films=homeLibrary.cached();libraryDirty=false;rebuild|=!browsing();}
+        // The completed request has already replaced films. A resume-only refresh
+        // does not rewrite the poster cache, which can still hold older progress.
+        else if(libraryDirty){libraryDirty=false;rebuild|=!browsing();}
         if(rebuild)showFilms();
         else if(artReleased||heroBitmap==null||(selected!=null&&!hasHero(selected))){artReleased=false;if(selected!=null)selectFilm(selected);requestPostersNow();}
         else if(queueHero()&&resumeStrip!=null&&resumeStrip.getVisibility()==GONE)resumeStrip.bind(resumeQueue,resumeIndex);

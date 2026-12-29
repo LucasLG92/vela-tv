@@ -510,24 +510,30 @@ final class HomeLiveTvView extends FrameLayout {
     }
     private void choosePlayerChannel(LiveTvData.Channel channel,boolean alreadyPlaying){
         if(player==null||!source.equals(LiveTvData.source(activity)))return;
-        rememberCategoryPosition();
-        group=player.pickerRecent?TvChannelLibrary.RECENT:player.pickerFavorites?FAVORITES:playerGroup;
-        epoch++;guideEpoch++;timelineEpoch++;
-        if(catalogJob!=null)catalogJob.cancel(true);
-        if(guideJob!=null)guideJob.cancel(true);
-        if(timelineJob!=null)timelineJob.cancel(true);
-        loading=false;guideLoading=false;
-        channels=new ArrayList<>(player.pickerChannels);
-        guide=new HashMap<>(player.pickerGuide);
-        page=player.pickerPage;total=player.pickerTotal;displayedGroup=group;pendingPosition=null;firstHomeCategory=false;
-        guideOffset=Math.max(0,channels.indexOf(channel))/VelaReading.rows(activity)*VelaReading.rows(activity);
-        syncCategories();
+        String chosen=player.pickerRecent?TvChannelLibrary.RECENT:player.pickerFavorites?FAVORITES:playerGroup;
+        boolean reuse=!loading&&!externalPlayback&&chosen.equals(group)
+                &&TvPlayerCatalog.canKeepGuide(player,channel,channels,guide,page,total,guideAt,guideLoading);
+        if(!reuse){
+            rememberCategoryPosition();
+            group=chosen;
+            epoch++;guideEpoch++;timelineEpoch++;
+            if(catalogJob!=null)catalogJob.cancel(true);
+            if(guideJob!=null)guideJob.cancel(true);
+            if(timelineJob!=null)timelineJob.cancel(true);
+            loading=false;guideLoading=false;
+            channels=new ArrayList<>(player.pickerChannels);
+            guide=new HashMap<>(player.pickerGuide);
+            page=player.pickerPage;total=player.pickerTotal;displayedGroup=group;pendingPosition=null;firstHomeCategory=false;
+            syncCategories();
+        }
+        int rows=VelaReading.rows(activity);
+        guideOffset=Math.max(0,channels.indexOf(channel))/rows*rows;
         if(alreadyPlaying){
             pickerEpoch++;if(pickerJob!=null)pickerJob.cancel(true);
             externalPlayback=false;selected=channel;
             save();updatePlayerMetadata();
         }else play(channel);
-        loadGuide();
+        if(!reuse)loadGuide();
     }
     private void loadPlayerChannels(int requested){loadPlayerChannels(requested,player!=null&&player.pickerFavorites);}
     private void loadPlayerChannels(int requested,boolean onlyFavorites){

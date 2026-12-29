@@ -100,6 +100,14 @@ public final class JellyfinFeedTest {
                 "Season without its own poster should use the series poster");
     }
     public static void main(String[] args)throws Exception{
+        String uuid=JellyfinClient.guid(item).toUpperCase(Locale.ROOT);
+        check(JellyfinClient.id(uuid).equals(item),"Uppercase UUID not normalized");
+        for(String bad:new String[]{null,"",item.substring(1),item+"7",item.substring(0,31)+"-",item.substring(0,31)+"G",item.substring(0,31)+"\uFF10",item+"/more"})
+            check(JellyfinClient.id(bad).isEmpty(),"Malformed ID accepted");
+        String tag=String.join("",Collections.nCopies(32,"A_9-"));
+        check(JellyfinClient.imagePath(uuid,"Primary",tag).equals("/Items/"+item+"/Images/Primary?tag="+tag),"Valid tag rejected");
+        for(String bad:new String[]{null,"",tag+"1","tag/part","tag&query","tag\n","abc\uFF10"})
+            check(JellyfinClient.imagePath(item,"Primary",bad).isEmpty(),"Invalid image tag accepted");
         seasonPosters();
         crowdedResumeFeed();
         sharedIds();

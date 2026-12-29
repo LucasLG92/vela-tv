@@ -193,6 +193,38 @@ public final class AndroidAppMenusTest extends Instrumentation {
         }
     }
 
+    private void hiddenAppsRail() throws Exception {
+        runOnMainSync(activity::finish);
+        waitForIdleSync();
+        VelaLayout.save(context, VelaLayout.read(context)
+                .put("order", new org.json.JSONArray().put("tv").put("apps").put("inputs"))
+                .put("hidden", new org.json.JSONArray().put("apps")));
+        home();
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        await(() -> header("Recently installed") != null && selectedApp() == 0,
+                "Home shortcut did not open hidden Apps");
+        View[] nav = (View[]) liteField("navigation");
+        View inputs = nav[0], tv = nav[1], apps = nav[2], settings = nav[3];
+        View profile = (View) liteField("profileAction");
+        await(() -> !apps.isShown(), "Apps should be hidden on the rail");
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        await(tv::hasFocus, "Left from hidden Apps did not reach the first visible section");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        await(profile::hasFocus, "Up from the first visible section missed Profiles");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(tv::hasFocus, "Profiles did not respect the custom order");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(inputs::hasFocus, "The rail did not skip hidden Apps");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(settings::hasFocus, "Settings unreachable after hiding Apps");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await(() -> selectedApp() == 0, "Right did not restore the app highlighted before opening the rail");
+        key(KeyEvent.KEYCODE_BACK);
+        await(tv::hasFocus, "Back from hidden Apps left focus in the drawer");
+        await(() -> tv.getNextFocusDownId() == inputs.getId() && settings.getNextFocusUpId() == inputs.getId(),
+                "Android focus links did not match the visible rail");
+    }
+
     private void onHeader() {
         await(() -> activity.hasWindowFocus() && header("Recent apps") != null
                 && header("Recent apps").hasFocus(), "Focus did not return to Recent apps");
@@ -300,6 +332,7 @@ public final class AndroidAppMenusTest extends Instrumentation {
             L10n.choose(context, args.getString("language", "es"));
             VelaLayout.save(context, VelaLayout.preset(VelaLayout.read(context), VelaLayout.DEVICES));
             recentMenus();
+            if (VelaEdition.lite(context)) hiddenAppsRail();
             result.putString("result", "PASS remote navigation in recent apps, grid focus, short pages, unavailable history, Close, Back and deliberate clear. " + artwork);
         } catch (Throwable failure) {
             result.putString("error", android.util.Log.getStackTraceString(failure));

@@ -105,6 +105,25 @@ public final class AndroidPlaybackTracksTest extends Instrumentation {
         }
         if(android.os.Build.VERSION.SDK_INT>=29)check(handler.hasCallbacks(finish),"Final tune not scheduled");
         handler.removeCallbacks(finish);
+        if(!liteMode){
+            View notice=(View)member("message").get(player);
+            notice.setVisibility(View.VISIBLE);
+            Object logos=member("artwork").get(player);
+            Field bindings=logos.getClass().getDeclaredField("bindings");bindings.setAccessible(true);
+            Field plan=member("signals");
+            // Metadata only: these synthetic selections never open the network or a decoder.
+            for(int i=0;i<8;i++){
+                member("channelPressAt").setLong(player,SystemClock.elapsedRealtime());
+                full.select(new LiveTvData.Channel("skip"+i,"Channel "+i,"Test","",Collections.emptyList()));
+                check(plan.get(player)==null,"Intermediate channel built a signal plan");
+                check(((java.util.Map<?,?>)bindings.get(logos)).isEmpty(),"Intermediate channel started a logo lookup");
+                check(notice.getVisibility()!=View.VISIBLE,"Old signal warning covered a new channel");
+            }
+            handler.removeCallbacks(finish);finish.run();
+            check(full.selected.id.equals("skip7")&&plan.get(player)!=null,"Final channel preparation missing");
+            check(((java.util.Map<?,?>)bindings.get(logos)).containsKey(member("channelLogo").get(player)),
+                    "Final channel logo not requested");
+        }
     }
     @SuppressWarnings("unchecked")
     private void logoMemory()throws ReflectiveOperationException{

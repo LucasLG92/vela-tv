@@ -208,7 +208,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->(Boolean)field(home,"livePage"));
     }
-    void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&(b.getWidth()==3840||fixture.equals("night")&&b.getWidth()==1280),"Expected 4K or the HD Night fixture");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"composition-"+fixture+"-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
+    void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&(b.getWidth()==3840||fixture.equals("night")&&b.getWidth()==1280
+                ||tourSample&&b.getWidth()==1920&&b.getHeight()==1080),"Expected 4K, HD Night or Full HD tour");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"composition-"+fixture+"-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
     JSONObject item(int id,boolean resume)throws Exception{JSONObject art=catalog.getJSONObject((id-101)%catalog.length());JSONObject j=new JSONObject().put("ratingKey",""+id).put("type",art.optString("type","movie")).put("title",art.getString("title")).put("summary",art.optString("summary")).put("year",art.optInt("year",2025)).put("duration",art.optInt("duration",120)*60000L).put("thumb","/library/metadata/"+id+"/thumb").put("art","/library/metadata/"+id+"/art").put("addedAt",1000+id).put("Genre",new JSONArray().put(new JSONObject().put("tag","Drama"))).put("audienceRating",8.6).put("Media",new JSONArray().put(new JSONObject().put("videoResolution","4k").put("audioCodec","eac3").put("audioChannels",6)));if(resume)j.put("viewOffset",35*60000L).put("lastViewedAt",5000);
         if(resume&&id==107){
             j.put("type","episode").put("ratingKey","1107").put("grandparentRatingKey","107")
@@ -364,6 +365,18 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         for(View tile:tiles)check(tile.getTranslationX()==0,"Reduced motion moved queue");
         result.putString("tour","PASS navigation, preserved identity, rail interruption and reduced motion");
+        phase="resume-only feed received while away";
+        await(()->!(Boolean)field(home,"loading"));
+        VelaLayout.save(context,VelaLayout.read(context).put("hidden",new JSONArray(VelaLayout.EXTRA_ROWS).put("recent").put("library")));
+        ui(()->{call("refresh",new Class<?>[0]);home.pause();});
+        await(()->!(Boolean)field(home,"loading")&&(Boolean)field(home,"libraryDirty"));
+        List<PlexClient.Film> fresh=(List<PlexClient.Film>)field(home,"films");
+        check(!fresh.isEmpty(),"Empty resume fixture");
+        for(PlexClient.Film f:fresh)check(f.continuing,"Expected a resume-only result");
+        ui(home::resume);
+        check(field(home,"films")==fresh&&!(Boolean)field(home,"libraryDirty"),
+                "Resuming Home replaced the background result with the older poster cache");
+        result.putString("resume_feed","PASS fresh resume results retained after pause");
     }
     private void controlChecks()throws Exception{
         phase="continue-controls";
@@ -525,5 +538,5 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         ui(()->{try{((List<View>)field(home,"sideButtons")).get(0).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});shot("sidebar");
         }
         if(!memorySample)result.putString("result","PASS native mixed-provider home, original artwork, reserved HTTPS fixture, real D-pad traversal between providers and shelves, sidebar. No personal account or external network.");
-    }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));try{shot("failure");}catch(Exception ignored){}}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
+    }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));try{shot("failure");}catch(Exception|AssertionError ignored){}}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
 }

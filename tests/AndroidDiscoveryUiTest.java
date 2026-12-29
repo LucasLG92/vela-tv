@@ -189,8 +189,21 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
             await(()->!prev.isShown()&&drawer.hasFocus()&&drawer.getSelectedItemPosition()==1&&
                     footer.getText().toString().contains("Antena 3 Noticias")&&!footer.getText().toString().contains("/ 30"));
         }
+        // The channel and its programme are already present on the same live page.
+        Object beforeGuideRead=field(tv,"guideJob");
+        LiveTvData.Channel chosen=player.pickerChannels.get(1);
+        check(!TvPlayerCatalog.canKeepGuide(player,chosen,player.pickerChannels,player.pickerGuide,
+                player.pickerPage,player.pickerTotal,android.os.SystemClock.elapsedRealtime()-61_000,false),
+                "A stale guide was reused after its refresh window");
+        check(!TvPlayerCatalog.canKeepGuide(player,chosen,player.pickerChannels,player.pickerGuide,
+                player.pickerPage+1,player.pickerTotal,android.os.SystemClock.elapsedRealtime(),false),
+                "A page change reused a previous guide");
+        check(!TvPlayerCatalog.canKeepGuide(player,chosen,player.pickerChannels,java.util.Collections.emptyMap(),
+                player.pickerPage,player.pickerTotal,android.os.SystemClock.elapsedRealtime(),false),
+                "Missing programme information did not request a new guide");
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->player.selected!=null&&"Antena 3".equals(player.selected.name)&&!(Boolean)field(tv,"guideLoading"));
+        check(beforeGuideRead==field(tv,"guideJob"),"Same-page channel switch reloaded a fresh guide");
         ui(()->call(tv,"updateProgrammes",new Class<?>[0]));
         check("La ruleta de la suerte".contentEquals(info.title.getText()),
             "Channel drawer tuned Antena 3 but the player shows "+info.title.getText()+" (channel="+player.selected.id+", cached="+((Map<?,?>)field(tv,"guide")).keySet()+", drawer="+player.pickerGuide.keySet()+")");

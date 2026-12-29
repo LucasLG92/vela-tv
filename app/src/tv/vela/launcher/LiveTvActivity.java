@@ -299,22 +299,26 @@ public class LiveTvActivity extends Activity {
     private void choosePlayerChannel(LiveTvData.Channel channel,boolean tune){
         if(playback==null||!source.equals(LiveTvData.source(this)))return;
         String chosenGroup=playback.pickerRecent?TvChannelLibrary.RECENT:playback.pickerFavorites?FAVORITES:playerGroup;
-        if(!chosenGroup.equals(group))query="";
-        group=chosenGroup;tabs();
-        groupAdapter.notifyDataSetChanged();
-        int index=groupIndex(group);
-        groupList.setItemChecked(index,true);groupList.setSelection(index);
-        generation++;guideEpoch++;
-        if(catalogJob!=null)catalogJob.cancel(true);
-        if(guideJob!=null)guideJob.cancel(true);
-        cancelTimeline();loading=false;guideLoading=false;
-        pageChannels=new ArrayList<>(playback.pickerChannels);filtered=pageChannels;
-        guide=new HashMap<>(playback.pickerGuide);page=playback.pickerPage;total=playback.pickerTotal;
-        catalog=new LiveTvData.Catalog(source,pageChannels,true);
+        boolean reuse=!loading&&chosenGroup.equals(group)
+                &&TvPlayerCatalog.canKeepGuide(playback,channel,pageChannels,guide,page,total,guideAt,guideLoading);
+        if(!reuse){
+            if(!chosenGroup.equals(group))query="";
+            group=chosenGroup;tabs();
+            groupAdapter.notifyDataSetChanged();
+            int index=groupIndex(group);
+            groupList.setItemChecked(index,true);groupList.setSelection(index);
+            generation++;guideEpoch++;
+            if(catalogJob!=null)catalogJob.cancel(true);
+            if(guideJob!=null)guideJob.cancel(true);
+            cancelTimeline();loading=false;guideLoading=false;
+            pageChannels=new ArrayList<>(playback.pickerChannels);filtered=pageChannels;
+            guide=new HashMap<>(playback.pickerGuide);page=playback.pickerPage;total=playback.pickerTotal;
+            catalog=new LiveTvData.Catalog(source,pageChannels,true);
+        }
         timelineOffset=Math.max(0,pageChannels.indexOf(channel))/VelaReading.rows(this)*VelaReading.rows(this);
         if(tune)play(channel);
         else{selected=channel;savePosition();updateSelection();}
-        loadGuide();
+        if(!reuse)loadGuide();
     }
     private String playerGroup="";
     private void loadPlayerChannels(int requested){loadPlayerChannels(requested,playback!=null&&playback.pickerFavorites);}

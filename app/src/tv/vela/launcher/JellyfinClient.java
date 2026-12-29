@@ -15,14 +15,31 @@ final class JellyfinClient {
     final SharedPreferences prefs;
     JellyfinClient(Context c){prefs=prefs(c);if(!prefs.contains("device"))prefs.edit().putString("device",UUID.randomUUID().toString()).commit();}
     static SharedPreferences prefs(Context c){return VelaAccountScope.prefs(c,"jellyfin");}
-    boolean connected(){return !prefs.getString("token","").isEmpty()&&id(prefs.getString("userId","")).length()==32;}
+    boolean connected(){return !prefs.getString("token","").isEmpty()&&validId(prefs.getString("userId",""));}
     String name(){return prefs.getString("serverName","Jellyfin");}
     private static String identity(Session s){return s.server.base+"|"+s.userId+"|"+PlexClient.profileKey(s.token);}
     String identity(){return identity(stored());}
     // A single preferences snapshot prevents sending a new account's token to an old server.
     private Session stored(){Map<String,?> values=prefs.getAll();return new Session(new Server(value(values,"base"),value(values,"serverName"),value(values,"serverId")),value(values,"token"),value(values,"userId"),value(values,"userName"),value(values,"imageTag"));}
     private static String value(Map<String,?> values,String key){Object v=values.get(key);return v instanceof String?(String)v:"";}
-    static String id(String value){String s=value==null?"":value.replace("-","");return s.matches("[0-9a-fA-F]{32}")?s.toLowerCase(Locale.ROOT):"";}
+    // Called for each item and image, plus every account check. Accept only
+    // ASCII hexadecimal digits and the same optional hyphens as Jellyfin.
+    private static boolean validId(String value){
+        if(value==null||value.length()<32)return false;
+        int digits=0;
+        for(int i=0;i<value.length();i++){
+            char ch=value.charAt(i);
+            if(ch=='-')continue;
+            if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||(ch>='A'&&ch<='F')))return false;
+            if(++digits>32)return false;
+        }
+        return digits==32;
+    }
+    static String id(String value){
+        if(!validId(value))return "";
+        String raw=value.length()==32?value:value.replace("-","");
+        return raw.toLowerCase(Locale.ROOT);
+    }
     static String guid(String value){String s=id(value);if(s.isEmpty())return "";return s.substring(0,8)+"-"+s.substring(8,12)+"-"+s.substring(12,16)+"-"+s.substring(16,20)+"-"+s.substring(20);}
     static String normalizeBase(String input)throws IOException{
         try{String s=input.trim();if(!s.contains("://"))s="https://"+s;URI uri=new URI(s);String scheme=uri.getScheme();
@@ -190,7 +207,15 @@ final class JellyfinClient {
         f.lastPlayedMs=data==null?0:time(data.optString("LastPlayedDate"));f.addedAtMs=time(item.optString("DateCreated"));f.homeRating=VelaHomeRows.rating(item.optDouble("CommunityRating",0));f.continuing=resume;f.recentlyAdded=recent;f.progress=f.durationMs>0&&f.positionMs>0?Math.min(1,(float)f.positionMs/f.durationMs):-1;
         if(episode&&item.has("ParentIndexNumber")&&item.has("IndexNumber"))f.episodeLabel="T"+item.optInt("ParentIndexNumber")+" · E"+item.optInt("IndexNumber");int year=item.optInt("ProductionYear");f.meta="Jellyfin"+(year>0?" · "+year:"")+(f.episodeLabel.isEmpty()?f.durationMs>0?" · "+f.durationMs/60000+" min":"":" · "+f.episodeLabel);f.section="Jellyfin";return f;
     }
-    static String imagePath(String item,String type,String tag){return id(item).isEmpty()||!tag.matches("[A-Za-z0-9_-]{1,128}")?"":"/Items/"+id(item)+"/Images/"+type+"?tag="+tag;}
+    static String imagePath(String item,String type,String tag){
+        String key=id(item);
+        if(key.isEmpty()||tag==null||tag.isEmpty()||tag.length()>128)return "";
+        for(int i=0;i<tag.length();i++){
+            char ch=tag.charAt(i);
+            if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||ch=='_'||ch=='-'))return "";
+        }
+        return "/Items/"+key+"/Images/"+type+"?tag="+tag;
+    }
     static long time(String text){try{return Math.max(0,Instant.parse(text).toEpochMilli());}catch(Exception invalid){return 0;}}
     private static String shortText(String value,int length){return value.length()>length?value.substring(0,length):value;}
     List<PlexClient.Film> cached(){

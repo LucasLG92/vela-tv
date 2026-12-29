@@ -221,13 +221,29 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         zapping=switching&&!ch.antenna();
         boolean rapid=switching&&now-channelPressAt<300;
         channelPressAt=now;
-        closeMultiview();replayUrl=url;replayProgramme=recording;liveBadge.reset(recording!=null);frameworkSignal="";if(controls!=null)controls.close();timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;timeShiftStart=timeShiftCurrent=0;closeChannels(false);selected=ch;choices=channelChoices(ch);historyNotified=false;panel.artAvailable(false);metadata(null,null);channelLogo.label(ch.antenna()&&!ch.number.isEmpty()?ch.number:LiveTvActivity.displayName(ch.name));channelLogo.setImageDrawable(null);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.drawer(false);artwork.page();artwork.load(ch,channelLogo);intro.setVisibility(VISIBLE);resetNetworkSession();signals=signalsFor(ch);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(ch,replayUrl);paused=false;panel.channelName((ch.antenna()&&!ch.number.isEmpty()?ch.number+" · ":"")+LiveTvActivity.displayName(ch.name));showControls();
+        closeMultiview();replayUrl=url;replayProgramme=recording;liveBadge.reset(recording!=null);frameworkSignal="";
+        if(controls!=null)controls.close();
+        timeShiftStatus=TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED;timeShiftStart=timeShiftCurrent=0;
+        closeChannels(false);selected=ch;choices=channelChoices(ch);historyNotified=false;
+        panel.artAvailable(false);metadata(null,null);
+        String name=LiveTvActivity.displayName(ch.name);
+        boolean numbered=ch.antenna()&&!ch.number.isEmpty();
+        channelLogo.label(numbered?ch.number:name);channelLogo.setImageDrawable(null);
+        if(artwork==null)artwork=new LiveTvLogos(activity);
+        artwork.drawer(false);artwork.page();
+        paused=false;currentEngine=0;message.setVisibility(GONE);intro.setVisibility(VISIBLE);
+        panel.channelName((numbered?ch.number+" · ":"")+name);showControls();
         if(rapid){
-            // Keep the new channel selection visible but avoid starting a decoder
-            // for every intermediate press during a short burst.
+            // Preserve immediate D-pad feedback. Only the winning channel needs a logo
+            // lookup, display query and a ranked signal plan with saved playback hints.
             release();
+            signals=null;signal=null;limits=null;tuneChoice=VelaPlaybackPolicy.EMPTY;
+            tunerBlocked=weakSignal=false;interruptions=signalChanges=0;
             main.postDelayed(finishZap,120);
-        }else if(active)startSignal();
+        }else{
+            artwork.load(ch,channelLogo);
+            if(active){prepareTune();startSignal();}
+        }
     }
     private static final class Airing{
         final String profile,id,title;final long start,end;
@@ -260,13 +276,21 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         if(artwork!=null)artwork.trim();
         if(dvr!=null)dvr.reclaim(SystemClock.elapsedRealtime(),true);
     }
-    void resume(){if(active)return;active=true;zapping=false;if(artwork==null)artwork=new LiveTvLogos(activity);artwork.drawer(false);if(selected!=null)artwork.load(selected,channelLogo);signals=signalsFor(selected);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(selected,replayUrl);resetNetworkSession();setKeepScreenOn(true);if(selected!=null&&(selected.antenna()||video.getHolder().getSurface().isValid()))startSignal();}
+    void resume(){if(active)return;active=true;zapping=false;if(artwork==null)artwork=new LiveTvLogos(activity);artwork.drawer(false);if(selected!=null)artwork.load(selected,channelLogo);prepareTune();setKeepScreenOn(true);if(selected!=null&&(selected.antenna()||video.getHolder().getSurface().isValid()))startSignal();}
     void pause(){sleep.close();if(controls!=null)controls.close();selectPress.cancel();if(pickerPress!=null)pickerPress.cancel();active=false;main.removeCallbacksAndMessages(null);closeChannels(false);closeMultiview();if(pickerLoading)channelError();release();intro.setVisibility(GONE);channelLogo.setImageDrawable(null);if(artwork!=null){artwork.close();artwork=null;}setKeepScreenOn(false);}
     private void resetNetworkSession(){interruptions=signalChanges=0;tunerRetried=false;tunerBlocked=false;weakSignal=false;directOnlySignal="";recovery=new VelaPlaybackRecovery();forcedEngine=0;limits=VelaPlaybackPolicy.buffer(activity);lastFailure=VelaPlaybackRecovery.Failure.UNKNOWN;}
-    private void restartNetwork(){signals=signalsFor(selected);signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(selected,replayUrl);resetNetworkSession();startSignal();}
+    private void prepareTune(){
+        signals=signalsFor(selected);
+        signal=replayUrl.isEmpty()?null:new TvSignalFallback.Signal(selected,replayUrl);
+        resetNetworkSession();
+    }
+    private void restartNetwork(){if(signals!=null)prepareTune();startSignal();}
     private void startSignal(){
         if(multiview!=null)return;
-        release();if(!active||selected==null||!selected.playable()||!selected.antenna()&&!video.getHolder().getSurface().isValid())return;
+        release();if(!active||selected==null)return;
+        // A surface callback or OK can complete a pending zap before its timer.
+        if(signals==null){artwork.load(selected,channelLogo);prepareTune();}
+        if(!selected.playable()||!selected.antenna()&&!video.getHolder().getSurface().isValid())return;
         intro.setVisibility(VISIBLE);message.setVisibility(VISIBLE);message.setText(Ui.tr("Conectando a ","Connecting to ","Conectando con ")+LiveTvActivity.displayName(selected.name)+"…");panel.setVisibility(VISIBLE);
         if(selected.antenna()){startAntenna();return;}
         if(limits==null)resetNetworkSession();if(signal==null)signal=nextSignal();if(signal==null){unavailable();return;}
