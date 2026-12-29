@@ -71,6 +71,39 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         });
         check(end.await(4,java.util.concurrent.TimeUnit.SECONDS)&&loaded[0],"Continuous scroll starved a visible card");
     }
+    void artworkReturn(PlexClient.Film hero)throws Exception{
+        phase="shared episode artwork";
+        ImageView mark=(ImageView)field(home,"titleLogo");
+        ImageView card=((List<ImageView>)field(home,"posterImages")).get(0);
+        await(()->card.getDrawable()!=null&&(!demoLogo||mark.getDrawable()!=null));
+        Object bg=field(home,"heroBitmap"),logo=mark.getDrawable();
+        PlexClient.Film episode=hero.withAlternative(null);
+        episode.key="episode-next";episode.title="Episode four";
+        episode.positionMs=hero.positionMs+180000;episode.episodeLabel="S1 E4";
+        Class<?>[] arg={PlexClient.Film.class};
+        ui(()->call("selectFilm",arg,episode));
+        await(()->(episode.provider+episode.key).equals(field(home,"heroKey")));
+        check(bg!=null&&field(home,"heroBitmap")==bg&&mark.getDrawable()==logo,
+                "Selecting an episode with the same artwork decoded it again");
+        check(episode.title.contentEquals(mark.getContentDescription())&&
+                ContinueWatching.remaining(episode).contentEquals(((TextView)field(home,"remainingTime")).getText()),
+                "Reusing an episode backdrop left stale title or playback time");
+        ui(()->call("selectFilm",arg,hero));
+        phase="artwork after brief pause";
+        ui(()->{
+            home.pause();
+            // Artwork that completed between onPause and onResume has no bound view.
+            card.setImageDrawable(null);mark.setImageDrawable(null);
+            home.resume();
+            // Keep the synthetic mixed-provider list instead of the emulator's empty Watch Next.
+            try{set(home,"watchGeneration",(Integer)field(home,"watchGeneration")+1);}
+            catch(Exception e){throw new AssertionError(e);}
+        });
+        await(()->card.getDrawable()!=null&&(!demoLogo||mark.getDrawable()!=null));
+        check(field(home,"heroBitmap")==bg,"Returning to the same episode replaced its still");
+        result.putString("artwork_return","PASS shared episode backdrop and logo, refreshed progress, missing card and logo on resume");
+        phase="night home";
+    }
     void nightChecks()throws Exception{
         phase="night home";
         List<View> cards=(List<View>)field(home,"cards");
@@ -118,6 +151,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
                 "The next preview was reloaded instead of moving in place");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         await(()->field(home,"heroKey").equals(hero.provider+hero.key)&&field(home,"heroBitmap")!=null);
+        artworkReturn(hero);
         sampleCards();
         scrollBurst();
         Object initialArt=field(home,"heroBitmap");

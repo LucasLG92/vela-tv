@@ -119,6 +119,56 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check((int)unused.invoke(pool)==32*1024,"Active page not returned after trim");
         result.putString("pool_spare_kib",before/1024+" -> "+steady/1024+" -> 0");
     }
+    private int drawerPage=-1;
+    private void drawerRollover()throws Exception{
+        phase="side list programme changes while a different channel keeps playing";
+        LiveTvData.Channel tuned=player.selected;
+        Object engine=player.dvr;
+        List<LiveTvData.Channel> list=new ArrayList<>();
+        list.add(tuned);
+        for(int i=1;i<12;i++)list.add(channel("drawer-"+i,"/plain.ts"));
+        ui(()->player.channels(list,Collections.emptyMap(),"Fixture",0,13));
+        pressPlayerKey(KeyEvent.KEYCODE_DPAD_RIGHT);
+        android.widget.ListView rows=(android.widget.ListView)field(player,"quickList");
+        ui(()->{rows.requestFocusFromTouch();rows.setSelection(1);});
+        await(()->rows.getSelectedItemPosition()==1&&rows.getSelectedView()!=null);
+        View row=rows.getSelectedView();
+        android.widget.TextView title=(android.widget.TextView)field(row,"show");
+        android.widget.TextView footer=(android.widget.TextView)field(player,"quickStatus");
+        int[] resets={0};
+        android.database.DataSetObserver observer=new android.database.DataSetObserver(){
+            @Override public void onChanged(){resets[0]++;}
+        };
+        LiveTvData.Guide entry=new LiveTvData.Guide();
+        long now=System.currentTimeMillis()/1000;
+        entry.now=new LiveTvData.Programme(now-120,now+3,"Current listing");
+        entry.next=new LiveTvData.Programme(now+3,now+3600,"Later listing");
+        ui(()->{
+            rows.getAdapter().registerDataSetObserver(observer);
+            player.channelGuide(Collections.singletonMap(list.get(1).id,entry));
+            player.metadata(null,null);
+        });
+        check("Current listing".contentEquals(title.getText())&&footer.getText().toString().contains("Later listing"),
+                "Drawer did not bind the new guide and next programme");
+        long deadline=SystemClock.elapsedRealtime()+5500;
+        while(SystemClock.elapsedRealtime()<deadline&&!"Later listing".contentEquals(title.getText())){
+            Thread.sleep(100);waitForIdleSync();
+        }
+        check("Later listing".contentEquals(title.getText())&&!footer.getText().toString().contains("Later listing")
+                &&row.getContentDescription().toString().contains("Later listing"),"Drawer kept an expired programme");
+        check(row==rows.getSelectedView()&&resets[0]==0,"Programme refresh reset the list or rebound unchanged stations");
+        ui(()->rows.getAdapter().unregisterDataSetObserver(observer));
+        pressPlayerKey(KeyEvent.KEYCODE_CHANNEL_UP);
+        check(drawerPage==1,"CH+ did not request the next drawer page");
+        ui(()->player.channels(Collections.singletonList(channel("drawer-end","/plain.ts")),Collections.emptyMap(),"Fixture",1,13));
+        pressPlayerKey(KeyEvent.KEYCODE_PAGE_UP);
+        check(drawerPage==0,"Page Up did not return to the previous drawer page");
+        ui(()->player.channels(list,Collections.emptyMap(),"Fixture",0,13));
+        await(()->rows.getSelectedItemPosition()==11);
+        pressPlayerKey(KeyEvent.KEYCODE_BACK);
+        check(player.selected==tuned&&player.dvr==engine&&player.rendered,"Browsing the drawer disturbed playback");
+        result.putString("drawer","PASS focused row, mid-minute rollover, page keys, no adapter reset or decoder change");
+    }
     void stability()throws Exception{
         phase="cached guide during a slow refresh";
         XmlTvGuide guide=new XmlTvGuide(context);
@@ -194,6 +244,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         check(player.dvr!=null&&result.getInt("hls_playlist_reads")>0
                 &&((VelaPlaybackRecovery)field(player,"recovery")).starts()==1,
             "HLS output should decode directly on Media3");
+        drawerRollover();
         stop();
         phase="fast zap collapses intermediate starts";
         tune(channel("initial","/initial.m3u8"));decoded();
@@ -624,7 +675,7 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
         try(ParcelFileDescriptor file=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu");InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(file)){check(in.read()=='1',"Owned emulator required");}
         base=args.getString("fixture","");URI uri=new URI(base);if(uri.getQuery()!=null)base=base.substring(0,base.indexOf('?'));check("http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()>0&&uri.getRawPath().isEmpty(),"Owned loopback fixture required");
         check(!new XtreamClient(context).connected()&&!new PlexClient(context).connected()&&!new JellyfinClient(context).connected(),"Personal accounts are not allowed");previous=VelaWorkspace.active(context);mode=VelaEdition.prefs(context).getString("mode","");VelaEdition.select(context,"full");profile=VelaWorkspace.create(context,"Playback fixture");VelaWorkspace.select(context,profile);Personalization.prepare(context);Personalization.complete(context);Updates.prefs(context).edit().putBoolean("automatic",false).commit();new XmlTvGuide(context).configure("");Ui.init(context);VelaFrameRate.mode(context,0);VelaPlaybackPanel.prefs(context).edit().putInt("buffer",0).commit();policy();
-        activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
+        activity=startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));ui(()->{player=new LiveTvPlayer(activity,new LiveTvPlayer.Actions(){public void back(){}public void zap(int d){}public void channels(int p){drawerPage=p;}public void choose(LiveTvData.Channel c){}});activity.setContentView(player);});
         if("memory".equals(uri.getQuery())){
             memoryPressure();
             result.putString("result","PASS idle and pressure trim, live sample retained");

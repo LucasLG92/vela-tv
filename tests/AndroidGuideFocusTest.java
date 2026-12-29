@@ -264,6 +264,24 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         check(timeline.programme()==next,"Live selection did not follow the programme boundary");
         ui(()->{timeline.cursor(current.end-1);timeline.minute(current.end);});
         check(timeline.programme()==current,"Clock tick stole a manual selection");
+        phase="late guide response crosses a programme boundary";
+        LiveTvData.Programme previousShow=new LiveTvData.Programme(from-1800,from,"Earlier show","");
+        LiveTvData.Programme liveShow=new LiveTvData.Programme(from,from+3600,"Live show","");
+        Map<String,List<LiveTvData.Programme>> rollover=Collections.singletonMap(channel.id,Arrays.asList(previousShow,liveShow));
+        ui(()->{
+            timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from-1800,channel,true);
+            timeline.followNow(from-60);
+            timeline.data(Collections.singletonList(channel),rollover,from-1800,channel,false);
+        });
+        check(timeline.programme()==liveShow&&described==liveShow&&timeline.followsNow(),
+                "Late response left the focus or detail on a finished show");
+        ui(()->{
+            timeline.cursor(from-60);
+            timeline.data(Collections.singletonList(channel),rollover,from-1800,channel,false);
+        });
+        check(timeline.programme()==previousShow&&described==previousShow&&!timeline.followsNow(),
+                "Refreshing the EPG moved a manually selected show");
+        result.putString("late_response","PASS live rollover and manual selection");
         phase="overlapping broadcasts and remote navigation";
         LiveTvData.Programme magazine=new LiveTvData.Programme(from,from+9000,"Magazine","");
         LiveTvData.Programme bulletin=new LiveTvData.Programme(from+2700,from+5400,"Bulletin","");
@@ -292,6 +310,24 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         ui(()->timeline.cursor(from+3600));
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
         check(timeline.cursorTime()==from+5400,"An empty half hour could not be browsed");
+        phase="partial empty half-hours";
+        LiveTvData.Programme firstPart=new LiveTvData.Programme(from,from+1500,"Part one","");
+        LiveTvData.Programme secondPart=new LiveTvData.Programme(from+2220,from+3600,"Part two","");
+        ui(()->{
+            timeline.data(Collections.singletonList(channel),Collections.singletonMap(channel.id,Arrays.asList(firstPart,secondPart)),from,channel,false);
+            timeline.cursor(firstPart.end);
+        });
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(timeline.programme()==null&&timeline.cursorTime()==from+1800,"Right skipped the partial gap after the half-hour");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(timeline.programme()==secondPart,"Right got stuck just before the second show");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.programme()==null&&timeline.cursorTime()==secondPart.start-1,"Left missed the gap next to the second show");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.programme()==null&&timeline.cursorTime()==firstPart.end,"Left skipped the partial gap before the half-hour");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.programme()==firstPart,"Left did not return to the first show");
+        result.putString("partial_gap","PASS both directions across a split gap");
         phase="local half hours and guide clock changes";
         TimeZone previousZone=TimeZone.getDefault();
         try{

@@ -270,7 +270,6 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         }
         if(sleep.updateProgramme(live?selected.id:"",on)&&controls!=null)controls.moreOptionsChanged();
         panel.bind(current,next,replayProgramme,now);
-        if(quickDrawer.getVisibility()==VISIBLE)quickAdapter.notifyDataSetChanged();
     }
     void trimMemory(){
         if(artwork!=null)artwork.trim();
@@ -508,17 +507,30 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
             remaining.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
             remaining.setTextSize(TypedValue.COMPLEX_UNIT_PX,20*uiScale);
             name.setText((TvChannelNames.favorite(ch,favoriteIds)?"★ ":"")+LiveTvActivity.displayName(ch.name));
-            LiveTvData.Guide guide=pickerGuide.get(ch.id);
-            long now=System.currentTimeMillis()/1000;
-            LiveTvData.Programme on=guide==null?null:guide.current(now);
-            show.setText(on==null?Ui.tr("Sem programação","No programme information","Sin programación"):on.title);
-            remaining.setText(on==null?"":LiveTvActivity.remainingText(on.remainingMinutes(now)));
-            remaining.setVisibility(on==null?INVISIBLE:VISIBLE);
-            bar.setProgress(on==null?0:on.progress(now));
-            setContentDescription((playing?L10n.text("Watching")+" · ":"")+name.getText()+" · "+show.getText()+(on==null?"":" · "+remaining.getText()));
+            station=ch.id;
+            updateProgramme(System.currentTimeMillis()/1000,true);
             String key=ch.id+":"+ch.logo;
             if(!key.equals(bound)){bound=key;logo.setImageDrawable(null);if(artwork!=null)artwork.load(ch,logo);}
             highlight(quickList.hasFocus()&&index==quickList.getSelectedItemPosition());
+        }
+        private String station;
+        private long minutes=-1;
+        void updateProgramme(long now,boolean binding){
+            LiveTvData.Guide guide=pickerGuide.get(station);
+            LiveTvData.Programme on=guide==null?null:guide.current(now);
+            long left=on==null?0:on.remainingMinutes(now);
+            bar.setProgress(on==null?0:on.progress(now));
+            String title=on==null?Ui.tr("Sem programação","No programme information","Sin programación"):on.title;
+            boolean changed=!title.contentEquals(show.getText());
+            if(!binding&&!changed&&minutes==left)return;
+            if(changed)show.setText(title);
+            if(minutes!=left){
+                minutes=left;
+                remaining.setText(on==null?"":LiveTvActivity.remainingText(left));
+                remaining.setVisibility(on==null?INVISIBLE:VISIBLE);
+                bar.setVisibility(focusState==1&&on!=null?VISIBLE:INVISIBLE);
+            }
+            setContentDescription((playing?L10n.text("Watching")+" · ":"")+name.getText()+" · "+show.getText()+(on==null?"":" · "+remaining.getText()));
         }
         void highlight(boolean focus){
             bar.setVisibility(focus&&remaining.length()>0?VISIBLE:INVISIBLE);
@@ -538,8 +550,39 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         pickerChannels=new ArrayList<>(values.subList(0,Math.min(12,values.size())));pickerGuide=new HashMap<>(programmes);pickerPage=page;pickerTotal=total;pickerLoading=false;failedPickerPage=-1;pickerGroup=group;if(quickGroup!=null)quickGroup.setText(group);updatePickerStatus();
         if(quickDrawer.getVisibility()==VISIBLE){quickList.setAdapter(null);if(artwork!=null)artwork.page();if(channelLogo.getDrawable()==null&&artwork!=null&&selected!=null)artwork.load(selected,channelLogo);quickList.setAdapter(quickAdapter);int focus=pickerDirection<0?Math.max(0,pickerChannels.size()-1):samePage?Math.max(0,Math.min(oldPosition,pickerChannels.size()-1)):0;if(samePage&&pickerDirection==0)for(int i=0;i<pickerChannels.size();i++)if(pickerChannels.get(i).id.equals(focused))focus=i;quickList.setSelectionFromTop(focus,samePage&&pickerDirection==0?oldTop:0);if(pickerChannels.isEmpty())activePickerTab().requestFocus();else if(enterRows)quickList.requestFocus();else if(retainedFocus.isAttachedToWindow())retainedFocus.requestFocus();}
         pickerDirection=0;
+        if(quickDrawer.getVisibility()==VISIBLE)refreshPickerGuide();
     }
-    void channelGuide(Map<String,LiveTvData.Guide> programmes){pickerGuide=new HashMap<>(programmes);if(quickDrawer.getVisibility()==VISIBLE){quickAdapter.notifyDataSetChanged();previewSelection();}}
+    void channelGuide(Map<String,LiveTvData.Guide> programmes){
+        pickerGuide=new HashMap<>(programmes);
+        if(quickDrawer.getVisibility()==VISIBLE)refreshPickerGuide();
+    }
+    // A browsed station can roll over between the playing channel's minute ticks.
+    // Share one deadline across the open page and update attached labels in place.
+    private final Runnable pickerTick=this::refreshPickerGuide;
+    private void refreshPickerGuide(){
+        main.removeCallbacks(pickerTick);
+        if(quickDrawer.getVisibility()!=VISIBLE)return;
+        long ms=System.currentTimeMillis(),now=ms/1000;
+        for(int i=0;i<quickList.getChildCount();i++){
+            View row=quickList.getChildAt(i);
+            if(row instanceof ChannelRow)((ChannelRow)row).updateProgramme(now,false);
+        }
+        previewSelection();
+        long delay=Long.MAX_VALUE;
+        for(LiveTvData.Channel station:pickerChannels){
+            LiveTvData.Guide entry=pickerGuide.get(station.id);
+            if(entry==null)continue;
+            LiveTvData.Programme on=entry.current(now);
+            if(on!=null){
+                // Time left rounds up, so a 19:03:20 finish ticks at :20, not :00.
+                long next=1+(on.end-now-1)%60;
+                delay=Math.min(delay,next*1000-ms%1000);
+            }
+            if(entry.next!=null&&entry.next.start>now&&entry.next.end>entry.next.start)
+                delay=Math.min(delay,Math.min(60,entry.next.start-now)*1000-ms%1000);
+        }
+        if(delay!=Long.MAX_VALUE)main.postDelayed(pickerTick,delay);
+    }
     private void choosePickerRow(LiveTvData.Channel item){
         if(pickingMultiview){
             boolean qualified=multiviewCandidate(item);
@@ -561,6 +604,7 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     void pickerSource(boolean favorites,boolean recent){
         if(pickerFavorites==favorites&&pickerRecent==recent)return;
         if(pickerPress!=null)pickerPress.cancel();
+        main.removeCallbacks(pickerTick);
         pickerFavorites=favorites;pickerRecent=recent;
         pickerChannels=Collections.emptyList();pickerGuide=Collections.emptyMap();
         pickerPage=0;pickerTotal=0;pickerDirection=0;pickerLoading=false;failedPickerPage=-1;
@@ -629,8 +673,8 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
         quickHeading.setText(L10n.text(pickingMultiview?"Add channel":"Channels"));
         quickLast.setVisibility(pickingMultiview?GONE:VISIBLE);
         quickHint.setText(pickingMultiview?L10n.text("OK · Add channel     Back · Cancel"):VelaPlayerUi.pickerHint());
-        main.removeCallbacks(hide);panel.setVisibility(GONE);intro.setVisibility(GONE);message.drawer(true);quickDrawer.setVisibility(VISIBLE);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.drawer(true);quickList.setAdapter(quickAdapter);updatePickerStatus();int focus=0;for(int i=0;i<pickerChannels.size();i++)if(selected!=null&&pickerChannels.get(i).id.equals(selected.id))focus=i;quickList.setSelection(focus);quickList.requestFocus();if(pickerChannels.isEmpty())activePickerTab().requestFocus();if(!pickerLoading&&(pickerFavorites||pickerRecent||failedPickerPage>=0))loadPickerPage(failedPickerPage>=0?failedPickerPage:pickerPage);}
-    private void closeChannels(boolean focus){pickingMultiview=false;if(pickerPress!=null)pickerPress.cancel();selectPress.cancel();if(quickDrawer.getVisibility()!=VISIBLE)return;quickDrawer.setVisibility(GONE);message.drawer(false);quickList.setAdapter(null);
+        main.removeCallbacks(hide);panel.setVisibility(GONE);intro.setVisibility(GONE);message.drawer(true);quickDrawer.setVisibility(VISIBLE);if(artwork==null)artwork=new LiveTvLogos(activity);artwork.drawer(true);quickList.setAdapter(quickAdapter);updatePickerStatus();int focus=0;for(int i=0;i<pickerChannels.size();i++)if(selected!=null&&pickerChannels.get(i).id.equals(selected.id))focus=i;quickList.setSelection(focus);quickList.requestFocus();if(pickerChannels.isEmpty())activePickerTab().requestFocus();refreshPickerGuide();if(!pickerLoading&&(pickerFavorites||pickerRecent||failedPickerPage>=0))loadPickerPage(failedPickerPage>=0?failedPickerPage:pickerPage);}
+    private void closeChannels(boolean focus){pickingMultiview=false;if(pickerPress!=null)pickerPress.cancel();selectPress.cancel();if(quickDrawer.getVisibility()!=VISIBLE)return;main.removeCallbacks(pickerTick);quickDrawer.setVisibility(GONE);message.drawer(false);quickList.setAdapter(null);
         if(artwork!=null){
             artwork.page();artwork.drawer(false);
             if(focus&&active&&selected!=null&&channelLogo.getDrawable()==null)artwork.load(selected,channelLogo);
@@ -651,6 +695,13 @@ final class LiveTvPlayer extends FrameLayout implements SurfaceHolder.Callback {
     boolean pairedKey(int key){return multiview!=null||controls!=null||key==controlsKey||TvRemotePress.select(key);}
     boolean key(KeyEvent event){
         int key=event.getKeyCode();if(key==controlsKey){if(event.getAction()==KeyEvent.ACTION_UP)controlsKey=-1;return true;}if(controls!=null)return controls.remote(event);if(multiview!=null&&quickDrawer.getVisibility()!=VISIBLE)return multiview.key(event);if(key==KeyEvent.KEYCODE_MENU){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0){if(pickingMultiview)closeChannels(true);else openPlaybackControls();}return true;}if(quickDrawer.getVisibility()==VISIBLE&&quickList.hasFocus()&&pickerPress.key(event))return true;if(quickDrawer.getVisibility()!=VISIBLE&&selectPress.key(event))return true;if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+        if(quickDrawer.getVisibility()==VISIBLE&&quickList.hasFocus()){
+            int direction=TvTimelineView.pageDirection(key);
+            if(direction!=0){
+                if(event.getRepeatCount()==0)requestChannels(pickerPage+direction);
+                return true;
+            }
+        }
         if(quickDrawer.getVisibility()==VISIBLE){if(key==KeyEvent.KEYCODE_BACK||key==KeyEvent.KEYCODE_DPAD_LEFT&&quickList.hasFocus()){closeChannels(true);return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&quickList.hasFocus())return true;return false;}
         if(key==KeyEvent.KEYCODE_LAST_CHANNEL){if(event.getRepeatCount()==0)actions.previous();return true;}if(key==KeyEvent.KEYCODE_BACK){if(event.getRepeatCount()==0){if(panel.getVisibility()==VISIBLE&&rendered&&message.getVisibility()!=VISIBLE)dismissInfo();else actions.back();}return true;}
         if(key==KeyEvent.KEYCODE_DPAD_RIGHT){openChannels();return true;}

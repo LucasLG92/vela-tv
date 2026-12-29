@@ -31,6 +31,46 @@ public final class AndroidXtreamTest extends Instrumentation {
         key(KeyEvent.KEYCODE_BACK);
         await(()->activity.playback==null,"Back did not release playback");
     }
+    private void guideIdentity(Context c,XtreamClient client,XtreamClient.Account account)throws Exception{
+        String raw="{\"stream_id\":9098,\"name\":\"Provider 98 FHD\",\"category_id\":2,"
+                +"\"epg_channel_id\":\" station.demo \",\"tv_archive\":1,\"tv_archive_duration\":3}";
+        LiveTvData.Channel station;
+        try(android.util.JsonReader reader=new android.util.JsonReader(new StringReader(raw))){
+            station=XtreamClient.readChannel(reader,account,"*","All",Collections.singletonMap("2","Demo"));
+        }
+        check(station.id.equals("xc-9098")&&station.epgId.equals("station.demo")&&station.group.equals("Demo"),
+                "XMLTV station and stream identities must be independent");
+        for(String invalid:new String[]{"null","0","\"null\"","\"  \"","{}"}){
+            String sample=raw.replace("\" station.demo \"",invalid);
+            try(android.util.JsonReader reader=new android.util.JsonReader(new StringReader(sample))){
+                LiveTvData.Channel fallback=XtreamClient.readChannel(reader,account,"2","Demo",Collections.emptyMap());
+                check(fallback.epgId.equals(fallback.id),"Missing XMLTV identifier changed legacy fallback");
+            }
+        }
+        String xml="<tv><channel id=\"station.demo\"><display-name>Local TV</display-name></channel>"
+                +"<programme channel=\"station.demo\" start=\"20260101120000 +0000\" stop=\"20260101140000 +0000\">"
+                +"<title>Afternoon news</title></programme></tv>";
+        long now=M3uClient.timestamp("20260101130000 +0000");
+        XmlTvGuide guide=new XmlTvGuide(c);
+        guide.importGuide(new ByteArrayInputStream(xml.getBytes("UTF-8")),"demo",now);
+        TvCatalogCache cache=new TvCatalogCache(c);
+        String catalog="xc:"+account.id+":9098";
+        try(TvCatalogCache.Writer writer=cache.writer(catalog)){
+            writer.add(station,false);writer.commit("{}");
+        }
+        client.toggleFavorite(station);
+        try{
+            for(int i=0;i<2;i++){
+                if(i==1)cache.remove(catalog);
+                XtreamClient.Page page=client.favoritePage(0,"provider");
+                check(page.total==1&&page.channels.get(0).archiveDays==3,"Favourite lost archive support");
+                LiveTvData.Channel restored=page.channels.get(0);
+                check(restored.id.equals(station.id)&&restored.epgId.equals(station.epgId),"Favourite lost guide ID");
+                LiveTvData.Guide row=guide.read(page.channels,now).get(station.id);
+                check(row!=null&&row.now!=null&&row.now.title.equals("Afternoon news"),"Different station name broke guide");
+            }
+        }finally{client.toggleFavorite(station);cache.remove(catalog);}
+    }
     public void onCreate(Bundle b){super.onCreate(b);start();}
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences epgPrefs=c.getSharedPreferences("xmltv",0);Map<String,?> epgBefore=new HashMap<>(epgPrefs.getAll());epgPrefs.edit().putBoolean("native",true).commit();SharedPreferences tv=LiveTvData.prefs(c),secret=c.getSharedPreferences("xtream",0);Map<String,Object> previousTv=new HashMap<>(tv.getAll()),previousSecret=new HashMap<>(secret.getAll());XtreamLinkActivity link=null;LiveTvActivity activity=null;Activity pause=null;
@@ -52,6 +92,8 @@ public final class AndroidXtreamTest extends Instrumentation {
             await(client::connected,"Native Xtream login did not save account");check(password.getText().length()==0,"Password remained in input");XtreamClient.Account account=client.account();check(account.base.equals(base)&&account.user.equals(user)&&account.password.equals(pw),"Encrypted account did not round-trip");
             for(Object v:secret.getAll().values())check(!v.toString().contains(base)&&!v.toString().contains(user)&&!v.toString().contains(pw),"Plaintext credentials persisted");
             check(XtreamClient.safeLogo(account,"https://other.invalid/logo?password="+pw).isEmpty(),"Provider password forwarded to unrelated logo host");check(LiveTvData.source(c).startsWith("xtream:")&&!LiveTvData.source(c).contains(user),"Secret source identity");
+            guideIdentity(c,client,account);
+            result.putString("guide_id","PASS provider mapping, encrypted favourites and replay after cache eviction");
             ui(()->a.finish());link=null;
             activity=(LiveTvActivity)startActivitySync(new Intent(c,LiveTvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));LiveTvActivity tvActivity=activity;
             await(()->tvActivity.catalog!=null&&!((Boolean)field(tvActivity,"loading"))&&((List<?>)field(tvActivity,"cards")).size()==12,"Native channel page did not load");
@@ -71,10 +113,14 @@ public final class AndroidXtreamTest extends Instrumentation {
             ui(()->groups.performItemClick(null,4,4));await(()->!((Boolean)field(tvActivity,"loading"))&&tvActivity.catalog.channels.isEmpty(),"Empty category failed");check(tvActivity.playback==null,"Empty category started decoder");
             ui(()->groups.performItemClick(null,2,2));await(()->!((Boolean)field(tvActivity,"loading"))&&tvActivity.catalog.channels.size()==12,"Could not reload fixture category");
             XtreamClient.Page search=client.page("*","All",0,"10031",false);check(search.total==1&&search.channels.size()==1,"Global Xtream name search failed");int allRequests=metrics(base).optInt("streams-");client.page("*","All",0,"10030",false);check(metrics(base).optInt("streams-")==allRequests,"Global search downloaded the catalog again");
-            LiveTvData.Channel last=tvActivity.catalog.channels.get(11);ui(()->tvActivity.play(last));await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Synthetic HLS did not decode");LiveTvPlayer old=tvActivity.playback;Object oldDecoder=old.dvr!=null?old.dvr:old.player;
-            boolean[] decoded={false};
-            ui(()->decoded[0]=old.dvr!=null?old.dvr.width()==320&&old.dvr.playing():old.player!=null&&old.player.getVideoWidth()==320&&old.player.isPlaying());
-            check(oldDecoder!=null&&decoded[0],"No decoded fixture video");
+            LiveTvData.Channel last=tvActivity.catalog.channels.get(11);ui(()->tvActivity.play(last));await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Synthetic HLS did not decode");LiveTvPlayer old=tvActivity.playback;
+            // Media3 can present a frame before the size and playing events reach the UI.
+            long firstFrame=SystemClock.elapsedRealtime();
+            await(()->tvActivity.playback==old&&(old.dvr!=null?old.dvr.width()==320&&old.dvr.playing():
+                    old.player!=null&&old.player.getVideoWidth()==320&&old.player.isPlaying()),"No decoded fixture video");
+            Object oldDecoder=old.dvr!=null?old.dvr:old.player;
+            check(oldDecoder!=null,"Missing decoder");
+            result.putLong("playing_after_frame_ms",SystemClock.elapsedRealtime()-firstFrame);
             key(KeyEvent.KEYCODE_CHANNEL_UP);await(()->tvActivity.playback!=null&&tvActivity.playback.rendered&&tvActivity.selected.xtreamId.equals("113"),"Zapping across page failed");check(tvActivity.playback.player!=oldDecoder&&tvActivity.playback.dvr!=oldDecoder,"Old decoder retained when zapping");
             backToGuide(tvActivity);check(tvActivity.playback==null&&old.player==null&&old.dvr==null&&(Integer)field(tvActivity,"page")==1,"Back retained decoder or lost remote page");
             LiveTvData.Channel selected=tvActivity.selected;ui(()->tvActivity.play(selected));await(()->tvActivity.playback!=null&&tvActivity.playback.rendered,"Playback retry failed");LiveTvPlayer video=tvActivity.playback;

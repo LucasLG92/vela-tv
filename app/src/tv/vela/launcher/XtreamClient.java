@@ -13,6 +13,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** User-owned Xtream live TV. Streamed pages, device-key encryption, no bundled account. */
 final class XtreamClient {
@@ -24,7 +25,14 @@ final class XtreamClient {
     private final android.util.LruCache<String,GuideEntry> guideCache=new android.util.LruCache<>(24);
     private static final class GuideEntry {final LiveTvData.Guide guide;final long at;GuideEntry(LiveTvData.Guide g){guide=g;at=System.currentTimeMillis();}}
     XtreamClient(Context c){context=c.getApplicationContext();prefs=context.getSharedPreferences("xtream",Context.MODE_PRIVATE);cache=new TvCatalogCache(context);}
+    private static final Pattern BAD_URL_CHAR=Pattern.compile("[\\x00-\\x20\\x7f]");
+    private static final Pattern PRIVATE_QUERY=Pattern.compile("[?&](username|password|token|auth|pass)=");
     static final class Account {
+        private URI origin;
+        private URI origin()throws URISyntaxException{
+            if(origin==null)origin=new URI(base);
+            return origin;
+        }
         final String base,user,password,id;String zone="UTC";final boolean hls,ts;
         Account(String b,String u,String p,String i,boolean h,boolean t){base=b;user=u;password=p;id=i;hls=h;ts=t;}
         JSONObject json()throws Exception{return new JSONObject().put("base",base).put("user",user).put("password",password).put("id",id).put("hls",hls).put("ts",ts).put("zone",zone);}
@@ -76,7 +84,11 @@ final class XtreamClient {
     }
     private String encrypt(String value)throws Exception{if(value.getBytes(StandardCharsets.UTF_8).length>160*1024)throw new IOException("Private data limit");Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());return Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);}
     private String decrypt(String value)throws Exception{if(value.length()>256*1024)throw new IOException("Private data limit");String[] parts=value.split("\\.");if(parts.length!=2)throw new IOException("Private data unavailable");Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);}
-    static boolean id(String value){return value!=null&&value.matches("[0-9]{1,18}");}
+    static boolean id(String value){
+        if(value==null||value.isEmpty()||value.length()>18)return false;
+        for(int i=0;i<value.length();i++)if(value.charAt(i)<'0'||value.charAt(i)>'9')return false;
+        return true;
+    }
     private static String limited(String s,int n){return s.length()>n?s.substring(0,n):s;}
     private static String string(JsonReader r)throws IOException{if(r.peek()==JsonToken.BOOLEAN)return r.nextBoolean()?"1":"0";if(r.peek()==JsonToken.NULL){r.nextNull();return "";}if(r.peek()==JsonToken.STRING||r.peek()==JsonToken.NUMBER)return r.nextString();r.skipValue();return "";}
     List<Category> categories()throws Exception{return categories(false);}
@@ -114,9 +126,10 @@ final class XtreamClient {
                 try(Response response=new Response(endpoint(a,"get_live_streams",category.equals("*")?"":"&category_id="+enc(category)),16*1024*1024);TvCatalogCache.Writer writer=cache.writer(source)){
                     JsonReader r=response.reader;r.beginArray();int count=0;long importDeadline=System.nanoTime()+120_000_000_000L;
                     while(r.hasNext()){
-                        if(Thread.currentThread().isInterrupted()||System.nanoTime()>importDeadline)throw new InterruptedIOException("Import cancelled or timed out");if(++count>MAX_STREAMS)throw new IOException("Channel limit");String id="",title="",logo="",group=category,type="live",archive="",archiveDays="";
-                        r.beginObject();while(r.hasNext()){String k=r.nextName();if(k.equals("stream_id"))id=string(r);else if(k.equals("name"))title=limited(string(r),160);else if(k.equals("stream_icon"))logo=limited(string(r),4096);else if(k.equals("category_id"))group=string(r);else if(k.equals("stream_type"))type=string(r);else if(k.equals("tv_archive"))archive=string(r);else if(k.equals("tv_archive_duration"))archiveDays=string(r);else r.skipValue();}r.endObject();
-                        if(id(id)&&!title.trim().isEmpty()&&type.equals("live")){LiveTvData.Channel ch=channel(a,id,title,category.equals("*")?names.getOrDefault(group,name):name,safeLogo(a,logo));try{if(archive.equals("1"))ch.archiveDays=Math.max(0,Math.min(7,Integer.parseInt(archiveDays)));}catch(NumberFormatException absent){}writer.add(ch,false);}
+                        if(Thread.currentThread().isInterrupted()||System.nanoTime()>importDeadline)throw new InterruptedIOException("Import cancelled or timed out");
+                        if(++count>MAX_STREAMS)throw new IOException("Channel limit");
+                        LiveTvData.Channel channel=readChannel(r,a,category,name,names);
+                        if(channel!=null)writer.add(channel,false);
                     }r.endArray();
                 if(category.equals("*")&&writer.size()==0)throw new IOException("Empty live channel list");
                 writer.commit("{}");
@@ -125,13 +138,43 @@ final class XtreamClient {
         }
         TvCatalogCache.Page result=cache.page(source,null,query,null,requested);return new Page(result.channels,result.page,result.total);
     }
-    private static LiveTvData.Channel channel(Account a,String id,String name,String group,String logo){return new LiveTvData.Channel("xc-"+id,name,group,logo,Collections.emptyList(),id,a.id);}
+    static LiveTvData.Channel readChannel(JsonReader r,Account account,String category,String name,Map<String,String> labels)throws IOException{
+        String id="",title="",logo="",group=category,type="live",archive="",days="",epg="";
+        r.beginObject();
+        while(r.hasNext()){
+            switch(r.nextName()){
+                case "stream_id": id=string(r);break;
+                case "name": title=limited(string(r),160);break;
+                case "stream_icon": logo=limited(string(r),4096);break;
+                case "category_id": group=string(r);break;
+                case "stream_type": type=string(r);break;
+                case "tv_archive": archive=string(r);break;
+                case "tv_archive_duration": days=string(r);break;
+                case "epg_channel_id": epg=string(r);break;
+                default: r.skipValue();
+            }
+        }
+        r.endObject();
+        if(!id(id)||title.trim().isEmpty()||!"live".equals(type))return null;
+        String label=category.equals("*")?labels.getOrDefault(group,name):name;
+        LiveTvData.Channel channel=channel(account,id,title,label,safeLogo(account,logo),epg);
+        if("1".equals(archive))try{channel.archiveDays=Math.max(0,Math.min(7,Integer.parseInt(days)));}catch(NumberFormatException absent){}
+        return channel;
+    }
+    private static LiveTvData.Channel channel(Account a,String id,String name,String group,String logo,String epg){
+        String key="xc-"+id;
+        // The XMLTV station identifier is independent of the playback and favourite key.
+        epg=epg.trim();
+        if(epg.isEmpty()||epg.length()>256||epg.equals("0")||epg.equalsIgnoreCase("null"))epg=key;
+        return new LiveTvData.Channel(key,name,group,logo,Collections.emptyList(),id,a.id,"","",epg);
+    }
     static String safeLogo(Account a,String url){
-        try{URI u=new URI(url);if(url.length()>4096||u.getHost()==null||u.getUserInfo()!=null||u.getFragment()!=null||u.getPort()==0||u.getPort()>65535||url.indexOf('\\')>=0||url.matches("(?s).*[\\x00-\\x20\\x7f].*")||!("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme())))return "";
-            URI base=new URI(a.base);boolean sameOrigin=u.getScheme().equalsIgnoreCase(base.getScheme())&&u.getHost().equalsIgnoreCase(base.getHost())&&port(u)==port(base);
+        if(url==null||url.isEmpty()||url.length()>4096)return "";
+        try{URI u=new URI(url);if(u.getHost()==null||u.getUserInfo()!=null||u.getFragment()!=null||u.getPort()==0||u.getPort()>65535||url.indexOf('\\')>=0||BAD_URL_CHAR.matcher(url).find()||!("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme())))return "";
+            URI base=a.origin();boolean sameOrigin=u.getScheme().equalsIgnoreCase(base.getScheme())&&u.getHost().equalsIgnoreCase(base.getHost())&&port(u)==port(base);
             // Public artwork may use HTTP even when account requests use HTTPS. Never send account
             // details to a different origin or downgrade them to a public image connection.
-            if(!sameOrigin){String decoded=URLDecoder.decode(url,"UTF-8").toLowerCase(Locale.ROOT);if(decoded.matches(".*[?&](username|password|token|auth|pass)=.*")||a.password.length()>=4&&decoded.contains(a.password.toLowerCase(Locale.ROOT))||a.user.length()>=4&&decoded.contains(a.user.toLowerCase(Locale.ROOT)))return "";}return url;
+            if(!sameOrigin){String decoded=URLDecoder.decode(url,"UTF-8").toLowerCase(Locale.ROOT);if(PRIVATE_QUERY.matcher(decoded).find()||a.password.length()>=4&&decoded.contains(a.password.toLowerCase(Locale.ROOT))||a.user.length()>=4&&decoded.contains(a.user.toLowerCase(Locale.ROOT)))return "";}return url;
         }catch(Exception invalid){return "";}
     }
     private static int port(URI uri){return uri.getPort()<0?("https".equalsIgnoreCase(uri.getScheme())?443:80):uri.getPort();}
@@ -191,7 +234,19 @@ final class XtreamClient {
     private List<LiveTvData.Channel> favorites()throws Exception{synchronized(VelaWorkspace.class){
         Account a=account();String key=favoriteKey(),detailKey="items-"+LiveTvData.hash(source());SharedPreferences local=VelaWorkspace.prefs(context,"live-tv"),details=VelaWorkspace.prefs(context,"xtream-favorites");String stored=details.getString(detailKey,"");if(stored.isEmpty()&&VelaWorkspace.active(context).equals(VelaWorkspace.DEFAULT))stored=prefs.getString("favorites","");
         Set<String> ids=local.contains(key)?new LinkedHashSet<>(local.getStringSet(key,Collections.emptySet())):null;List<LiveTvData.Channel> out=new ArrayList<>();Set<String> found=new HashSet<>();
-        if(!stored.isEmpty()){JSONArray values=new JSONArray(decrypt(stored));if(values.length()>MAX_FAVORITES)throw new IOException("Favorite limit");for(int i=0;i<values.length();i++){JSONObject j=values.getJSONObject(i);String id=j.optString("id");if(id(id)&&(ids==null||ids.contains("xc-"+id))&&found.add("xc-"+id))out.add(channel(a,id,limited(j.optString("name"),160),limited(j.optString("group"),120),safeLogo(a,j.optString("logo"))));}}
+        if(!stored.isEmpty()){
+            JSONArray values=new JSONArray(decrypt(stored));
+            if(values.length()>MAX_FAVORITES)throw new IOException("Favorite limit");
+            for(int i=0;i<values.length();i++){
+                JSONObject j=values.getJSONObject(i);
+                String id=j.optString("id");
+                if(!id(id)||(ids!=null&&!ids.contains("xc-"+id))||!found.add("xc-"+id))continue;
+                LiveTvData.Channel ch=channel(a,id,limited(j.optString("name"),160),limited(j.optString("group"),120),
+                        safeLogo(a,j.optString("logo")),j.optString("epg"));
+                ch.archiveDays=Math.max(0,Math.min(7,j.optInt("archiveDays",0)));
+                out.add(ch);
+            }
+        }
         if(ids==null){ids=new LinkedHashSet<>();for(LiveTvData.Channel ch:out)ids.add(ch.id);local.edit().putStringSet(key,ids).commit();}
         Set<String> missing=new LinkedHashSet<>(ids);missing.removeAll(found);for(LiveTvData.Channel ch:cache.favoritePrefix("xc:"+a.id+":",missing))if(found.add(ch.id))out.add(ch);
         return out;
@@ -200,9 +255,31 @@ final class XtreamClient {
     List<LiveTvData.Channel> favoriteItems()throws Exception{return favorites();}
     Set<String> favoriteIds(){Set<String> out=new LinkedHashSet<>();try{for(LiveTvData.Channel ch:favorites())out.add(ch.id);}catch(Exception unavailable){}return out;}
     Page favoritePage(int requested)throws Exception{return favoritePage(requested,"");}
-    Page favoritePage(int requested,String query)throws Exception{Map<String,LiveTvData.Channel> unique=new LinkedHashMap<>();for(LiveTvData.Channel ch:favorites())if(query.isEmpty()||TvCatalogCache.normalize(ch.name).contains(TvCatalogCache.normalize(query)))unique.putIfAbsent(TvChannelNames.family(ch),ch);List<LiveTvData.Channel> all=new ArrayList<>(unique.values());TvPersonalization state=new TvPersonalization(context,source());Set<String> hidden=state.hiddenKeys();all.removeIf(ch->hidden.contains(TvChannelLibrary.key(ch)));Map<String,Integer> rank=new HashMap<>();List<String> order=state.order();for(int i=0;i<order.size();i++)rank.put(order.get(i),i);all.sort(Comparator.comparingInt(ch->rank.getOrDefault(TvChannelLibrary.key(ch),128)));int page=Math.max(0,Math.min(requested,Math.max(0,(all.size()-1)/LiveTvData.PAGE_SIZE))),start=page*LiveTvData.PAGE_SIZE;List<LiveTvData.Channel> out=new ArrayList<>();for(int i=start;i<Math.min(start+LiveTvData.PAGE_SIZE,all.size());i++)out.add(cache.favoriteVariant("xc:"+account().id+":",all.get(i)));return new Page(out,page,all.size());}
+    Page favoritePage(int requested,String query)throws Exception{
+        String source=source(),needle=TvCatalogCache.normalize(query);
+        TvPersonalization state=new TvPersonalization(context,source);
+        Set<String> hidden=state.hiddenKeys();
+        Map<String,LiveTvData.Channel> unique=new LinkedHashMap<>();
+        for(LiveTvData.Channel ch:favorites()){
+            if(!needle.isEmpty()&&!TvCatalogCache.normalize(ch.name).contains(needle))continue;
+            String key=TvChannelNames.family(ch);
+            if(!hidden.contains(key))unique.putIfAbsent(key,ch);
+        }
+        if(!source.equals(source()))throw new IOException("Account changed");
+        List<String> keys=new ArrayList<>(unique.keySet()),order=state.order();
+        if(!order.isEmpty()){
+            Map<String,Integer> rank=new HashMap<>();
+            for(int i=0;i<order.size();i++)rank.put(order.get(i),i);
+            keys.sort(Comparator.comparingInt(key->rank.getOrDefault(key,MAX_FAVORITES)));
+        }
+        int page=Math.max(0,Math.min(requested,Math.max(0,(keys.size()-1)/LiveTvData.PAGE_SIZE)));
+        int start=page*LiveTvData.PAGE_SIZE;
+        List<LiveTvData.Channel> visible=new ArrayList<>(LiveTvData.PAGE_SIZE);
+        for(int i=start;i<Math.min(start+LiveTvData.PAGE_SIZE,keys.size());i++)visible.add(unique.get(keys.get(i)));
+        return new Page(cache.restoreHistory(source,visible),page,keys.size());
+    }
     void toggleFavorite(LiveTvData.Channel ch)throws Exception{synchronized(VelaWorkspace.class){
-        Account a=account();if(!a.id.equals(ch.xtreamAccount))throw new IOException("Account changed");List<LiveTvData.Channel> all=favorites();boolean removed=all.removeIf(x->TvChannelNames.family(x).equals(TvChannelNames.family(ch)));if(!removed){if(all.size()>=MAX_FAVORITES)throw new IOException("Favorite limit");all.add(ch);}JSONArray values=new JSONArray();for(LiveTvData.Channel item:all)values.put(new JSONObject().put("id",item.xtreamId).put("name",item.name).put("group",item.group).put("logo",item.logo));Set<String> ids=new LinkedHashSet<>();for(LiveTvData.Channel item:all)ids.add(item.id);if(!VelaWorkspace.prefs(context,"live-tv").edit().putStringSet(favoriteKey(),ids).commit())throw new IOException("Cannot save favorites");if(!VelaWorkspace.prefs(context,"xtream-favorites").edit().putString("items-"+LiveTvData.hash(source()),encrypt(values.toString())).commit())throw new IOException("Cannot save favourites");if(VelaWorkspace.active(context).equals(VelaWorkspace.DEFAULT))prefs.edit().putString("favorites",encrypt(values.toString())).commit();
+        Account a=account();if(!a.id.equals(ch.xtreamAccount))throw new IOException("Account changed");List<LiveTvData.Channel> all=favorites();String family=TvChannelNames.family(ch);boolean removed=all.removeIf(x->TvChannelNames.family(x).equals(family));if(!removed){if(all.size()>=MAX_FAVORITES)throw new IOException("Favorite limit");all.add(ch);}JSONArray values=new JSONArray();for(LiveTvData.Channel item:all)values.put(new JSONObject().put("id",item.xtreamId).put("name",item.name).put("group",item.group).put("logo",item.logo).put("epg",item.epgId).put("archiveDays",item.archiveDays));Set<String> ids=new LinkedHashSet<>();for(LiveTvData.Channel item:all)ids.add(item.id);if(!VelaWorkspace.prefs(context,"live-tv").edit().putStringSet(favoriteKey(),ids).commit())throw new IOException("Cannot save favorites");if(!VelaWorkspace.prefs(context,"xtream-favorites").edit().putString("items-"+LiveTvData.hash(source()),encrypt(values.toString())).commit())throw new IOException("Cannot save favourites");if(VelaWorkspace.active(context).equals(VelaWorkspace.DEFAULT))prefs.edit().putString("favorites",encrypt(values.toString())).commit();
         }
     }
     static final class Response implements AutoCloseable {

@@ -92,7 +92,11 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
                 long now=System.currentTimeMillis()/1000;
                 refreshGrid(now);
                 if(selected!=null)updateDetail(selected,current(programmes,selected,now));
-            }else if(timeline!=null){long requested=cursor;boolean live=following;timeline.data(visible,programmes,window,selected,false);if(live)timeline.followNow(requested);else timeline.cursor(requested);updateDetail(selected,timeline.programme());}
+            }else if(timeline!=null){
+                // data() already reports the live or manually selected slot through
+                // Actions.selected. Restoring the request time would undo a rollover.
+                timeline.data(visible,programmes,window,selected,false);
+            }
             status.setText(t("Antenna","Antena")+" · "+filtered.size()+" "+t("channels","canales"));});
             for(LiveTvData.Channel c:query){if(signal.isCanceled()||Thread.currentThread().isInterrupted())return;android.graphics.Bitmap b=logos.read(c);if(b!=null)main.post(()->{if(closed||token!=generation)return;pageLogos.put(c.id,b);for(Logo v:logoViews)if(c.id.equals(v.getTag()))v.bitmap(b);});}
         });

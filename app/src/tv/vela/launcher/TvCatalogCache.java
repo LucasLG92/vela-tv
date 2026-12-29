@@ -30,7 +30,14 @@ final class TvCatalogCache {
     }
     boolean fresh(String source,long age){try(SQLiteDatabase db=open();Cursor c=db.rawQuery("SELECT updated FROM catalogs WHERE source=?",new String[]{source})){return c.moveToFirst()&&System.currentTimeMillis()-c.getLong(0)>=0&&System.currentTimeMillis()-c.getLong(0)<age;}}
     String metadata(String source)throws Exception{try(SQLiteDatabase db=open();Cursor c=db.rawQuery("SELECT meta FROM catalogs WHERE source=?",new String[]{source})){return c.moveToFirst()&&!c.isNull(0)?secrets.decrypt(c.getBlob(0)):"";}}
-    static String normalize(String value){return Normalizer.normalize(value,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT);}
+    private static final java.util.regex.Pattern MARKS=java.util.regex.Pattern.compile("\\p{M}+");
+    static String normalize(String value){
+        for(int i=0;i<value.length();i++)if(value.charAt(i)>127){
+            value=MARKS.matcher(Normalizer.normalize(value,Normalizer.Form.NFD)).replaceAll("");
+            break;
+        }
+        return value.toLowerCase(Locale.ROOT);
+    }
     static String json(LiveTvData.Channel ch)throws Exception{return new JSONObject().put("logo",ch.logo).put("streams",new JSONArray(ch.streams)).put("headers",VelaStreamHeaders.write(ch)).put("xc",ch.xtreamId).put("account",ch.xtreamAccount).put("input",ch.inputId).put("number",ch.number).put("epg",ch.epgId).put("archiveDays",ch.archiveDays).put("replay",ch.replayTemplate).put("replayMode",ch.replayMode).toString();}
     static LiveTvData.Channel channel(String id,String name,String group,String payload)throws Exception{
         JSONObject j=new JSONObject(payload);List<String> urls=new ArrayList<>();JSONArray a=j.optJSONArray("streams");for(int i=0;a!=null&&i<Math.min(4,a.length());i++)urls.add(a.getString(i));
@@ -41,6 +48,7 @@ final class TvCatalogCache {
         private final long pageSize;
         private long writeBudget;
         private boolean otherCatalogs=true;
+        private String previousGroup="",normalizedGroup="";
 
         Writer(String source){
             this.source=source;
@@ -88,7 +96,19 @@ final class TvCatalogCache {
             if(merge)try(Cursor existing=db.rawQuery("SELECT payload,name FROM channels WHERE source=? AND id=?",new String[]{source,channel.id})){if(existing.moveToFirst()){
                 if(TvChannelNames.match(existing.getString(1)).equals(TvChannelNames.match(channel.name))&&!TvChannelNames.quality(existing.getString(1)).equals(TvChannelNames.quality(channel.name))){LiveTvData.Channel variant=new LiveTvData.Channel(channel.id+"~"+LiveTvData.hash(channel.name).substring(0,12),channel.name,channel.group,channel.logo,channel.streams,channel.xtreamId,channel.xtreamAccount,channel.inputId,channel.number,channel.epgId);variant.archiveDays=channel.archiveDays;variant.replayTemplate=channel.replayTemplate;variant.replayMode=channel.replayMode;variant.requestHeaders.putAll(channel.requestHeaders);add(variant,true);return;}
                 JSONObject data=new JSONObject(secrets.decrypt(existing.getBlob(0)));JSONArray signals=data.getJSONArray("streams");Set<String> found=new LinkedHashSet<>();for(int i=0;i<signals.length();i++)found.add(signals.getString(i));for(String signal:channel.streams)if(found.size()<4)found.add(signal);data.put("streams",new JSONArray(found));LiveTvData.Channel merged=new LiveTvData.Channel(channel.id,channel.name,channel.group,channel.logo,new ArrayList<>(found));VelaStreamHeaders.read(merged,data.optJSONObject("headers"));for(String url:channel.streams)if(found.contains(url)&&!VelaStreamHeaders.forSignal(channel,url).isEmpty())merged.requestHeaders.put(LiveTvData.hash(url),VelaStreamHeaders.forSignal(channel,url));data.put("headers",VelaStreamHeaders.write(merged));ContentValues v=new ContentValues();putEncrypted(v,"payload",data.toString());db.update("channels",v,"source=? AND id=?",new String[]{source,channel.id});return;}}
-            ContentValues v=new ContentValues();v.put("source",source);v.put("id",channel.id);v.put("category",channel.group);v.put("name",channel.name);v.put("search",normalize(channel.name));v.put("guide_name",TvChannelNames.match(channel.name));v.put("guide_country",TvChannelNames.country(channel));v.put("family",TvChannelNames.family(channel));v.put("quality",TvChannelNames.rank(channel.name));v.put("ordinal",ordinal++);putEncrypted(v,"payload",json(channel));db.insertWithOnConflict("channels",null,v,SQLiteDatabase.CONFLICT_IGNORE);
+            // Guide keys and quality grouping share the same channel normalization.
+            String guideName=TvChannelNames.match(channel.name),country=TvChannelNames.country(channel);
+            if(!previousGroup.equals(channel.group)){
+                previousGroup=channel.group;
+                normalizedGroup=normalize(channel.group);
+            }
+            ContentValues v=new ContentValues(10);
+            v.put("source",source);v.put("id",channel.id);v.put("category",channel.group);v.put("name",channel.name);
+            v.put("search",normalize(channel.name));v.put("guide_name",guideName);v.put("guide_country",country);
+            v.put("family",TvChannelNames.family(guideName,country,normalizedGroup));
+            v.put("quality",TvChannelNames.rank(channel.name));v.put("ordinal",ordinal++);
+            putEncrypted(v,"payload",json(channel));
+            db.insertWithOnConflict("channels",null,v,SQLiteDatabase.CONFLICT_IGNORE);
         }
         void commit(String metadata)throws Exception{
             try(Cursor c=db.rawQuery("SELECT COUNT(DISTINCT category) FROM channels WHERE source=?",new String[]{source})){c.moveToFirst();if(c.getInt(0)>MAX_GROUPS)throw new IOException("Category limit");}
@@ -130,8 +150,22 @@ final class TvCatalogCache {
         if(ids.isEmpty())return new ArrayList<>();List<String> args=new ArrayList<>();args.add(source);StringBuilder marks=new StringBuilder();for(String id:ids){if(args.size()>128)break;if(marks.length()>0)marks.append(',');marks.append('?');args.add(id);}List<LiveTvData.Channel> out=new ArrayList<>();
         try(SQLiteDatabase db=open();Cursor c=db.rawQuery("SELECT id,name,category FROM channels WHERE source=? AND id IN ("+marks+") GROUP BY family ORDER BY MIN(ordinal) LIMIT 128",args.toArray(new String[0]))){while(c.moveToNext())out.add(new LiveTvData.Channel(c.getString(0),c.getString(1),c.getString(2),"",Collections.emptyList()));}return out;
     }
+    /** One database handle per page, shared by recent channels and Xtream favourites. */
     List<LiveTvData.Channel> restoreHistory(String source,List<LiveTvData.Channel> saved)throws Exception{
-        List<LiveTvData.Channel> out=new ArrayList<>();try(SQLiteDatabase db=open()){for(LiveTvData.Channel ch:saved){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();List<LiveTvData.Channel> choices=source.startsWith("xtream:")?variants(db,"substr(source,1,?)=? AND family=?",new String[]{Integer.toString(("xc:"+source.substring(7)+":").length()),"xc:"+source.substring(7)+":",TvChannelNames.family(ch)}):variants(db,"source=? AND family=?",new String[]{source,TvChannelNames.family(ch)});out.add(choices.isEmpty()?ch:TvChannelNames.choose(context,source,choices));}}return out;
+        List<LiveTvData.Channel> out=new ArrayList<>(saved.size());
+        if(saved.isEmpty())return out;
+        List<String> scopeArgs=new ArrayList<>();
+        String where=sourceScope(source,scopeArgs)+" AND family=?";
+        String[] args=scopeArgs.toArray(new String[scopeArgs.size()+1]);
+        try(SQLiteDatabase db=open()){
+            for(LiveTvData.Channel ch:saved){
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+                args[args.length-1]=TvChannelNames.family(ch);
+                List<LiveTvData.Channel> choices=variants(db,where,args);
+                out.add(choices.isEmpty()?ch:TvChannelNames.choose(context,source,choices));
+            }
+        }
+        return out;
     }
     /** Resolve one saved identity through the indexes, never a title-search page. */
     LiveTvData.Channel resolveHistory(String source,String id,String family)throws Exception{
@@ -145,7 +179,6 @@ final class TvCatalogCache {
     private static String sourceScope(String source,List<String> args){if(source.startsWith("xtream:")){String prefix="xc:"+source.substring(7)+":";args.add(Integer.toString(prefix.length()));args.add(prefix);return "source IN (SELECT source FROM catalogs WHERE substr(source,1,?)=?)";}args.add(source);return "source=?";}
     private static String publicSource(String value){return value.startsWith("xc:")?"xtream:"+value.split(":")[1]:value;}
     private List<LiveTvData.Channel> variants(SQLiteDatabase db,String where,String[] args)throws Exception{Map<String,LiveTvData.Channel> primary=new LinkedHashMap<>();List<LiveTvData.Channel> extra=new ArrayList<>();Set<String> seen=new HashSet<>();try(Cursor c=db.query("channels",new String[]{"id","name","category","payload"},where,args,null,null,"quality DESC,ordinal ASC","32")){while(c.moveToNext())if(seen.add(c.getString(0))){LiveTvData.Channel ch=channel(c.getString(0),c.getString(1),c.getString(2),secrets.decrypt(c.getBlob(3)));String q=TvChannelNames.quality(ch.name);if(!primary.containsKey(q)&&primary.size()<TvChannelNames.MAX_VARIANTS)primary.put(q,ch);else if(extra.size()<TvChannelNames.MAX_VARIANTS)extra.add(ch);}}List<LiveTvData.Channel> out=new ArrayList<>(primary.values());for(LiveTvData.Channel ch:extra)if(out.size()<TvChannelNames.MAX_VARIANTS)out.add(ch);out.sort((a,b)->Integer.compare(TvChannelNames.rank(b.name),TvChannelNames.rank(a.name)));return out;}
-    LiveTvData.Channel favoriteVariant(String prefix,LiveTvData.Channel saved)throws Exception{try(SQLiteDatabase db=open()){List<LiveTvData.Channel> values=variants(db,"substr(source,1,?)=? AND family=?",new String[]{Integer.toString(prefix.length()),prefix,TvChannelNames.family(saved)});return values.isEmpty()?saved:TvChannelNames.choose(context,"xtream:"+prefix.split(":")[1],values);}}
     void remove(String source){try(SQLiteDatabase db=open()){db.delete("channels","source=?",new String[]{source});db.delete("catalogs","source=?",new String[]{source});}}
     void removePrefix(String prefix){try(SQLiteDatabase db=open()){db.delete("channels","substr(source,1,?)=?",new String[]{Integer.toString(prefix.length()),prefix});db.delete("catalogs","substr(source,1,?)=?",new String[]{Integer.toString(prefix.length()),prefix});}}
     List<LiveTvData.Channel> favoritePrefix(String prefix,Set<String> ids)throws Exception{

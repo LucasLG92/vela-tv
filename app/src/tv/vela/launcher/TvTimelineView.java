@@ -53,6 +53,7 @@ final class TvTimelineView extends FrameLayout {
     private final TvRemotePress remote;
     private Set<String> favoriteIds=Collections.emptySet();
     void favorites(Set<String> ids){
+        if(favoriteIds.equals(ids))return;
         Set<String> previous=favoriteIds;
         favoriteIds=new HashSet<>(ids);
         for(int i=0;i<channels.size();i++){
@@ -147,12 +148,20 @@ final class TvTimelineView extends FrameLayout {
             for(int i=0;i<count;i++)bindLabel(i,visible.get(i));
             Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);Arrays.fill(secondLines,count,ROWS,null);
         }
-        Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;start=from;now=System.currentTimeMillis()/1000;loading=waiting;channels.clear();channels.addAll(visible.subList(0,count));setFocusable(!channels.isEmpty());
+        Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;
+        start=from;now=System.currentTimeMillis()/1000;loading=waiting;
+        if(!sameRecords){
+            channels.clear();
+            for(int i=0;i<count;i++)channels.add(visible.get(i));
+            setFocusable(!channels.isEmpty());
+        }
         if(changed||pageChanged)rowSlots.clear();
         ProgrammeSchedule.updateRows(rowSlots,channels,programmes,retained,start,start+SECONDS);
         programmes=retained;
         row=pageChanged?0:Math.max(0,Math.min(row,channels.size()-1));if(selected!=null)for(int i=0;i<channels.size();i++)if(channels.get(i).id.equals(selected.id))row=i;
-        if(cursor<start||cursor>=start+SECONDS)cursor=Math.max(start,Math.min(start+SECONDS-1,now));
+        // An EPG response can cross a broadcast boundary. Move the live selection
+        // with the clock immediately, but never move a manually browsed time.
+        if(followClock||cursor<start||cursor>=start+SECONDS)cursor=Math.max(start,Math.min(start+SECONDS-1,now));
         invalidate();notifySelection();
     }
     void followNow(long value){setCursor(value,true);}
@@ -248,7 +257,12 @@ final class TvTimelineView extends FrameLayout {
         if(slot==null)return step;
         long edge=direction>0?slot.end:slot.start-1;
         if(slot.programme!=null)return edge;
-        return direction>0?Math.min(step,edge):Math.max(step,edge);
+        // Empty cells are drawn in half-hour slices. Keep the offset on long gaps,
+        // but do not skip a partial slice just before or after a short programme.
+        if(step>=slot.start&&step<slot.end)return step;
+        long halfHour=start+(cursor-start)/1800*1800;
+        if(direction>0)return Math.min(slot.end,halfHour+1800);
+        return slot.start<halfHour?slot.start:edge;
     }
     static String startsIn(long seconds){
         long minutes=Math.max(1,(seconds+59)/60),h=minutes/60,m=minutes%60;

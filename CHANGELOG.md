@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.6
+
+- Full and Lite keep the live guide selection in sync across delayed responses and let the remote reach short gaps in the schedule. Manual selections stay put.
+- In Full, use CH+/CH− on the open channel list to browse pages without switching the stream. Programme titles, countdowns and the next show update in place.
+- Use Xtream station IDs for XMLTV lookups. Preserve guide IDs and replay duration in newly saved favourites.
+- Resolve a page of favourite or recent channels through one database connection. Reuse channel names and grouping data during M3U and Xtream imports.
+- Reuse shared episode artwork on Home and recover missing posters and title logos after a short interruption.
+
 ## 3.0.5
 
 - In Full, go back from the first channel on a page to the last on the previous page. Jump between pages with CH+/CH− or Page Up/Down in Channels.

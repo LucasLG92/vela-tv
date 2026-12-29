@@ -178,7 +178,8 @@ final class CinemaHomeView extends FrameLayout {
     private boolean panelReturnLive,liveHome,panelReturnLiveHome,liveGuide;
     private long refreshedAt;
     private String displayedServer="";
-    private String heroKey="",heroArtPath="";
+    private String heroKey="",heroArtPath="",heroServer="";
+    private boolean heroCinematic;
     private String appearanceKey="";
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(closed||!((HomeActivity)activity).foreground())return;
@@ -950,7 +951,15 @@ final class CinemaHomeView extends FrameLayout {
         else if(libraryDirty){libraryDirty=false;rebuild|=!browsing();}
         if(rebuild)showFilms();
         else if(artReleased||heroBitmap==null||(selected!=null&&!hasHero(selected))){artReleased=false;if(selected!=null)selectFilm(selected);requestPostersNow();}
-        else if(queueHero()&&resumeStrip!=null&&resumeStrip.getVisibility()==GONE)resumeStrip.bind(resumeQueue,resumeIndex);
+        else{
+            // A short interruption can pause callbacks without releasing the backdrop.
+            // Rebind only missing artwork, leaving visible and in-flight requests alone.
+            if(selected!=null&&!selected.tvSource&&!android.text.TextUtils.isEmpty(selected.logo)
+                    &&titleLogo.getDrawable()==null&&(logoRequest==null||!logoRequest.pending()))
+                loadTitleLogo(selected,imageGeneration);
+            if(queueHero()&&resumeStrip!=null&&resumeStrip.getVisibility()==GONE)resumeStrip.bind(resumeQueue,resumeIndex);
+            requestPostersNow();
+        }
         if(nightHome&&!queueHero()&&synopsis.getVisibility()!=VISIBLE){
             main.removeCallbacks(synopsisJob);
             main.postDelayed(synopsisJob,190);
@@ -970,7 +979,7 @@ final class CinemaHomeView extends FrameLayout {
     void releaseImages(){
         cancelPosterPass();imageGeneration++;posterGeneration++;artReleased=true;if(heroLoad!=null)main.removeCallbacks(heroLoad);
         if(resumeStrip!=null)resumeStrip.clear();
-        backdrop.animate().cancel();images.clear();heroBitmap=null;heroKey="";heroArtPath="";backdrop.setImageDrawable(null);if(sidebarOpen)syncSidebarScene();titleLogo.setImageDrawable(null);titleLogo.setVisibility(GONE);title.setVisibility(VISIBLE);
+        backdrop.animate().cancel();images.clear();heroBitmap=null;heroKey="";heroArtPath="";heroServer="";backdrop.setImageDrawable(null);if(sidebarOpen)syncSidebarScene();titleLogo.setImageDrawable(null);titleLogo.setVisibility(GONE);title.setVisibility(VISIBLE);
         accountGeneration++;avatarRequest=null;accountImageKey="";accountRequestKey="";accountIcon.setImageDrawable(null);accountInitial.setVisibility(VISIBLE);
         for(ImageView image:posterImages)image.setImageDrawable(null);
         for(int i=0;i<posterRequests.size();i++)posterRequests.set(i,null);
@@ -1972,8 +1981,8 @@ final class CinemaHomeView extends FrameLayout {
                 ?film.thumb:film.art;
     }
     private boolean hasHero(PlexClient.Film film){
-        return film!=null&&heroBitmap!=null&&!artReleased&&heroKey.equals(film.provider+film.key)
-                &&Objects.equals(heroArtPath,heroPath(film));
+        return film!=null&&heroBitmap!=null&&!artReleased&&heroServer.equals(displayedServer)
+                &&heroKey.equals(film.provider+film.key)&&Objects.equals(heroArtPath,heroPath(film));
     }
     private void retireBackdrop(){
         if(heroBitmap==null)return;
@@ -1991,7 +2000,16 @@ final class CinemaHomeView extends FrameLayout {
         if(nightHome&&!queueHero())main.postDelayed(synopsisJob,190);
         final String artPath=heroPath(film);
         boolean same=hasHero(film);
-        boolean sameTitle=same&&sameFilm(selected,film)&&Objects.equals(film.logo,selected.logo)
+        // Two episodes can share one server image. Keep the existing bitmap in its
+        // view instead of fading it out, decoding it again and sampling brightness.
+        boolean shared=!same&&selected!=null&&!film.tvSource&&!selected.tvSource
+                &&heroCinematic==(nightHome||sectionArtwork)&&!android.text.TextUtils.isEmpty(artPath)
+                &&artPath.equals(heroArtPath)&&Objects.equals(film.provider,selected.provider)
+                &&Objects.equals(film.packageName,selected.packageName)
+                &&Objects.equals(film.type,selected.type)&&hasHero(selected);
+        if(shared)heroKey=film.provider+film.key;
+        boolean reuseBackdrop=same||shared;
+        boolean sameTitle=(shared||same&&sameFilm(selected,film))&&Objects.equals(film.logo,selected.logo)
                 &&(film.logo==null||film.logo.isEmpty()||titleLogo.getDrawable()!=null);
         selected=film;
         if(sidebarOpen)syncSidebarScene();
@@ -2018,19 +2036,22 @@ final class CinemaHomeView extends FrameLayout {
         }
         if(!queueHero())layoutPlaybackAction();
         if(rowsOnly()){hideHero();imageGeneration++;if(heroRequest!=null)heroRequest.cancel();if(logoRequest!=null)logoRequest.cancel();heroBitmap=null;backdrop.setImageDrawable(null);return;}
+        titleLogo.setContentDescription(film.title);
         if(sameTitle){syncMovieTitle();return;}
-        title.setVisibility(VISIBLE);titleLogo.setVisibility(GONE);titleLogo.setImageDrawable(null);titleLogo.setContentDescription(film.title);
+        title.setVisibility(VISIBLE);titleLogo.setVisibility(GONE);titleLogo.setImageDrawable(null);
         int generation=++imageGeneration;if(heroLoad!=null)main.removeCallbacks(heroLoad);
         if(heroRequest!=null)heroRequest.cancel();if(logoRequest!=null)logoRequest.cancel();
         if(!active)return;
         heroLoad=()->{
             if(!active||closed||generation!=imageGeneration)return;
             // A quick return may still have the original backdrop while its logo was cleared.
-            if(same){loadTitleLogo(film,generation);return;}
+            if(reuseBackdrop){loadTitleLogo(film,generation);return;}
             if(nightHome||sectionArtwork)retireBackdrop();
             CinemaImages.Ready art=b->{if(active&&!closed&&generation==imageGeneration){
                 boolean switching=backdrop.getDrawable()!=null;
-                heroBitmap=b;heroKey=film.provider+film.key;heroArtPath=artPath;backdrop.setImageBitmap(b);
+                heroBitmap=b;heroKey=film.provider+film.key;heroArtPath=artPath;
+                heroServer=displayedServer;heroCinematic=nightHome||sectionArtwork;
+                backdrop.setImageBitmap(b);
                 boolean minimal=VelaStyle.minimal(activity);
                 if(nightHome||sectionArtwork){
                     int kind=film.tvSource?1:"movie".equals(film.type)?2:0;
