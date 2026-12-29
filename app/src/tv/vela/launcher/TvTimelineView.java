@@ -488,7 +488,7 @@ final class TvTimelineView extends FrameLayout {
         }
     }
     // CH+ follows increasing channel numbers. Page Down follows the direction of the list.
-    private static int pageDirection(int key){
+    static int pageDirection(int key){
         if(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_PAGE_DOWN)return 1;
         if(key==KeyEvent.KEYCODE_CHANNEL_DOWN||key==KeyEvent.KEYCODE_PAGE_UP)return -1;
         return 0;

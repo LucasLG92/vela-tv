@@ -31,6 +31,23 @@ public final class AndroidUnifiedTest extends Instrumentation {
     public static final class Lite extends LiteHomeActivity {
         protected boolean allowAutomaticChecks(){return false;}
         protected TvInputs.Source createInputsSource(){return new FixtureInputs();}
+        volatile int gridRevision;
+        protected LiteAntennaData createAntennaData(){
+            return new LiteAntennaData(this){
+                boolean permitted(){return true;}
+                boolean refreshGuide(List<LiveTvData.Channel> all,CancellationSignal cancel){return false;}
+                List<LiveTvData.Channel> channels(CancellationSignal cancel){
+                    return Arrays.asList(new LiveTvData.Channel(1,"fixture","1","One",false,true,false),
+                            new LiveTvData.Channel(2,"fixture","2","Two",false,true,false));
+                }
+                Map<String,List<LiveTvData.Programme>> programmes(List<LiveTvData.Channel> page,long from,long to,CancellationSignal cancel){
+                    Map<String,List<LiveTvData.Programme>> result=new HashMap<>();
+                    for(LiveTvData.Channel ch:page)result.put(ch.id,Collections.singletonList(
+                            new LiveTvData.Programme(from,to,ch.name+" live "+gridRevision)));
+                    return result;
+                }
+            };
+        }
     }
     public static final class Full extends HomeActivity {
         @Override TvInputs.Source createInputsSource(){return new FixtureInputs();}
@@ -227,6 +244,49 @@ public final class AndroidUnifiedTest extends Instrumentation {
         await(()->source.reads>emptyReads);
         check(field(lite,"hdmi")!=null&&apps.hasFocus(),"Reconnecting HDMI failed to restore the preview or pulled focus away from Apps");
     }
+    private void verifyAntennaGrid(Lite activity,Method show)throws Exception{
+        SharedPreferences prefs=VelaWorkspace.prefs(context,"lite_tv");
+        Map<String,?> saved=prefs.getAll();
+        try{
+            prefs.edit().putBoolean("channel_view",true).putInt("category",2).commit();
+            ui(()->{try{show.invoke(activity,1,false);}catch(Exception e){throw new AssertionError(e);}});
+            LiteAntennaGuide guide=(LiteAntennaGuide)field(activity,"guide");
+            // Some emulator images have no TV provider. The fixture supplies both lists.
+            Field observing=LiteAntennaGuide.class.getDeclaredField("observing");observing.setAccessible(true);
+            if(!observing.getBoolean(guide))ui(()->{
+                try{observing.setBoolean(guide,true);try{guide.reload(true);}finally{observing.setBoolean(guide,false);}}
+                catch(Exception e){throw new AssertionError(e);}
+            });
+            await(()->findText(guide,"One live 0")!=null);
+            View first=guide.findViewWithTag("ant-1"),second=guide.findViewWithTag("ant-2");
+            TextView detail=(TextView)field(guide,"title");
+            ui(first::requestFocus);
+            // Simulate the programme observer. A reload would try to register with
+            // the missing TV provider again on some emulator images.
+            Runnable refresh=(Runnable)field(guide,"epgChanged");
+            ui(()->{activity.gridRevision=1;refresh.run();});
+            await(()->findText(guide,"Two live 1")!=null);
+            check(first.hasFocus()&&"One live 1".contentEquals(detail.getText()),"EPG refresh replaced the active card or left stale details");
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+            check(second.hasFocus()&&"Two live 1".contentEquals(detail.getText()),"Moving after an EPG refresh restored the old programme");
+            View pager=findText(guide,"1 / 1");
+            Runnable minute=(Runnable)field(guide,"minute");
+            Handler main=(Handler)field(guide,"main");
+            Field from=LiteAntennaGuide.class.getDeclaredField("from");from.setAccessible(true);
+            ui(()->{
+                check(pager.requestFocus(),"Cannot focus antenna pager");
+                activity.gridRevision=2;
+                try{from.setLong(guide,from.getLong(guide)-4*3600);}catch(Exception e){throw new AssertionError(e);}
+                main.removeCallbacks(minute);minute.run();
+            });
+            await(()->findText(guide,"Two live 2")!=null);
+            check(pager.hasFocus()&&first.isAttachedToWindow(),"Minute tick replaced cards or lost pager focus");
+            result.putString("antenna_grid","PASS same cards, fresh details, live window and pager focus");
+        }finally{
+            ui(()->{try{show.invoke(activity,0,false);}catch(Exception e){throw new AssertionError(e);}});
+            restoreUpdates(prefs,saved);
+        }
+    }
     void verifyPortNumbers(){
         TvInputs.Raw reported=new TvInputs.Raw("b",null,"HDMI 1","",TvInputs.CONNECTED);
         TvInputs.Raw unnamed=new TvInputs.Raw("a",null,"Input","",TvInputs.CONNECTED);
@@ -313,6 +373,7 @@ public final class AndroidUnifiedTest extends Instrumentation {
         chooseHdmi(lite,TvInputs.Layout.CINEMA);
         phase="hdmi-cinema";verifyLiveStyle(lite,(VelaHdmiBrowser)field(lite,"hdmi"),true);
         check(TvInputs.Layout.selected(context)==TvInputs.Layout.CINEMA,"HDMI layout did not persist");
+        phase="lite-antenna-grid";verifyAntennaGrid((Lite)lite,preview);
         VelaWorkspace.prefs(context,"lite_home").edit().putInt("start_section",2).commit();VelaWorkspace.prefs(context,"vela-remote").edit().putInt("voice_key",KeyEvent.KEYCODE_F6).commit();
         // Same DVB alias and correction keys as the old Lite package.
         LiveTvData.Channel channel=new LiveTvData.Channel(37,"fixture-input","7","TDP HD",false,true,false,"network:service");

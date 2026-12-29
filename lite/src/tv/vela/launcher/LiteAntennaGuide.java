@@ -29,7 +29,26 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
     private final Runnable epgChanged=()->{if(!readingCatalog&&!closed&&modal==null)loadPage(false);};
     private final ContentObserver channelObserver=new ContentObserver(main){public void onChange(boolean self){main.removeCallbacks(rescan);main.postDelayed(rescan,750);}};
     private final ContentObserver programmeObserver=new ContentObserver(main){public void onChange(boolean self){main.removeCallbacks(epgChanged);main.postDelayed(epgChanged,750);}};
-    private final Runnable minute=new Runnable(){public void run(){if(closed)return;main.postDelayed(this,60000-System.currentTimeMillis()%60000);if(organizer!=null||modal!=null)return;long now=System.currentTimeMillis()/1000;if(timeline!=null){timeline.minute(now);if(following){long current=TvTimelineView.present(now);if(current!=from){from=current;cursor=now;loadPage(false);}else timeline.followNow(now);}}else if(!loading&&!visible.isEmpty())drawPage(false);if(selected!=null)updateDetail(selected,timeline==null?current(programmes,selected,now):timeline.programme());}};
+    private final Runnable minute=new Runnable(){public void run(){
+        if(closed)return;
+        main.postDelayed(this,60000-System.currentTimeMillis()%60000);
+        if(organizer!=null||modal!=null||readingCatalog)return;
+        long now=System.currentTimeMillis()/1000;
+        if(timeline!=null){
+            timeline.minute(now);
+            if(following){
+                long current=TvTimelineView.present(now);
+                if(current!=from){from=current;cursor=now;loadPage(false);}
+                else timeline.followNow(now);
+            }
+        }else if(grid&&!loading&&!visible.isEmpty()){
+            // Cards always show live programmes. Roll their query window forward too.
+            long current=TvTimelineView.present(now);
+            if(current!=from){from=current;loadPage(false);}
+            refreshGrid(now);
+        }
+        if(selected!=null)updateDetail(selected,timeline==null?current(programmes,selected,now):timeline.programme());
+    }};
     LiteAntennaGuide(Context c,LiteAntennaData source,FrameLayout scene,Host host){super(c);this.source=source;this.host=host;logos=new Logos(c);favourites=new Favourites(c);category=Math.max(0,Math.min(5,VelaWorkspace.prefs(c,"lite_tv").getInt("category",2)));grid=VelaWorkspace.prefs(c,"lite_tv").getBoolean("channel_view",false);
         guideBackdrop=grid?null:new VelaGuideBackdrop(c);
         if(guideBackdrop!=null)scene.addView(guideBackdrop,0,new FrameLayout.LayoutParams(-1,LiteHomeActivity.CONTENT_TOP+TIMELINE_TOP+TvTimelineView.HEADER));
@@ -44,7 +63,7 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
     private void loadPage(boolean focus){loadPage(focus,false);}
     private void loadPage(boolean focus,boolean pageOnly){
         if(organizer!=null)return;if(closed||!source.permitted())return;cancel();int count=grid?12:VelaReading.rows(getContext()),start=Math.min(page*count,filtered.size());List<LiveTvData.Channel> nextPage=new ArrayList<>(filtered.subList(start,Math.min(start+count,filtered.size())));
-        boolean repaint=focus||!visible.equals(nextPage)||timeline==null||from!=shownFrom;
+        boolean repaint=focus||!visible.equals(nextPage)||(!grid&&(timeline==null||from!=shownFrom));
         shownFrom=from;
         visible=nextPage;if(selected==null||!visible.contains(selected))selected=visible.isEmpty()?null:visible.get(0);loading=!visible.isEmpty();
         if(repaint){
@@ -69,11 +88,16 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
             // Programmes are usable immediately; a slow logo download never holds up the guide.
             main.post(()->{if(closed||token!=generation)return;switches.apply("antenna",result,catalog);loading=false;programmes=result;
             updates.check(source,all,()->{if(!closed){logos.clear();epgChanged.run();}});
-            if(grid)drawPage(false);else if(timeline!=null){long requested=cursor;boolean live=following;timeline.data(visible,programmes,window,selected,false);if(live)timeline.followNow(requested);else timeline.cursor(requested);updateDetail(selected,timeline.programme());}status.setText(t("Antenna","Antena")+" · "+filtered.size()+" "+t("channels","canales"));});
+            if(grid){
+                long now=System.currentTimeMillis()/1000;
+                refreshGrid(now);
+                if(selected!=null)updateDetail(selected,current(programmes,selected,now));
+            }else if(timeline!=null){long requested=cursor;boolean live=following;timeline.data(visible,programmes,window,selected,false);if(live)timeline.followNow(requested);else timeline.cursor(requested);updateDetail(selected,timeline.programme());}
+            status.setText(t("Antenna","Antena")+" · "+filtered.size()+" "+t("channels","canales"));});
             for(LiveTvData.Channel c:query){if(signal.isCanceled()||Thread.currentThread().isInterrupted())return;android.graphics.Bitmap b=logos.read(c);if(b!=null)main.post(()->{if(closed||token!=generation)return;pageLogos.put(c.id,b);for(Logo v:logoViews)if(c.id.equals(v.getTag()))v.bitmap(b);});}
         });
     }
-    private void clearViews(){if(guideBackdrop!=null)guideBackdrop.release();organizerUnderlay.clear();if(organizer!=null){organizer.close();organizer=null;}for(Logo v:logoViews)v.clear();logoViews.clear();detailLogo=null;guideHeader=null;optionsAction=null;title=timing=remaining=null;progress=null;timeline=null;modal=null;categoryViews.clear();}
+    private void clearViews(){gridLabels.clear();if(guideBackdrop!=null)guideBackdrop.release();organizerUnderlay.clear();if(organizer!=null){organizer.close();organizer=null;}for(Logo v:logoViews)v.clear();logoViews.clear();detailLogo=null;guideHeader=null;optionsAction=null;title=timing=remaining=null;progress=null;timeline=null;modal=null;categoryViews.clear();}
     private static TextView tool(Context c,String label,Runnable action){
         TextView v=LiteTvUi.button(c,label,action);
         VelaPlayerUi.control(v,false,true);v.setTextColor(VelaTheme.WHITE);VelaPlayerUi.legible(v);
@@ -153,6 +177,28 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
             put(timeline,logo,10,timeline.logoY(i),60,60);logoViews.add(logo);
         }
     }
+    // Keep the twelve visible cards attached across EPG and clock updates. Replacing
+    // the focused view interrupts ongoing remote presses and loses pager focus.
+    private final List<GridLabels> gridLabels=new ArrayList<>();
+    private static final class GridLabels {
+        final LiveTvData.Channel channel;
+        final TextView programme,left;
+        final Progress bar;
+        GridLabels(LiveTvData.Channel channel,TextView programme,TextView left,Progress bar){
+            this.channel=channel;this.programme=programme;this.left=left;this.bar=bar;
+        }
+        void bind(LiveTvData.Programme p,long now){
+            String name=p==null?t("No programme information","Sin programación"):p.title;
+            String time=p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now));
+            if(!name.contentEquals(programme.getText()))programme.setText(name);
+            if(!time.contentEquals(left.getText()))left.setText(time);
+            bar.setVisibility(p==null?INVISIBLE:VISIBLE);
+            if(p!=null)bar.value(p.progress(now));
+        }
+    }
+    private void refreshGrid(long now){
+        for(GridLabels labels:gridLabels)labels.bind(current(programmes,labels.channel,now),now);
+    }
     private void drawGrid(){
         Context c=getContext();
         int accent=VelaReading.accent(c),cue=VelaTheme.cue(accent);
@@ -169,19 +215,20 @@ final class LiteAntennaGuide extends FrameLayout implements AutoCloseable {
             put(card,logo,87,14,144,82);logoViews.add(logo);
             TextView name=text(c,(favourites.has(ch,all)?"★ ":"")+ch.name,23,VelaTheme.WHITE);
             name.setGravity(Gravity.CENTER);name.setTypeface(Ui.semibold);put(card,name,14,101,290,34);
-            LiveTvData.Programme p=current(programmes,ch,now);
-            TextView programme=text(c,p==null?t("No programme information","Sin programación"):p.title,20,VelaTheme.SECONDARY);
+            TextView programme=text(c,"",20,VelaTheme.SECONDARY);
             programme.setGravity(Gravity.CENTER);put(card,programme,14,139,290,29);
-            TextView left=text(c,p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now)),19,cue);
+            TextView left=text(c,"",19,cue);
             left.setGravity(Gravity.CENTER);put(card,left,14,173,290,26);
-            Progress bar=new Progress(c);bar.value(p==null?0:p.progress(now));
-            bar.setVisibility(p==null?INVISIBLE:VISIBLE);
+            Progress bar=new Progress(c);
+            GridLabels labels=new GridLabels(ch,programme,left,bar);
+            gridLabels.add(labels);
+            labels.bind(current(programmes,ch,now),now);
             put(card,bar,24,207,270,5);
             put(body,card,396+i%4*338,90+i/4*238,318,226);card.setTag(ch.id);
             card.setOnFocusChangeListener((v,f)->{
                 card.setForeground(f?VelaTheme.artworkFocus(accent,24):null);
                 name.setTextColor(f?cue:VelaTheme.WHITE);
-                if(f){selected=ch;updateDetail(ch,p);}
+                if(f){selected=ch;updateDetail(ch,current(programmes,ch,System.currentTimeMillis()/1000));}
             });
             card.setOnClickListener(v->host.play(ch,all));card.setOnLongClickListener(v->{channelOptions(ch);return true;});
             TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);

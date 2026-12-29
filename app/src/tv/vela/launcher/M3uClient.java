@@ -9,13 +9,11 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.regex.*;
 import java.util.zip.GZIPInputStream;
 
 /** Streaming M3U import, indexed local pages, optional bounded XMLTV. No website playback. */
 final class M3uClient {
     private final Context context;private final TvCatalogCache cache;private final TvPrivateData secrets;
-    private static final Pattern ATTRIBUTE=Pattern.compile("([\\w-]+)\\s*=\\s*([\"'])(.*?)\\2");
     M3uClient(Context c){context=c.getApplicationContext();cache=new TvCatalogCache(c);secrets=new TvPrivateData(c);}
     static String identity(Context c){SharedPreferences p=LiveTvData.prefs(c);String id=p.getString("m3u-id","");if(!id.isEmpty())return "m3u:"+id;String legacy=p.getString("source","").trim();return "m3u:"+LiveTvData.hash(legacy.isEmpty()||legacy.equals(LiveTvData.CATALOG)?LiveTvData.DEFAULT_M3U:legacy);}
     String url()throws Exception{SharedPreferences p=LiveTvData.prefs(context);String encoded=p.getString("m3u-private","");if(!encoded.isEmpty())return secrets.decode(encoded);String legacy=p.getString("source","").trim();return legacy.isEmpty()||legacy.equals(LiveTvData.CATALOG)?LiveTvData.DEFAULT_M3U:legacy;}
@@ -56,9 +54,7 @@ final class M3uClient {
     }
     List<TvCatalogCache.Group> groups()throws Exception{return cache.groups(identity(context));}
     TvCatalogCache.Page page(String group,String query,Set<String> favorites,int page)throws Exception{return cache.page(identity(context),group,query,favorites,page);}
-    private static String attribute(String line,String key){Matcher matcher=ATTRIBUTE.matcher(line);while(matcher.find())if(matcher.group(1).equalsIgnoreCase(key))return matcher.group(3);return "";}
     private static String limit(String value,int max){return value.length()>max?value.substring(0,max):value;}
-    private static String line(Reader reader)throws IOException{StringBuilder value=new StringBuilder();int n;while((n=reader.read())!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(n=='\n')break;if(n!='\r'){if(value.length()>=16384)throw new IOException("Playlist line limit");value.append((char)n);}}return n<0&&value.length()==0?null:value.toString().trim();}
     static String parse(Reader input,boolean http,TvCatalogCache.Writer writer)throws Exception{
         return parse(input,http,writer,null);
     }
@@ -76,28 +72,33 @@ final class M3uClient {
         }catch(URISyntaxException|IllegalArgumentException invalid){return "";}
     }
     private static String parse(Reader input,boolean http,TvCatalogCache.Writer writer,URI playlist)throws Exception{
-        BufferedReader reader=new BufferedReader(input,8192);String first=line(reader);if(first==null||!first.replace("\uFEFF","").startsWith("#EXTM3U"))throw new IOException("Not an M3U playlist");
-        String epg=attribute(first,"x-tvg-url");
-        if(epg.isEmpty())epg=attribute(first,"url-tvg");
+        M3uReader reader=new M3uReader(input);
+        String first=reader.next();
+        if(first==null||!first.replace("\uFEFF","").startsWith("#EXTM3U"))throw new IOException("Not an M3U playlist");
+        reader.attributes(first);
+        String epg=M3uReader.value(reader.epg);
+        if(epg.isEmpty())epg=M3uReader.value(reader.altEpg);
         if(epg.contains(","))epg=epg.substring(0,epg.indexOf(','));
         epg=resolve(playlist,epg);
         if(!epg.isEmpty())try{valid(epg,http);}catch(Exception bad){epg="";}
-        String defaultReplay=attribute(first,"catchup-source"),defaultMode=attribute(first,"catchup"),defaultDays=attribute(first,"catchup-days");String name="",id="",group="",logo="",replay="",replayMode="",days="",current;boolean unsupported=false;Map<String,String> headers=new LinkedHashMap<>();int entries=0;
-        while((current=line(reader))!=null){
+        String defaultReplay=M3uReader.value(reader.replay),defaultMode=M3uReader.value(reader.mode),defaultDays=M3uReader.value(reader.days);
+        String name="",id="",group="",logo="",replay="",replayMode="",days="",current;
+        boolean unsupported=false;
+        Map<String,String> headers=new LinkedHashMap<>();
+        int entries=0;
+        while((current=reader.next())!=null){
             if(current.startsWith("#EXT-X-TARGETDURATION:")||current.startsWith("#EXT-X-STREAM-INF:")||current.startsWith("#EXT-X-I-FRAME-STREAM-INF:"))throw new IOException("Expected a channel list, received an HLS manifest");
             if(current.startsWith("#EXTINF:")){
-                if(++entries>TvCatalogCache.MAX_CHANNELS)throw new IOException("Channel limit");boolean quoted=false;char quote=0;int comma=-1;
-                for(int i=0;i<current.length();i++){char ch=current.charAt(i);if(ch=='\"'||ch=='\''){if(!quoted){quoted=true;quote=ch;}else if(ch==quote)quoted=false;}if(ch==','&&!quoted){comma=i;break;}}
-                String metadata=comma<0?current:current.substring(0,comma);
-                String title=comma<0?"":current.substring(comma+1).trim();
-                name=limit(title.isEmpty()?attribute(metadata,"tvg-name").trim():title,160);
-                id=limit(attribute(metadata,"tvg-id"),256);
-                group=limit(attribute(metadata,"group-title"),120);
-                logo=resolve(playlist,limit(attribute(metadata,"tvg-logo"),4096));
+                if(++entries>TvCatalogCache.MAX_CHANNELS)throw new IOException("Channel limit");
+                String title=reader.attributes(current);
+                name=limit(title.isEmpty()?M3uReader.value(reader.name).trim():title,160);
+                id=limit(M3uReader.value(reader.id),256);
+                group=limit(M3uReader.value(reader.group),120);
+                logo=resolve(playlist,limit(M3uReader.value(reader.logo),4096));
                 if(!LiveTvData.httpUrl(logo))logo="";
-                replay=limit(attribute(metadata,"catchup-source"),4096);
-                replayMode=attribute(metadata,"catchup");
-                days=attribute(metadata,"catchup-days");
+                replay=limit(M3uReader.value(reader.replay),4096);
+                replayMode=M3uReader.value(reader.mode);
+                days=M3uReader.value(reader.days);
                 if(replay.isEmpty())replay=defaultReplay;
                 if(replayMode.isEmpty())replayMode=defaultMode;
                 if(days.isEmpty())days=defaultDays;

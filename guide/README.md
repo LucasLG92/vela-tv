@@ -1,8 +1,8 @@
 # Vela guide
 
-[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.4) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.5) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
 
-**[Vela 3.0.4 — Steadier live TV and lighter Home loading](releases/3.0.4.md)**
+**[Vela 3.0.5 — Smoother channel browsing and lighter playlist imports](releases/3.0.5.md)**
 
 [Performance measurements and screenshots (ES)](RENDIMIENTO.es.md)
 

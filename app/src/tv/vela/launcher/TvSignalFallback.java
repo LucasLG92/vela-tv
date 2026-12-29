@@ -16,6 +16,8 @@ final class TvSignalFallback {
     private List<String> urls=Collections.emptyList();
     private LiveTvData.Channel current;
     private int variant,index,attempts;
+    private enum Spare {NONE, SAME_VARIANT, OTHER_VARIANT}
+    private Spare spare;
     TvSignalFallback(LiveTvData.Channel selected){this(selected,Integer.MAX_VALUE);}
     TvSignalFallback(LiveTvData.Channel selected,int heightLimit){
         if(selected==null||selected.antenna())return;
@@ -52,6 +54,7 @@ final class TvSignalFallback {
     /** Reopen the fallback pool for the next incident without probing or restarting the active URL. */
     void renew(Signal active){
         if(attempts<2||active==null||current!=active.channel)return;
+        spare=null;
         tried.clear();
         tried.add(LiveTvData.hash(active.url));
         channels.remove(current);
@@ -66,6 +69,7 @@ final class TvSignalFallback {
     private static int height(String name){String q=TvChannelNames.quality(name);return q.equals("8K")?4320:q.equals("4K")||q.equals("UHD")?2160:q.equals("FHD")||q.startsWith("1080")?1080:q.equals("HD")||q.startsWith("720")?720:q.equals("SD")?480:0;}
     Signal next(Resolver resolver){return next(resolver,false);}
     Signal next(Resolver resolver,boolean sameVariantOnly){
+        spare=null;
         while(attempts<MAX_SIGNALS){
             if(index>=urls.size()){
                 if(sameVariantOnly&&current!=null)return null;
@@ -81,11 +85,27 @@ final class TvSignalFallback {
     }
     boolean hasAlternative(boolean sameVariantOnly){
         if(attempts>=MAX_SIGNALS)return false;
-        for(int i=index;i<urls.size();i++){
-            String url=urls.get(i);
+        // The startup timeout and the recovery decision consult the same plan.
+        // Cache only availability, never a resolved address or account details.
+        if(spare==null)spare=remaining();
+        return spare==Spare.SAME_VARIANT||!sameVariantOnly&&spare==Spare.OTHER_VARIANT;
+    }
+    private Spare remaining(){
+        if(untried(urls,index))return Spare.SAME_VARIANT;
+        for(int i=variant;i<channels.size();i++){
+            LiveTvData.Channel ch=channels.get(i);
+            // M3U quality labels can point to the exact same stream. Xtream
+            // addresses are resolved lazily, only when we actually switch.
+            if(!ch.xtreamId.isEmpty()||untried(ch.streams,0))return Spare.OTHER_VARIANT;
+        }
+        return Spare.NONE;
+    }
+    private boolean untried(List<String> values,int from){
+        for(int i=from,end=Math.min(4,values.size());i<end;i++){
+            String url=values.get(i);
             if(LiveTvData.httpUrl(url)&&!tried.contains(LiveTvData.hash(url)))return true;
         }
-        return !sameVariantOnly&&variant<channels.size();
+        return false;
     }
     int attempts(){return attempts;}
 

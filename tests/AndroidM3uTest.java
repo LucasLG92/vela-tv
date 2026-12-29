@@ -22,6 +22,40 @@ public final class AndroidM3uTest extends Instrumentation {
     private void restore(SharedPreferences prefs,Map<String,?> saved){SharedPreferences.Editor edit=prefs.edit().clear();for(Map.Entry<String,?> entry:saved.entrySet()){Object value=entry.getValue();String k=entry.getKey();if(value instanceof String)edit.putString(k,(String)value);else if(value instanceof Boolean)edit.putBoolean(k,(Boolean)value);else if(value instanceof Integer)edit.putInt(k,(Integer)value);else if(value instanceof Long)edit.putLong(k,(Long)value);else if(value instanceof Set)edit.putStringSet(k,new HashSet<>((Set<String>)value));}edit.commit();}
     private void invoke(Object target,String name)throws Exception{Method m=target.getClass().getDeclaredMethod(name);m.setAccessible(true);ui(()->{try{m.invoke(target);}catch(Exception failure){throw new RuntimeException(failure);}});}
     private boolean contains(File file,String value)throws Exception{if(!file.isFile())return false;byte[] needle=value.getBytes("UTF-8"),buffer=new byte[8192+needle.length];int kept=0;try(InputStream in=new FileInputStream(file)){int n;while((n=in.read(buffer,kept,8192))>0){int length=kept+n;for(int i=0;i+needle.length<=length;i++){boolean same=true;for(int j=0;j<needle.length;j++)same&=buffer[i+j]==needle[j];if(same)return true;}kept=Math.min(needle.length-1,length);System.arraycopy(buffer,length-kept,buffer,0,kept);}}return false;}
+    private void playlistFields(Context context)throws Exception{
+        String playlist="\uFEFF#EXTM3U URL-TVG=https://guide.invalid/list.xml catchup=append catchup-days=3\r\n"
+                +"#EXTINF:-1 TVG-ID = radio.1 tvg-id='second' tvg-name=\"Ràdio, d'Oest\" group-title=Radio "
+                +"tvg-logo=https://radio.invalid/a.png catchup-source='?utc={utc}',\r\n"
+                +"https://radio.invalid/first\r\n"
+                +"#EXTINF:-1 group-title='Radio, TV' tvg-id=\"\",Sport, tvg-id=Title\n"
+                +"https://radio.invalid/last";
+        String source="mixed-m3u-attributes";
+        TvCatalogCache cache=new TvCatalogCache(context);
+        try{
+            try(TvCatalogCache.Writer writer=cache.writer(source)){
+                String epg=M3uClient.parse(new StringReader(playlist),false,writer);
+                check(epg.equals("https://guide.invalid/list.xml"),"Unquoted playlist guide was lost");
+                writer.commit("{}");
+            }
+            List<LiveTvData.Channel> channels=cache.page(source,null,"",null,0).channels;
+            check(channels.size()==2,"Mixed playlist lost a station");
+            LiveTvData.Channel a=channels.get(0),b=channels.get(1);
+            check(a.name.equals("Ràdio, d'Oest")&&a.epgId.equals("radio.1")&&a.group.equals("Radio")
+                    &&a.logo.equals("https://radio.invalid/a.png")&&a.archiveDays==3,"Mixed M3U metadata not preserved");
+            check(b.name.equals("Sport, tvg-id=Title")&&b.group.equals("Radio, TV")&&b.epgId.isEmpty()
+                    &&b.logo.isEmpty()&&b.archiveDays==0,"Station metadata leaked into another channel");
+        }finally{cache.remove(source);}
+        char[] chars=new char[16384];
+        Arrays.fill(chars,'x');
+        String max=new String(chars);
+        M3uReader lines=new M3uReader(new StringReader(" header \r\n"+max+"\nlast"));
+        check("header".equals(lines.next())&&max.equals(lines.next())&&"last".equals(lines.next())
+                &&lines.next()==null,"Reader lost data across input blocks");
+        try{
+            new M3uReader(new StringReader(max+"x")).next();
+            throw new AssertionError("M3U accepted oversized line");
+        }catch(IOException expected){}
+    }
     private void backToGuide(LiveTvActivity tv)throws Exception{
         LiveTvPlayer player=tv.playback;
         if(((View)field(player,"panel")).isShown()&&!((View)field(player,"message")).isShown()){
@@ -38,6 +72,8 @@ public final class AndroidM3uTest extends Instrumentation {
         Map<String,?> plex=new HashMap<>(new PlexClient(c).prefs.getAll()),xtream=new HashMap<>(c.getSharedPreferences("xtream",0).getAll());String[] sidebar=SidebarApps.slots(c);
         try{
             check(TestEmulator.running(this),"Emulator required");
+            playlistFields(c);
+            result.putString("metadata","PASS mixed quoting, header inheritance, boundaries and EOF");
             LiveTvData.guideView(c,false);
             File fixture=new File(c.getExternalFilesDir(null),"xtream-fixture.json");JSONObject config=new JSONObject(new String(LiveTvData.read(fixture,8192),"UTF-8"));base=config.getString("base");String password=config.getString("password");check(base.startsWith("http://127.0.0.1:"),"Owned loopback fixture required");String address=base+"/m3u?auth="+XtreamClient.enc(password);
             M3uClient client=new M3uClient(c);client.configure(address,"",true);check(LiveTvData.mode(c).equals("m3u"),"M3U not selected");

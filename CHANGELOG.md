@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.5
+
+- In Full, go back from the first channel on a page to the last on the previous page. Jump between pages with CH+/CH− or Page Up/Down in Channels.
+- Clear the upcoming label when that programme starts. Skip unchanged channel text and hidden card updates.
+- Read M3U attributes in one pass with reusable buffers. Support unquoted single-token fields and preserve quoted names with commas.
+- Ignore duplicate M3U stream URLs when choosing between a retry and an alternative quality.
+- In Lite, update antenna cards in place and advance the schedule window every half-hour without rebuilding the channel grid.
+
 ## 3.0.4
 
 - Restore live stream retries after a minute of measured playback progress, even with brief stalls. Paused time does not count.

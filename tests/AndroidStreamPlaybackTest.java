@@ -308,8 +308,40 @@ public final class AndroidStreamPlaybackTest extends Instrumentation {
             check(!clip.start("late",engine,152000),"Short clips bypassed the overall retry limit");
         }
     }
+    static void duplicateFallbacks(String base){
+        LiveTvData.Channel primary=new LiveTvData.Channel("main","World HD","News","",Collections.singletonList(base+"/world.ts"));
+        LiveTvData.Channel mirror=new LiveTvData.Channel("mirror","World SD","News","",primary.streams);
+        primary.variants=Arrays.asList(primary,mirror);
+        TvSignalFallback plan=new TvSignalFallback(primary);
+        TvSignalFallback.Signal active=plan.next(c->c.streams);
+        check(active.channel==primary&&!plan.hasAlternative(false),"Duplicate quality suppressed a retry");
+        VelaPlaybackRecovery recovery=new VelaPlaybackRecovery();
+        int engine=VelaPlaybackPolicy.MEDIA3;
+        recovery.start("world",engine);
+        check(recovery.failed(VelaPlaybackRecovery.Failure.NETWORK,engine,true,plan.hasAlternative(false))
+            ==VelaPlaybackRecovery.Action.RETRY,"Duplicate URLs exhausted the primary stream");
+        recovery.start("world",engine);
+        check(recovery.failed(VelaPlaybackRecovery.Failure.STALLED,engine,true,plan.hasAlternative(false))
+            ==VelaPlaybackRecovery.Action.NEXT_SIGNAL&&plan.next(c->c.streams)==null&&plan.attempts()==1,
+            "The duplicate offered an extra retry");
+
+        LiveTvData.Channel spare=new LiveTvData.Channel("backup","World FHD","News","",
+            Arrays.asList(active.url,base+"/other.ts"));
+        primary.variants=Arrays.asList(primary,mirror,spare);
+        plan=new TvSignalFallback(primary);
+        plan.next(c->c.streams);
+        check(plan.hasAlternative(false)&&!plan.hasAlternative(true)&&plan.attempts()==1,
+            "Lookahead changed the plan or ignored the quality restriction");
+        TvSignalFallback.Signal found=plan.next(c->c.streams);
+        check(found.channel==spare&&found.url.endsWith("/other.ts")&&!plan.hasAlternative(false),
+            "Real alternative behind duplicate URLs was lost or offered twice");
+        plan.renew(found);
+        check(plan.hasAlternative(true)&&plan.next(c->c.streams,true).url.equals(active.url)
+            &&!plan.hasAlternative(false),"Renewal did not refresh the remaining signals");
+    }
     void policy()throws Exception{
         longSessionRecovery();
+        duplicateFallbacks(base);
         phase="bounded recovery policy";
         VelaPlaybackRecovery.LiveWindow window=new VelaPlaybackRecovery.LiveWindow();
         check(window.claim()&&!window.claim(),"Unlimited live-edge jumps");

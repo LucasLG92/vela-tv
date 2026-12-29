@@ -265,9 +265,31 @@ final class HomeLiveTvView extends FrameLayout {
             TextView programme=text("",20,VelaTheme.SECONDARY);programme.setGravity(Gravity.CENTER_VERTICAL);programme.setSingleLine();programme.setEllipsize(TextUtils.TruncateAt.END);put(card,programme,8,212,240,32);programmeLabels.add(programme);
             TextView remaining=text("",19,VelaTheme.SECONDARY);remaining.setGravity(Gravity.CENTER_VERTICAL);remaining.setSingleLine();remaining.setEllipsize(TextUtils.TruncateAt.END);put(card,remaining,8,248,240,29);times.add(remaining);
             ProgressBar progress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(VelaTheme.cue(Appearance.accent(activity))));progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(VelaTheme.RAISED));put(card,progress,8,285,240,4);bars.add(progress);
-            int slot=index;card.setOnFocusChangeListener((v,has)->{tile.focused(has);name.setTypeface(has?Ui.semibold:Ui.medium);name.setTextColor(has?VelaTheme.cue(Appearance.accent(activity)):WHITE);if(has){host.contentFocused(v);select(ch);card.requestRectangleOnScreen(new Rect(-18,0,274,304),true);}});card.setOnClickListener(v->play(ch));card.setOnLongClickListener(v->{selected=ch;channelOptions(ch);return true;});TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){press.cancel();}});card.setNextFocusUpId(watch.getId());card.setOnKeyListener((v,key,event)->{if(press.key(event))return true;if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_LEFT&&slot==0){focusCategories();consumeUp=key;return true;}if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&slot==cards.size()-1&&(page+1)*12<total){if(!loading)load(page+1,true);return true;}return false;});
+            int slot=index;card.setOnFocusChangeListener((v,has)->{tile.focused(has);name.setTypeface(has?Ui.semibold:Ui.medium);name.setTextColor(has?VelaTheme.cue(Appearance.accent(activity)):WHITE);if(has){host.contentFocused(v);select(ch);card.requestRectangleOnScreen(new Rect(-18,0,274,304),true);}});card.setOnClickListener(v->play(ch));card.setOnLongClickListener(v->{selected=ch;channelOptions(ch);return true;});TvRemotePress press=new TvRemotePress(card,card::performClick,card::performLongClick);
+            card.setNextFocusUpId(watch.getId());
+            card.setOnKeyListener((v,key,event)->press.key(event)||cardKey(slot,key,event));
         }
         select(selected);if(focusChannelsAfterRender)focusChannels();
+    }
+    // Keep the 12-card pages continuous, while allowing Left at the very start to enter the sidebar.
+    private boolean cardKey(int slot,int key,KeyEvent event){
+        if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+        int direction=TvTimelineView.pageDirection(key);
+        if(direction!=0){
+            if(event.getRepeatCount()==0)moveCardPage(direction);
+        }else if(key==KeyEvent.KEYCODE_DPAD_LEFT&&slot==0){
+            if(page==0)focusCategories();else moveCardPage(-1);
+        }else if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&slot==cards.size()-1){
+            moveCardPage(1);
+        }else return false;
+        consumeUp=key;
+        return true;
+    }
+    private void moveCardPage(int direction){
+        int target=page+direction;
+        if(loading||target<0||target*LiveTvData.PAGE_SIZE>=total)return;
+        preferredSlot=direction>0?0:LiveTvData.PAGE_SIZE-1;
+        load(target,true);
     }
     private void select(LiveTvData.Channel channel){selected=channel;updateHero();if(!guideMode&&logos!=null&&channel!=null)logos.load(channel,heroLogo);}
     private static String clock(long seconds){return VelaPlayerUi.time(seconds);}
@@ -283,13 +305,28 @@ final class HomeLiveTvView extends FrameLayout {
             clock(p.start)+"–"+clock(p.end)+"   ·   "+LiveTvActivity.remainingText(p.remainingMinutes(now)));
         heroProgress.setVisibility(p==null?INVISIBLE:VISIBLE);
         if(p!=null)heroProgress.setProgress(p.progress(now));
-        nextShow.setText(g==null||g.next==null?"":t("A seguir · ","Up next · ","A continuación · ")+clock(g.next.start)+"  "+g.next.title);
+        LiveTvData.Programme upcoming=g!=null&&g.next!=null&&g.next.start>now?g.next:null;
+        nextShow.setText(upcoming==null?"":t("A seguir · ","Up next · ","A continuación · ")+clock(upcoming.start)+"  "+upcoming.title);
+        if(active&&!guideMode&&player==null)VelaPlayerUi.alignTick(main,tick,p,upcoming);
         favorite.setText(TvChannelNames.favorite(selected,favorites)?"★":"☆");
     }
     private void updateProgrammes(){
         if(player!=null){updatePlayerMetadata();return;}
-        long now=System.currentTimeMillis()/1000;for(int i=0;i<channels.size()&&i<programmeLabels.size();i++){LiveTvData.Guide g=guide.get(channels.get(i).id);LiveTvData.Programme p=g==null?null:g.current(now);programmeLabels.get(i).setText(p==null?t("Em direto","Live","En directo"):p.title);times.get(i).setText(p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now)));bars.get(i).setVisibility(p==null?INVISIBLE:VISIBLE);bars.get(i).setProgress(p==null?0:p.progress(now));}updateHero();
-        if(!guideMode)return;
+        long now=System.currentTimeMillis()/1000;
+        if(!guideMode){
+            for(int i=0;i<channels.size()&&i<programmeLabels.size();i++){
+                LiveTvData.Guide g=guide.get(channels.get(i).id);
+                LiveTvData.Programme p=g==null?null:g.current(now);
+                String label=p==null?t("Em direto","Live","En directo"):p.title;
+                String time=p==null?"":LiveTvActivity.remainingText(p.remainingMinutes(now));
+                if(!label.contentEquals(programmeLabels.get(i).getText()))programmeLabels.get(i).setText(label);
+                if(!time.contentEquals(times.get(i).getText()))times.get(i).setText(time);
+                bars.get(i).setVisibility(p==null?INVISIBLE:VISIBLE);
+                bars.get(i).setProgress(p==null?0:p.progress(now));
+            }
+            updateHero();
+            return;
+        }
         timeline.minute(now);
         if(active&&timeline.followsNow()&&guideStart!=TvTimelineView.present(now)){guideStart=TvTimelineView.present(now);loadTimeline(false);timeline.followNow(now);}
         updateDetail();}
