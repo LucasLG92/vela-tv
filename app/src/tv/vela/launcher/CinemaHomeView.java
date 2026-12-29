@@ -28,6 +28,11 @@ final class CinemaHomeView extends FrameLayout {
     private final TextView captionTitle,captionDetail;
     private final ImageView captionService;
     private final ProgressBar captionProgress;
+    private VelaSeriesPreview seriesPreview;
+    private VelaMoviePreview moviePreview;
+    private CinemaImages.Request seriesLogo;
+    private PlexClient.Film seriesFilm;
+    private boolean borrowedBackdrop;
     private final GradientDrawable menuShade=VelaNavigation.shade(), sectionShade=VelaTheme.canvas();
     private final GradientDrawable cinemaShade=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             new int[]{0xC5090A0C,0x64090A0C,0x21090A0C,0x09090A0C});
@@ -40,6 +45,7 @@ final class CinemaHomeView extends FrameLayout {
     // Preserve the detour to Continue watching until the viewer picks another item.
     private int queueReturnId=View.NO_ID;
     private String resumeHeading="";
+    private CharSequence returnHeading;
     private static final int QUEUE_TOP=648, QUEUE_ACTION=538;
     private boolean queueHero(){return nightHome&&!compactHero&&!resumeQueue.isEmpty();}
     private final TextView remainingTime;
@@ -165,6 +171,8 @@ final class CinemaHomeView extends FrameLayout {
     private FrameLayout detailCanvas;
     private Bitmap heroBitmap;
     private boolean cleanPosters;
+    private VelaPosterCard.Action posterAction;
+    private int posterTop;
     private int backdropKind=-1;
     private static final int[][] SHADES={
         {BG,BG,0xEA090A0D,0xA7090A0D,0x39090A0D,0x00090A0D},
@@ -207,6 +215,7 @@ final class CinemaHomeView extends FrameLayout {
         backdropShade=new View(activity);backdropShade.setBackgroundColor(BG);place(wallpaper,backdropShade,96,0,1824,1080);
         View top=new View(activity);top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xDF090A0D,0x00090A0D}));place(wallpaper,top,96,0,1824,240);
         pageTitle=text(L10n.text("Home"),41,WHITE,Ui.displaySemibold);place(pageTitle,190,50,552,60);
+        pageTitle.setSingleLine();pageTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         headerStatus=new HomeStatusView(activity);place(headerStatus,800,42,1040,72);
         updateHint=text("",17,DIM,Ui.medium);updateHint.setSingleLine();updateHint.setEllipsize(android.text.TextUtils.TruncateAt.END);updateHint.setVisibility(GONE);place(updateHint,194,104,540,22);
         providerMark=new ImageView(activity);providerMark.setScaleType(ImageView.ScaleType.FIT_CENTER);providerMark.setImageDrawable(brand(0));place(providerMark,194,218,80,38);
@@ -403,6 +412,7 @@ final class CinemaHomeView extends FrameLayout {
         wakeCinema();
         previewGeneration++;
         if(contextJob!=null)main.removeCallbacks(contextJob);
+        if(!open)endPreview(true);
         previewVisible=false;
         sidebarOpen=open;
         sidebar.expand(open);
@@ -430,7 +440,7 @@ final class CinemaHomeView extends FrameLayout {
         boolean cinema=sidebarOpen&&toolsLayer==null&&panels==null&&!livePage&&selected!=null
                 &&hasHero(selected)&&!rowsOnly();
         if(previewVisible&&sidebarOpen)return;
-        if(cinema)updateCaption(selected);
+        if(cinema){updateCaption(selected);sharedHeader.setAlpha(0f);}
         if(cinema&&scrim.getBackground()!=cinemaShade)scrim.setBackground(cinemaShade);
         if(cinema==(sidebarCaption.getVisibility()==VISIBLE)){
             if(sidebarOpen&&!cinema&&scrim.getBackground()!=menuShade)scrim.setBackground(menuShade);
@@ -450,9 +460,10 @@ final class CinemaHomeView extends FrameLayout {
         setSidebar(true);
         int token=++previewGeneration;
         if(contextJob!=null)main.removeCallbacks(contextJob);
+        if(seriesLogo!=null){seriesLogo.cancel();seriesLogo=null;}
         if(toolsLayer!=null||panels!=null||livePage)return;
         if(button==activeSide()||button==account){
-            previewVisible=false;syncSidebarScene();
+            endPreview(true);previewVisible=false;syncSidebarScene();
             if(selected==null&&!livePage&&panels==null){
                 preview(token,button,button==account?accountTitle.getText().toString():pageTitle.getText().toString(),
                         button==account?serverLabel.getText().toString():title.getText().toString());
@@ -460,7 +471,7 @@ final class CinemaHomeView extends FrameLayout {
             return;
         }
         contextJob=()->{
-            if(!sidebarOpen||!button.hasFocus()||token!=previewGeneration||closed)return;
+            if(!sidebarOpen||!button.hasFocus()||token!=previewGeneration||closed||!active)return;
             if(index<0){
                 int pin=appButtons.indexOf(button);
                 if(pin>=0)preview(token,button,appLabels.get(pin).getText().toString(),"");
@@ -472,34 +483,27 @@ final class CinemaHomeView extends FrameLayout {
                 return;
             }
             if(index==1||index==2||index==3){
-                PlexClient.Film best=null;
-                ArrayList<PlexClient.Film> top=new ArrayList<>(4);
-                List<PlexClient.Film> candidates=films;
-                if(index==2&&VelaResumeHidden.any(activity)){
-                    candidates=new ArrayList<>(films);
-                    VelaResumeHidden.filter(activity,candidates);
+                if(index==2){
+                    List<PlexClient.Film> episodes=VelaSeriesPreview.episodes(
+                            ContinueWatching.personalized(activity,films,extraResume,watchNext));
+                    if(!episodes.isEmpty()){
+                        previewSeries(token,button,episodes);
+                        return;
+                    }
                 }
-                for(PlexClient.Film f:candidates){
+                ArrayList<PlexClient.Film> top=new ArrayList<>(4);
+                for(PlexClient.Film f:films){
                     if(f.tvSource)continue;
                     boolean movie="movie".equals(f.type);
-                    if(index==1&&!movie||index==2&&movie)continue;
-                    if(index!=2){
-                        int slot=0;
-                        while(slot<top.size()&&top.get(slot).addedAtMs>=f.addedAtMs)slot++;
-                        if(slot<3&&!duplicate(top,f)){top.add(slot,f);if(top.size()>3)top.remove(3);}
-                        continue;
-                    }
-                    if(best!=null&&best.nextEpisode!=f.nextEpisode){
-                        if(f.nextEpisode)best=f;
-                    }else if(best==null||f.addedAtMs>best.addedAtMs)best=f;
+                    if(index==1&&!movie||index==2&&(movie||f.continuing))continue;
+                    int slot=0;
+                    while(slot<top.size()&&top.get(slot).addedAtMs>=f.addedAtMs)slot++;
+                    if(slot<3&&!duplicate(top,f)){top.add(slot,f);if(top.size()>3)top.remove(3);}
                 }
-                if(index!=2){
-                    List<String> names=new ArrayList<>(3);
-                    for(PlexClient.Film f:top)names.add(f.title);
-                    preview(token,button,name,android.text.TextUtils.join("\n",names));
-                    return;
-                }
-                preview(token,button,name,best==null?"":best.title+(best.episodeLabel.isEmpty()?"":"   ·   "+episodeCoordinates(best.episodeLabel)));
+                List<String> names=new ArrayList<>(3);
+                for(PlexClient.Film f:top)names.add(f.title);
+                preview(token,button,name,android.text.TextUtils.join("\n",names));
+                if(index==1&&!top.isEmpty())previewMovie(top);
             }else{
                 if(index==7&&!VelaSessions.blocked(activity)){
                     preview(token,button,name,VelaPerformance.quality(activity)+"   ·   "+android.os.Build.MODEL+
@@ -516,6 +520,131 @@ final class CinemaHomeView extends FrameLayout {
             }
         };
         main.postDelayed(contextJob,240);
+    }
+    // Keep the focus inside the capsule. A movie preview can borrow the displayed
+    // still or a loaded poster, but never starts an artwork request.
+    private void previewMovie(List<PlexClient.Film> top){
+        if(selected!=null&&hasHero(selected)&&duplicate(top,selected)){
+            scrim.setBackground(cinemaShade);
+            return;
+        }
+        Bitmap first=loadedCover(top.get(0));
+        if(first==null)return;
+        if(top.size()==3){
+            Bitmap second=loadedCover(top.get(1)),third=loadedCover(top.get(2));
+            if(second!=null&&third!=null){
+                if(moviePreview==null){
+                    moviePreview=new VelaMoviePreview(activity);
+                    sidebarCaption.addView(moviePreview,new LinearLayout.LayoutParams(-1,VelaMoviePreview.HEIGHT));
+                }
+                LayoutParams bounds=(LayoutParams)sidebarCaption.getLayoutParams();
+                bounds.topMargin=Math.min(322,bounds.topMargin);
+                sidebarCaption.setLayoutParams(bounds);
+                captionDetail.setVisibility(GONE);
+                moviePreview.bind(top,first,second,third);
+                return;
+            }
+        }
+        BitmapDrawable thumb=new BitmapDrawable(getResources(),first);
+        thumb.setBounds(0,0,112,168);
+        captionDetail.setCompoundDrawablePadding(26);
+        captionDetail.setCompoundDrawables(thumb,null,null,null);
+    }
+    private Bitmap loadedCover(PlexClient.Film film){
+        for(int i=0;i<posterFilms.size();i++){
+            if(!sameFilm(film,posterFilms.get(i)))continue;
+            Drawable loaded=posterImages.get(i).getDrawable();
+            if(!(loaded instanceof BitmapDrawable))continue;
+            Bitmap bitmap=((BitmapDrawable)loaded).getBitmap();
+            if(bitmap.getWidth()<bitmap.getHeight())return bitmap;
+        }
+        return null;
+    }
+
+    private void previewSeries(int token,View button,List<PlexClient.Film> episodes){
+        endPreview(false);
+        if(seriesPreview==null){
+            seriesPreview=new VelaSeriesPreview(activity);
+            sidebarCaption.addView(seriesPreview,new LinearLayout.LayoutParams(-1,VelaSeriesPreview.HEIGHT));
+        }
+        previewVisible=true;
+        PlexClient.Film film=episodes.get(0);
+        seriesFilm=film;
+        button.setContentDescription(sideLabels.get(2).getText()+". "+seriesPreview.bind(episodes));
+        captionTitle.setVisibility(GONE);captionDetail.setVisibility(GONE);
+        captionService.setVisibility(GONE);captionProgress.setVisibility(GONE);
+        seriesPreview.setVisibility(VISIBLE);
+        sidebarCaption.animate().cancel();sidebarCaption.setAlpha(1);sidebarCaption.setVisibility(VISIBLE);
+        sharedChrome();sharedHeader.setAlpha(1);surface.setAlpha(0f);
+        boolean art=!VelaStyle.minimal(activity)&&!rowsOnly()&&!android.text.TextUtils.isEmpty(heroPath(film));
+        scrim.setBackground(art?cinemaShade:sectionShade);
+        if(art){
+            // Expand the same image layer. Never retain a second decoded backdrop,
+            // and never use selectFilm here: it owns the return position and title.
+            setBounds(backdrop,96,0,1824,1080);
+            setBounds(backdropLeft,96,0,1500,1080);
+            setBounds(backdropBottom,96,640,1824,440);
+            boolean shared=selected!=null&&hasHero(selected)&&Objects.equals(selected.packageName,film.packageName)
+                    &&Objects.equals(heroArtPath,heroPath(film));
+            if(!shared&&!hasHero(film)){
+                borrowedBackdrop=true;
+                if(heroRequest!=null)heroRequest.cancel();
+                retireBackdrop();
+                loadBackdrop(film,heroPath(film),imageGeneration);
+            }
+        }
+        if(!film.tvSource&&!android.text.TextUtils.isEmpty(film.logo)){
+            Drawable loaded=titleLogo.getDrawable();
+            if(selected!=null&&Objects.equals(film.packageName,selected.packageName)
+                    &&film.logo.equals(selected.logo)&&loaded instanceof BitmapDrawable){
+                seriesPreview.logo(((BitmapDrawable)loaded).getBitmap());
+            }else{
+                seriesLogo=images.loadLogo(film.logo,b->{
+                    if(active&&!closed&&token==previewGeneration&&seriesFilm==film&&button.hasFocus())
+                        seriesPreview.logo(b);
+                });
+            }
+        }
+    }
+
+    private void endPreview(boolean restore){
+        boolean showingSeries=seriesFilm!=null;
+        if(moviePreview!=null&&moviePreview.getVisibility()==VISIBLE)moviePreview.clear();
+        if(seriesLogo!=null){seriesLogo.cancel();seriesLogo=null;}
+        if(seriesFilm!=null){
+            seriesFilm=null;
+            seriesPreview.clear();
+            sideButtons.get(2).setContentDescription(sideLabels.get(2).getText());
+            captionTitle.setVisibility(VISIBLE);
+            boolean cinema=nightHome||sectionArtwork;
+            setBounds(backdrop,cinema?435:96,0,cinema?1485:1824,cinema?816:1080);
+            setBounds(backdropLeft,cinema?216:96,0,cinema?1260:1440,cinema?820:1080);
+            int bottom=cinema?(queueHero()?430:300):535;
+            setBounds(backdropBottom,96,bottom,1824,(cinema?820:1080)-bottom);
+        }
+        if(previewVisible)captionDetail.setCompoundDrawables(null,null,null,null);
+        LayoutParams p=(LayoutParams)sidebarCaption.getLayoutParams();
+        if(p.gravity!=Gravity.BOTTOM){
+            p.gravity=Gravity.BOTTOM;p.topMargin=0;p.bottomMargin=132;sidebarCaption.setLayoutParams(p);
+        }
+        if(borrowedBackdrop&&(restore||showingSeries)){
+            borrowedBackdrop=!restore;
+            if(heroRequest!=null)heroRequest.cancel();
+            if(!hasHero(selected)){
+                retireBackdrop();
+                if(restore&&active&&!closed&&!artReleased&&selected!=null&&heroLoad==null&&!rowsOnly())
+                    loadBackdrop(selected,heroPath(selected),imageGeneration);
+            }
+        }
+    }
+    private void pausePreview(){
+        previewGeneration++;
+        if(contextJob!=null){main.removeCallbacks(contextJob);contextJob=null;}
+        if(!previewVisible)return;
+        endPreview(false);
+        borrowedBackdrop=false;
+        previewVisible=false;
+        syncSidebarScene();
     }
     private static boolean duplicate(List<PlexClient.Film> items,PlexClient.Film value){
         for(PlexClient.Film item:items)if(Objects.equals(item.key,value.key)&&Objects.equals(item.packageName,value.packageName))return true;
@@ -559,11 +688,17 @@ final class CinemaHomeView extends FrameLayout {
     }
     private void preview(int token,View button,String name,String line){
         if(token!=previewGeneration||!sidebarOpen||!button.hasFocus()||closed||!active)return;
+        endPreview(false);
         previewVisible=true;
         captionService.setVisibility(GONE);captionProgress.setVisibility(GONE);
         captionDetail.setSingleLine(false);captionDetail.setMaxLines(3);captionDetail.setLineSpacing(12,1f);
         captionTitle.setText(name);captionDetail.setText(line);
         captionDetail.setVisibility(line.isEmpty()?GONE:VISIBLE);
+        Rect row=new Rect();
+        stage.offsetDescendantRectToMyCoords(button,row);
+        LayoutParams p=(LayoutParams)sidebarCaption.getLayoutParams();
+        p.gravity=Gravity.TOP;p.bottomMargin=0;p.topMargin=Math.max(110,Math.min(644,row.top-16));
+        sidebarCaption.setLayoutParams(p);
         sidebarCaption.animate().cancel();sidebarCaption.setAlpha(1);sidebarCaption.setVisibility(VISIBLE);
         surface.setAlpha(0f);sharedHeader.setAlpha(0f);
         scrim.setBackground(sectionShade);
@@ -661,14 +796,18 @@ final class CinemaHomeView extends FrameLayout {
         if(livePage&&liveHome==home&&liveGuide==forceGuide){setSidebar(false);liveTv.focusContent();return;}
         if(livePage)leaveLiveTv();
         liveHome=home;liveGuide=forceGuide;
-        pause();releaseImages();surface.setVisibility(INVISIBLE);livePage=true;updateHint.setVisibility(GONE);pageTitle.setText(home?L10n.text("Home"):forceGuide||LiveTvData.guideView(activity)?L10n.text("Programme guide"):Ui.tr("TV em direto","Live TV","TV en directo"));
+        pause();releaseImages();surface.setVisibility(INVISIBLE);livePage=true;updateHint.setVisibility(GONE);pageTitle.setText(home?L10n.text("Home"):forceGuide||LiveTvData.guideView(activity)?L10n.text("Guide"):Ui.tr("TV em direto","Live TV","TV en directo"));
         // The same header and navigation stay attached; TV is a lazy section in this HomeActivity.
         sharedChrome();
         liveTv=new HomeLiveTvView(activity,this,new HomeLiveTvView.Host(){
             public void focusNavigation(){sideButtons.get(home?0:6).requestFocus();}
             public void guide(){openLiveTv(false,true);}
             public void guideMode(boolean showing){
-                if(!home)pageTitle.setText(L10n.text(showing?"Programme guide":"Live TV"));
+                if(!home){
+                    pageTitle.setText(L10n.text(showing?"Guide":"Live TV"));
+                    setBounds(pageTitle,190,50,552,60);
+                    pageTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,41);
+                }
             }
             public void contentFocused(View view){lastContent=view;setSidebar(false);}
             // The catalogue can finish after the viewer has moved up to a shared header widget.
@@ -964,17 +1103,23 @@ final class CinemaHomeView extends FrameLayout {
         }
         updateAccount();loadCollections();
         loadWatchNext();
+        if(sidebarOpen&&sidebarFocused()){
+            View focus=activity.getCurrentFocus();
+            if(focus==account||sideButtons.contains(focus)||appButtons.contains(focus))
+                sidebarFocus(focus,sideButtons.indexOf(focus));
+        }
         updatePager();
         if(homeLibrary.connected()&&(films.isEmpty()||SystemClock.elapsedRealtime()-refreshedAt>60_000))refresh();
         if(browsing()&&plex.connected()&&catalogPage==null&&!catalogLoading)loadCatalog(requestedSection,requestedOffset,false);
     }
-    void pause(){finishEntry();if(resumeStrip!=null)resumeStrip.clear();wakeCinema();clearSynopsis();previewGeneration++;if(contextJob!=null)main.removeCallbacks(contextJob);stopShelfMotion();main.removeCallbacks(tick);if(detailSheet!=null)closeOverlay();cancelDetails();collectionGeneration++;if(collectionWork!=null){collectionWork.cancel(true);collectionWork=null;}if(panels!=null){closeShortcutMenu(false);finishReorder(false);confirmHeld=false;consumeConfirmUp=false;headerStatus.stop();panels.pause();return;}if(livePage){headerStatus.stop();liveTv.pause();return;}if(filterSheet!=null)closeOverlay();active=false;Updates.forget(updateListener);if(installedApps!=null)closeOverlay();accountGeneration++;if(avatarRequest!=null)avatarRequest.cancel();avatarRequest=null;accountRequestKey="";headerStatus.stop();cancelCatalog();closeShortcutMenu(false);finishReorder(false);confirmHeld=false;consumeConfirmUp=false;for(View button:appButtons){button.cancelLongPress();button.setPressed(false);}main.removeCallbacks(tick);cancelPosterPass();if(heroLoad!=null){main.removeCallbacks(heroLoad);heroLoad=null;}}
+    void pause(){finishEntry();if(resumeStrip!=null)resumeStrip.clear();wakeCinema();clearSynopsis();pausePreview();stopShelfMotion();main.removeCallbacks(tick);if(detailSheet!=null)closeOverlay();cancelDetails();collectionGeneration++;if(collectionWork!=null){collectionWork.cancel(true);collectionWork=null;}if(panels!=null){closeShortcutMenu(false);finishReorder(false);confirmHeld=false;consumeConfirmUp=false;headerStatus.stop();panels.pause();return;}if(livePage){headerStatus.stop();liveTv.pause();return;}if(filterSheet!=null)closeOverlay();active=false;Updates.forget(updateListener);if(installedApps!=null)closeOverlay();accountGeneration++;if(avatarRequest!=null)avatarRequest.cancel();avatarRequest=null;accountRequestKey="";headerStatus.stop();cancelCatalog();closeShortcutMenu(false);finishReorder(false);confirmHeld=false;consumeConfirmUp=false;for(View button:appButtons){button.cancelLongPress();button.setPressed(false);}main.removeCallbacks(tick);cancelPosterPass();if(heroLoad!=null){main.removeCallbacks(heroLoad);heroLoad=null;}}
     private void updateAvailable(){
         if(!active)return;ReleaseFeed.Release release=Updates.available(activity);
         updateHint.setVisibility(release==null?GONE:VISIBLE);
         if(release!=null)updateHint.setText("Vela "+release.version+Ui.tr(" disponível · Ajustes → Informações → Atualizações"," available · Settings → Information → Updates"," disponible · Ajustes → Información → Actualizaciones"));
     }
     void releaseImages(){
+        if(previewVisible)pausePreview();
         cancelPosterPass();imageGeneration++;posterGeneration++;artReleased=true;if(heroLoad!=null){main.removeCallbacks(heroLoad);heroLoad=null;}
         if(resumeStrip!=null)resumeStrip.clear();
         backdrop.animate().cancel();images.clear();heroBitmap=null;heroKey="";heroArtPath="";heroServer="";backdrop.setImageDrawable(null);if(sidebarOpen)syncSidebarScene();titleLogo.setImageDrawable(null);titleLogo.setVisibility(GONE);title.setVisibility(VISIBLE);
@@ -1362,17 +1507,33 @@ final class CinemaHomeView extends FrameLayout {
                 card.context(active&&i!=slot,card.getRight()>left&&card.getLeft()<right);
             }
         }
-        Shelf(String heading,int railHeight){
+        Shelf(String heading,int railHeight,boolean actionFoot){
             rail.setTag(heading);
-            TextView label=text(heading,nightHome?32:30,VelaTheme.WHITE,Ui.displaySemibold);headingLabel=label;label.setPadding(16,0,16,0);counter=text("",21,WHITE,Ui.medium);counter.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);counter.setBackground(null);counter.setAlpha(0);LayoutParams cp=new LayoutParams(132,34);cp.leftMargin=Math.min(1500,(int)Math.ceil(label.getPaint().measureText(heading))+50);cp.topMargin=16;root.addView(counter,cp);marker=new View(activity);marker.setBackground(round(VelaTheme.cue(Appearance.accent(activity)),2));marker.setAlpha(0);marker.setPivotX(0);LayoutParams mp=new LayoutParams(4,24);mp.leftMargin=7;mp.topMargin=21;root.addView(marker,mp);counter.setTextColor(VelaTheme.SECONDARY);label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);LayoutParams lp=new LayoutParams(Math.min(1470,(int)Math.ceil(label.getPaint().measureText(heading))+32),42);lp.leftMargin=8;lp.topMargin=11;root.addView(label,lp);
-            posters.setOrientation(LinearLayout.HORIZONTAL);posters.setClipChildren(false);posters.setClipToPadding(false);posters.setPadding(24,18,32,20);
+            TextView label=text(heading,nightHome?32:30,VelaTheme.WHITE,Ui.displaySemibold);
+            headingLabel=label;label.setPadding(16,0,16,0);
+            label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            VelaReading.textSize(label,nightHome?32:30);
+            int measured=(int)Math.ceil(label.getPaint().measureText(heading));
+            int labelWidth=Math.min(nightHome?874:1470,measured+32);
+            LayoutParams lp=new LayoutParams(labelWidth,46);lp.leftMargin=8;lp.topMargin=9;root.addView(label,lp);
+            counter=text("",21,VelaTheme.SECONDARY,Ui.medium);
+            counter.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);counter.setAlpha(0);
+            LayoutParams cp=new LayoutParams(132,38);cp.leftMargin=labelWidth+18;cp.topMargin=13;root.addView(counter,cp);
+            marker=new View(activity);marker.setBackground(round(VelaTheme.cue(Appearance.accent(activity)),2));
+            marker.setAlpha(0);marker.setPivotX(0);
+            LayoutParams mp=new LayoutParams(4,24);mp.leftMargin=7;mp.topMargin=21;root.addView(marker,mp);
+            // Let the largest high-contrast frame grow into the empty area
+            // above the pictures, without moving the artwork or other rows.
+            int headroom=actionFoot?8:0;
+            railHeight+=headroom;
+            posters.setOrientation(LinearLayout.HORIZONTAL);posters.setClipChildren(false);posters.setClipToPadding(false);posters.setPadding(24,18+headroom,32,20);
             rail.setHorizontalScrollBarEnabled(false);rail.setSmoothScrollingEnabled(false);rail.setClipChildren(true);rail.setClipToPadding(true);rail.setOverScrollMode(OVER_SCROLL_NEVER);
             rail.setHorizontalFadingEdgeEnabled(true);rail.setFadingEdgeLength(64);rail.addView(posters,new HorizontalScrollView.LayoutParams(-2,railHeight));
             // The shelf viewport's single tree listener also observes horizontal scrolling.
             // The library selector already names this shelf. Keep controls and position on a single baseline.
             boolean integrated=inlineCatalogue();
             if(integrated){headingLabel.setVisibility(GONE);marker.setVisibility(GONE);counter.setVisibility(GONE);}
-            LayoutParams rp=new LayoutParams(-1,railHeight);rp.topMargin=integrated?0:54;root.addView(rail,rp);
+            LayoutParams rp=new LayoutParams(-1,railHeight);rp.topMargin=integrated?0:54-headroom;root.addView(rail,rp);
             shelfList.addView(root,new LinearLayout.LayoutParams(-1,railHeight+rp.topMargin+8));shelves.add(this);
         }
     }
@@ -1401,9 +1562,11 @@ final class CinemaHomeView extends FrameLayout {
         boolean hasMedia=!visible.isEmpty()||filter==0&&(!collectionRows.isEmpty()||!homeRows.isEmpty());
         compactHero=false;
         Position previousResume=resumeQueue.isEmpty()?homeResume:new Position(resumeQueue.get(resumeIndex),resumeIndex);
-        resumeQueue.clear();resumeIndex=0;queueReturnId=View.NO_ID;
+        resumeQueue.clear();resumeIndex=0;queueReturnId=View.NO_ID;returnHeading=null;
         if(resumeStrip!=null)resumeStrip.clear();
-        cleanPosters=Visuals.prefs(activity).getBoolean("cleanPosters",false);
+        // Home always shows the original framing, including provider labels.
+        cleanPosters=filter!=0&&Visuals.prefs(activity).getBoolean("cleanPosters",false);
+        posterAction=null;posterTop=POSTER_TOP;
         shelvesScroll.animate().cancel();shelvesScroll.setTranslationY(0);
         nightHome=filter==0&&presentation.equals("night")&&hasMedia;
         sectionArtwork=filter!=0&&hasMedia;
@@ -1455,6 +1618,10 @@ final class CinemaHomeView extends FrameLayout {
                 if(nightHome&&shelves.isEmpty()&&"resume".equals(key)&&!values.isEmpty()){
                     resumeQueue.addAll(values.subList(0,Math.min(12,values.size())));
                     resumeHeading=VelaLayout.title(layout,key);
+                    android.text.SpannableString up=new android.text.SpannableString("↑  "+resumeHeading);
+                    up.setSpan(new android.text.style.RelativeSizeSpan(.84f),0,up.length(),0);
+                    up.setSpan(new android.text.style.ForegroundColorSpan(VelaTheme.SECONDARY),0,up.length(),0);
+                    returnHeading=up;
                     if(previousResume!=null)resumeIndex=Math.max(0,previousResume.find(resumeQueue));
                     homeResume=null;
                     continue;
@@ -1525,7 +1692,14 @@ final class CinemaHomeView extends FrameLayout {
         int rowPosterWidth=Math.round(baseWidth*layoutScale);
         if(nightHome)rowPosterWidth=Math.min(resume?192:queueHero()?232:278,rowPosterWidth);
         int rowPosterHeight=rowPosterWidth*3/2,resumeHeight=rowPosterWidth*2*9/16;int contentHeight=resume?resumeHeight+(nightHome?0:60):rowPosterHeight;
-        Shelf row=new Shelf(heading,wide?294:contentHeight+(resume?36:42));int count=0;
+        // Reserve the footer before focus changes. No change to the poster's
+        // 2:3 bounds, its decoded dimensions, or the height of captioned rows.
+        boolean actionFoot=filter==0&&!wide&&(!resume||nightHome);
+        if(actionFoot&&posterAction==null)posterAction=new VelaPosterCard.Action(activity);
+        int extra=actionFoot?VelaPosterCard.Action.HEIGHT:0;
+        int railHeight=wide?294:contentHeight+(resume?36:42)+extra;
+        if(nightHome)posterTop=Math.min(posterTop,1080-railHeight-78);
+        Shelf row=new Shelf(heading,railHeight,actionFoot);int count=0;
         for(PlexClient.Film film:films){
             if(count++==limit)break;
             boolean captioned=wide||(resume&&!nightHome);
@@ -1570,7 +1744,31 @@ final class CinemaHomeView extends FrameLayout {
                 if(repeat!=null){repeat.add(track);repeat.add(progress);}
             }
             int slot=row.items.size();
-            card.setOnFocusChangeListener((v,f)->{card.focus(f);if(f){if(browsing())catalogCardId=v.getId();for(Shelf shelf:shelves)shelf.focus(shelf==row,slot);lastContent=v;setSidebar(false);compactHero(true);revealCard(row,v);main.post(()->{if(v.hasFocus()&&v.isAttachedToWindow())revealCard(row,v);});selectFilm(film);schedulePosters();}else main.post(()->{if(!closed&&!cards.contains(activity.getCurrentFocus()))for(Shelf shelf:shelves)shelf.focus(false,0);});});card.setOnClickListener(v->{selectFilm(film);openFilm();});card.setOnLongClickListener(v->showWatchedMenu(film,v));
+            card.setOnFocusChangeListener((v,f)->{
+                card.focus(f);
+                if(!f){
+                    main.post(()->{if(!closed&&!cards.contains(activity.getCurrentFocus()))for(Shelf shelf:shelves)shelf.focus(false,0);});
+                    return;
+                }
+                if(browsing())catalogCardId=v.getId();
+                for(Shelf shelf:shelves)shelf.focus(shelf==row,slot);
+                lastContent=v;setSidebar(false);compactHero(actionFoot);
+                if(nightHome&&returnHeading!=null){
+                    CharSequence nextHeading=row==shelves.get(0)?returnHeading:L10n.text("Home");
+                    if(!android.text.TextUtils.equals(nextHeading,pageTitle.getText()))pageTitle.setText(nextHeading);
+                }
+                revealCard(row,v);
+                main.post(()->{if(v.hasFocus()&&v.isAttachedToWindow())revealCard(row,v);});
+                selectFilm(film);
+                if(actionFoot){
+                    boolean continuing=film.continuing&&!film.nextEpisode;
+                    String full=nightHome?play.getText().toString():continuing?L10n.text("Resume"):L10n.text("Watch in ")+film.provider;
+                    posterAction.bind(width,full,continuing);
+                    card.action(posterAction);
+                }
+                schedulePosters();
+            });
+            card.setOnClickListener(v->{selectFilm(film);openFilm();});card.setOnLongClickListener(v->showWatchedMenu(film,v));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(width,height);p.rightMargin=count==Math.min(limit,films.size())?0:queueHero()?18:nightHome&&resume?24:28;row.posters.addView(card,p);row.items.add(card);cards.add(card);
             posterImages.add(image);posterFilms.add(film);posterRequests.add(null);posterRails.add(row.rail);
         }
@@ -1636,10 +1834,18 @@ final class CinemaHomeView extends FrameLayout {
         for(int i=1;i<row.size();i++)row.get(i).setVisibility(visible?VISIBLE:INVISIBLE);
     }
     private void compactHero(boolean compact){
-        if(!nightHome||compactHero==compact)return;
+        if(compactHero==compact||filter!=0||play.getVisibility()==GONE)return;
         compactHero=compact;
+        play.setVisibility(compact?INVISIBLE:VISIBLE);
+        if(!nightHome){
+            // Cinema and Compact retain their header geometry. Captioned
+            // landscape rows still use the toolbar instead of a second footer.
+            link.setVisibility(compact?INVISIBLE:VISIBLE);
+            detailsButton.setVisibility(compact?INVISIBLE:VISIBLE);
+            return;
+        }
         clearSynopsis();
-        int height=1080-(queueHero()?QUEUE_TOP:compact?POSTER_TOP:NIGHT_TOP);
+        int height=1080-(queueHero()?QUEUE_TOP:compact?posterTop:NIGHT_TOP);
         LayoutParams p=(LayoutParams)shelvesScroll.getLayoutParams();
         float previousTop=p.topMargin+shelvesScroll.getTranslationY();
         p.height=height;p.topMargin=1080-height;
@@ -1648,15 +1854,21 @@ final class CinemaHomeView extends FrameLayout {
         if(!shelves.isEmpty())shelfList.setPadding(0,0,0,Math.max(0,height-shelves.get(shelves.size()-1).root.getLayoutParams().height));
         setBounds(title,190,130,870,134);
         setBounds(titleLogo,194,132,540,130);
+        connection.setVisibility(compact?VISIBLE:GONE);
+        if(compact){
+            link.setVisibility(GONE);detailsButton.setVisibility(GONE);
+            connection.setText(L10n.text("Hold OK for details"));
+            VelaReading.textSize(connection,comfortable?24:22);
+            connection.setTextColor(VelaTheme.SECONDARY);
+            connection.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+            setBounds(connection,1220,posterTop+9,590,46);
+        }else if(resumeQueue.isEmpty()){
+            link.setVisibility(VISIBLE);detailsButton.setVisibility(selected==null?GONE:VISIBLE);
+        }
         if(!resumeQueue.isEmpty()){
             queueStyle(!compact);
             if(compact){
                 if(resumeStrip!=null)resumeStrip.clear();
-                pageTitle.setText(L10n.text("Home"));
-                link.setVisibility(GONE);detailsButton.setVisibility(GONE);
-                connection.setText(L10n.text("Hold OK for details"));
-                connection.setTextSize(TypedValue.COMPLEX_UNIT_PX,comfortable?24:22);
-                connection.setTextColor(VelaTheme.SECONDARY);
                 styleSidebar();
             }else{
                 shelvesScroll.scrollTo(0,0);
@@ -1791,7 +2003,12 @@ final class CinemaHomeView extends FrameLayout {
         play.setNextFocusDownId(View.NO_ID);
     }
     private FrameLayout emptyHome;private TextView emptyEdit;
-    private void focusPrimary(){if(emptyHome!=null&&emptyHome.getVisibility()==VISIBLE){emptyEdit.requestFocus();return;}if(rowsOnly()&&!cards.isEmpty())cards.get(0).requestFocus();else play.requestFocus();}
+    private void focusPrimary(){
+        if(emptyHome!=null&&emptyHome.getVisibility()==VISIBLE){emptyEdit.requestFocus();return;}
+        if(rowsOnly()&&!cards.isEmpty()){cards.get(0).requestFocus();return;}
+        if(compactHero)play.setVisibility(VISIBLE);
+        play.requestFocus();
+    }
     private void emptyHome(){
         if(emptyHome==null){emptyHome=new FrameLayout(activity);place(emptyHome,194,250,1400,550);TextView heading=text(L10n.text("A Home that is yours."),42,WHITE,Ui.displaySemibold);emptyHome.addView(heading,new LayoutParams(1300,80));TextView description=text(L10n.text("Choose sections and services to fill your Home."),24,DIM,Ui.medium);LayoutParams dp=new LayoutParams(1300,84);dp.topMargin=100;emptyHome.addView(description,dp);emptyEdit=button(L10n.text("Edit home sections"),22);LayoutParams ep=new LayoutParams(430,64);ep.topMargin=220;emptyHome.addView(emptyEdit,ep);emptyEdit.setOnClickListener(v->((VelaHub.Owner)activity).toolsLayout());}
         selected=null;if(sidebarOpen)syncSidebarScene();hideHero();rowNote.setVisibility(GONE);shelvesScroll.setVisibility(GONE);emptyHome.setVisibility(VISIBLE);imageGeneration++;if(heroRequest!=null)heroRequest.cancel();if(logoRequest!=null)logoRequest.cancel();heroBitmap=null;backdrop.setImageDrawable(null);titleLogo.setImageDrawable(null);
@@ -1800,6 +2017,7 @@ final class CinemaHomeView extends FrameLayout {
         boolean home=filter==0,large=Appearance.sizeIndex(activity)==2,compact=home&&VelaLayout.hero(activity).equals("compact");
         remainingTime.setVisibility(GONE);heroProgress.setVisibility(GONE);
         connection.setTextSize(TypedValue.COMPLEX_UNIT_PX,17);
+        connection.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
         synopsis.setTextSize(TypedValue.COMPLEX_UNIT_PX,comfortable?28:26);
         queueStyle(false);
         boolean cinematic=nightHome||sectionArtwork;
@@ -2051,7 +2269,7 @@ final class CinemaHomeView extends FrameLayout {
         }
     }
     private void layoutPlaybackAction(){
-        if(queueHero()||firstHome!=null)return;
+        if(queueHero()||firstHome!=null||nightHome&&compactHero)return;
         // A single row and traversal order for all hero layouts, including empty libraries.
         boolean cinema=nightHome||sectionArtwork;
         LayoutParams action=(LayoutParams)play.getLayoutParams();
@@ -2059,12 +2277,6 @@ final class CinemaHomeView extends FrameLayout {
         int top=cinema?(sectionArtwork?LIBRARY_ACTION_Y:NIGHT_ACTION_Y):action.topMargin;
         int width=Math.min(470,Math.max(cinema?202:256,(int)Math.ceil(play.getPaint().measureText(play.getText().toString()))+90));
         setBounds(play,194,top,width,height);
-        if(nightHome&&compactHero&&!resumeQueue.isEmpty()){
-            // OK on the poster opens the title. Holding OK opens the existing details sheet.
-            setBounds(connection,194+width+32,top,526,height);
-            connection.setVisibility(VISIBLE);
-            return;
-        }
         int left=194+width+16;
         if(selected!=null){
             int detailWidth=Math.min(320,Math.max(190,(int)Math.ceil(detailsButton.getPaint().measureText(detailsButton.getText().toString()))+88));
@@ -2221,6 +2433,8 @@ final class CinemaHomeView extends FrameLayout {
             loadTitleLogo(selected,imageGeneration);
     }
     private void loadBackdrop(PlexClient.Film film,String artPath,int generation){
+        // A refresh in the background must not paint the current shelf behind a different series.
+        if(seriesFilm!=null&&seriesFilm!=film&&borrowedBackdrop)return;
         if(VelaStyle.minimal(activity))return;
         if(nightHome||sectionArtwork)retireBackdrop();
         CinemaImages.Ready art=b->{if(active&&!closed&&generation==imageGeneration){
@@ -2340,7 +2554,7 @@ final class CinemaHomeView extends FrameLayout {
         LayoutParams sheetBounds=new LayoutParams(1640,824);sheetBounds.leftMargin=46;sheetBounds.topMargin=54;overlay.addView(detailSheet,sheetBounds);
     }
     // Stored values also identify cached episodes. Translate only the displayed season prefix.
-    private static String episodeCoordinates(String label){
+    static String episodeCoordinates(String label){
         if(label.length()<2||!Character.isDigit(label.charAt(1))||
                 !(label.startsWith("T")||label.startsWith("S")))return label;
         String locale=Ui.locale().getLanguage();
@@ -2524,12 +2738,15 @@ final class CinemaHomeView extends FrameLayout {
                 return true;
             }
         }
-        if(nightHome&&overlay.getVisibility()!=VISIBLE&&!sidebarOpen&&!livePage&&panels==null&&toolsLayer==null
+        if((nightHome||compactHero)&&overlay.getVisibility()!=VISIBLE&&!sidebarOpen&&!livePage&&panels==null&&toolsLayer==null
             &&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)){
             View current=activity.getCurrentFocus();
             if(cards.contains(current)||(current==play&&key==KeyEvent.KEYCODE_DPAD_DOWN)){
                 int dest=key==KeyEvent.KEYCODE_DPAD_UP?current.getNextFocusUpId():current.getNextFocusDownId();
                 View target=dest==View.NO_ID?null:surface.findViewById(dest);
+                // The card itself owns the action while browsing. Restore the
+                // real queue button just before transferring focus back to it.
+                if(target==play&&compactHero&&event.getAction()==KeyEvent.ACTION_DOWN)play.setVisibility(VISIBLE);
                 if(target!=null&&target.isShown()){
                     if(event.getAction()==KeyEvent.ACTION_DOWN){
                         if(target==play&&key==KeyEvent.KEYCODE_DPAD_UP&&!resumeQueue.isEmpty()

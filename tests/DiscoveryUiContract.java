@@ -62,7 +62,16 @@ public abstract class DiscoveryUiContract extends Instrumentation {
                 if(v.isLayoutRequested()||!v.isLaidOut()||!v.getGlobalVisibleRect(new Rect()))return false;
             }
             return true;
-        });Rect header=rect(widgets()),entry=rect(discoverButton());check(!Rect.intersects(header,entry)&&entry.top>=header.bottom,"Widgets overlap What to watch");Rect guide=rect(timeline());check(entry.bottom<guide.top,"TV actions overlap the guide time scale");for(Object card:((Map<?,?>)field(widgets(),"cards")).values()){Rect bounds=rect((View)card);check(header.contains(bounds),"Widget escaped its header bounds");}}
+        });
+            Rect header=rect(widgets()),entry=rect(discoverButton()),guide=rect(timeline());
+            check(entry.bottom<guide.top,"TV actions overlap the guide time scale");
+            for(Object card:((Map<?,?>)field(widgets(),"cards")).values()){
+                Rect bounds=rect((View)card);
+                check(header.contains(bounds),"Widget escaped its header bounds");
+                check(entry.right<=bounds.left&&entry.top<bounds.bottom&&entry.bottom>bounds.top,
+                        "Guide action "+entry+" and widget "+bounds+" must share the same row without overlapping");
+            }
+        }
         verifyGuideEntry();View entry=discoverButton();ui(entry::requestFocus);key(KeyEvent.KEYCODE_DPAD_UP);check(widgets().hasFocus(),"TV toolbar Up does not reach widgets");key(KeyEvent.KEYCODE_DPAD_DOWN);check(entry.hasFocus(),"Widget Down did not restore the TV action");shot("header-four-widgets");
         if("sections".equals(arguments.getString("fixture"))||"unified-lite".equals(arguments.getString("fixture")))captureGuideViews(entry);
         key(KeyEvent.KEYCODE_DPAD_CENTER);await(()->currentHub()!=null&&currentHub().page()==8);VelaHub real=currentHub();await(()->field(real,"discovery")!=null);check(((View[])field(real,"categories"))[8].getVisibility()!=View.VISIBLE,"Discovery still displays the settings menu");check(!Rect.intersects(rect(widgets()),rect((View)field(field(real,"discovery"),"back"))),"Discovery Back intersects widgets");ui(real::close);

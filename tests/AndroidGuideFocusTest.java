@@ -15,6 +15,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
     private Activity activity;private Context context;private String profile,previous,phase="setup";
     private TvTimelineView timeline;private LiveTvData.Channel channel;private LiveTvData.Programme current,next;
     private Map<String,List<LiveTvData.Programme>> schedule;private long from,now;
+    private boolean archive;private int earlierWindows,categoryRequests;
     private final Bundle result=new Bundle();private LiveTvData.Programme described;
     static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     void ui(Runnable action){
@@ -31,8 +32,15 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         final List<Text> text=new ArrayList<>();final List<RectF> blocks=new ArrayList<>();
         RecordingCanvas(Bitmap target){super(target);}
         @Override public void drawText(String value,float x,float y,Paint paint){text.add(new Text(value,x,y,paint));super.drawText(value,x,y,paint);}
-        @Override public void drawRoundRect(float left,float top,float right,float bottom,float rx,float ry,Paint paint){if(left>222&&top==58)blocks.add(new RectF(left,top,right,bottom));super.drawRoundRect(left,top,right,bottom,rx,ry,paint);}
+        @Override public void drawRoundRect(float left,float top,float right,float bottom,float rx,float ry,Paint paint){if(left>222&&top==TvTimelineView.HEADER)blocks.add(new RectF(left,top,right,bottom));super.drawRoundRect(left,top,right,bottom,rx,ry,paint);}
         Text title(String value){for(Text t:text)if(t.value.equals(value))return t;throw new AssertionError("Painted title missing: "+value);}
+        Text cell(String value){
+            for(Text t:text)if(t.y>TvTimelineView.HEADER&&t.x>260){
+                if(t.value.equals(value))return t;
+                if(t.value.endsWith("…")&&t.value.length()>8&&value.startsWith(t.value.substring(0,t.value.length()-1)))return t;
+            }
+            throw new AssertionError("Missing or unreadable programme cell "+value);
+        }
         Text timing(float x){for(Text t:text)if(Math.abs(t.x-x)<1&&t.y>100&&t.value.contains("–"))return t;throw new AssertionError("Painted schedule missing");}
     }
     RecordingCanvas draw()throws Exception{final RecordingCanvas[] captured={null};ui(()->{Bitmap bitmap=Bitmap.createBitmap(1332,710,Bitmap.Config.ARGB_8888);RecordingCanvas canvas=new RecordingCanvas(bitmap);timeline.draw(canvas);captured[0]=canvas;bitmap.recycle();});return captured[0];}
@@ -71,7 +79,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         FrameLayout scene=(FrameLayout)sceneField.get(activity);
         ui(()->{try{show.invoke(activity,1,false);}catch(Exception e){throw new RuntimeException(e);}});
         View art=scene.getChildAt(0);
-        check(art instanceof VelaGuideBackdrop&&art.getWidth()==scene.getWidth()&&art.getHeight()==454
+        check(art instanceof VelaGuideBackdrop&&art.getWidth()==scene.getWidth()&&art.getHeight()==VelaGuideHeader.RULER+TvTimelineView.HEADER
             &&art.getTop()==0,"Lite guide header is inset or above its controls");
         Field guideField=LiteHomeActivity.class.getDeclaredField("guide");guideField.setAccessible(true);
         LiteAntennaGuide page=(LiteAntennaGuide)guideField.get(activity);
@@ -246,10 +254,13 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         setInTouchMode(false);
         phase="header contrast and aspect ratios";
         if(lite)liteHeaderPlacement();
-        ui(()->{int height=lite?454:478;checkBackdrop(960,540,height);checkBackdrop(800,600,height);checkBackdrop(180,300,height);checkBackdrop(1800,400,height);});
+        ui(()->{int height=VelaGuideHeader.RULER+TvTimelineView.HEADER;checkBackdrop(960,540,height);checkBackdrop(800,600,height);checkBackdrop(180,300,height);checkBackdrop(1800,400,height);});
         channel=demo(lite);now=System.currentTimeMillis()/1000;from=TvTimelineView.present(now);current=new LiveTvData.Programme(from-3600,from+3600,"Current programme","");next=new LiveTvData.Programme(from+3600,from+7200,"Next programme","");schedule=Collections.singletonMap(channel.id,Arrays.asList(current,next));
         FrameLayout root=new FrameLayout(activity);TextView parking=new TextView(activity);parking.setFocusable(true);parking.setFocusableInTouchMode(true);
-        ui(()->{timeline=new TvTimelineView(activity,new TvTimelineView.Actions(){public void selected(LiveTvData.Channel c,LiveTvData.Programme p){described=p;}public void activate(LiveTvData.Channel c,LiveTvData.Programme p){}public void options(LiveTvData.Channel c){}public boolean channels(int n){return false;}public void time(int n,long cursor){}});timeline.rowHeight(106);root.addView(parking,new FrameLayout.LayoutParams(100,40));FrameLayout.LayoutParams placement=new FrameLayout.LayoutParams(1332,710);placement.topMargin=80;root.addView(timeline,placement);activity.setContentView(root);timeline.data(Collections.singletonList(channel),schedule,from,channel,false);parking.requestFocus();});
+        ui(()->{timeline=new TvTimelineView(activity,new TvTimelineView.Actions(){public void selected(LiveTvData.Channel c,LiveTvData.Programme p){described=p;}public void activate(LiveTvData.Channel c,LiveTvData.Programme p){}public void options(LiveTvData.Channel c){}public boolean channels(int n){return false;}
+            public boolean history(){return archive;}
+            public boolean categories(){categoryRequests++;return true;}
+            public void time(int n,long cursor){if(n<0)earlierWindows++;}});timeline.rowHeight(106);root.addView(parking,new FrameLayout.LayoutParams(100,40));FrameLayout.LayoutParams placement=new FrameLayout.LayoutParams(1332,710);placement.topMargin=80;root.addView(timeline,placement);activity.setContentView(root);timeline.data(Collections.singletonList(channel),schedule,from,channel,false);parking.requestFocus();});
         phase="current focus geometry";RecordingCanvas idle=draw();ui(timeline::requestFocus);same(idle,draw(),current.title);
         phase="next focus geometry";ui(()->timeline.cursor(next.start));RecordingCanvas focused=draw();ui(parking::requestFocus);same(focused,draw(),next.title);ui(timeline::requestFocus);
         phase="idle redraw";RecordingCanvas stable=draw();for(int i=0;i<8;i++){ui(()->{timeline.minute(now+60);timeline.invalidate();});same(stable,draw(),next.title);check(timeline.programme()==next,"Idle tick moved the selected programme");}
@@ -261,7 +272,7 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         for(int size=0;size<3;size++){
             final int reading=size;ui(()->{VelaReading.prefs(context).edit().putInt("text",reading).commit();timeline.rowHeight(636/VelaReading.rows(context));timeline.data(Collections.singletonList(channel),longSchedule,from,channel,false);timeline.cursor(now);timeline.requestFocus();});
             RecordingCanvas painted=draw();Text timing=painted.timing(239);int lines=0;
-            for(Text text:painted.text)if(text.x==239&&text.y>58&&text.y<timing.y){lines++;check(text.top>=58&&text.bottom<=timing.top-3,"Long title overlaps the schedule at reading size "+size);}
+            for(Text text:painted.text)if(text.x==239&&text.y>TvTimelineView.HEADER&&text.y<timing.y){lines++;check(text.top>=TvTimelineView.HEADER&&text.bottom<=timing.top-3,"Long title overlaps the schedule at reading size "+size);}
             check(lines>=1&&lines<=2,"Long title escaped its bounded line area");
             ui(parking::requestFocus);Text unfocused=draw().timing(239);check(timing.y==unfocused.y,"Reading preference reintroduced a focus jump");
         }
@@ -385,13 +396,13 @@ public final class AndroidGuideFocusTest extends Instrumentation {
                 "Empty half-hours shared the same painted focus");
         phase="live return across empty half-hours";
         ui(()->{
-            timeline.expandInto(0,parking);
+            timeline.categoryLabel("All channels");
             timeline.minute(from+720);
         });
         check(!timeline.followsNow()&&timeline.cursorTime()==from+2400,"Minute tick moved the browsed gap");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
-        check(timeline.followsNow()&&timeline.cursorTime()==from+720&&parking.getAlpha()==1f,
-                "Returning to the live gap kept an old cursor or hid the categories");
+        check(timeline.followsNow()&&timeline.cursorTime()==from+720&&timeline.getWidth()==1332,
+                "Returning to the live gap kept an old cursor or moved the time scale");
         ui(()->timeline.minute(from+780));
         check(timeline.cursorTime()==from+780,"Live gap stopped following the clock");
         ui(()->{
@@ -407,8 +418,47 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
         check(timeline.followsNow()&&timeline.cursorTime()==from+120,"The correct live gap did not track the clock");
         result.putString("live_gap","PASS clock, categories and short programmes across gaps");
+        phase="integrated programme cells";
+        for(int size=0;size<3;size++){
+            final int choice=size;
+            ui(()->{
+                VelaReading.prefs(context).edit().putInt("text",choice).commit();
+                timeline.rowHeight(TvTimelineView.GUIDE_ROWS_HEIGHT/VelaReading.rows(context));
+                timeline.data(Collections.singletonList(channel),schedule,from,channel,false);
+                timeline.followNow(now);
+                timeline.requestFocus();
+            });
+            RecordingCanvas live=draw();
+            ui(()->timeline.cursor(next.start));
+            RecordingCanvas future=draw();
+            check(live.blocks.size()==3&&live.blocks.equals(future.blocks),"Integrated slots moved on Right");
+            for(String title:new String[]{current.title,next.title}){
+                Text a=live.cell(title),b=future.cell(title);
+                check(a.x==b.x&&a.y==b.y&&a.value.equals(b.value),"Moving the remote displaced "+title);
+                check(a.top>live.blocks.get(0).top&&a.bottom<live.blocks.get(0).bottom,"Title outside programme bounds");
+            }
+            for(Text t:future.text)if(t.y>TvTimelineView.HEADER)
+                check(!t.value.contains("–"),"Duplicated programme times in the integrated guide");
+            check(timeline.getContentDescription().toString().contains(timeline.time(next.start)+"–"+timeline.time(next.end)),
+                    "Programme times are missing from the accessibility description");
+        }
+        result.putString("integrated_geometry","PASS fixed title baselines and schedules accessible at three reading sizes");
         phase="new time window";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from+5400,channel,true));check(timeline.programme()==null,"New window borrowed old guide data");
         phase="rebound channel isolation";LiveTvData.Channel rebound=demo(lite);ui(()->{timeline.data(Collections.singletonList(channel),schedule,from,channel,false);timeline.data(Collections.singletonList(rebound),Collections.emptyMap(),from,rebound,true);});check(timeline.programme()==null,"Rebound channel records borrowed the previous guide");
+        phase="category handoff at the archive limit";
+        ui(()->{
+            archive=true;earlierWindows=categoryRequests=0;
+            timeline.minute(now);timeline.cursor(from);timeline.requestFocus();
+        });
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(earlierWindows==1&&categoryRequests==0,"Categories intercepted a supported archive window");
+        ui(()->{
+            long oldest=from-24*3600;
+            timeline.data(Collections.singletonList(channel),Collections.emptyMap(),oldest,channel,false);
+            timeline.minute(now);timeline.cursor(oldest);
+        });
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(earlierWindows==1&&categoryRequests==1,"Left at the 24-hour limit reloaded the same archive page");
         result.putString("result","PASS current/next focus geometry, unchanged programme footprint, idle minute/redraw stability, retained selection during same-window refresh, short programmes browsed from both sides of a gap, interrupted and resumed programme details, half-hour grid across time-zone changes, honest completed gaps and new-window isolation. Shared native guide, synthetic metadata, no stream or tuner opened.");
     }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);if(priorMode!=null&&!priorMode.isEmpty())VelaEdition.select(context,priorMode);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
 }

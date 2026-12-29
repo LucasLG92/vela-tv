@@ -38,9 +38,9 @@ Catalogues are indexed on disk before paging; hidden-channel filters apply befor
 
 ## Guide and EPG
 
-Guide is the default view. It shows a three-hour window, normally six channels, with categories left of the logos and time controls below. Channels view uses large cards without the category column; Up/Down changes lists while retaining the column where possible.
+Guide is the default view. It shows a three-hour window and normally six channels. Categories open over the guide without moving the time ruler. Back closes the list. In Channels view, Up and Down change lists while retaining the column when possible.
 
-Left/Right explores programmes and shifts the window at an edge. Now returns to the present. OK opens a live programme or details of a future/past programme. Hold OK opens its channel actions. The footer shows logo, title, time and valid remaining-time/progress data. Missing information remains a gap rather than a fabricated schedule.
+Left and Right explore programmes. If the source provides replay, Left can browse earlier listings. At the earliest available window, Left opens the categories. Press Back while browsing to return to the present. OK opens the live channel or the details of an upcoming or past programme. Hold OK for channel actions. The header shows the channel logo, title, time and progress when available.
 
 The initial external XMLTV is [EPG dobleM](https://github.com/davidmuma/EPG_dobleM). It is streamed into a bounded private index, refreshed when used after four hours; a failed import keeps the previous index. Future listings cover up to 48 hours, with up to 24 previous hours for supported archives in Full. Per-block reads and decoded logos stay bounded. Channel IDs and normalised names are matched conservatively, and ambiguous aliases are refused. If an external current programme is missing, the source/native guide can fill it.
 

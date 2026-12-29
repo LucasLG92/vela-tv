@@ -40,8 +40,10 @@ final class VelaProgrammeArt implements AutoCloseable {
         // Full and Lite draw the still in the top portion of a 1920 x 1080 stage.
         android.util.DisplayMetrics dm=view.getResources().getDisplayMetrics();
         float stageScale=Math.min(dm.widthPixels/1920f,dm.heightPixels/1080f);
-        // Decode at the real painted height, including the small inset in the hero.
-        int target=(int)Math.ceil(view.getHeight()*stageScale*VelaGuideBackdrop.PHOTO_HEIGHT);
+        // Expanding the illustrated area must not grow the decoded bitmap. Keep
+        // the smaller of the original guide budgets in 1920 × 1080 coordinates.
+        int frame=Math.min(454,view.getHeight());
+        int target=(int)Math.ceil(frame*stageScale*VelaGuideBackdrop.PHOTO_HEIGHT);
         bindSized(view,url,small?960:1280,small?540:720,true,target);
     }
     private void bindSized(ImageView view,String url,int w,int h,boolean retryOnce,int frame){

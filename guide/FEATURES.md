@@ -9,13 +9,14 @@
 - Plex/Jellyfin original posters and backgrounds, with independent profile accounts and an optional combined library.
 - Separate Movies and Series, newest additions first, server-backed filters and pages of up to 24 titles.
 - Landscape Continue watching with available progress/remaining time, watched actions and next available episodes.
-- Recently added portrait posters and directional row-edge fades.
+- Recently added keeps the source artwork visible. The action appears below the selected poster. Hold OK for details.
+- Pause on Series for episode progress and other unfinished shows. Movies reuses available posters from Home.
 - Provider-app playback; compatible Watch Next data from other installed apps.
 
 ## Live television
 
 - Full: direct M3U, Xtream and antenna sources. Lite: the television's native antenna only.
-- Horizontal guide by default; channel-card view from Settings.
+- The horizontal guide keeps the schedule in place when browsing. Categories open over the grid. Switch to channel cards in Settings.
 - Original logos, current/next programmes, hours/minutes remaining and progress.
 - Hold-OK channel actions and favourites, custom order, hidden channels/categories, recent and previous channel.
 - Full groups compatible channel variants and can try another signal for the same channel.

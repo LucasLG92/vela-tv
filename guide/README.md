@@ -1,8 +1,8 @@
 # Vela guide
 
-[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.11) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
+[Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.12) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
 
-**[Vela 3.0.11 — Lighter Home, smoother channel browsing](releases/3.0.11.md)**
+**[Vela 3.0.12 — One focus from Home to the TV guide](releases/3.0.12.md)**
 
 [Performance measurements and screenshots (ES)](RENDIMIENTO.es.md)
 

@@ -11,7 +11,7 @@ import java.util.*;
 
 /** Six channels and a three-hour window. Programmes are painted, not inflated into a view tree. */
 final class TvTimelineView extends FrameLayout {
-    static final int ROWS=6,SECONDS=3*3600,MAX_PROGRAMMES=32;
+    static final int ROWS=6,SECONDS=3*3600,MAX_PROGRAMMES=32,HISTORY_SECONDS=24*3600;
     /** Keep translated prompts and the next programme on a single baseline. */
     static void alignNext(android.widget.TextView prompt,android.widget.TextView programme,int end){
         android.widget.FrameLayout.LayoutParams left=(android.widget.FrameLayout.LayoutParams)prompt.getLayoutParams();
@@ -26,14 +26,18 @@ final class TvTimelineView extends FrameLayout {
             programme.setLayoutParams(right);
         }
     }
-    static final int HEADER=58, GUIDE_ROWS_HEIGHT=576;
-    private static final int LABEL=222,ROW=88,CHANNEL_X=80,CHANNEL_WIDTH=LABEL-CHANNEL_X-12,TITLE_SIZE=22;
+    static final int HEADER=64, GUIDE_ROWS_HEIGHT=456;
+    private static final int ROW=76,CHANNEL_X=80,TITLE_SIZE=22;
+    // The standalone guide has a permanently visible group column and a narrower grid.
+    private int stationWidth(){return categoryLabel==null?222:260;}
+    private int nameWidth(){return stationWidth()-CHANNEL_X-12;}
     interface Actions {
         void selected(LiveTvData.Channel channel,LiveTvData.Programme programme);
         void activate(LiveTvData.Channel channel,LiveTvData.Programme programme);
         void options(LiveTvData.Channel channel);
         default void correction(LiveTvData.Channel channel){}
         default boolean history(){return false;}
+        default boolean categories(){return false;}
         boolean channels(int direction);
         void time(int direction,long cursor);
     }
@@ -47,7 +51,7 @@ final class TvTimelineView extends FrameLayout {
     private final String[] fullNames=new String[ROWS],names=new String[ROWS],qualities=new String[ROWS],secondLines=new String[ROWS];
     private String dateLabel="";
     private long start,cursor,now;
-    private int row,rowHeight=ROW;
+    private int row,rowHeight=88;
     private boolean followClock=true;
     private boolean loading;private String wrapTitle="",wrapFirst="",wrapSecond="";private int wrapWidth;private float wrapScale;
     private final TvRemotePress remote;
@@ -68,9 +72,9 @@ final class TvTimelineView extends FrameLayout {
         setOnClickListener(v->{if(!channels.isEmpty())actions.activate(channels.get(row),programme());});
         setOnLongClickListener(v->{if(!channels.isEmpty())actions.options(channels.get(row));return true;});
         setOnFocusChangeListener((v,focused)->{
-            if(guideHelp!=null)guideHelp.setText(focused?programmeHint:categoryHint);
+            if(summary!=null)summary.focus(focused);
             if(!focused)remote.cancel();else updateClockLabel();
-            updateWidth();invalidate();if(focused)notifySelection();
+            invalidate();if(focused)notifySelection();
         });
     }
     static long present(long now){
@@ -78,50 +82,43 @@ final class TvTimelineView extends FrameLayout {
         return now-Math.floorMod(now+offset,1800L);
     }
     void rowHeight(int pixels){refreshStyle();rowHeight=Math.max(ROW,Math.min(180,pixels));requestLayout();invalidate();}
-    private View[] categoryViews;
-    private int gutter;
-    private boolean expandedGuide;
-    private TextView guideHelp;
-    private CharSequence categoryHint,programmeHint;
-    void help(TextView label){
-        guideHelp=label;
-        categoryHint=label.getText();
-        programmeHint="OK  ·  "+L10n.text("Watch")+"\n"+L10n.text("Hold OK")+"  ·  "+L10n.text("Options");
-        label.setAutoSizeTextTypeUniformWithConfiguration(15,18,1,android.util.TypedValue.COMPLEX_UNIT_PX);
-        label.setText(hasFocus()?programmeHint:categoryHint);
-    }
-    // The full-screen guides have a header progress bar and a separate clock widget.
-    // The standalone guide can still show the time and progress inside the grid.
-    private String liveCaption="";
-    private void updateClockLabel(){
-        liveCaption=categoryViews!=null&&VelaWidgets.read(getContext()).has("clock")?L10n.text("Now"):"";
-    }
-    // Keep the focus targets attached: Left at the first programme still
-    // returns to the same category, including on slow or empty guides.
-    void expandInto(int gutter,View... categories){
-        this.gutter=gutter;
-        categoryViews=categories;
+    // Integrated guides keep the same three-hour geometry across focus and time changes.
+    // The standalone activity retains its date label and clock.
+    private VelaGuideHeader summary;
+    void summary(VelaGuideHeader header){summary=header;}
+    private String categoryLabel;
+    private int categorySize=27;
+    private boolean clockInHeader;
+    void categoryLabel(String name){
+        String label="‹  "+name;
+        if(label.equals(categoryLabel))return;
+        boolean first=categoryLabel==null;
+        categoryLabel=label;
+        sizeCategory();
+        if(first)for(int i=0;i<channels.size();i++)bindLabel(i,channels.get(i));
         updateClockLabel();
+        invalidate();
     }
-    private void updateWidth(){
-        if(categoryViews==null)return;
-        boolean wide=hasFocus()&&!followClock&&!channels.isEmpty();
-        if(expandedGuide==wide)return;
-        expandedGuide=wide;
-        android.widget.FrameLayout.LayoutParams p=(android.widget.FrameLayout.LayoutParams)getLayoutParams();
-        int shift=wide?gutter:-gutter;
-        p.leftMargin-=shift;p.width+=shift;
-        for(View view:categoryViews)view.setAlpha(wide?0f:1f);
-        setLayoutParams(p);
+    private void updateClockLabel(){
+        clockInHeader=categoryLabel!=null&&VelaWidgets.read(getContext()).has("clock");
     }
-    private static int nameWidth(boolean favorite){return CHANNEL_WIDTH-(favorite?18:0);}
+    // Fit common translated names such as "Todos los canales" without moving
+    // the time ruler. Long custom groups still honour the user's text scaling.
+    private void sizeCategory(){
+        if(categoryLabel==null)return;
+        paint.setTypeface(Ui.semibold);
+        paint.setTextSize(27*textScale);
+        float width=paint.measureText(categoryLabel);
+        categorySize=width<=stationWidth()-24?27:Math.max(22,(int)(27*(stationWidth()-24)/width));
+    }
+    private int nameWidth(boolean favorite){return nameWidth()-(favorite?18:0);}
     // The star reserves room on the first line only. Reflow just the changed station.
     private void bindLabel(int i,LiveTvData.Channel channel){
         names[i]=fullNames[i]=LiveTvActivity.displayName(channel.name);
         qualities[i]=channel.antenna()?channel.number:TvChannelNames.quality(channel.name);
         secondLines[i]=null;
         paint.setTypeface(Ui.semibold);
-        paint.setTextSize(22*textScale);
+        paint.setTextSize((categoryLabel!=null&&qualities[i].isEmpty()?24:22)*textScale);
         int fit=paint.breakText(names[i],true,nameWidth(favoriteIds.contains(channel.id)),null);
         if(fit>=names[i].length())return;
         int split=names[i].lastIndexOf(' ',fit);
@@ -131,7 +128,7 @@ final class TvTimelineView extends FrameLayout {
         else{
             String footer=tail+"  ·  "+qualities[i];
             paint.setTextSize(18*textScale);
-            if(paint.measureText(footer)>CHANNEL_WIDTH)return;
+            if(paint.measureText(footer)>nameWidth())return;
             qualities[i]=footer;
         }
         names[i]=names[i].substring(0,split);
@@ -194,7 +191,7 @@ final class TvTimelineView extends FrameLayout {
     }
     private ProgrammeSchedule.Slot selectedSlot(){return slotAt(cursor);}
     private boolean returnsToLive(long target){
-        if(categoryViews==null||followClock)return false;
+        if(categoryLabel==null||followClock)return false;
         ProgrammeSchedule.Slot live=slotAt(now);
         if(live==null||target<live.start||target>=live.end)return false;
         // A missing schedule can occupy the entire window. Only rejoin the clock
@@ -222,7 +219,7 @@ final class TvTimelineView extends FrameLayout {
         String detail=p==null?gapLabel()+" · "+time(cursor):p.title+" · "+time(p.start)+"–"+time(p.end);
         setContentDescription((favoriteIds.contains(channels.get(row).id)?"★ ":"")+fullNames[row]+" · "+detail);
     }
-    private void notifySelection(){updateWidth();describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
+    private void notifySelection(){describe();if(!channels.isEmpty())actions.selected(channels.get(row),programme());}
     private final android.util.LongSparseArray<String> times=new android.util.LongSparseArray<>(48);
     private final Date stamp=new Date();
     String stationLine(String channel,LiveTvData.Programme p){
@@ -286,7 +283,7 @@ final class TvTimelineView extends FrameLayout {
         if(target<next||target>=next+SECONDS)next=present(target);
         return next;
     }
-    private float x(long value){return LABEL+(getWidth()-LABEL)*(value-start)/(float)SECONDS;}
+    private float x(long value){return stationWidth()+(getWidth()-stationWidth())*(value-start)/(float)SECONDS;}
     private float textScale=1f;
     private int focusColor,cue;
     static void category(TextView label,boolean focus,boolean selected){
@@ -370,7 +367,8 @@ final class TvTimelineView extends FrameLayout {
         return saved.display;
     }
     private void refreshStyle(){
-        textScale=VelaReading.scale(getContext());
+        float scale=VelaReading.scale(getContext());
+        if(textScale!=scale){textScale=scale;sizeCategory();}
         int accent=Appearance.accent(getContext());
         focusColor=VelaTheme.pearl(accent);
         cue=VelaTheme.cue(accent);
@@ -379,44 +377,46 @@ final class TvTimelineView extends FrameLayout {
         super.onDraw(c);
         int w=getWidth();
         labelRow=timingCursor=0;lastLabel=null;
-        label(c,dateLabel,12,31,LABEL-24,20,VelaTheme.WHITE,Ui.semibold);
+        boolean integrated=categoryLabel!=null;
+        label(c,categoryLabel==null?dateLabel:categoryLabel,12,35,stationWidth()-24,integrated?categorySize:20,VelaTheme.WHITE,Ui.semibold);
         boolean onAir=now>=start&&now<start+SECONDS&&!channels.isEmpty();
         float hand=onAir?x(now):-200;
         paint.setTextSize(20*textScale);paint.setTypeface(Ui.semibold);
-        String marker=onAir?(liveCaption.isEmpty()?time(now):liveCaption):"";
-        float tagWidth=28+paint.measureText(marker);
-        float tag=Math.min(w-tagWidth-4,Math.max(LABEL+4,hand-tagWidth/2));
+        String marker=onAir&&!clockInHeader?time(now):"";
+        float tagWidth=marker.isEmpty()?0:28+paint.measureText(marker);
+        float tag=Math.min(w-tagWidth-4,Math.max(stationWidth()+4,hand-tagWidth/2));
         for(int i=0;i<6;i++){
-            float px=LABEL+(w-LABEL)*i/6f;
-            if(!onAir||px+12+64*textScale<tag||px+6>tag+tagWidth){
-                label(c,time(start+i*1800),px+10,31,(w-LABEL)/6f-20,20,VelaTheme.SECONDARY,Ui.medium);
+            float px=stationWidth()+(w-stationWidth())*i/6f;
+            if(!onAir||clockInHeader||px+12+82*textScale<tag||px+6>tag+tagWidth){
+                label(c,time(start+i*1800),px+10,35,(w-stationWidth())/6f-20,integrated?24:20,VelaTheme.SECONDARY,Ui.medium);
                 paint.setColor(0x35FFFFFF);
-                c.drawRect(px,HEADER-14,px+2,HEADER-5,paint);
+                if(!integrated)c.drawRect(px,HEADER-14,px+2,HEADER-5,paint);
             }
         }
         finishLabels();
         for(int i=0;i<channels.size();i++){
             float top=HEADER+i*rowHeight;
             boolean focused=hasFocus()&&row==i;
-            if(focused){
+            if(focused&&!integrated){
                 // Connect the station and the selected slot without outlining every row.
                 paint.setColor(VelaTheme.tint(cue,15));
                 c.drawRoundRect(0,top,w,top+rowHeight-8,17,17,paint);
                 paint.setColor(VelaTheme.tint(cue,18));
-                c.drawRoundRect(0,top,LABEL-6,top+rowHeight-8,17,17,paint);
+                c.drawRoundRect(0,top,stationWidth()-6,top+rowHeight-8,17,17,paint);
                 paint.setColor(cue);
                 c.drawRoundRect(0,top+21,4,top+rowHeight-29,2,2,paint);
             }
             boolean favorite=favoriteIds.contains(channels.get(i).id);
-            if(favorite)label(c,"★",LABEL-27,top+24,24,16,cue,Ui.medium);
+            if(favorite)label(c,"★",stationWidth()-27,top+24,24,16,cue,Ui.medium);
             boolean quality=!qualities[i].isEmpty();
             float middle=top+rowHeight/2f;
             float lineOffset=14*textScale;
             float width=nameWidth(favorite);
-            label(c,names[i],CHANNEL_X,middle+3-(quality||secondLines[i]!=null?lineOffset:0),width,22,focused?cue:VelaTheme.WHITE,Ui.semibold);
-            if(quality)label(c,qualities[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,18,focused?cue:VelaTheme.SECONDARY,Ui.medium);
-            else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,CHANNEL_WIDTH,22,VelaTheme.WHITE,Ui.semibold);
-            c.save();c.clipRect(LABEL,top,w,top+rowHeight-2);
+            boolean twoLines=quality||secondLines[i]!=null;
+            label(c,names[i],CHANNEL_X,middle+(twoLines?3-lineOffset:5),width,integrated&&!twoLines?24:22,focused?cue:VelaTheme.WHITE,Ui.semibold);
+            if(quality)label(c,qualities[i],CHANNEL_X,middle+3+lineOffset,nameWidth(),18,focused?cue:VelaTheme.SECONDARY,Ui.medium);
+            else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,nameWidth(),22,VelaTheme.WHITE,Ui.semibold);
+            c.save();c.clipRect(stationWidth(),top,w,top+rowHeight-2);
             List<ProgrammeSchedule.Slot> slots=rowSlots.get(i);
             for(int j=0;j<slots.size();j++){
                 ProgrammeSchedule.Slot slot=slots.get(j);
@@ -426,7 +426,17 @@ final class TvTimelineView extends FrameLayout {
             finishLabels();
         }
         Arrays.fill(labelRows,labelRow,labelRows.length,null);
-        if(onAir){
+        if(onAir&&clockInHeader){
+            // A quiet now marker rather than a second clock or a line through programme titles.
+            paint.setColor(cue);
+            c.drawCircle(hand,HEADER-17,5,paint);
+            c.drawRect(hand-1,HEADER-17,hand+1,HEADER-1,paint);
+            paint.setColor(VelaTheme.tint(cue,96));
+            for(int i=1;i<channels.size();i++) {
+                float bottom=HEADER+i*rowHeight;
+                c.drawRect(hand-1,bottom-7,hand+1,bottom-1,paint);
+            }
+        }else if(onAir){
             float px=hand;
             paint.setColor(VelaTheme.tint(cue,56));
             c.drawRoundRect(tag,4,tag+tagWidth,42,19,19,paint);
@@ -474,26 +484,40 @@ final class TvTimelineView extends FrameLayout {
             long halfHour=start+(cursor-start)/1800*1800;
             from=Math.max(from,halfHour);to=Math.min(to,halfHour+1800);
         }
-        float left=Math.max(LABEL,x(from))+3,right=Math.min(getWidth(),x(to))-3;if(right-left<3){
+        float left=Math.max(stationWidth(),x(from))+3,right=Math.min(getWidth(),x(to))-3;if(right-left<3){
             if(focused&&cursor>=from&&cursor<to){paint.setColor(focusColor);float mid=(left+right)/2;c.drawRect(mid-1,top+8,mid+1,top+rowHeight-16,paint);}
             return;
         }
         boolean live=p!=null&&from<=now&&now<to;
         boolean ending=live&&p.end-now<=300;
-        int color=chosen?focusColor:live?VelaTheme.tint(cue,ending?42:25):
+        boolean integrated=categoryLabel!=null;
+        int color=chosen?focusColor:integrated?(p==null?0x08FFFFFF:p.end<=now?0x10FFFFFF:live?0x1DFFFFFF:0x18FFFFFF):
+                live?VelaTheme.tint(cue,ending?42:25):
                 p==null?0x04FFFFFF:p.end<=now?0x06FFFFFF:0x0AFFFFFF;
         paint.setColor(color);
-        float radius=chosen?16:12;
+        float radius=integrated?12:chosen?16:12;
         c.drawRoundRect(left,top,right,top+rowHeight-8,radius,radius,paint);
         if(ending){
             paint.setColor(chosen?VelaTheme.INK:cue);
             c.drawRoundRect(left+3,top+12,left+7,top+rowHeight-20,2,2,paint);
         }
-        if(right-left<96){
+        if(right-left<(integrated?112*textScale:96)){
             if(p!=null)brief(c,p,ending?left+8:left,right,top,chosen);
             return;
         }
         if(p==null&&!chosen&&right-left<180*textScale)return;
+        // Only the integrated guide has a permanent details header. Paint each programme
+        // once, on a fixed baseline, without allocating per-cell time strings or views.
+        if(integrated){
+            String value=p==null?(chosen?time(cursor):gapLabel()):p.title;
+            float inset=Math.min(20,(right-left)*.1f);
+            int size=right-left<200*textScale?23:26;
+            float baseline=top+(rowHeight-8)*.5f+size*textScale*.35f;
+            // Changing the weight can displace the ellipsis on a half-hour slot.
+            label(c,value,left+inset,baseline,right-left-inset*2,size,
+                    chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,Ui.medium);
+            return;
+        }
         int subtitleSize=19;
         float reading=textScale,titleBaseline=top+rowHeight/2f-10,timingBaseline=top+Math.min(rowHeight-18-5*reading,rowHeight/2f+23*reading),lineStep=27*reading;
         float firstLine=top+23*reading;
@@ -519,7 +543,7 @@ final class TvTimelineView extends FrameLayout {
         if(expanded){int width=(int)(right-left-28);if(!title.equals(wrapTitle)||width!=wrapWidth||wrapScale!=reading){wrapTitle=title;wrapWidth=width;wrapScale=reading;paint.setTypeface(Ui.semibold);paint.setTextSize(TITLE_SIZE*reading);int n=paint.breakText(title,true,width,null);if(n<title.length()){int space=title.lastIndexOf(' ',n);if(space>n/2)n=space;if(n>0&&Character.isHighSurrogate(title.charAt(n-1)))n--;wrapFirst=title.substring(0,n);wrapSecond=title.substring(n).trim();}else{wrapFirst=title;wrapSecond="";}}label(c,wrapFirst,left+14,titleBaseline,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);if(!wrapSecond.isEmpty())label(c,wrapSecond,left+14,titleBaseline+lineStep,width,TITLE_SIZE,VelaTheme.INK,Ui.semibold);}
         else label(c,title,left+14,titleBaseline,right-left-28,TITLE_SIZE,chosen?VelaTheme.INK:p==null?VelaTheme.MUTED:VelaTheme.WHITE,chosen?Ui.semibold:Ui.medium);
         if(p!=null&&showTime){
-            String timing=timing(p,live,ending||categoryViews!=null||right-left<350*reading,ending,right-left-28);
+            String timing=timing(p,live,ending||right-left<350*reading,ending,right-left-28);
             label(c,timing,left+14,timingBaseline,right-left-28,subtitleSize,chosen?0xFF393F40:live?cue:VelaTheme.SECONDARY,ending?Ui.semibold:Ui.regular);
         }
         if(live&&chosen&&showTime&&timingBaseline+6*reading<=top+rowHeight-18){
@@ -552,7 +576,11 @@ final class TvTimelineView extends FrameLayout {
             int direction=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;
             long target=horizontalTarget(direction);
             if(target<start||target>=start+SECONDS){
-                if(direction<0&&start<=present(now)&&!actions.history())return super.onKeyDown(key,event);
+                if(direction<0&&start<=present(now)-(actions.history()?HISTORY_SECONDS:0)){
+                    // A canvas spans every channel. Geometric focus search may choose
+                    // the last visible category instead of the selected one.
+                    return actions.categories()||super.onKeyDown(key,event);
+                }
                 actions.time(direction,target);
             }else{
                 // Moving back onto the live slot should follow the clock again. Otherwise

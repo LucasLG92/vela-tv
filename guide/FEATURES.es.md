@@ -1,6 +1,6 @@
 # Qué puedes hacer con Vela
 
-[Descargar Vela 3.0.11](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.11) · [Reproducción en directo](PLAYBACK.md) · [Novedades y rendimiento](releases/3.0.11.md#espa%C3%B1ol) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
+[Descargar Vela 3.0.12](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.12) · [Reproducción en directo](PLAYBACK.md) · [Novedades y rendimiento](releases/3.0.12.md#espa%C3%B1ol) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
 
 Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **Completa** desde Android 11 y **Lite** desde Android 8. Puedes cambiar de modo en **Ajustes → Sistema → Modo de Vela**.
 
@@ -19,11 +19,15 @@ Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **
 - Ordena, renombra, oculta o cambia el tamaño de las secciones de Inicio por perfil. Elige un diseño de biblioteca, televisión o HDMI y apps. Conserva una distribución más compacta o muestra solo las filas.
 - Busca con texto o con voz. Las fuentes disponibles dependen del modo y de las conexiones configuradas. Las sugerencias de otras apps dependen de lo que compartan con Android TV.
 
+En **Últimas subidas**, la acción aparece al pie del cartel que has seleccionado. **OK** abre el título. Mantén **OK** para ver la ficha. Las carátulas de Inicio conservan los distintivos impresos en la imagen.
+
+En la barra lateral, detente en **Series** para ver el capítulo pendiente y el progreso. **Películas** aprovecha hasta tres carátulas que ya estén cargadas.
+
 ## Televisión y multivista
 
-La guía resalta el canal y el programa seleccionado en la misma fila. La cabecera indica cuánto queda y qué viene después. Si la guía no incluye foto, puede mostrar la sinopsis. Si consultas un programa futuro sin foto ni sinopsis, verás qué se emite ahora en ese canal cuando el dato esté disponible.
+La guía conserva el ancho de las columnas al pasar del directo a la siguiente emisión. La cabecera reúne el horario, la foto, el progreso y el próximo programa. Si falta la imagen, Vela puede mostrar la sinopsis. Si consultas un programa futuro sin foto ni sinopsis, verás qué se emite ahora en ese canal cuando el dato esté disponible.
 
-Pulsa **Derecha** para explorar las próximas emisiones. **Atrás** vuelve al directo. Al regresar con **Izquierda** al programa en emisión, la selección vuelve a seguir el reloj.
+Pulsa **Derecha** para explorar las próximas emisiones. **Atrás** vuelve al directo. Al retroceder con **Izquierda** puedes consultar el archivo si la fuente lo permite. Al llegar al límite, **Izquierda** abre las categorías sobre la guía. **Atrás** cierra la lista y conserva el canal.
 
 - Explora la guía horizontal o las tarjetas de canales. En **Qué ver**, consulta los programas de ahora, esta noche y las próximas 48 horas. Las tarjetas muestran la foto del programa y el logo del canal cuando están disponibles. Durante la emisión puedes ver el tiempo restante y el progreso. Ordena favoritos, oculta canales, recupera los recientes y corrige coincidencias o desfases de la guía.
 - Abre una emisión futura en **Qué ver** o en la guía y selecciona **Cambiar al empezar**. Si varias cadenas emiten lo mismo, elige una antes de programar el cambio. Mantén Vela en pantalla hasta que empiece. Para anularlo, vuelve a la ficha y pulsa **Cancelar cambio**.

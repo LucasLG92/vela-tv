@@ -2672,5 +2672,38 @@
     "height": 2160,
     "version": "3.0.1",
     "sha256": "cc492b9d8fcebb7be5c4ccce2d12fdf126a708bae8267488d15e053e3338f0c0"
+  },
+  {
+    "file": "312-posters.webp",
+    "title": "Vela 3.0.12 · A single play action under the full cover",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles, artwork and programme data.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.12",
+    "sha256": "0fb38dfb9adbfd430567feb117b9442390320bd19747cb4a506e20bedd1d0d39"
+  },
+  {
+    "file": "312-series.webp",
+    "title": "Vela 3.0.12 · Episode progress in the sidebar",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles, artwork and programme data.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.12",
+    "sha256": "edbe3939f9ef0105a2c7b05a8246f249f852805aedbd934cb3b59b8367f1f099"
+  },
+  {
+    "file": "312-guide.webp",
+    "title": "Vela 3.0.12 · A six-channel guide with a fixed time ruler",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles, artwork and programme data.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.12",
+    "sha256": "12a48970b56801ecc8da7f9bc295bcd24f75a6842cf2330a3870b044d6eb8a67"
   }
 ]

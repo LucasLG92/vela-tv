@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.12
+
+- On Home, the selected poster shows the action for OK and keeps its original artwork visible. Hold OK for details.
+- The Full sidebar previews the next episode and other unfinished series. Movies reuses posters already on screen.
+- Full and Lite share a fixed-width guide with a programme header and a category drawer. The selected programme stays in its time slot when browsing ahead.
+
 ## 3.0.11
 
 - Full keeps the focused card and loaded images when library data is unchanged. Missing posters and backdrops can recover on refresh.

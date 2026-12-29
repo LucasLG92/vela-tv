@@ -11,31 +11,39 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 /** One programme summary for the two guide hosts. Coordinates are relative to the time ruler. */
 final class VelaGuideHeader {
-    private static final int WIDTH=946, MARK=96, INDENT=120;
+    static final int RULER=504;
+    private static final int WIDTH=946, MARK=76, INDENT=94;
     private final TextView station,title,state,prompt,next;
-    private final View progress;
+    private final Interval progress;
+    private final TextView command;
     private final int left,base;
     private TextView contextTitle,contextBody;
     private final VelaGuideBackdrop photo;
     private LiveTvData.Programme pending;
     private TvTimelineView pendingGrid;
-    private boolean command;
 
     // One shape across three independent D-pad targets. No overlay or extra view hierarchy.
     private static final class Segment extends Drawable {
         private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int index;
         private final int pearl;
-        private boolean focused;
-        Segment(int index,int accent){this.index=index;pearl=VelaTheme.pearl(accent);}
+        private final VelaTheme.Mark icon;
+        private boolean focused,plain;
+        Segment(int index,int accent,VelaTheme.Mark icon){this.index=index;this.icon=icon;pearl=VelaTheme.pearl(accent);}
         @Override public void draw(Canvas canvas){
             Rect r=getBounds();
             float radius=r.height()*.5f;
+            if(plain){
+                if(focused){
+                    pen.setColor(pearl);
+                    canvas.drawRoundRect(r.left,r.top,r.right,r.bottom,radius,radius,pen);
+                }
+                return;
+            }
             int save=canvas.save();
             canvas.clipRect(r);
             pen.setColor(0xe52b2b2e);
@@ -144,20 +152,20 @@ final class VelaGuideHeader {
     }
 
     static void action(TextView button,VelaTheme.Mark icon,int index){
-        Segment background=new Segment(index,VelaReading.accent(button.getContext()));
+        Segment background=new Segment(index,VelaReading.accent(button.getContext()),icon);
         View.OnFocusChangeListener original=button.getOnFocusChangeListener();
         button.setPadding(22,0,22,0);
         button.setHorizontallyScrolling(false);
         button.setAutoSizeTextTypeUniformWithConfiguration(16,21,1,TypedValue.COMPLEX_UNIT_PX);
         button.setOnFocusChangeListener((v,focus)->{
             if(original!=null)original.onFocusChange(v,focus);
-            actionStyle(button,icon,background,focus);
+            actionStyle(button,background,focus);
         });
-        actionStyle(button,icon,background,button.hasFocus());
+        actionStyle(button,background,button.hasFocus());
         if(icon==null)return;
         // Centre icon and label as a single unit, including translated toolbar actions.
         button.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            if(r-l==or-ol)return;
+            if(background.plain||r-l==or-ol)return;
             android.text.TextPaint ink=new android.text.TextPaint(button.getPaint());
             ink.setTextSize(21);
             int copy=(int)Math.ceil(android.text.Layout.getDesiredWidth(button.getText(),ink));
@@ -165,38 +173,139 @@ final class VelaGuideHeader {
             if(button.getPaddingLeft()!=pad)button.setPadding(pad,0,pad,0);
         });
     }
-    private static void actionStyle(TextView button,VelaTheme.Mark icon,Segment background,boolean focused){
+    private static void actionStyle(TextView button,Segment background,boolean focused){
         background.focused=focused;
         button.setBackground(background);
         button.setTextColor(focused?VelaTheme.INK:VelaTheme.WHITE);
-        if(icon!=null)VelaTheme.icon(button,icon,22,focused?VelaTheme.INK:VelaTheme.SILVER);
+        if(background.plain)button.setCompoundDrawables(null,null,null,null);
+        else if(background.icon!=null)VelaTheme.icon(button,background.icon,22,focused?VelaTheme.INK:VelaTheme.SILVER);
     }
 
-    VelaGuideHeader(int left,int ruler,TextView station,TextView title,TextView state,View progress,TextView prompt,TextView next,VelaGuideBackdrop photo){
-        this.left=left;this.base=ruler-213;this.photo=photo;
-        this.station=station;this.title=title;this.state=state;
-        this.progress=progress;this.prompt=prompt;this.next=next;
-        line(station,23,Ui.semibold,VelaTheme.SILVER);
-        line(state,22,Ui.medium,VelaTheme.WHITE);
-        line(prompt,22,Ui.medium,VelaTheme.SECONDARY);
-        // alignNext measures the prompt. Always measure at its final size, never the prior slot's.
-        prompt.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
-        prompt.setTextSize(TypedValue.COMPLEX_UNIT_PX,22);
-        line(next,24,Ui.semibold,VelaTheme.WHITE);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setLineSpacing(0,.97f);
-        title.setAutoSizeTextTypeUniformWithConfiguration(26,62,2,TypedValue.COMPLEX_UNIT_PX);
-        place(station,left+INDENT,base,WIDTH-INDENT,33);
-        place(progress,left,base+127,312,6);
-        if(progress instanceof ProgressBar){
-            progress.setScaleY(1.7f);
-            ((ProgressBar)progress).setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x49FFFFFF));
+    // The title and toolbar share one baseline. Four widgets may occupy the
+    // entire right-hand strip starting at x=800. Reserve that space when needed.
+    static void toolbar(int parentX,int parentY,TextView first,TextView second,TextView third,boolean guide){
+        TextView[] buttons={first,second,third};
+        boolean lite=parentX!=0;
+        int x=lite?350:194;
+        int end=0;
+        if(guide){
+            android.text.TextPaint ink=new android.text.TextPaint();
+            ink.setTextSize(48);ink.setTypeface(Ui.displaySemibold);
+            x=190+(int)Math.ceil(ink.measureText(L10n.text("Guide")))+24-parentX;
+            end=794-parentX;
         }
-        place(prompt,left,base+159,252,36);
-        place(next,left+272,base+157,WIDTH-272,40);
-        position(false,false);
+        int available=end-x;
+        for(int i=0;i<3;i++){
+            TextView button=buttons[i];
+            Segment segment=(Segment)button.getBackground();
+            segment.plain=guide;
+            segment.invalidateSelf();
+            int w=guide?(i==2?end-x:available*(i==0&&!lite?28:34)/100):
+                    lite?(i==1?232:194):(i==0?184:i==1?208:252);
+            int pad=guide?10:22;
+            button.setPadding(pad,0,pad,0);
+            button.setAutoSizeTextTypeUniformWithConfiguration(15,guide?26:21,1,TypedValue.COMPLEX_UNIT_PX);
+            actionStyle(button,segment,button.hasFocus());
+            place(button,x,guide?53-parentY:lite?18:138,w,guide?54:46);
+            x+=w;
+        }
     }
-    void logo(View mark){place(mark,left,base+2,MARK,MARK);}
+
+    /** Keep D-pad targets attached while the category drawer is folded. */
+    static final class Categories extends FrameLayout {
+        static final int WIDTH=422, LIST=456, HEIGHT=588;
+        Categories(android.content.Context c){
+            super(c);
+            setBackground(VelaTheme.shape(0xff191a1d,26));
+            reveal(false);
+        }
+        void reveal(boolean visible){
+            setAlpha(visible?1:0);
+            setImportantForAccessibility(visible?IMPORTANT_FOR_ACCESSIBILITY_AUTO:IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+            return getAlpha()>0&&super.dispatchTouchEvent(event);
+        }
+    }
+
+    /** One small view for the two clocks, line and playhead. No progress animator. */
+    static final class Interval extends View {
+        private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int accent;
+        private int progress;
+        private String start="",end="";
+        Interval(android.content.Context c){
+            super(c);
+            accent=VelaTheme.cue(VelaReading.accent(c));
+            ink.setTypeface(Ui.medium);
+            ink.setTextSize(25*VelaReading.scale(c));
+        }
+        void bind(String from,String until,int value){
+            if(progress==value&&from.equals(start)&&until.equals(end))return;
+            if(!from.equals(start)||!until.equals(end))setContentDescription(from+"–"+until);
+            start=from;end=until;progress=value;invalidate();
+        }
+        int getProgress(){return progress;}
+        @Override protected void onDraw(Canvas c){
+            float middle=getHeight()*.5f,baseline=middle-(ink.ascent()+ink.descent())*.5f;
+            float left=ink.measureText(start)+24,right=getWidth()-ink.measureText(end)-24;
+            ink.setColor(VelaTheme.WHITE);
+            c.drawText(start,0,baseline,ink);
+            c.drawText(end,right+24,baseline,ink);
+            float head=left+(right-left)*progress/1000f;
+            ink.setColor(0x49FFFFFF);
+            c.drawRoundRect(left,middle-5,right,middle+5,5,5,ink);
+            ink.setColor(accent);
+            c.drawRoundRect(left,middle-5,head,middle+5,5,5,ink);
+            c.drawCircle(head,middle,8,ink);
+        }
+    }
+
+    // Non-interactive key legend. Only the programme cell owns focus.
+    private static final class Key extends Drawable {
+        private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Key(){pen.setTextSize(22);pen.setTextAlign(Paint.Align.CENTER);pen.setTypeface(Ui.medium);setBounds(0,0,64,34);}
+        @Override public void draw(Canvas c){
+            pen.setColor(0x32ffffff);c.drawRoundRect(0,0,64,34,17,17,pen);
+            pen.setColor(VelaTheme.WHITE);c.drawText("OK",32,17-(pen.ascent()+pen.descent())/2,pen);
+        }
+        @Override public void setAlpha(int a){pen.setAlpha(a);}
+        @Override public void setColorFilter(ColorFilter f){pen.setColorFilter(f);}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
+
+    VelaGuideHeader(int left,int ruler,TextView station,TextView title,TextView state,TextView prompt,TextView next,VelaGuideBackdrop photo){
+        this.left=left;this.base=ruler-381;this.photo=photo;
+        this.station=station;this.title=title;this.state=state;
+        this.prompt=prompt;this.next=next;
+        FrameLayout panel=(FrameLayout)station.getParent();
+        progress=new Interval(station.getContext());
+        command=new TextView(station.getContext());
+        panel.addView(progress);panel.addView(command);
+        line(station,27,Ui.semibold,VelaTheme.WHITE);
+        line(state,25,Ui.medium,VelaTheme.WHITE);
+        line(prompt,25,Ui.medium,VelaTheme.SECONDARY);
+        // Keep the prompt's measured size independent of the previous programme.
+        prompt.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        VelaReading.textSize(prompt,25);
+        line(next,26,Ui.medium,VelaTheme.WHITE);
+        line(command,24,Ui.medium,VelaTheme.SILVER);
+        command.setCompoundDrawables(new Key(),null,null,null);
+        command.setCompoundDrawablePadding(14);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setIncludeFontPadding(false);
+        title.setLineSpacing(0,.94f);
+        title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        title.setAutoSizeTextTypeUniformWithConfiguration(28,66,2,TypedValue.COMPLEX_UNIT_PX);
+        place(station,left+INDENT,base,WIDTH-INDENT,48);
+        place(title,left,base+49,WIDTH,147);
+        place(progress,left,base+199,564,42);
+        place(prompt,left,base+243,252,44);
+        place(next,left+272,base+243,WIDTH-272,44);
+        place(command,left,base+298,WIDTH,46);
+        position(false);
+    }
+    void logo(View mark){place(mark,left,base,MARK,48);}
     private static void line(TextView view,int size,android.graphics.Typeface font,int color){
         view.setSingleLine(true);view.setHorizontallyScrolling(false);
         view.setEllipsize(TextUtils.TruncateAt.END);view.setIncludeFontPadding(false);
@@ -210,28 +319,29 @@ final class VelaGuideHeader {
         lp.leftMargin=x;lp.topMargin=y;lp.width=w;lp.height=h;
         v.setLayoutParams(lp);
     }
-    private void position(boolean hasStation,boolean live){
-        int inset=hasStation?INDENT:0,bar=live?336:0;
-        place(title,left+inset,base+31,WIDTH-inset,76);
-        place(state,left+bar,base+111,WIDTH-bar,38);
+    private void position(boolean live){
+        int bar=live?596:0;
+        place(state,left+bar,base+199,WIDTH-bar,42);
         progress.setVisibility(live?View.VISIBLE:View.INVISIBLE);
+        if(!live)progress.bind("","",0);
     }
     void empty(String headline,String help){
-        position(false,false);
+        position(false);
         finishRequest();
-        command(false);
         hideContext();
         station.setText("");title.setText(headline);state.setText(help);
-        prompt.setText("");next.setText("");
+        prompt.setText("");next.setText("");command.setVisibility(View.INVISIBLE);
     }
     void show(TvTimelineView grid,String channel,LiveTvData.Programme p,long now,boolean scheduled){
         boolean live=p!=null&&p.current(now),future=p!=null&&p.start>now;
-        position(true,live);
-        station.setText(grid.stationLine(channel,p));
+        position(live);
+        station.setText(live?channel+"  ·  "+L10n.text("Live now"):grid.stationLine(channel,p));
         title.setText(p==null?grid.gapLabel():p.title);
         String status="";
-        if(live)status=L10n.text("Live now")+"  ·  "+LiveTvActivity.remainingText(p.remainingMinutes(now));
-        else if(future)status=TvTimelineView.startsIn(p.start-now)+(scheduled?"  ·  "+L10n.text("Switch scheduled"):"");
+        if(live){
+            progress.bind(grid.time(p.start),grid.time(p.end),p.progress(now));
+            status=LiveTvActivity.remainingText(p.remainingMinutes(now));
+        }else if(future)status=TvTimelineView.startsIn(p.start-now)+(scheduled?"  ·  "+L10n.text("Switch scheduled"):"");
         else if(p!=null)status=L10n.text("Programme ended");
         state.setText(status);
         ProgrammeSchedule.Slot upcoming=grid.following(p);
@@ -245,30 +355,22 @@ final class VelaGuideHeader {
             updateContext(grid,p,now);
         }
         String first="",second="";
-        if(future){
-            first="OK  ·  "+L10n.text(scheduled?"Cancel switch":"Switch when it starts");
-        }else if(p==null&&!grid.waiting()){
-            first="OK  ·  "+L10n.text("Watch live");
-        }else if(live&&upcoming!=null){
-            first=L10n.text("Coming up")+"  ·  "+grid.time(upcoming.start);
+        if(live&&upcoming!=null){
+            first=L10n.text("Coming up")+"   "+grid.time(upcoming.start);
             second=upcoming.programme.title;
-        }
-        if(!grid.followsNow()&&!live)second=L10n.text("Back to live guide");
-        command(future||p==null&&!grid.waiting());
+        }else if(!grid.followsNow()&&!live)second=L10n.text("Back to live guide");
         prompt.setText(first);
         next.setText(second);
-        if(first.isEmpty())place(next,left,base+157,WIDTH,40);
+        if(first.isEmpty())place(next,left,base+243,WIDTH,44);
         else TvTimelineView.alignNext(prompt,next,left+WIDTH);
+        String action=L10n.text(live||p==null?"Watch":"View details");
+        if(!action.contentEquals(command.getText())){
+            command.setText(action);
+            command.setContentDescription("OK  ·  "+action+"  ·  "+L10n.text("Hold OK")+"  ·  "+L10n.text("Options"));
+        }
+        command.setVisibility(grid.hasFocus()?View.VISIBLE:View.INVISIBLE);
     }
-    private void command(boolean active){
-        if(command==active)return;
-        command=active;
-        prompt.setBackground(active?VelaTheme.shape(0x26ffffff,18):null);
-        prompt.setPadding(active?16:0,0,active?16:0,0);
-        prompt.setTextColor(active?VelaTheme.WHITE:VelaTheme.SECONDARY);
-        next.setTextColor(active?VelaTheme.SECONDARY:VelaTheme.WHITE);
-        next.setTypeface(active?Ui.medium:Ui.semibold);
-    }
+    void focus(boolean active){command.setVisibility(active?View.VISIBLE:View.INVISIBLE);}
     void finishRequest(){pending=null;pendingGrid=null;}
     void unavailable(){
         if(pending!=null)updateContext(pendingGrid,pending,System.currentTimeMillis()/1000);
@@ -300,8 +402,8 @@ final class VelaGuideHeader {
             line(contextTitle,22,Ui.semibold,VelaTheme.SECONDARY);
             contextBody.setTextColor(VelaTheme.WHITE);contextBody.setIncludeFontPadding(false);
             contextBody.setEllipsize(TextUtils.TruncateAt.END);
-            place(contextTitle,left+996,base+2,634,34);
-            place(contextBody,left+996,base+47,634,142);
+            place(contextTitle,left+996,base+54,634,40);
+            place(contextBody,left+996,base+103,634,184);
         }
         contextTitle.setText(caption);
         contextBody.setMaxLines(synopsis?4:3);

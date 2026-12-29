@@ -108,6 +108,42 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         result.putString("artwork_return","PASS shared episode backdrop and logo, refreshed progress, missing card and logo on resume");
         phase="night home";
     }
+    void posterFootChecks(View poster)throws Exception{
+        await(()->poster.hasFocus()&&(Float)field(poster,"emphasis")>.99f);
+        List<View> cards=(List<View>)field(home,"cards");
+        List<ImageView> pictures=(List<ImageView>)field(home,"posterImages");
+        Object action=field(home,"posterAction");
+        check(action!=null&&field(poster,"action")==action,"Focused poster is missing its action");
+        for(int i=0;i<cards.size();i++){
+            check(cards.get(i)==poster||field(cards.get(i),"action")==null,"Multiple poster actions");
+            ImageView image=pictures.get(i);
+            check(image.getScaleX()==1f&&image.getScaleY()==1f&&image.getScaleType()==ImageView.ScaleType.FIT_CENTER,
+                    "Home cropped source artwork with clean library posters enabled");
+        }
+        TextView play=(TextView)field(home,"play"),hint=(TextView)field(home,"connection");
+        String foot=(String)field(action,"label");
+        check(!play.isShown()&&(foot.contentEquals(play.getText())||foot.equals(L10n.text("Play"))),
+                "The poster must own the current primary action");
+        Object row=((List<?>)field(home,"shelves")).get(0);
+        Rect counter=new Rect(),help=new Rect(),rail=new Rect();
+        check(((View)field(row,"counter")).getGlobalVisibleRect(counter)&&hint.getGlobalVisibleRect(help)
+                &&counter.right<help.left&&Math.abs(counter.centerY()-help.centerY())<=4
+                &&hint.getLayout().getEllipsisCount(0)==0,"Long press hint overlaps the row or is truncated");
+        check(((TextView)field(home,"pageTitle")).getText().toString().startsWith("↑")
+                &&((View)field(row,"rail")).getGlobalVisibleRect(rail),"Missing route back to the queue");
+        Matrix global=new Matrix();poster.transformMatrixToGlobal(global);
+        RectF footer=new RectF(0,poster.getHeight(),poster.getWidth(),poster.getHeight()+VelaPosterCard.Action.HEIGHT);
+        global.mapRect(footer);
+        check(rail.left<=footer.left&&rail.right>=footer.right&&rail.bottom>=footer.bottom,
+                "The viewport cuts off the selected action");
+        // Verify actual GPU output outside the picture bounds, not only LayoutParams.
+        Bitmap frame=getUiAutomation().takeScreenshot();
+        try{
+            int fill=frame.getPixel(Math.round(footer.left+footer.width()*.05f),Math.round(footer.centerY()));
+            check(Color.red(fill)>165&&Color.green(fill)>165&&Color.blue(fill)>165,"The footer did not draw below the artwork");
+        }finally{frame.recycle();}
+        result.putString("poster_action","PASS single visible action, full covers, visible hint and footer");
+    }
     void nightChecks()throws Exception{
         phase="night home";
         List<View> cards=(List<View>)field(home,"cards");
@@ -192,11 +228,12 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         check(activity.getCurrentFocus()==recentCards.get(1)&&!remaining.isShown()&&!progress.isShown(),"Down skipped the matching Recently added column");
         for(Object tile:tiles)check(field(tile,"film")==null&&field(tile,"job")==null&&((ImageView)field(tile,"art")).getDrawable()==null,
                 "A collapsed preview retained artwork or a pending request");
-        check(!strip.isShown()&&((View)field(home,"shelvesScroll")).getTop()<expandedTop&&play.getBottom()<((View)field(home,"shelvesScroll")).getTop(),"Poster mode did not free room for the rows");
+        check(!strip.isShown()&&((View)field(home,"shelvesScroll")).getTop()<expandedTop&&!play.isShown(),"Poster mode did not free room for the rows");
         PlexClient.Film latest=(PlexClient.Film)field(home,"selected");
         await(()->field(home,"heroKey").equals(latest.provider+latest.key)&&field(home,"heroBitmap")!=null);
         await(()->((View)field(home,"synopsis")).isShown());
         shot("latest");
+        posterFootChecks(recentCards.get(1));
         check(((TextView)field(home,"synopsis")).getText().toString().contains("Drama"),"Cached genre missing");
         ui(()->home.onKey(new KeyEvent(1,2,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT,16)));
         check(recentCards.get(4).hasFocus(),"Held Right should accelerate");
@@ -232,6 +269,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
                 "Television must replace the previous video caption without loading a second backdrop");
         ui(sections.get(1)::requestFocus);shot("movie-preview");
         check(!((TextView)field(home,"captionDetail")).getText().toString().isEmpty(),"No local movies in preview");
+        seriesSidebarChecks(sections,hero);
         ui(sections.get(6)::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         check(!caption.isShown()&&foreground.getAlpha()==1f,"Closing the menu lost the shelves");
@@ -241,10 +279,70 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         key(KeyEvent.KEYCODE_BACK);
         check(activity.getCurrentFocus()==poster,"Back should restore the exact card");
+        PlexClient.Film prior=(PlexClient.Film)field(home,"selected");
+        await(()->(prior.provider+prior.key).equals(field(home,"heroKey"))&&field(home,"heroBitmap")!=null);
+        key(KeyEvent.KEYCODE_DPAD_LEFT);
+        ui(sections.get(2)::requestFocus);
+        await(()->field(home,"seriesFilm")!=null&&(hero.provider+hero.key).equals(field(home,"heroKey"))
+                &&field(home,"heroBitmap")!=null);
+        check(field(home,"selected")==prior&&sections.get(2).hasFocus(),"Preview changed the selected poster");
+        key(KeyEvent.KEYCODE_BACK);
+        await(()->(prior.provider+prior.key).equals(field(home,"heroKey"))&&field(home,"heroBitmap")!=null);
+        check(activity.getCurrentFocus()==poster&&field(home,"seriesFilm")==null
+                &&field(home,"seriesLogo")==null&&field(field(home,"seriesPreview"),"logo")==null,
+                "Back did not release the series artwork and restore the original poster");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->(Boolean)field(home,"livePage"));
+    }
+    void seriesSidebarChecks(List<View> sections,PlexClient.Film hero)throws Exception{
+        phase="sidebar episode preview";
+        Object before=field(home,"heroBitmap");
+        Object movies=field(home,"moviePreview");
+        if(movies!=null){
+            for(Bitmap cover:(Bitmap[])field(movies,"covers")){
+                boolean shared=false;
+                for(ImageView image:(List<ImageView>)field(home,"posterImages"))
+                    if(image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                            &&((android.graphics.drawable.BitmapDrawable)image.getDrawable()).getBitmap()==cover)shared=true;
+                check(shared,"Movie preview allocated a different bitmap");
+            }
+        }
+        Object original=field(home,"extraResume");
+        PlexClient.Film one=hero.withAlternative(null),two=hero.withAlternative(null);
+        one.title="The Mandalorian";one.seriesKey="preview-1";one.key="episode-preview-1";
+        one.episodeLabel="S3 · E5";one.lastPlayedMs=hero.lastPlayedMs-1000;
+        two.title="Breaking Bad";two.seriesKey="preview-2";two.key="episode-preview-2";
+        two.episodeLabel="S4 · E7";two.lastPlayedMs=hero.lastPlayedMs-2000;
+        PlexClient.Film next=hero.withAlternative(null);
+        next.nextEpisode=true;next.key="preview-next";
+        check(VelaSeriesPreview.episodes(Arrays.asList(next,hero,hero,one,two)).equals(Arrays.asList(hero,one,two)),
+                "Series must choose distinct episodes with actual progress first");
+        try{
+            ui(()->{try{set(home,"extraResume",Arrays.asList(one,two));}catch(Exception e){throw new RuntimeException(e);}});
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            await(()->field(home,"seriesFilm")!=null);
+            View scene=(View)field(home,"seriesPreview");
+            check(scene.isShown()&&!scene.isFocusable()&&sections.get(2).hasFocus(),"Series took focus away from the capsule");
+            check(before!=null&&before==field(home,"heroBitmap")&&field(home,"selected")==hero,
+                    "Preview reloaded the current backdrop or changed the Home selection");
+            if(movies!=null)for(Bitmap cover:(Bitmap[])field(movies,"covers"))
+                check(cover==null,"The hidden movie preview retained a poster");
+            check(((TextView)field(home,"captionDetail")).getCompoundDrawables()[0]==null,"A hidden preview retained a thumbnail");
+            for(ImageView icon:(List<ImageView>)field(home,"appIcons")){
+                if(((View)icon.getParent()).getVisibility()==View.VISIBLE)
+                    check(icon.isShown()&&icon.getAlpha()>0&&icon.getDrawable()!=null,"Pinned app icon hidden by series preview");
+            }
+            check((Integer)field(scene,"count")==2&&Arrays.equals((String[])field(scene,"names"),new String[]{one.title,two.title})
+                    &&(Float)field(scene,"progress")==hero.progress&&ContinueWatching.remaining(hero).equals(field(scene,"time")),
+                    "Wrong pending programmes or playback position in the sidebar");
+            if(demoLogo)await(()->field(scene,"logo")!=null);
+            shot("series-preview");
+            result.putString("sidebar_preview","PASS shared artwork, episode timing and two pending titles, no extra focus target");
+        }finally{
+            ui(()->{try{set(home,"extraResume",original);}catch(Exception e){throw new RuntimeException(e);}});
+        }
     }
     void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&(b.getWidth()==3840||fixture.equals("night")&&b.getWidth()==1280
                 ||tourSample&&b.getWidth()==1920&&b.getHeight()==1080),"Expected 4K, HD Night or Full HD tour");try(OutputStream out=new FileOutputStream(new File(context.getExternalFilesDir(null),"composition-"+fixture+"-"+name+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,out);}b.recycle();}
@@ -323,10 +421,9 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
             check(cards.get(2).hasFocus()&&scroll.getTranslationY()==0,"Poster row did not settle on the matching card");
             TextView copy=(TextView)field(home,"synopsis"),hint=(TextView)field(home,"connection");
             TextView meta=(TextView)field(home,"meta");
-            check(copy.isShown()&&copy.getTop()>meta.getBottom()&&copy.getBottom()<play.getTop()
-                    &&play.getBottom()<scroll.getTop(),"Description, service, action and row must not overlap");
-            check(hint.isShown()&&hint.getLeft()>play.getRight()&&hint.getLayout().getEllipsisCount(0)==0,
-                    "The long-press action is not readable");
+            check(copy.isShown()&&copy.getTop()>meta.getBottom()&&copy.getBottom()<scroll.getTop(),
+                    "Description, service and row must not overlap");
+            posterFootChecks(cards.get(2));
             check(((View)field(home,"resumeStrip")).getBottom()-scroll.getTop()<130,"Excess movement on Down");
             List<ImageView> posters=(List<ImageView>)field(home,"posterImages");
             check(posters.get(2).getScaleX()==1f&&posters.get(2).getScaleY()==1f,"Focused artwork did not reveal its edges");
@@ -335,7 +432,8 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
             phase="same section";
             original=cards.get(4);
             check(original.hasFocus(),"Wrong source card");
-            check(posters.get(2).getScaleX()>1f&&posters.get(4).getScaleX()==1f,"Artwork frame lost after moving right");
+            check(posters.get(2).getScaleX()==1f&&posters.get(4).getScaleX()==1f,"Artwork frame lost after moving right");
+            posterFootChecks(original);
             key(KeyEvent.KEYCODE_BACK);turn("rail");
             check(sections.get(0).hasFocus(),"Back did not open the Home rail");
             key(KeyEvent.KEYCODE_DPAD_CENTER);turn(null);

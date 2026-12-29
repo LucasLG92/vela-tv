@@ -37,13 +37,16 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         await(()->((ImageView)field(field(home,"guide"),"guideBackdrop")).getDrawable()!=null);
         shot("guia");
         int width=guide.getWidth();
+        android.graphics.Rect bounds=rect(guide);
+        View drawer=(View)field(field(home,"guide"),"drawer");
+        check(width==1658&&drawer.getAlpha()==0f,"Guide does not use all available space");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
-        await(()->guide.getWidth()>width);
+        await(()->!guide.followsNow()&&bounds.equals(rect(guide)));
         shot("guia-despues");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         await(()->guide.hasFocus()&&guide.getWidth()==width&&guide.followsNow());
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
-        await(()->guide.getWidth()>width);
+        await(()->!guide.followsNow()&&bounds.equals(rect(guide)));
         key(KeyEvent.KEYCODE_BACK);
         await(()->guide.hasFocus()&&guide.getWidth()==width&&guide.followsNow());
         ui(entry::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);

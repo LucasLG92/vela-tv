@@ -2,6 +2,18 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
+## Vela 3.0.12
+
+These are native 1280 × 720 captures from Android 16 with demonstration profiles, films, TV channels and schedules. Artwork and progress come from the connected services on your TV.
+
+| Home in Full | Sidebar in Full |
+| --- | --- |
+| [![Home with full posters and a single action](312-posters.webp)](312-posters.webp) | [![Episode progress in the sidebar](312-series.webp)](312-series.webp) |
+
+[![Live programme and six channels on the fixed time ruler](312-guide.webp)](312-guide.webp)
+
+## Earlier gallery
+
 **Vela 3.0.1 in 59 screenshots.** Explore 18 captures from a TCL running Android 11 and 41 from Android 16 emulators. Select any picture for the original resolution.
 
 ### On a TCL with Android 11
