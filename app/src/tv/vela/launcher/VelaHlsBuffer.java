@@ -119,10 +119,19 @@ final class VelaHlsBuffer implements AutoCloseable {
     private URI fetch(URI address,OutputStream out,int limit)throws IOException{
         HttpURLConnection connection=connect(address);
         try{
-            if(connection.getContentLengthLong()>limit)throw new IOException("HLS resource limit");
+            long expected=connection.getContentLengthLong();
+            if(expected>limit)throw new IOException("HLS resource limit");
             try(InputStream in=connection.getInputStream()){
                 byte[] data=transfer;int total=0;
                 for(int n;(n=in.read(data))!=-1;){if(closed||Thread.currentThread().isInterrupted())throw new InterruptedIOException();if((total+=n)>limit)throw new IOException("HLS resource limit");out.write(data,0,n);}
+                // Some origins return 200 with no media or close early. Retry before
+                // committing the segment. Decoded length can differ for compressed bodies.
+                if(total==0)throw new EOFException("Empty HLS resource");
+                if(expected>=0&&expected!=total){
+                    String encoding=connection.getContentEncoding();
+                    if(encoding==null||encoding.isEmpty()||"identity".equalsIgnoreCase(encoding))
+                        throw new EOFException("Incomplete HLS resource");
+                }
             }
             try{return connection.getURL().toURI();}catch(URISyntaxException bad){throw new IOException("Invalid HLS response address");}
         }finally{connection.disconnect();if(request==connection)request=null;}
@@ -132,6 +141,7 @@ final class VelaHlsBuffer implements AutoCloseable {
             URI uri=URI.create(url);Playlist list=null;
             for(int depth=0;depth<3;depth++){list=fetchPlaylist(uri);uri=list.address;if(list.variant==null)break;uri=list.variant;if(depth==2)throw new IOException("Nested HLS limit");}
             int errors=0;
+            long windowStart=-1,candidate=-1,previousStart=-1,previousEnd=-1;
             while(!closed){
                 try{
                     if(list==null){
@@ -143,9 +153,20 @@ final class VelaHlsBuffer implements AutoCloseable {
                         File init=new File(directory,"init.bin");
                         try(OutputStream out=new FileOutputStream(init)){fetch(list.init,out,8*1024*1024);}
                     }
-                    int start=lastSequence<0?Math.max(0,list.parts.size()-3):0;
+                    if(list.parts.isEmpty())throw new IOException("Missing media playlist");
+                    long first=list.parts.get(0).sequence,edge=list.parts.get(list.parts.size()-1).sequence;
+                    // A stale response from the old encoder must not jump us straight back to it.
+                    if(first>lastSequence+1&&edge>=previousStart&&first<=previousEnd)
+                        throw new IOException("Stale HLS window");
+                    // A single old playlist (or repeated identical polls) is not a restart.
+                    // Require two overlapping, advancing live windows entirely below the last one.
+                    boolean behind=!list.end&&edge<windowStart;
+                    boolean restart=behind&&first<=candidate&&candidate<edge;
+                    if(!restart)candidate=behind?edge:-1;
+                    int start=lastSequence<0||restart?Math.max(0,list.parts.size()-3):0;
                     for(int i=start;i<list.parts.size()&&!closed;i++){
-                        Part p=list.parts.get(i);if(p.sequence<=lastSequence)continue;
+                        Part p=list.parts.get(i);if(!restart&&p.sequence<=lastSequence)continue;
+                        if(lastLocalSequence==Long.MAX_VALUE)throw new IOException("HLS sequence limit");
                         long local=lastLocalSequence<0?p.sequence:lastLocalSequence+1;
                         boolean gap=lastSequence>=0&&p.sequence!=lastSequence+1;
                         File temp=new File(directory,local+".part"),dest=new File(directory,local+".seg");
@@ -158,6 +179,12 @@ final class VelaHlsBuffer implements AutoCloseable {
                             initUri=list.init;
                             parts.put(local,new Part(local,p.seconds,null,p.discontinuity||gap));
                             bytes+=dest.length();duration+=p.seconds;
+                            // Only commit the new source window after its first segment is on disk.
+                            if(restart){
+                                previousStart=windowStart;previousEnd=lastSequence;
+                                candidate=-1;restart=false;
+                            }
+                            windowStart=first;
                             lastSequence=p.sequence;lastLocalSequence=local;
                             prune();notifyAll();
                         }

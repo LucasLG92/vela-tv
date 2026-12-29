@@ -35,7 +35,7 @@ public final class AndroidAppMenusTest extends Instrumentation {
             if (ready[0]) return;
             SystemClock.sleep(60);
         } while (SystemClock.uptimeMillis() < end);
-        throw new AssertionError(reason);
+        throw new AssertionError(reason + " (" + artwork + ")");
     }
 
     private void key(int code) { sendKeyDownUpSync(code); waitForIdleSync(); }
@@ -90,7 +90,9 @@ public final class AndroidAppMenusTest extends Instrumentation {
             await(() -> find(root(), InstalledAppsGrid.class).getChildCount() > 0, "Full app grid did not finish loading");
             onHeader();
         }
+        appArtwork();
         gridNavigation();
+        appArtwork();
         runOnMainSync(() -> header("Recently installed").requestFocus());
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         onHeader();
@@ -110,6 +112,52 @@ public final class AndroidAppMenusTest extends Instrumentation {
         int slot = ((List<?>) liteField("tiles")).indexOf(activity.getCurrentFocus());
         return slot < 0 ? -1 : (Integer) liteField("appPage") * 12 + slot;
     }
+
+    private android.graphics.Bitmap icon(View tile) {
+        android.widget.ImageView image = find(tile, android.widget.ImageView.class);
+        if (image == null || !(image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable)) return null;
+        return ((android.graphics.drawable.BitmapDrawable) image.getDrawable()).getBitmap();
+    }
+
+    private void appArtwork() {
+        boolean lite = VelaEdition.lite(context);
+        await(() -> {
+            InstalledAppsGrid grid = find(root(), InstalledAppsGrid.class);
+            if (lite) {
+                List<?> images = (List<?>) liteField("appImages");
+                if (images.isEmpty()) return false;
+                for (Object image : images) if (icon((View) image) == null) return false;
+            } else {
+                if (grid == null || grid.getChildCount() == 0) return false;
+                for (int i = 0; i < grid.getChildCount(); i++) if (icon(grid.getChildAt(i)) == null) {
+                    artwork = "missing tile " + i + " of " + grid.getChildCount() + " at " + grid.getFirstVisiblePosition();
+                    return false;
+                }
+            }
+            return true;
+        }, "Visible app icons did not settle");
+        if (lite) return;
+        boolean[] valid = {false};
+        runOnMainSync(() -> {
+            InstalledAppsGrid grid = find(root(), InstalledAppsGrid.class);
+            int bytes = 0, missing = 0, count = grid.getChildCount();
+            // The grid can rebind a tile after a layout change even when its app is identical.
+            grid.trim();
+            for (int i = 0; i < count; i++) {
+                View tile = grid.getChildAt(i);
+                android.graphics.Bitmap picture = icon(tile);
+                bytes += picture.getAllocationByteCount();
+                grid.getAdapter().getView(grid.getFirstVisiblePosition() + i, tile, grid);
+                if (icon(tile) != picture) missing++;
+            }
+            artwork = count + " visible icons, " + bytes + " bytes, " + missing + " lost on rebind";
+            int width = grid.getResources().getDisplayMetrics().widthPixels;
+            valid[0] = missing == 0 && (width > 1280 || bytes <= count * 128 * 128 * 4);
+        });
+        if (!valid[0]) throw new AssertionError(artwork);
+    }
+
+    private String artwork = "Lite";
 
     private void gridNavigation() {
         VelaAppActions.GridCursor cursor = new VelaAppActions.GridCursor();
@@ -252,7 +300,7 @@ public final class AndroidAppMenusTest extends Instrumentation {
             L10n.choose(context, args.getString("language", "es"));
             VelaLayout.save(context, VelaLayout.preset(VelaLayout.read(context), VelaLayout.DEVICES));
             recentMenus();
-            result.putString("result", "PASS remote navigation in recent apps, grid focus, short pages, unavailable history, Close, Back and deliberate clear");
+            result.putString("result", "PASS remote navigation in recent apps, grid focus, short pages, unavailable history, Close, Back and deliberate clear. " + artwork);
         } catch (Throwable failure) {
             result.putString("error", android.util.Log.getStackTraceString(failure));
         } finally {

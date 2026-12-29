@@ -263,8 +263,9 @@ class PlexClient {
         catch(Exception ignored){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
         try{mergeRecent(root,new JSONObject(request(uri+"/library/recentlyAdded?includeExternalMetadata=0&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=24",token,null,6000)));}
         catch(Exception ignored){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
-        String body=root.toString();List<Film> films=parseHubs(root);
-        if(server.equals(identity()))prefs.edit().putString("libraryCache", body).putLong("libraryAt", System.currentTimeMillis()).apply();
+        List<Film> films=parseHubs(root);
+        String body=VelaHomeRows.cache(films);
+        if(server.equals(identity()))prefs.edit().putString("libraryCache",body).putLong("libraryAt", System.currentTimeMillis()).apply();
         return films;
     }
     List<Film> resume()throws Exception{JSONObject root=new JSONObject().put("MediaContainer",new JSONObject());mergeContinue(root,catalogJson("/hubs/continueWatching?count=12&includeGuids=1",2*1024*1024));return parseHubs(root);}
@@ -360,8 +361,7 @@ class PlexClient {
         home.put("Hub",merged);
     }
     List<Film> cached() {
-        try { return parseHubs(new JSONObject(prefs.getString("libraryCache", "{}"))); }
-        catch (Exception ignored) { return Collections.emptyList(); }
+        return VelaHomeRows.restore(prefs.getString("libraryCache","[]"),false);
     }
     static List<Film> parseHubs(JSONObject root) throws Exception {
         List<Film> films = new ArrayList<>();

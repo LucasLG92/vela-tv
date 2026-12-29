@@ -41,7 +41,13 @@ final class LiteUpdateManager {
     static long code(PackageInfo info){return Build.VERSION.SDK_INT>=28?info.getLongVersionCode():info.versionCode;}
     boolean automatic(){return prefs(context).getBoolean("automatic",true);}boolean autoDownload(){return prefs(context).getBoolean("download",true);}
     boolean busy(){return busy;}
-    LiteReleaseFeed.Release available(){try{return LiteReleaseFeed.newest(new JSONArray().put(new JSONObject(prefs(context).getString("release","{}"))),version(context),true,VelaEdition.unified(context));}catch(JSONException missing){return null;}}
+    boolean previews(){return VelaEdition.previews(context,version(context));}
+    void togglePreviews(){
+        if(busy||!VelaEdition.unified(context))return;
+        VelaEdition.setPreviews(context,!previews());
+        automaticCheck();
+    }
+    LiteReleaseFeed.Release available(){try{String installed=version(context);return LiteReleaseFeed.newest(new JSONArray().put(new JSONObject(prefs(context).getString("release","{}"))),installed,VelaEdition.previews(context,installed),VelaEdition.unified(context));}catch(JSONException missing){return null;}}
     boolean ready(){LiteReleaseFeed.Release r=available();return r!=null&&r.tag.equals(prefs(context).getString("downloaded",""))&&apk(context).isFile()&&apk(context).length()==r.size;}
     String status(){if(busy)return status+(progress>0?" · "+progress+"%":"");if(!status.isEmpty())return status;LiteReleaseFeed.Release r=available();return r==null?LiteTvUi.t("Updates are checked on GitHub.","Las actualizaciones se consultan en GitHub."):(ready()?LiteTvUi.t("Ready to install","Lista para instalar"):LiteTvUi.t("Available","Disponible"))+" · "+r.version;}
     void observe(Listener l){forget(l);listeners.add(new WeakReference<>(l));}void forget(Listener l){listeners.removeIf(ref->ref.get()==null||ref.get()==l);}
@@ -65,6 +71,8 @@ final class LiteUpdateManager {
     }
     private void finish(){busy=false;changed();}
     void automaticCheck(){
+        // Full may have changed channels since Lite last showed the Updates page.
+        if(!busy&&!prefs(context).contains("checked"))status="";
         cleanup();
         if(!automatic())return;
         SharedPreferences p=prefs(context);
@@ -81,18 +89,20 @@ final class LiteUpdateManager {
             prefs(context).edit().putLong("attempt",System.currentTimeMillis()).apply();
             boolean unified=VelaEdition.unified(context);
             String installed=version(context);
+            boolean previews=VelaEdition.previews(context,installed);
             LiteReleaseFeed.Release previous=available();
             LiteReleaseFeed.Release release;
             try{
-                release=LiteReleaseFeed.newest(readFeed(LiteReleaseFeed.API),installed,true,unified);
+                release=LiteReleaseFeed.newest(readFeed(LiteReleaseFeed.API),installed,previews,unified);
             }catch(Exception unavailable){
                 checkCancelled();
-                LiteReleaseFeed.Release backup=LiteReleaseFeed.newest(readFeed(fallback()),"0.0.0",true,unified);
-                if(backup==null)throw new IOException("Invalid auxiliary release feed");
-                // The auxiliary feed in the repository can lag behind the GitHub API.
-                int comparison=previous==null?-1:LiteReleaseFeed.compare(previous.version,backup.version);
-                if(comparison>0||(comparison==0&&ready()))release=previous;
-                else release=LiteReleaseFeed.validVersion(installed)&&LiteReleaseFeed.compare(backup.version,installed)>0?backup:null;
+                JSONArray catalog=readFeed(fallback());
+                if(LiteReleaseFeed.newest(catalog,"0.0.0",true,unified)==null)throw new IOException("Invalid auxiliary release feed");
+                LiteReleaseFeed.Release backup=LiteReleaseFeed.newest(catalog,installed,previews,unified);
+                // A valid but older fallback, or one containing only previews,
+                // must not erase a newer eligible release learned from GitHub.
+                int comparison=previous==null?-1:backup==null?1:LiteReleaseFeed.compare(previous.version,backup.version);
+                release=comparison>0||(comparison==0&&ready())?previous:backup;
             }
             synchronized(this){
                 checkCancelled();

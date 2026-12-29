@@ -1,6 +1,10 @@
 package tv.vela.launcher;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /** Run on the JVM against the timestamp parser used by both editions and M3U guides. */
 public final class XmlTvTimeTest {
@@ -9,6 +13,27 @@ public final class XmlTvTimeTest {
         long actual = XmlTvTime.parse(timestamp);
         if (actual != expected) {
             throw new AssertionError(timestamp + " expected " + expected + " but was " + actual);
+        }
+    }
+
+    private static void numericOffsets() {
+        DateTimeFormatter stamp = DateTimeFormatter.ofPattern("uuuuMMddHHmmss", Locale.ROOT);
+        LocalDateTime[] dates = {
+            LocalDateTime.of(1969, 12, 31, 23, 59, 59),
+            LocalDateTime.of(2000, 2, 29, 0, 0, 1),
+            LocalDateTime.of(2026, 10, 25, 2, 30, 0),
+            LocalDateTime.of(2100, 3, 1, 0, 0, 0)
+        };
+        for (LocalDateTime local : dates) {
+            String text = local.format(stamp);
+            for (int minutes = -18 * 60; minutes <= 18 * 60; minutes++) {
+                ZoneOffset offset = ZoneOffset.ofTotalSeconds(minutes * 60);
+                String zone = offset.getId();
+                long expected = local.toEpochSecond(offset);
+                if (XmlTvTime.parse(text + " " + zone) != expected
+                        || XmlTvTime.parse(text + zone.replace(":", "")) != expected)
+                    throw new AssertionError("Offset mismatch for " + text + " " + zone);
+            }
         }
     }
 
@@ -30,11 +55,17 @@ public final class XmlTvTimeTest {
         // Two broadcasts starting at the same local clock time across the DST fold.
         expect("202611010130 -04:00", "2026-11-01T05:30:00Z");
         expect("202611010130 -05:00", "2026-11-01T06:30:00Z");
+        expect("  20261025023000  CEST ", "2026-10-25T00:30:00Z");
+        expect("20261025023000 CET", "2026-10-25T01:30:00Z");
+        expect("20270101000000 GMT", "2027-01-01T00:00:00Z");
+        expect("20270101000000 -00:30", "2027-01-01T00:30:00Z");
+        numericOffsets();
 
         for (String bad : new String[]{"2026022901", "2026112824", "20261128236",
                 "2026112823596", "202611282330 +1", "202611282330 -03:7",
                 "202611282330 +05:60", "202611282330 +18:01", "202611282330 +01:00:00",
-                "202611282330 BAD"}) {
+                "202611282330 -99", "202611282330 +0A00", "202611282330 +03:0A",
+                "202611282330 -12.45", "202611282330 UTCZ", "202611282330 BAD"}) {
             expect(bad, null);
         }
         System.out.println("PASS XMLTV clock precision, numeric offsets and UTC day boundaries");

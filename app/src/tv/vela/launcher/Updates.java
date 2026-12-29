@@ -33,7 +33,7 @@ final class Updates {
     static String version(Context c){try{return c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;}catch(Exception absent){return "0.0.0";}}
     static boolean automaticEnabled(Context c){return prefs(c).getBoolean("automatic",true);}
     static boolean automaticDownload(Context c){return prefs(c).getBoolean("download",true);}
-    static boolean previews(Context c){return prefs(c).getBoolean("previews",version(c).contains("-"));}
+    static boolean previews(Context c){return VelaEdition.previews(c,version(c));}
     static File apk(Context c){return UpdateFiles.apk(c);}
     private static boolean installedTag(String tag,String installed){String v=tag.startsWith("v")?tag.substring(1):tag;return ReleaseFeed.validVersion(v)&&ReleaseFeed.validVersion(installed)&&ReleaseFeed.compare(v,installed)<=0;}
     // The receiver only removes files; preference reconciliation stays in the :home process.

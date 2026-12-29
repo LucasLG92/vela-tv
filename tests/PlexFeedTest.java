@@ -5,6 +5,7 @@ import java.util.*;
 public class PlexFeedTest {
     public static void main(String[] args) throws Exception {
         links();
+        compactCache();
         continueWatchingHubs();
         latestResumePosition();
         refreshEmptyRecent();
@@ -197,4 +198,52 @@ public class PlexFeedTest {
     }
     private static JSONObject page(JSONArray items,int offset,int total)throws Exception{return new JSONObject().put("MediaContainer",new JSONObject().put("Metadata",items).put("offset",offset).put("totalSize",total));}
     private static void require(boolean value,String message) { if(!value)throw new AssertionError(message); }
+    private static void compactCache()throws Exception{
+        JSONArray recent=new JSONArray(),resume=new JSONArray();
+        String unused=String.join("",Collections.nCopies(64,"discarded-stream-metadata"));
+        for(int i=1;i<=24;i++){
+            JSONObject film=new JSONObject().put("type","movie").put("ratingKey",String.valueOf(i))
+                    .put("title","Movie "+i).put("art","/art/"+i).put("thumb","/poster/"+i)
+                    .put("Image",new JSONArray().put(new JSONObject().put("type","clearLogo").put("url","/logo/"+i)))
+                    .put("Guid",new JSONArray().put(new JSONObject().put("id","tmdb://"+i)))
+                    .put("duration",180000).put("year",2026).put("audienceRating",7.5)
+                    .put("summary","An example film").put("addedAt",100+i)
+                    .put("Media",new JSONArray().put(new JSONObject().put("height",2160).put("audioCodec","eac3")
+                            .put("audioChannels",6).put("Part",new JSONArray().put(new JSONObject().put("Stream",unused)))));
+            recent.put(film);
+            if(i<=12)resume.put(film.put("viewOffset",i==1?0:60000).put("lastViewedAt",1000+i)
+                    .put("type","episode").put("grandparentTitle","Series "+i).put("grandparentRatingKey","series-"+i)
+                    .put("parentIndex",1).put("index",3));
+        }
+        JSONArray hubs=new JSONArray()
+                .put(new JSONObject().put("hubIdentifier","home.continue").put("Metadata",resume))
+                .put(new JSONObject().put("hubIdentifier","home.movies.recent").put("Metadata",recent))
+                .put(new JSONObject().put("hubIdentifier","ignored").put("Metadata",recent));
+        String old=new JSONObject().put("MediaContainer",new JSONObject().put("Hub",hubs)).toString();
+        List<PlexClient.Film> expected=PlexClient.parseHubs(new JSONObject(old));
+        String compact=VelaHomeRows.cache(expected);
+        require(expected.size()==24&&!compact.contains("discarded-stream-metadata")&&compact.length()<old.length()/4,
+                "Saving the whole response or unused media details");
+        for(String body:Arrays.asList(old,compact)){
+            List<PlexClient.Film> actual=VelaHomeRows.restore(body,false);
+            require(actual.size()==expected.size(),"Home rows changed size while cached");
+            for(int i=0;i<actual.size();i++){
+                PlexClient.Film f=actual.get(i),e=expected.get(i);
+                require(f.key.equals(e.key)&&f.seriesKey.equals(e.seriesKey)&&f.type.equals(e.type)
+                        &&f.title.equals(e.title)&&f.detailTitle.equals(e.detailTitle)&&f.episodeLabel.equals(e.episodeLabel)
+                        &&f.summary.equals(e.summary)&&f.section.equals(e.section)&&f.meta.equals(e.meta)
+                        &&f.homeRating==e.homeRating&&f.videoQuality.equals(e.videoQuality)&&f.audioFormat.equals(e.audioFormat)
+                        &&f.art.equals(e.art)&&f.thumb.equals(e.thumb)&&f.logo.equals(e.logo)
+                        &&f.continuing==e.continuing&&f.recentlyAdded==e.recentlyAdded&&f.nextEpisode==e.nextEpisode
+                        &&f.progress==e.progress&&f.remainingMs()==e.remainingMs()&&f.lastPlayedMs==e.lastPlayedMs
+                        &&f.addedAtMs==e.addedAtMs&&f.externalIds.equals(e.externalIds),"Cached card changed at "+i);
+            }
+        }
+        require(VelaHomeRows.restore("invalid",false).isEmpty(),"Malformed cache should yield an empty Home");
+        expected.get(0).summary=String.join("",Collections.nCopies(150,unused));
+        String bounded=VelaHomeRows.cache(expected);
+        require(bounded.length()<=VelaHomeRows.CACHE_CHARS&&VelaHomeRows.restore(bounded,false).size()==23,
+                "A single oversized title should not evict the other cards");
+        System.out.println("Plex synthetic Home cache (24 cards): "+old.length()+" -> "+compact.length()+" chars");
+    }
 }

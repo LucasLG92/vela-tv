@@ -57,8 +57,34 @@ public final class AndroidUiUxTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         check(categories[0].hasFocus(),"Left did not return to the TV category");
         Object owner=lite?activity:field(activity,"home");View rail=(View)field(owner,lite?"rail":"sidebar"),heading=(View)field(owner,lite?"heading":"pageTitle");View settingNav=lite?((View[])field(owner,"navigation"))[3]:((List<View>)field(owner,"sideButtons")).get(7);ui(settingNav::requestFocus);Thread.sleep(180);check(heading.getAlpha()<.01f,"Expanded navigation must hide the heading under the rail");capture("04-settings-navigation");key(KeyEvent.KEYCODE_DPAD_RIGHT);Thread.sleep(150);ui(categories[1]::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);List<View> rows=(List<View>)field(settings,lite?"controls":"rows");nonOverlapping(rows);check(rows.size()>=6,"Appearance controls disappeared");View last=rows.get(rows.size()-1);ui(last::requestFocus);key(KeyEvent.KEYCODE_DPAD_LEFT);check(categories[1].hasFocus(),"Left did not return to the appearance category");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(last.hasFocus(),"Returning to options discarded the last focused row");Rect visible=new Rect();check(last.getGlobalVisibleRect(visible)&&visible.height()>=last.getHeight()/2,"Last appearance option is clipped or unreachable");ui(categories[1]::requestFocus);capture("02-appearance");
-        if(!lite){
-            ui(last::performClick);
+        phase="language-focus";
+        int languageRow=rows.size()-2;
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check(rows.get(languageRow).hasFocus(),"Language option unreachable");
+        String language=L10n.choice();
+        int selected=Arrays.asList(L10n.CODES).indexOf(language);
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check(rows.size()==L10n.CODES.length&&rows.get(selected).hasFocus(),"Picker did not open on the saved language");
+        int next=selected==rows.size()-1?selected-1:selected+1;
+        key(next<selected?KeyEvent.KEYCODE_DPAD_UP:KeyEvent.KEYCODE_DPAD_DOWN);
+        check(rows.get(next).hasFocus()&&rows.get(selected).isSelected()&&!rows.get(next).isSelected(),"Cursor changed the selected language");
+        if(lite){
+            key(KeyEvent.KEYCODE_DPAD_LEFT);
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check(rows.get(next).hasFocus(),"Returning to language options lost the cursor");
+        }
+        key(KeyEvent.KEYCODE_BACK);
+        check(rows.get(languageRow).hasFocus()&&language.equals(L10n.choice()),"Back did not cancel language selection");
+        if(lite){
+            key(KeyEvent.KEYCODE_DPAD_CENTER);
+            key(KeyEvent.KEYCODE_DPAD_LEFT);
+            key(KeyEvent.KEYCODE_DPAD_UP);
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check(rows.get(languageRow).hasFocus(),"Language options overwrote the Appearance cursor");
+        }else{
+            ui(rows.get(rows.size()-1)::performClick);
             check(((Integer)field(settings,"page"))==2,"Image settings unreachable");
             List<View> performanceRows=(List<View>)field(settings,"rows");
             check(performanceRows.size()>=7,"Missing clean poster control");

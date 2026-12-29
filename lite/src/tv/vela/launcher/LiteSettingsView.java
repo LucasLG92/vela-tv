@@ -16,7 +16,7 @@ final class LiteSettingsView extends FrameLayout {
     private final Host host;private final LiteUpdateManager updates;private final FrameLayout right;
     private final View[] categories=new View[5];private final TextView[] categoryText=new TextView[5];private final Icon[] icons=new Icon[5];
     private final List<View> controls=new ArrayList<>();private int page=-1;private boolean building=true,credits,languages,hdmiChoices;
-    private TextView updateStatus,updatePrimary,updateCheck;private Row automatic,download;
+    private TextView updateStatus,updatePrimary,updateCheck;private Row automatic,download,channel;
     private void put(FrameLayout parent,View v,int x,int y,int w,int h){LayoutParams p=new LayoutParams(w,h);p.leftMargin=x;p.topMargin=y;if(parent==right&&rowBody!=null&&y>=184){p.topMargin=y-(page==2?184:204);rowBody.addView(v,p);}else parent.addView(v,p);}
     private final String[] titles={t("Television","Televisión"),t("Appearance","Aspecto"),t("Updates","Actualizaciones"),t("System","Sistema"),t("Information","Información")};
     LiteSettingsView(Context c,LiteUpdateManager updates,int initial,Host host){super(c);accent=VelaReading.accent(c);this.host=host;this.updates=updates;right=new FrameLayout(c);
@@ -76,15 +76,27 @@ final class LiteSettingsView extends FrameLayout {
         v.setLineSpacing(3,1);v.setMaxLines(5);
         put(right,v,70,Math.max(y,rowBottom+28),1074,LayoutParams.WRAP_CONTENT);
     }
-    private void render(int focus){building=true;right.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);right.removeAllViews();rowBody=null;rowBottom=184;controls.clear();updateStatus=updatePrimary=null;automatic=download=null;Context c=getContext();
+    private void render(int focus){building=true;right.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);right.removeAllViews();rowBody=null;rowBottom=184;controls.clear();updateStatus=updatePrimary=null;automatic=download=channel=null;Context c=getContext();
         if(hdmiChoices){
             header(L10n.text("HDMI layout"),L10n.text("Choose how HDMI inputs appear for this profile."));
             TvInputs.Layout current=TvInputs.Layout.selected(c);
             for(TvInputs.Layout layout:TvInputs.Layout.values())row(layout.label(),layout==current?"✓":"",204,()->{layout.save(c);hdmiChoices=false;render(1);});
             row(L10n.text("Manage HDMI inputs"),"›",204,()->VelaHdmiPorts.manage((android.app.Activity)c,TvInputs.all(c),()->{}));
-            right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();controls.get(current.ordinal()).requestFocus();building=false;skin();return;
+            showChoices(current.ordinal());return;
         }
-        if(languages){header(L10n.text("Language"),L10n.text("Choose a language or follow this television's system language."));for(int i=0;i<L10n.CODES.length;i++){final String code=L10n.CODES[i];row(i==0?L10n.text("System language"):L10n.NAMES[i],L10n.choice().equals(code)?"✓":"",204+i*98,()->{if(!L10n.choose(c,code)){Toast.makeText(c,L10n.text("Could not save language."),Toast.LENGTH_SHORT).show();return;}Ui.init(c);((android.app.Activity)c).recreate();});}right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);wire();focusControl();building=false;skin();return;}
+        if(languages){
+            header(L10n.text("Language"),L10n.text("Choose a language or follow this television's system language."));
+            int current=Math.max(0,Arrays.asList(L10n.CODES).indexOf(L10n.choice()));
+            for(int i=0;i<L10n.CODES.length;i++){
+                final String code=L10n.CODES[i];
+                row(i==0?L10n.text("System language"):L10n.NAMES[i],i==current?"✓":"",204+i*98,()->{
+                    if(!L10n.choose(c,code)){Toast.makeText(c,L10n.text("Could not save language."),Toast.LENGTH_SHORT).show();return;}
+                    Ui.init(c);
+                    ((android.app.Activity)c).recreate();
+                });
+            }
+            showChoices(current);return;
+        }
         if(page==0){
             header(titles[0],t("Channels, programmes and your TV guide.","Canales, programas y tu guía de televisión."));
             boolean cards=television().getBoolean("channel_view",false);
@@ -115,6 +127,12 @@ final class LiteSettingsView extends FrameLayout {
             updatePrimary.setBackground(SettingsControls.pill(accent,true));updatePrimary.setOnFocusChangeListener((v,f)->{if(f)focusMemory[page]=1;((TextView)v).setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);});put(right,updatePrimary,42,440,704,76);controls.add(updatePrimary);
             automatic=row(t("Check automatically","Buscar automáticamente"),"",544,()->{LiteUpdateManager.prefs(c).edit().putBoolean("automatic",!updates.automatic()).apply();refreshUpdates();});
             download=row(t("Download automatically","Descargar automáticamente"),"",642,()->{LiteUpdateManager.prefs(c).edit().putBoolean("download",!updates.autoDownload()).apply();refreshUpdates();});
+            if(VelaEdition.unified(c)){
+                channel=row(L10n.text("Include preview releases"),"",740,()->{
+                    updates.togglePreviews();
+                    refreshUpdates();
+                });
+            }
             note(VelaEdition.unified(c)
                     ?t("New GitHub releases, on your TV. Android asks before installing and keeps your settings.","Las nuevas versiones de GitHub, en tu televisión. Android pide confirmar la instalación y conserva tu configuración.")
                     :t("Only Vela Lite releases are received. Android asks you to confirm installation.","Solo se reciben versiones de Vela Lite. Android pedirá confirmar la instalación."),770);
@@ -133,7 +151,7 @@ final class LiteSettingsView extends FrameLayout {
     }
     private void wire(){
         if(!credits){
-            if(page==2)SettingsSample.group(Arrays.asList(automatic,download));
+            if(page==2)SettingsSample.group(channel==null?Arrays.asList(automatic,download):Arrays.asList(automatic,download,channel));
             else SettingsSample.group(controls);
         }
         for(int i=0;i<controls.size();i++){
@@ -164,9 +182,17 @@ final class LiteSettingsView extends FrameLayout {
             if(view.isEnabled()&&view.requestFocus())return;
         }
     }
+    // Keep the cursor in a picker separate from the row that opened it in Appearance.
+    private int choiceFocus;
+    private void showChoices(int current){
+        choiceFocus=current;
+        controls.get(current).setSelected(true);
+        right.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        wire();focusControl();building=false;skin();
+    }
     private void focusControl(){
         if(controls.isEmpty())return;
-        int remembered=Math.min(focusMemory[page],controls.size()-1);
+        int remembered=Math.min(languages||hdmiChoices?choiceFocus:focusMemory[page],controls.size()-1);
         View previous=controls.get(remembered);
         if(!previous.isEnabled()||!previous.requestFocus())moveFocus(-1,1);
     }
@@ -180,6 +206,12 @@ final class LiteSettingsView extends FrameLayout {
         updatePrimary.setEnabled(offered&&!busy);
         updatePrimary.setAlpha(updatePrimary.isEnabled()?1f:.45f);
         automatic.value(on(updates.automatic()));download.value(on(updates.autoDownload()));
+        if(channel!=null){
+            channel.value(on(updates.previews()));
+            if(busy&&channel.hasFocus())updateCheck.requestFocus();
+            channel.setEnabled(!busy);
+            channel.setAlpha(busy?.45f:1f);
+        }
     }
     boolean back(){if(!hasFocus())return false;if(hdmiChoices){hdmiChoices=false;render(1);}else if(languages){languages=false;render(7);}else if(credits){credits=false;render(0);}else if(right.hasFocus())categories[page].requestFocus();else host.navigation();return true;}
     private void headerCredits(){ScrollView scroll=new ScrollView(getContext());scroll.setVerticalScrollBarEnabled(true);TextView body=text(getContext(),"",20,VelaTheme.SECONDARY);body.setSingleLine(false);body.setGravity(Gravity.TOP);StringBuilder all=new StringBuilder();for(String file:new String[]{"LICENSE.txt","device-icons.txt","simple-icons-CC0.txt","simple-icons-DISCLAIMER.txt","Inter-OFL.txt","LICENSE-material-symbols.txt","channel-logos.txt"})try(InputStream in=getContext().getAssets().open("licenses/"+file)){ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] b=new byte[4096];for(int n;(n=in.read(b))!=-1;)bytes.write(b,0,n);all.append(bytes.toString("UTF-8")).append("\n\n");}catch(IOException absent){}body.setText(all);body.setPadding(8,0,30,30);scroll.addView(body);scroll.setFocusable(true);put(right,scroll,42,204,1134,636);controls.add(scroll);}
@@ -197,11 +229,14 @@ final class LiteSettingsView extends FrameLayout {
             if(!marker){detail.setSingleLine(false);detail.setMaxLines(2);}
             put(this,label,preview?224:28,0,preview?432:marker?982:624,height);
             SettingsControls.placeValue(this,detail,670,434,height,accent);
-            setBackground(new SettingsSample.Surface(accent,false));setContentDescription(title+" · "+value);
+            setBackground(new SettingsSample.Surface(accent,false));
+            setContentDescription(languages||hdmiChoices?title:title+" · "+value);
             setOnFocusChangeListener((v,f)->{
                 if(f){
-                    focusMemory[page]=Math.max(0,controls.indexOf(this));
-                    if(preview)tvColumn=focusMemory[page];
+                    int index=Math.max(0,controls.indexOf(this));
+                    if(languages||hdmiChoices)choiceFocus=index;
+                    else focusMemory[page]=index;
+                    if(preview)tvColumn=index;
                 }
                 label.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);
                 if(!preview)label.setTypeface(f?Ui.semibold:Ui.medium);

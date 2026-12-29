@@ -2,7 +2,9 @@ package tv.vela.launcher;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /** Resolve a channel's overlapping listings into the intervals shown in the TV guide. */
 final class ProgrammeSchedule {
@@ -29,7 +31,47 @@ final class ProgrammeSchedule {
         }
     }
 
+    /** The caller clears the rows on a new channel page or time window. Programme
+     * objects are immutable, so a new title, artwork or time always invalidates its row. */
+    static void updateRows(List<List<Slot>> rows, List<LiveTvData.Channel> channels,
+            Map<String,List<LiveTvData.Programme>> previous, Map<String,List<LiveTvData.Programme>> incoming,
+            long start, long end) {
+        for (int i = 0; i < channels.size(); i++) {
+            String id = channels.get(i).id;
+            List<LiveTvData.Programme> next = incoming.getOrDefault(id, Collections.emptyList());
+            if (i == rows.size()) {
+                rows.add(slots(next, start, end));
+            } else if (!next.equals(previous.getOrDefault(id, Collections.emptyList()))) {
+                rows.set(i, slots(next, start, end));
+            }
+        }
+    }
+
     static List<Slot> slots(List<LiveTvData.Programme> programmes, long start, long end) {
+        // Indexed XMLTV and tuner rows normally arrive in broadcast order.
+        // Count gaps first, keeping the real edges of shows spanning the window.
+        long at = start;
+        int count = 0;
+        for (int i = 0; i < programmes.size(); i++) {
+            LiveTvData.Programme p = programmes.get(i);
+            if (p.end <= start || p.start >= end || p.end <= p.start || (i > 0 && p.start < at))
+                return resolveOverlaps(programmes, start, end);
+            count += p.start > at ? 2 : 1;
+            at = p.end;
+        }
+        List<Slot> result = new ArrayList<>(count + (at < end ? 1 : 0));
+        at = start;
+        for (int i = 0; i < programmes.size(); i++) {
+            LiveTvData.Programme p = programmes.get(i);
+            if (p.start > at) result.add(new Slot(at, p.start, null));
+            result.add(new Slot(p.start, p.end, p));
+            at = p.end;
+        }
+        if (at < end) result.add(new Slot(at, end, null));
+        return result;
+    }
+
+    private static List<Slot> resolveOverlaps(List<LiveTvData.Programme> programmes, long start, long end) {
         long[] boundaries = new long[2 + 2 * programmes.size()];
         boundaries[0] = start;
         boundaries[1] = end;

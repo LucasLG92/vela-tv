@@ -72,7 +72,8 @@ public class AndroidAppsGridTest extends Instrumentation {
             check(grid.getChildCount()<=24,"App panel retained an entire large icon grid");
             for(int i=0;i<grid.getChildCount();i++){
                 ImageView image=(ImageView)field(grid.getChildAt(i),"image");Bitmap bitmap=((BitmapDrawable)image.getDrawable()).getBitmap();
-                check(bitmap.getWidth()==176&&bitmap.getHeight()==176,"Icon exceeds the memory bound");
+                int size=c.getResources().getDisplayMetrics().widthPixels<=1280?128:176;
+                check(bitmap.getWidth()==size&&bitmap.getHeight()==size,"Icon exceeds the memory bound");
                 View tile=grid.getChildAt(i);
                 SidebarApps.Choice choice=(SidebarApps.Choice)grid.getItemAtPosition(grid.getFirstVisiblePosition()+i);
                 boolean favorite=pinned.contains(choice.pkg);
@@ -131,7 +132,7 @@ public class AndroidAppsGridTest extends Instrumentation {
             ui(()->{try{Bitmap small=((BitmapDrawable)((ImageView)field(reopened.getChildAt(0),"image")).getDrawable()).getBitmap();check(small.getWidth()==128,"Light mode did not reduce artwork");check(((LruCache<?,?>)field(reopened,"icons")).maxSize()==512*1024,"Light cache budget was not reduced");reopened.trim();check(((LruCache<?,?>)field(reopened,"icons")).size()==0,"Memory pressure did not clear cache");}catch(Exception e){throw new RuntimeException(e);}});
             ui(()->home.pause());check(grid(home)==null,"Pause retained the apps grid");ui(()->home.resume());
             check(account.equals(new PlexClient(c).prefs.getAll())&&Arrays.equals(shortcuts,SidebarApps.slots(c)),"App grid changed accounts or shortcuts");
-            result.putString("result","PASS rounded original square icons, no full gray cards, one library without duplicate favorites, favorite stars and custom order, 176px normal / 128px light artwork, 1MiB / 512KiB caches, recycled cells, actual remote navigation, short OK launch, hold OK for system details, recent app relaunch and clear, install-time ordering and chooser navigation, Back/reopen/pause cleanup, trim and worker shutdown. Accounts and shortcuts preserved.");
+            result.putString("result","PASS rounded original square icons, no full gray cards, one library without duplicate favorites, favorite stars and custom order, 176px Full HD / 128px HD or light artwork, 1MiB / 512KiB caches, recycled cells, actual remote navigation, short OK launch, hold OK for system details, recent app relaunch and clear, install-time ordering and chooser navigation, Back/reopen/pause cleanup, trim and worker shutdown. Accounts and shortcuts preserved.");
         }catch(Throwable error){result.putString("error",android.util.Log.getStackTraceString(error));}
         finally{if(monitor!=null)removeMonitor(monitor);if(activity!=null){HomeActivity a=activity;ui(()->a.finish());}restore(preferences,saved);restore(sidebar,savedSidebar);restore(visuals,savedVisuals);restore(recentPrefs,savedRecent);}
         finish(result.containsKey("error")?1:-1,result);

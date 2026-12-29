@@ -1,6 +1,6 @@
 # Install Vela
 
-[Download Vela 3.0.1](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.1) · [Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
+[Download Vela 3.0.2](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.2) · [Guide](README.md) · [Español](INSTALL.es.md) · [Hardware requirements](COMPATIBILITY.md) · [Remote controls](INTERFACE.md)
 
 **One APK supports Android TV and Google TV from Android 8.0.** Choose **Lite** for HDMI, antenna and apps, or **Full** for Plex, Jellyfin and IPTV as well. Full requires Android 11+. Non-Android Samsung/LG televisions still need an external Android TV device.
 
@@ -12,7 +12,7 @@
 4. Existing Full users can install over their current signed app or use its updater. Their configured Full mode is preserved automatically.
 5. If you use the old separate Lite app, follow the [one-time migration steps](UNIFIED.md#moving-from-the-old-standalone-lite-app). Android cannot replace both old package identities with one APK in a normal update.
 
-Open **Settings → Updates**. In **Full**, choose **Check now**. Stable updates are available even if previews are off. In **Lite**, choose **Check for updates**. Both modes download the same signed APK. Android's installer still asks for installation permission and confirmation when required. Vela verifies the APK size, package, version and signature before installation. It clears completed downloads after an update.
+Open **Settings → Updates**. In **Full**, choose **Check now**. Full and Lite share your preview preference. Leave it off to receive stable releases only. In **Lite**, choose **Check for updates**. Both modes download the same signed APK. Android's installer still asks for installation permission and confirmation when required. Vela verifies the APK size, package, version and signature before installation. It clears completed downloads after an update.
 
 ## Change your Home layout
 

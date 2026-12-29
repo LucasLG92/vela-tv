@@ -243,6 +243,13 @@ class SettingsScreen extends VelaScreen {
         private void row(String label,String value,int y,String title,String description,Runnable action){row(label,value,"",y,title,description,action);}
         private void row(String label,String value,String secondary,int y,String title,String description,Runnable action){
             FrameLayout row=new FrameLayout(activity);row.setId(View.generateViewId());row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setDefaultFocusHighlightEnabled(false);row.setContentDescription(label+(value.isEmpty()?"":", "+value));
+            if(page==24||page==26){
+                row.setContentDescription(label);
+                if("✓".equals(value)){
+                    row.setSelected(true);
+                    pickerFocus=rows.size();
+                }
+            }
             boolean tvPreview=page==22&&rows.size()<2;
             boolean appearance=page==17;
             if(appearance&&(rows.size()==3||rows.size()==7))contentY+=20;
@@ -528,7 +535,7 @@ class SettingsScreen extends VelaScreen {
             for(int i=0;i<rows.size();i++){if(i>0)rows.get(i).setNextFocusUpId(rows.get(i-1).getId());if(i+1<rows.size())rows.get(i).setNextFocusDownId(rows.get(i+1).getId());}
             SettingsSample.group(rows);
             if(page==22)VelaGuidePreview.directions(rows,focusMemory[page]==1?1:0);
-            if(!categoryBrowsing&&page==10&&cityResults.isEmpty())cityInput.requestFocus();else if(!categoryBrowsing&&!rows.isEmpty())rows.get(page==26?TvInputs.Layout.selected(activity).ordinal():page==12?pickerFocus:page==18?Appearance.colorIndex(activity):page==19?Appearance.sizeIndex(activity):page==20?Appearance.backdropIndex(activity):0).requestFocus();
+            if(!categoryBrowsing&&page==10&&cityResults.isEmpty())cityInput.requestFocus();else if(!categoryBrowsing&&!rows.isEmpty())rows.get((page==12||page==24||page==26)?pickerFocus:page==18?Appearance.colorIndex(activity):page==19?Appearance.sizeIndex(activity):page==20?Appearance.backdropIndex(activity):0).requestFocus();
             if(categoryBrowsing)categories[categoryFor(page)].requestFocus();
             building=wasBuilding;skin();
         }

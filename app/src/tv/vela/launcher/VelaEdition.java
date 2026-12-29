@@ -9,6 +9,18 @@ final class VelaEdition {
     private VelaEdition(){}
     static boolean unified(Context c){return !c.getPackageName().endsWith(".lite");}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("vela-edition",0);}
+    // Full and Lite install the same package. Keep Full's existing device-wide
+    // preference across mode changes. The retired Lite APK only has preview builds.
+    static boolean previews(Context c,String installed){
+        return !unified(c)||c.getSharedPreferences("updates",0).getBoolean("previews",installed.contains("-"));
+    }
+    static void setPreviews(Context c,boolean enabled){
+        if(!unified(c))return;
+        c.getSharedPreferences("updates",0).edit().putBoolean("previews",enabled)
+                .remove("checked").remove("attempt").remove("installRequest").remove("installRequestedAt").apply();
+        c.getSharedPreferences("lite_updates",0).edit().remove("checked").remove("attempt")
+                .remove("installRequest").remove("installAt").apply();
+    }
     static boolean fullAvailable(){return Build.VERSION.SDK_INT>=30;}
     static String mode(Context c){
         if(!unified(c))return "lite";

@@ -41,7 +41,7 @@ final class UpdatesScreen extends VelaScreen {
         check=button(t("Buscar agora","Check now","Buscar ahora"),452,()->{message="";Updates.check(this);});
         automatic=button("",590,()->{Updates.prefs(this).edit().putBoolean("automatic",!Updates.automaticEnabled(this)).apply();render();Updates.automatic(this);});
         download=button("",682,()->{Updates.prefs(this).edit().putBoolean("download",!Updates.automaticDownload(this)).apply();render();Updates.automatic(this);});
-        channel=button("",774,()->{Updates.prefs(this).edit().putBoolean("previews",!Updates.previews(this)).putLong("checked",0).putLong("attempt",0).apply();render();Updates.automatic(this);});
+        channel=button("",774,()->{VelaEdition.setPreviews(this,!Updates.previews(this));render();Updates.automatic(this);});
         createFooter(866);
         waitingPermission=state!=null&&state.getBoolean("permission");installAfterDownload=state==null?"":state.getString("downloadForInstall","");render();setContentView(root);(Updates.state()==Updates.IDLE?check:cancel).requestFocus();
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);getWindow().setBackgroundDrawable(null);
@@ -54,7 +54,7 @@ final class UpdatesScreen extends VelaScreen {
         check=button(t("Buscar agora","Check now","Buscar ahora"),212,()->{message="";Updates.check(this);});
         automatic=button("",294,()->{Updates.prefs(this).edit().putBoolean("automatic",!Updates.automaticEnabled(this)).apply();render();Updates.automatic(this);});
         download=button("",376,()->{Updates.prefs(this).edit().putBoolean("download",!Updates.automaticDownload(this)).apply();render();Updates.automatic(this);});
-        channel=button("",458,()->{Updates.prefs(this).edit().putBoolean("previews",!Updates.previews(this)).putLong("checked",0).putLong("attempt",0).apply();render();Updates.automatic(this);});
+        channel=button("",458,()->{VelaEdition.setPreviews(this,!Updates.previews(this));render();Updates.automatic(this);});
         createFooter(540);
         TextView[] controls={action,check,automatic,download,channel,extra};for(int i=0;i<controls.length;i++){if(i>0)controls[i].setNextFocusUpId(controls[i-1].getId());if(i+1<controls.length)controls[i].setNextFocusDownId(controls[i+1].getId());}
         waitingPermission=saved!=null&&saved.getBoolean("permission");installAfterDownload=saved==null?"":saved.getString("downloadForInstall","");render();setContentView(stage);(Updates.state()==Updates.IDLE?check:cancel).requestFocus();

@@ -19,6 +19,12 @@ public final class JellyfinFeedTest {
         List<PlexClient.Film> row=VelaHomeRows.merge("recent_movies",Arrays.asList(plex),Arrays.asList(jf));
         check(row.size()==1&&row.get(0).key.equals(jf.key)&&row.get(0).packageName.equals(jf.packageName)&&row.get(0).alternative==plex,"A shared secondary IMDb ID must retain the newer card and the other provider");
         check(jf.alternative==null&&plex.alternative==null,"Merging provider feeds changed their source cards");
+        PlexClient.Film fromCache=VelaHomeRows.restore(VelaHomeRows.cache(Arrays.asList(jf)),true).get(0);
+        check(fromCache.key.equals(item)&&fromCache.title.equals(jf.title)&&fromCache.section.equals("Jellyfin")
+                &&fromCache.packageName.equals(JellyfinClient.PACKAGE)&&fromCache.progress==jf.progress
+                &&fromCache.thumb.equals(jf.thumb)&&fromCache.externalIds.equals(jf.externalIds),"Jellyfin cache lost media");
+        check(VelaHomeRows.merge("recent_movies",Arrays.asList(plex),Arrays.asList(fromCache)).get(0).alternative==plex,
+                "Cached Jellyfin item no longer matched Plex");
         source.getJSONObject("ProviderIds").put("Tmdb","99");
         jf=JellyfinClient.parseFilm(source,false,true);
         row=VelaHomeRows.merge("recent_movies",Arrays.asList(plexMovie()),Arrays.asList(jf));
@@ -41,11 +47,11 @@ public final class JellyfinFeedTest {
         source.getJSONObject("ProviderIds").put("Tmdb","99");
         accumulated.add(JellyfinClient.parseFilm(source.put("Id",series),false,true));
         check(accumulated.films.size()==2,"Conflict with an alternate source was overlooked");
-        PlexClient.Film old=new PlexClient.Film();old.type="movie";old.key=item;
-        JellyfinClient.readCachedIds(old,new JSONObject().put("external","imdb://tt1234567"));
+        JSONObject legacy=new JSONObject().put("k",item).put("y","movie").put("external","imdb://tt1234567");
+        PlexClient.Film old=VelaHomeRows.restore(new JSONArray().put(legacy).toString(),true).get(0);
         check(old.externalIds.equals(Collections.singletonMap("imdb","tt1234567")),"Lost the ID of an existing cache entry");
-        old.externalIds.clear();old.type="show";old.seriesKey=item;
-        JellyfinClient.readCachedIds(old,new JSONObject().put("external","imdb://tt1234567"));
+        legacy.put("y","show").put("series",item);
+        old=VelaHomeRows.restore(new JSONArray().put(legacy).toString(),true).get(0);
         check(old.externalIds.isEmpty(),"Old cache assigned season identifiers to the series");
         JSONObject season=source.put("Type","Season").put("SeriesId",series).put("SeriesName","Fixture");
         check(JellyfinClient.parseFilm(season,false,true).externalIds.isEmpty(),"Latest season used a season ID for its parent series");

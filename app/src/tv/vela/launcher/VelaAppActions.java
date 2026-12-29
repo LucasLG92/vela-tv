@@ -8,6 +8,12 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.provider.Settings;
 import android.view.KeyEvent;
@@ -28,6 +34,36 @@ import java.util.function.Consumer;
 /** Actions shared by the Full and Lite app libraries. */
 final class VelaAppActions {
     private VelaAppActions() {}
+
+    /** Draw both app drawers with the same mask, keeping legacy icons in proportion. */
+    static Bitmap renderIcon(Drawable original,int size){
+        Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        try{
+            Canvas canvas=new Canvas(bitmap);
+            Path mask=new Path();
+            mask.addRoundRect(new RectF(0,0,size,size),size*.224f,size*.224f,Path.Direction.CW);
+            canvas.clipPath(mask);
+            if(original instanceof AdaptiveIconDrawable){
+                AdaptiveIconDrawable icon=(AdaptiveIconDrawable)original;
+                int inset=size/4;
+                for(Drawable layer:new Drawable[]{icon.getBackground(),icon.getForeground()}){
+                    if(layer==null)continue;
+                    layer.setBounds(-inset,-inset,size+inset,size+inset);
+                    layer.draw(canvas);
+                }
+            }else{
+                int width=Math.max(1,original.getIntrinsicWidth()),height=Math.max(1,original.getIntrinsicHeight());
+                float scale=size/(float)Math.max(width,height);
+                int w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
+                original.setBounds((size-w)/2,(size-h)/2,(size+w)/2,(size+h)/2);
+                original.draw(canvas);
+            }
+            return bitmap;
+        }catch(RuntimeException invalid){
+            bitmap.recycle();
+            return null;
+        }
+    }
 
     /** Remember the intended slot when a short last row/page clamps the selection. */
     static final class GridCursor {

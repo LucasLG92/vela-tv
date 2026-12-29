@@ -135,6 +135,24 @@ public final class AndroidSearchUxTest extends Instrumentation {
             phase="resume previous selection";
             ui(hub::resumeSearch);
             await(()->requests.get()==3&&tiles().size()==6&&tiles().get(5).hasFocus());
+            phase="left across a provider boundary";
+            VelaHub.Hits morePosters=new VelaHub.Hits();
+            morePosters.addAll(hits);
+            morePosters.add(hits.get(1));
+            morePosters.more=true;
+            values=morePosters;
+            secondPage=Collections.singletonList(hits.get(2));
+            try{
+                search("Cinema 3");
+                await(()->requests.get()==4&&tiles().size()==6&&tiles().get(0).hasFocus());
+                for(int i=0;i<8;i++)key(KeyEvent.KEYCODE_DPAD_RIGHT);
+                await(()->requests.get()==5&&tiles().size()==1&&tiles().get(0).hasFocus());
+                key(KeyEvent.KEYCODE_DPAD_LEFT);
+                await(()->requests.get()==6&&requestedPage==0&&tiles().size()==2&&tiles().get(1).hasFocus());
+                key(KeyEvent.KEYCODE_DPAD_LEFT);
+                key(KeyEvent.KEYCODE_DPAD_LEFT);
+                check(tiles().get(5).hasFocus()&&requests.get()==6,"Left lost the previous poster edge");
+            }finally{secondPage=Collections.emptyList();}
         }finally{
             plex.prefs.edit().clear().commit();
             JellyfinClient.prefs(context).edit().clear().commit();
@@ -305,7 +323,9 @@ public final class AndroidSearchUxTest extends Instrumentation {
         values=Collections.emptyList();
         search("Nothing");
         await(()->L10n.text("No matches. Try another name.").contentEquals(empty.getText()));
+        ui(filters[category]::performClick);
         search("");
+        check(filters[0].isSelected(),"Clearing the previous search kept its category");
         ui(filters[2]::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         check(L10n.text("Enter a name to search.").contentEquals(count.getText()),"Changing category erased the empty query prompt");

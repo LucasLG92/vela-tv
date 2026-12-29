@@ -24,7 +24,10 @@ final class InstalledAppsGrid extends GridView {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ThreadPoolExecutor worker=Visuals.worker(1);
     private final LruCache<String,Bitmap> icons;
-    private final Set<String> pending=new HashSet<>(),favorites;
+    private final Set<String> favorites;
+    private final Map<String,IconJob> pending=new HashMap<>();
+    private boolean refreshPosted;
+    private int packageRevision;
     private final List<SidebarApps.Choice> choices=new ArrayList<>();
     private final View close,emptyAction,hint;
     private final AppsAdapter adapter=new AppsAdapter();
@@ -52,7 +55,11 @@ final class InstalledAppsGrid extends GridView {
         this.hint=hint;
         this.range=range;
         favorites=new HashSet<>(featured);
-        iconSize=Visuals.light(context)?128:176;cacheBytes=Visuals.light(context)?512*1024:1024*1024;
+        // A focused 166-unit tile occupies at most 114 physical pixels on a 720p TV.
+        int width=getResources().getDisplayMetrics().widthPixels;
+        boolean small=Visuals.light(context)||(width>0&&width<=1280);
+        iconSize=small?128:176;
+        cacheBytes=small?512*1024:1024*1024;
         icons=new LruCache<String,Bitmap>(cacheBytes){@Override protected int sizeOf(String key,Bitmap bitmap){return bitmap.getAllocationByteCount();}};
         setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setDefaultFocusHighlightEnabled(false);
         setNumColumns(COLUMNS);setColumnWidth(264);setHorizontalSpacing(26);setVerticalSpacing(18);setStretchMode(NO_STRETCH);
@@ -97,7 +104,12 @@ final class InstalledAppsGrid extends GridView {
             }catch(RuntimeException ignored){}
             main.post(()->{
                 if(released)return;
-                for(String pkg:changed)icons.remove(pkg);
+                if(!changed.isEmpty())packageRevision++;
+                for(String pkg:changed){
+                    icons.remove(pkg);
+                    IconJob old=pending.remove(pkg);
+                    if(old!=null)worker.remove(old);
+                }
                 favorites.clear();favorites.addAll(currentOrder);
                 catalogue=found;
                 applyVisibility(changed.isEmpty());
@@ -192,24 +204,85 @@ final class InstalledAppsGrid extends GridView {
 
     private void icon(Tile tile,SidebarApps.Choice choice){
         boolean favorite=favorites.contains(choice.pkg);
+        boolean drawn=choice.pkg.equals(tile.pkg)&&tile.revision==packageRevision&&tile.image.getDrawable()!=null;
         tile.pkg=choice.pkg;
+        tile.revision=packageRevision;
         tile.label.setText(favorite?"★  "+choice.label:choice.label);
         tile.setContentDescription(favorite?choice.label+", "+L10n.text("Favorite"):choice.label);
         tile.initial.setText(choice.label.isEmpty()?"?":choice.label.substring(0,choice.label.offsetByCodePoints(0,1)).toUpperCase(Ui.locale()));
-        Bitmap cached=icons.get(choice.pkg);tile.image.setImageBitmap(cached);tile.initial.setVisibility(cached==null?VISIBLE:GONE);
-        if(cached!=null||released||!pending.add(choice.pkg))return;
-        try{worker.execute(()->{
-            if(released)return;Bitmap bitmap=loadIcon(choice.pkg);
+        // GridView also rebinds visible rows on layout. The tile still owns
+        // its icon even if it has already fallen out of the small LRU.
+        if(drawn)return;
+        Bitmap cached=icons.get(choice.pkg);
+        // setImageBitmap(null) can leave a non-null BitmapDrawable on a recycled tile.
+        if(cached==null)tile.image.setImageDrawable(null);
+        else tile.image.setImageBitmap(cached);
+        tile.initial.setVisibility(cached==null?VISIBLE:GONE);
+        if(cached==null&&!released&&!refreshPosted){
+            refreshPosted=true;
+            main.post(this::loadVisibleIcons);
+        }
+    }
+
+    // Work from the final viewport, not from GridView measurement or intermediate
+    // positions during a fast scroll. All changes to pending happen on the UI thread.
+    private void loadVisibleIcons(){
+        refreshPosted=false;
+        if(released)return;
+        for(Iterator<IconJob> it=pending.values().iterator();it.hasNext();){
+            IconJob job=it.next();
+            if(visibleTile(job.pkg)==null){
+                it.remove();
+                worker.remove(job);
+            }
+        }
+        for(int i=0;i<getChildCount();i++){
+            Tile tile=(Tile)getChildAt(i);
+            if(tile.image.getDrawable()!=null||pending.containsKey(tile.pkg))continue;
+            IconJob job=new IconJob(tile.pkg);
+            pending.put(tile.pkg,job);
+            try{worker.execute(job);}
+            catch(RejectedExecutionException full){
+                pending.remove(tile.pkg);
+                if(!released){
+                    refreshPosted=true;
+                    main.postDelayed(this::loadVisibleIcons,64);
+                }
+                return;
+            }
+        }
+    }
+
+    private Tile visibleTile(String pkg){
+        for(int i=0;i<getChildCount();i++){
+            Tile tile=(Tile)getChildAt(i);
+            if(pkg.equals(tile.pkg))return tile;
+        }
+        return null;
+    }
+
+    private final class IconJob implements Runnable {
+        final String pkg;
+        IconJob(String pkg){this.pkg=pkg;}
+        @Override public void run(){
+            if(released)return;
+            Bitmap bitmap=loadIcon(pkg);
             main.post(()->{
-                pending.remove(choice.pkg);if(released){if(bitmap!=null)bitmap.recycle();return;}
-                if(bitmap==null)return;icons.put(choice.pkg,bitmap);
-                for(int i=0;i<getChildCount();i++){Tile visible=(Tile)getChildAt(i);if(choice.pkg.equals(visible.pkg)){visible.image.setImageBitmap(bitmap);visible.initial.setVisibility(GONE);}}
+                if(!pending.remove(pkg,this)||released){
+                    if(bitmap!=null)bitmap.recycle();
+                    return;
+                }
+                if(bitmap==null)return;
+                Tile tile=visibleTile(pkg);
+                if(tile==null){bitmap.recycle();return;}
+                icons.put(pkg,bitmap);
+                tile.image.setImageBitmap(bitmap);
+                tile.initial.setVisibility(GONE);
             });
-        });}catch(RejectedExecutionException full){pending.remove(choice.pkg);}
+        }
     }
 
     private Bitmap loadIcon(String pkg){
-        Bitmap bitmap=null;
         try{
             Drawable original=null;String provider=pkg.equals("com.plexapp.android")?"plex":pkg.equals(SidebarApps.YOUTUBE)?"youtube":pkg.equals("com.amazon.amazonvideo.livingroom")?"prime":null;
             if(provider!=null)try(java.io.InputStream in=getContext().getAssets().open("brands/icon-"+provider+".png")){
@@ -217,19 +290,8 @@ final class InstalledAppsGrid extends GridView {
                 Bitmap source=BitmapFactory.decodeStream(in,null,options);if(source!=null)original=new BitmapDrawable(getResources(),source);
             }catch(java.io.IOException ignored){}
             if(original==null)original=getContext().getPackageManager().getApplicationIcon(pkg);
-            bitmap=Bitmap.createBitmap(iconSize,iconSize,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
-            Path mask=new Path();mask.addRoundRect(new RectF(0,0,iconSize,iconSize),iconSize*.224f,iconSize*.224f,Path.Direction.CW);canvas.clipPath(mask);
-            if(original instanceof AdaptiveIconDrawable){
-                // Use the app's own layers in the TV square mask, without changing its colors.
-                AdaptiveIconDrawable adaptive=(AdaptiveIconDrawable)original;int inset=iconSize/4;
-                for(Drawable layer:new Drawable[]{adaptive.getBackground(),adaptive.getForeground()})if(layer!=null){layer.setBounds(-inset,-inset,iconSize+inset,iconSize+inset);layer.draw(canvas);}
-            }else{
-                int width=Math.max(1,original.getIntrinsicWidth()),height=Math.max(1,original.getIntrinsicHeight());
-                float scale=iconSize/(float)Math.max(width,height);int w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
-                original.setBounds((iconSize-w)/2,(iconSize-h)/2,(iconSize+w)/2,(iconSize+h)/2);original.draw(canvas);
-            }
-            return bitmap;
-        }catch(PackageManager.NameNotFoundException|RuntimeException ignored){if(bitmap!=null)bitmap.recycle();return null;}
+            return VelaAppActions.renderIcon(original,iconSize);
+        }catch(PackageManager.NameNotFoundException|RuntimeException ignored){return null;}
     }
 
     void trim(){icons.evictAll();}
@@ -254,6 +316,7 @@ final class InstalledAppsGrid extends GridView {
         final TextView label,initial;
         final FrameLayout artwork;
         String pkg;
+        int revision;
         boolean styled,focused;
         private final ColorDrawable shade=new ColorDrawable(0x2408090B);
         Tile(){

@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.2
+
+- Recover live HLS after a stream restarts its sequence while local pause is active. Reject empty or truncated media and bound retries.
+- Reuse unchanged guide rows within the current page and time window. Handle ordered schedules without sorting them again.
+- Focus the active language and HDMI layout in Settings and expose the selection to accessibility services.
+- Keep visible app icons in place when Android rebinds a grid. Use smaller bitmaps on HD displays and stop loading off-screen icons.
+- Cache up to 24 Home entries per Plex or Jellyfin provider and reduce temporary allocations when reading XMLTV timestamps.
+- Return to the last poster on the previous search page. Clear the active category when the query is cleared.
+- Share the preview release preference between Full and Lite, including when using the backup feed.
+
 ## 3.0.1
 
 - Fixed invisible programme photos in the live TV guide on affected TVs, verified on a TCL with Android 11. The compatibility path draws the gradients separately without duplicating the photo.

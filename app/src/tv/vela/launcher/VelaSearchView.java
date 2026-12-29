@@ -214,6 +214,8 @@ final class VelaSearchView extends FrameLayout {
         resetFilter.setVisibility(GONE);
         shortcuts.setVisibility(VISIBLE);
         for(View tab:filters)tab.setContentDescription(null);
+        // An explicitly cleared search should not hide matches from the next query.
+        if(!lastQuery.isEmpty()){filter=0;paintFilters();}
         lastQuery="";loading=false;more=false;localPage=backendPage=0;
         releaseCards();all.clear();visible.clear();
         empty.setText(prompt());empty.setVisibility(VISIBLE);count.setText("");pager();
@@ -229,7 +231,9 @@ final class VelaSearchView extends FrameLayout {
         more=hasMore||values.size()>96;
         filterResults();
         localPage=returningToPreviousPage?Math.max(0,visible.size()-1)/pageSize:0;
-        int position=0;
+        // A server page can itself contain several rows of posters. Enter its
+        // final row at the right edge, just as when paging through local results.
+        int position=returningToPreviousPage&&gallery&&!visible.isEmpty()?visible.size()-1:0;
         if(resumeAt>=0&&submit.hasFocus()&&!visible.isEmpty()){
             position=Math.min(resumeAt,visible.size()-1);
             for(int i=0;i<visible.size();i++){
@@ -395,7 +399,7 @@ final class VelaSearchView extends FrameLayout {
             if(index%columns!=columns-1&&index+1<tiles.size())tiles.get(index+1).requestFocus();
             else if(gallery&&event.getRepeatCount()==0&&next.isEnabled())move(1);
         }else if(index%columns>0)tiles.get(index-1).requestFocus();
-        else if(gallery&&localPage>0){
+        else if(gallery&&previous.isEnabled()){
             if(event.getRepeatCount()==0){
                 move(-1);
                 if(!tiles.isEmpty())tiles.get(tiles.size()-1).requestFocus();

@@ -1,8 +1,7 @@
 package tv.vela.launcher;
 
 import java.time.DateTimeException;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.LocalDate;
 
 /** Programme start and stop times. XMLTV assumes UTC when the offset is omitted. */
 final class XmlTvTime {
@@ -16,27 +15,45 @@ final class XmlTvTime {
         if (digits < 10 || digits > 14) return 0;
 
         try {
-            LocalDateTime time = LocalDateTime.of(number(text, 0, 4), number(text, 4, 2),
-                    number(text, 6, 2), number(text, 8, 2),
-                    clockPair(text, 10, digits), clockPair(text, 12, digits));
-            String zone = text.substring(digits).trim();
-            return time.toEpochSecond(offset(zone));
+            int hour = number(text, 8, 2);
+            int minute = clockPair(text, 10, digits), second = clockPair(text, 12, digits);
+            if (hour > 23 || minute > 59 || second > 59) return 0;
+            int offset = offsetSeconds(text, digits);
+            if (offset == Integer.MIN_VALUE) return 0;
+            // Validate calendar dates with java.time but avoid allocating time and zone
+            // objects for every start and stop of a large guide.
+            long day = LocalDate.of(number(text, 0, 4), number(text, 4, 2), number(text, 6, 2)).toEpochDay();
+            return day * 86400L + hour * 3600 + minute * 60 + second - offset;
         } catch (DateTimeException invalid) {
             return 0;
         }
     }
 
-    private static ZoneOffset offset(String zone) {
-        switch (zone) {
-            case "": case "Z": case "GMT": case "UTC": return ZoneOffset.UTC;
-            case "BST": case "CET": return ZoneOffset.ofHours(1);
-            case "CEST": return ZoneOffset.ofHours(2);
-            default:
-                int length = zone.length();
-                if ((length != 3 && length != 5 && length != 6) || (zone.charAt(0) != '+' && zone.charAt(0) != '-'))
-                    throw new DateTimeException("Invalid XMLTV offset");
-                return ZoneOffset.of(zone);
+    private static int offsetSeconds(String text, int start) {
+        while (start < text.length() && text.charAt(start) <= ' ') start++;
+        int length = text.length() - start;
+        if (length == 0) return 0;
+        char sign = text.charAt(start);
+        if (sign != '+' && sign != '-') {
+            if (length == 1 && sign == 'Z') return 0;
+            if (length == 3 && (text.endsWith("GMT") || text.endsWith("UTC"))) return 0;
+            if (length == 3 && (text.endsWith("BST") || text.endsWith("CET"))) return 3600;
+            if (length == 4 && text.endsWith("CEST")) return 7200;
+            return Integer.MIN_VALUE;
         }
+        // XMLTV feeds use ±HH, ±HHMM and ±HH:MM. Match the ZoneOffset range.
+        if (length != 3 && length != 5 && !(length == 6 && text.charAt(start + 3) == ':'))
+            return Integer.MIN_VALUE;
+        int hours = offsetPair(text, start + 1);
+        int minutes = length == 3 ? 0 : offsetPair(text, text.length() - 2);
+        if (hours < 0 || hours > 18 || minutes < 0 || minutes > 59 || (hours == 18 && minutes != 0))
+            return Integer.MIN_VALUE;
+        return (sign == '-' ? -1 : 1) * (hours * 3600 + minutes * 60);
+    }
+
+    private static int offsetPair(String text, int start) {
+        int first = text.charAt(start) - '0', second = text.charAt(start + 1) - '0';
+        return first < 0 || first > 9 || second < 0 || second > 9 ? -1 : first * 10 + second;
     }
 
     // Fill omitted trailing clock digits with zero, down to the hour.

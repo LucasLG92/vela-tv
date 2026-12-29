@@ -78,6 +78,59 @@ public final class AndroidUnifiedTest extends Instrumentation {
     View title(View root,String key){return findText(root,L10n.text(key));}
     View findText(View root,String text){if(root instanceof TextView){String value=((TextView)root).getText().toString();if(value.equals(text)||value.startsWith(text+"\n"))return root;}if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View v=findText(((ViewGroup)root).getChildAt(i),text);if(v!=null)return v;}return null;}
     void card(Activity a,String title)throws Exception{press(a,title);}
+    private JSONObject candidate(String version,boolean preview)throws Exception{
+        return new LiteReleaseFeed.Release("v"+version,version,
+                LiteReleaseFeed.REPO+"/releases/download/v"+version+"/Vela-"+version+".apk",
+                String.join("",Collections.nCopies(64,"a")),4096,preview).json();
+    }
+    private void checkUpdateChannels(Activity lite,View[] categories)throws Exception{
+        phase="shared update channel";
+        LiteUpdateManager manager=LiteUpdateManager.get(context);
+        SharedPreferences full=Updates.prefs(context),small=LiteUpdateManager.prefs(context);
+        LiteUpdateManager.Transport original=manager.transport;
+        Map<String,?> savedFull=full.getAll(),savedLite=small.getAll();
+        try{
+            full.edit().clear().putBoolean("automatic",false).commit();
+            small.edit().clear().putBoolean("automatic",false).putBoolean("download",false).commit();
+            check(!VelaEdition.previews(context,"3.0.1")&&VelaEdition.previews(context,"3.0.1-preview"),
+                    "The initial channel must follow the installed version");
+            full.edit().putBoolean("previews",false).commit();
+            check(!VelaEdition.previews(context,"3.0.1-preview")&&!manager.previews(),"Lost explicit stable choice");
+            JSONObject preview=candidate("999.1.0-preview",true),stable=candidate("999.0.0",false);
+            byte[] catalog=new JSONArray().put(preview).put(stable).toString().getBytes("UTF-8");
+            manager.transport=url->new ByteArrayInputStream(catalog);
+            ui(manager::check);await(()->!manager.busy());
+            check(manager.available()!=null&&"999.0.0".equals(manager.available().version),"Lite offered a preview on stable");
+            ui(categories[2]::requestFocus);
+            press(lite,"Include preview releases");
+            check(Updates.previews(context)&&manager.previews(),"The Lite selection did not reach Full");
+            check(!small.contains("checked"),"Channel change left a stale check timer");
+            ui(manager::check);await(()->!manager.busy());
+            check(manager.available()!=null&&manager.available().preview,"Preview opt-in ignored");
+            press(lite,"Include preview releases");
+            check(!Updates.previews(context)&&manager.available()==null,"Opt-out retained a cached preview");
+            manager.transport=url->{
+                if(LiteReleaseFeed.API.equals(url))throw new IOException("Synthetic API outage");
+                return new ByteArrayInputStream(catalog);
+            };
+            ui(manager::check);await(()->!manager.busy());
+            check(manager.available()!=null&&"999.0.0".equals(manager.available().version),"Fallback ignored stable preference");
+        }finally{
+            manager.transport=original;
+            restoreUpdates(full,savedFull);restoreUpdates(small,savedLite);
+        }
+    }
+    private void restoreUpdates(SharedPreferences prefs,Map<String,?> saved){
+        SharedPreferences.Editor edit=prefs.edit().clear();
+        for(Map.Entry<String,?> pair:saved.entrySet()){
+            Object value=pair.getValue();String key=pair.getKey();
+            if(value instanceof String)edit.putString(key,(String)value);
+            else if(value instanceof Long)edit.putLong(key,(Long)value);
+            else if(value instanceof Boolean)edit.putBoolean(key,(Boolean)value);
+            else if(value instanceof Integer)edit.putInt(key,(Integer)value);
+        }
+        edit.commit();
+    }
     void press(Activity a,String label){
         View control=title(a.findViewById(android.R.id.content),label);
         check(control!=null,"Missing option "+label);
@@ -237,7 +290,8 @@ public final class AndroidUnifiedTest extends Instrumentation {
         // Same DVB alias and correction keys as the old Lite package.
         LiveTvData.Channel channel=new LiveTvData.Channel(37,"fixture-input","7","TDP HD",false,true,false,"network:service");
         check(channel.identity.equals("dvb:"+LiveTvData.hash("t:network:service")),"Antenna identity changed");VelaGuideFix.set(context,"TDP HD","Teledeporte.es",60);check(VelaGuideFix.alias(context,"TDP HD").equals("Teledeporte.es"),"Lite EPG correction lost its key");
-        phase="settings-mode-entry";final Activity liteSettings=lite;Method show=LiteHomeActivity.class.getDeclaredMethod("show",int.class,boolean.class);show.setAccessible(true);ui(()->{try{show.invoke(liteSettings,3,false);}catch(Exception e){throw new RuntimeException(e);}});Object settings=field(lite,"settingsView");check(settings!=null,"Lite settings are not embedded");View[] categories=(View[])field(settings,"categories");ui(categories[3]::requestFocus);shot("03-settings");
+        phase="settings-mode-entry";final Activity liteSettings=lite;Method show=LiteHomeActivity.class.getDeclaredMethod("show",int.class,boolean.class);show.setAccessible(true);ui(()->{try{show.invoke(liteSettings,3,false);}catch(Exception e){throw new RuntimeException(e);}});Object settings=field(lite,"settingsView");check(settings!=null,"Lite settings are not embedded");View[] categories=(View[])field(settings,"categories");checkUpdateChannels(liteSettings,categories);
+        ui(categories[3]::requestFocus);shot("03-settings");
         View change=title(lite.findViewById(android.R.id.content),"Launcher mode");check(change!=null,"Mode switch is missing from System");ui(()->{View v=change;while(v!=null&&!v.isClickable())v=v.getParent() instanceof View?(View)v.getParent():null;if(v!=null)v.performClick();});chooser=foreground(EditionActivity.class.getName());
         if(VelaEdition.fullAvailable()){
             context.getSharedPreferences("plex",0).edit().putString("accountToken","synthetic-retained-session").commit();
@@ -312,7 +366,7 @@ public final class AndroidUnifiedTest extends Instrumentation {
         phase="settings-pin";VelaSessions.setPin(context,"2468");VelaSessions.lock();boolean locked=false;try{VelaEdition.select(context,"lite");}catch(IllegalStateException expected){locked=true;}check(locked,"Mode selection bypassed the settings PIN");VelaSessions.unlock(context,"2468");VelaSessions.prefs(context).edit().clear().commit();
         phase="unified-update-channel";String hash=String.join("",Collections.nCopies(64,"a"));JSONObject a=new JSONObject().put("tag_name","v2.0.1-preview").put("draft",false).put("prerelease",true).put("assets",new JSONArray().put(new JSONObject().put("name","Vela-2.0.1-preview.apk").put("browser_download_url",LiteReleaseFeed.REPO+"/releases/download/v2.0.1-preview/Vela-2.0.1-preview.apk").put("state","uploaded").put("size",2000).put("digest","sha256:"+hash)));
         LiteReleaseFeed.Release release=LiteReleaseFeed.newest(new JSONArray().put(a),"2.0.0-preview",true,true);check(release!=null&&release.json().getJSONArray("assets").getJSONObject(0).getString("name").equals("Vela-2.0.1-preview.apk"),"Unified Lite uses the legacy APK");check(LiteReleaseFeed.newest(new JSONArray().put(a),"0.18.0-preview",true)==null,"Legacy Lite accepted another package's feed");check(LiteUpdateManager.authority(context).equals("tv.vela.launcher.lite-updates"),"Installer provider collides with Full");
-        result.putString("result","PASS three HDMI layouts, remote selection, preview failure and native passthrough, per-profile mode persistence, native first-run choices and saved presets, Home-to-guide routing, Lite controller without multimedia artwork, embedded mode settings, Android 8 Full refusal / modern reversible Full-Lite flow, saved profile/account retention, unchanged antenna identities/EPG fixes, search and HOME routing across mode changes, launcher-icon and recovery routing, and the unified update channel. Owned emulator, synthetic data only.");
+        result.putString("result","PASS three HDMI layouts, remote selection, preview failure and native passthrough, per-profile mode persistence, native first-run choices and saved presets, Home-to-guide routing, Lite controller without multimedia artwork, embedded mode settings, Android 8 Full refusal / modern reversible Full-Lite flow, saved profile/account retention, unchanged antenna identities/EPG fixes, search and HOME routing across mode changes, launcher-icon and recovery routing, and shared stable/preview selection with API and fallback. Owned emulator, synthetic data only.");
     }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));try{shot("failure");}catch(Exception ignored){}}
     finally{try{for(Activity a:opened)if(!a.isFinishing())ui(a::finish);VelaSessions.prefs(context).edit().clear().commit();context.getSharedPreferences("plex",0).edit().remove("accountToken").commit();VelaEdition.prefs(context).edit().clear().commit();context.getSharedPreferences("personalization",0).edit().clear().commit();TvInputs.prefs(context).edit().remove("hdmi_layout").commit();VelaLayout.prefs(context).edit().remove("document").remove("previous").commit();}catch(Exception ignored){}}
     finish(result.containsKey("error")?1:-1,result);}

@@ -147,12 +147,10 @@ final class TvTimelineView extends FrameLayout {
             for(int i=0;i<count;i++)bindLabel(i,visible.get(i));
             Arrays.fill(names,count,ROWS,null);Arrays.fill(qualities,count,ROWS,null);Arrays.fill(secondLines,count,ROWS,null);
         }
-        Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;start=from;now=System.currentTimeMillis()/1000;loading=waiting;channels.clear();channels.addAll(visible.subList(0,count));programmes=retained;setFocusable(!channels.isEmpty());
-        rowSlots.clear();
-        for(LiveTvData.Channel channel:channels){
-            List<LiveTvData.Programme> list=programmes.getOrDefault(channel.id,Collections.emptyList());
-            rowSlots.add(ProgrammeSchedule.slots(list,start,start+SECONDS));
-        }
+        Map<String,List<LiveTvData.Programme>> retained=waiting&&sameRecords&&!changed&&values.isEmpty()?programmes:values;start=from;now=System.currentTimeMillis()/1000;loading=waiting;channels.clear();channels.addAll(visible.subList(0,count));setFocusable(!channels.isEmpty());
+        if(changed||pageChanged)rowSlots.clear();
+        ProgrammeSchedule.updateRows(rowSlots,channels,programmes,retained,start,start+SECONDS);
+        programmes=retained;
         row=pageChanged?0:Math.max(0,Math.min(row,channels.size()-1));if(selected!=null)for(int i=0;i<channels.size();i++)if(channels.get(i).id.equals(selected.id))row=i;
         if(cursor<start||cursor>=start+SECONDS)cursor=Math.max(start,Math.min(start+SECONDS-1,now));
         invalidate();notifySelection();
