@@ -183,10 +183,23 @@ final class TvTimelineView extends FrameLayout {
         else if(hasFocus())notifySelection();
         invalidate();
     }
-    private ProgrammeSchedule.Slot selectedSlot(){
-        if(!channels.isEmpty())for(ProgrammeSchedule.Slot slot:rowSlots.get(row))
-            if(slot.start<=cursor&&cursor<slot.end)return slot;
+    private ProgrammeSchedule.Slot slotAt(long at){
+        if(channels.isEmpty()||at<start||at>=start+SECONDS)return null;
+        List<ProgrammeSchedule.Slot> slots=rowSlots.get(row);
+        for(int i=0;i<slots.size();i++){
+            ProgrammeSchedule.Slot slot=slots.get(i);
+            if(slot.start<=at&&at<slot.end)return slot;
+        }
         return null;
+    }
+    private ProgrammeSchedule.Slot selectedSlot(){return slotAt(cursor);}
+    private boolean returnsToLive(long target){
+        if(categoryViews==null||followClock)return false;
+        ProgrammeSchedule.Slot live=slotAt(now);
+        if(live==null||target<live.start||target>=live.end)return false;
+        // A missing schedule can occupy the entire window. Only rejoin the clock
+        // inside the same painted half-hour and on the same side of any short show.
+        return live.programme!=null||(target-start)/1800==(now-start)/1800;
     }
     static void programmeTitle(TextView title){
         title.setSingleLine(false);
@@ -197,9 +210,8 @@ final class TvTimelineView extends FrameLayout {
     }
     private boolean fitsTiming(float width){return width>=180*textScale;}
     LiveTvData.Programme onAir(long at){
-        if(channels.isEmpty()||at<start||at>=start+SECONDS)return null;
-        for(ProgrammeSchedule.Slot slot:rowSlots.get(row))if(slot.start<=at&&at<slot.end)return slot.programme;
-        return null;
+        ProgrammeSchedule.Slot slot=slotAt(at);
+        return slot==null?null:slot.programme;
     }
     LiveTvData.Programme programme(){ProgrammeSchedule.Slot slot=selectedSlot();return slot==null?null:slot.programme;}
     String gapLabel(){return L10n.text(loading?"Loading…":"No programme information");}
@@ -528,16 +540,7 @@ final class TvTimelineView extends FrameLayout {
             }else{
                 // Moving back onto the live slot should follow the clock again. Otherwise
                 // the next channel is selected at the end of the show, not at the current time.
-                boolean live=false;
-                if(categoryViews!=null&&!followClock){
-                    for(ProgrammeSchedule.Slot s:rowSlots.get(row)){
-                        if(s.start<=target&&target<s.end){
-                            live=s.programme!=null&&s.start<=now&&now<s.end;
-                            break;
-                        }
-                    }
-                }
-                if(live)followNow(now);else cursor(target);
+                if(returnsToLive(target))followNow(now);else cursor(target);
             }
             return true;
         }

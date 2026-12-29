@@ -163,6 +163,10 @@ public class AndroidUpdatesTest extends Instrumentation {
             Updates.check(c);idle();
             check(!Updates.error().isEmpty()&&Updates.ready(c,release),"An invalid catalog reported success or discarded the prepared APK");
             long checked=prefs.getLong("checked",0);
+            Updates.transport=url->new ByteArrayInputStream("[] trailing data".getBytes("UTF-8"));
+            Updates.check(c);idle();
+            check(!Updates.error().isEmpty()&&Updates.ready(c,release)&&prefs.getLong("checked",0)==checked,
+                    "An incomplete feed replaced a verified APK or recorded a successful check");
             Updates.transport=url->new ByteArrayInputStream("[]".getBytes("UTF-8")){
                 @Override public synchronized int read(byte[] bytes,int offset,int length){
                     int n=super.read(bytes,offset,length);

@@ -95,9 +95,8 @@ final class Updates {
         else {ReleaseFeed.Release release=available(c);long last=p.getLong("downloadAttempt",0);if(automaticDownload(c)&&release!=null&&!ready(c,release)&&(now<last||now-last>=HOUR))download(c);}
     }
     private static JSONArray readFeed(String address,int limit)throws Exception{
-        try(InputStream in=transport.open(address);ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            copy(in,out,limit,-1);
-            return new JSONArray(out.toString("UTF-8"));
+        try(InputStream in=transport.open(address)){
+            return VelaReleaseReader.read(in,limit,10,Updates::checkCancelled);
         }
     }
     private static ReleaseFeed.Release findRelease(Context c,ReleaseFeed.Release previous)throws Exception{

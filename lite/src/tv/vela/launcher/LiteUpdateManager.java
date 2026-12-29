@@ -122,7 +122,12 @@ final class LiteUpdateManager {
             if(release!=null&&autoDownload()&&!ready())downloadInside(release);
         });
     }
-    private JSONArray readFeed(String address)throws Exception{try(InputStream in=transport.open(address);ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out,address.equals(fallback())?64*1024:1024*1024,-1);return new JSONArray(new String(out.toByteArray(),"UTF-8"));}}
+    private JSONArray readFeed(String address)throws Exception{
+        int limit=address.equals(fallback())?64*1024:1024*1024;
+        try(InputStream in=transport.open(address)){
+            return VelaReleaseReader.read(in,limit,30,this::checkCancelled);
+        }
+    }
     void download(){LiteReleaseFeed.Release r=available();if(r!=null)begin(LiteTvUi.t("Downloading…","Descargando…"),()->downloadInside(r));}
     private void downloadInside(LiteReleaseFeed.Release r)throws Exception{checkCancelled();status=LiteTvUi.t("Downloading…","Descargando…");changed();File part=partial(context);prefs(context).edit().putLong("downloadAttempt",System.currentTimeMillis()).remove("downloaded").apply();try{try(InputStream in=transport.open(r.url);FileOutputStream out=new FileOutputStream(part)){copy(in,out,LiteReleaseFeed.MAX_APK,r.size);out.getFD().sync();}verify(context,part,r,()->cancelled);checkCancelled();UpdateInstaller.release(context,authority(context));if(apk(context).exists()&&!apk(context).delete())throw new IOException();if(!part.renameTo(apk(context)))throw new IOException();prefs(context).edit().putString("downloaded",r.tag).commit();status=LiteTvUi.t("Update ready to install.","Actualización lista para instalar.");progress=0;}finally{part.delete();}}
     static void verify(Context context,File file,LiteReleaseFeed.Release release)throws Exception{

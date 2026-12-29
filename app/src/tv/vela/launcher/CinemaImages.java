@@ -16,6 +16,8 @@ import java.util.concurrent.*;
 
 /** Coalesced, cancellable requests with bounded memory, disk and work queues. */
 final class CinemaImages {
+    // Shared with Home so a display-sized 16:9 backdrop never enters the poster LRU.
+    static final int MIN_BACKDROP_WIDTH=640;
     interface Ready { void accept(Bitmap image); }
     private interface Download { void write(OutputStream out) throws Exception; }
     final class Request {
@@ -30,6 +32,7 @@ final class CinemaImages {
                 work.requests.remove(this);
                 if(!work.requests.isEmpty())return;
                 if(pending.get(work.key)==work)pending.remove(work.key);
+                work.discardDelivery();
                 if(work.future!=null){work.future.cancel(true);if(work.future instanceof Runnable)io.remove((Runnable)work.future);}
             }
         }
@@ -132,6 +135,39 @@ final class CinemaImages {
         final String key;final int width,height,epoch;final Download download;
         final List<Request> requests=new ArrayList<>();Future<?> future;
         Work(String key,int w,int h,Download download,int epoch){this.key=key;width=w;height=h;this.download=download;this.epoch=epoch;}
+        // The worker owns an image until it posts. Only the last cancellation
+        // may reclaim a queued image, never a bitmap already handed to a view.
+        private Bitmap unpublished;
+        private Runnable delivery;
+        private void discardDelivery(){
+            if(delivery==null)return;
+            main.removeCallbacks(delivery);
+            delivery=null;
+            unpublished.recycle();
+            unpublished=null;
+        }
+        private void publish(boolean backdrop,float light){
+            synchronized(pending){
+                Bitmap bitmap=unpublished;
+                if(bitmap==null)return;
+                unpublished=null;
+                delivery=null;
+                if(!wanted()){bitmap.recycle();return;}
+                // Home already holds the visible backdrop. Keep past backdrops on disk
+                // so a few swipes cannot evict the entire poster strip.
+                if(backdrop)lastBrightness=light;
+                else if(bitmap.getAllocationByteCount()/1024<=images.maxSize()/2)images.put(key,bitmap);
+                // Detach before callbacks: a callback may clear/reload the same uncached image.
+                pending.remove(key);
+                for(Request r:requests)r.owner=null;
+                try{
+                    for(Request r:requests){
+                        Ready callback=r.ready;r.ready=null;
+                        if(callback!=null&&!closed&&epoch==generation)callback.accept(bitmap);
+                    }
+                }finally{requests.clear();}
+            }
+        }
         private boolean wanted() {
             synchronized(pending) {
                 if(closed||epoch!=generation||pending.get(key)!=this||Thread.currentThread().isInterrupted())return false;
@@ -165,25 +201,14 @@ final class CinemaImages {
                     prune();
                 }
                 if(!wanted())return;
-                boolean large=width>=900&&height>=500;
-                float light=large?brightness(file):0;
-                Bitmap bitmap=decoded;
-                delivering=main.post(()->{
-                    synchronized(pending) {
-                        try {
-                            if(!wanted()){bitmap.recycle();return;}
-                            // Home already holds the visible backdrop. Keep past backdrops on disk
-                            // so a few swipes cannot evict the entire poster strip.
-                            if(large)lastBrightness=light;
-                            else if(bitmap.getAllocationByteCount()/1024<=images.maxSize()/2)images.put(key,bitmap);
-                            // Detach before callbacks: a callback may clear/reload the same uncached image.
-                            pending.remove(key);
-                            List<Request> recipients=new ArrayList<>(requests);requests.clear();
-                            for(Request r:recipients)r.owner=null;
-                            for(Request r:recipients){Ready callback=r.ready;r.ready=null;if(callback!=null&&!closed&&epoch==generation)callback.accept(bitmap);}
-                        } finally { if(pending.get(key)==this)pending.remove(key); }
-                    }
-                });
+                boolean backdrop=width>=MIN_BACKDROP_WIDTH&&height>=MIN_BACKDROP_WIDTH*9/16;
+                float light=backdrop?brightness(file):0;
+                synchronized(pending){
+                    if(!wanted())return;
+                    Runnable task=()->publish(backdrop,light);
+                    delivering=main.post(task);
+                    if(delivering){delivery=task;unpublished=decoded;}
+                }
             } catch(Exception ignored) { /* A missing image never blocks navigation. */ }
             finally {
                 if(temporary!=null)temporary.delete();
@@ -213,8 +238,7 @@ final class CinemaImages {
     void clear() {
         synchronized(pending) {
             generation++;
-            for(Work work:pending.values()){for(Request r:work.requests){r.ready=null;r.owner=null;}work.requests.clear();if(work.future!=null)work.future.cancel(true);}
-            // Posted deliveries run once to release their unpublished bitmap; no view callback survives the epoch.
+            for(Work work:pending.values()){for(Request r:work.requests){r.ready=null;r.owner=null;}work.requests.clear();work.discardDelivery();if(work.future!=null)work.future.cancel(true);}
             pending.clear();io.getQueue().clear();images.evictAll();images.resize(Visuals.cacheKb(context));
         }
     }

@@ -105,7 +105,9 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
         check(!liveGap.equals(ready.getContentDescription().toString()),"Right did not describe the new time on the empty channel");
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
-        check(liveGap.equals(ready.getContentDescription().toString()),"Left did not restore the previous time in the gap");
+        check(ready.followsNow()&&ready.programme()==null,"Left did not rejoin the live time in the gap");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();
+        check(!ready.followsNow(),"Could not browse away from an empty live slot");
         phase="Lite guide page keys";
         long browsed=ready.cursorTime();
         Field index=page.getClass().getDeclaredField("page");index.setAccessible(true);
@@ -352,6 +354,30 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         RectF later=draw().blocks.get(0);
         check(early.width()>0&&early.width()<(timeline.getWidth()-222)/5f&&later.left>early.right,
                 "Empty half-hours shared the same painted focus");
+        phase="live return across empty half-hours";
+        ui(()->{
+            timeline.expandInto(0,parking);
+            timeline.minute(from+720);
+        });
+        check(!timeline.followsNow()&&timeline.cursorTime()==from+2400,"Minute tick moved the browsed gap");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.followsNow()&&timeline.cursorTime()==from+720&&parking.getAlpha()==1f,
+                "Returning to the live gap kept an old cursor or hid the categories");
+        ui(()->timeline.minute(from+780));
+        check(timeline.cursorTime()==from+780,"Live gap stopped following the clock");
+        ui(()->{
+            timeline.data(Collections.singletonList(channel),Collections.singletonMap(channel.id,Collections.singletonList(shortNews)),from,channel,false);
+            timeline.cursor(from+2400);
+            timeline.minute(from+120);
+        });
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(!timeline.followsNow()&&timeline.cursorTime()==shortNews.end,
+                "A later gap in the same half hour jumped over a short programme");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.programme()==shortNews,"Could not reach the short programme between gaps");
+        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
+        check(timeline.followsNow()&&timeline.cursorTime()==from+120,"The correct live gap did not track the clock");
+        result.putString("live_gap","PASS clock, categories and short programmes across gaps");
         phase="new time window";ui(()->timeline.data(Collections.singletonList(channel),Collections.emptyMap(),from+5400,channel,true));check(timeline.programme()==null,"New window borrowed old guide data");
         phase="rebound channel isolation";LiveTvData.Channel rebound=demo(lite);ui(()->{timeline.data(Collections.singletonList(channel),schedule,from,channel,false);timeline.data(Collections.singletonList(rebound),Collections.emptyMap(),from,rebound,true);});check(timeline.programme()==null,"Rebound channel records borrowed the previous guide");
         result.putString("result","PASS current/next focus geometry, unchanged programme footprint, idle minute/redraw stability, retained selection during same-window refresh, short programmes browsed from both sides of a gap, interrupted and resumed programme details, half-hour grid across time-zone changes, honest completed gaps and new-window isolation. Shared native guide, synthetic metadata, no stream or tuner opened.");

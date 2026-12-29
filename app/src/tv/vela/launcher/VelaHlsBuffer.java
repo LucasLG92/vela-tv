@@ -11,6 +11,9 @@ import java.util.regex.*;
 final class VelaHlsBuffer implements AutoCloseable {
     static final long MAX_BYTES=256L*1024*1024;static final int MAX_SEGMENT=16*1024*1024,MAX_SECONDS=15*60,MAX_SEGMENTS=240,MAX_REDIRECTS=5;
     static final class Part {final long sequence;final double seconds;final URI url;final boolean discontinuity;Part(long n,double s,URI u,boolean d){sequence=n;seconds=s;url=u;discontinuity=d;}}
+    private static final class MissingResource extends IOException {
+        MissingResource(){super("HLS resource no longer available");}
+    }
     private static final class ChangedInit extends IOException {
         ChangedInit(){super("HLS with changing initialization sections is played directly");}
     }
@@ -104,6 +107,7 @@ final class VelaHlsBuffer implements AutoCloseable {
             try{
                 int code=connection.getResponseCode();
                 if(code==200){keep=true;return connection;}
+                if(code==404||code==410)throw new MissingResource();
                 if(code==429||code==503&&connection.getHeaderField("Retry-After")!=null){
                     limited=true;
                     throw new IOException("Provider requested a pause");
@@ -145,6 +149,7 @@ final class VelaHlsBuffer implements AutoCloseable {
             for(int depth=0;depth<3;depth++){list=fetchPlaylist(uri);uri=list.address;if(list.variant==null)break;uri=list.variant;if(depth==2)throw new IOException("Nested HLS limit");}
             int errors=0;
             long windowStart=-1,candidate=-1,previousStart=-1,previousEnd=-1;
+            long missingSequence=-1,skipFrom=-1,skipThrough=-1;
             while(!closed){
                 try{
                     if(list==null){
@@ -169,6 +174,7 @@ final class VelaHlsBuffer implements AutoCloseable {
                     int start=lastSequence<0||restart?Math.max(0,list.parts.size()-3):0;
                     for(int i=start;i<list.parts.size()&&!closed;i++){
                         Part p=list.parts.get(i);if(!restart&&p.sequence<=lastSequence)continue;
+                        if(p.sequence>=skipFrom&&p.sequence<=skipThrough&&i+1<list.parts.size())continue;
                         if(lastLocalSequence==Long.MAX_VALUE)throw new IOException("HLS sequence limit");
                         long local=lastLocalSequence<0?p.sequence:lastLocalSequence+1;
                         boolean gap=lastSequence>=0&&p.sequence!=lastSequence+1;
@@ -176,7 +182,24 @@ final class VelaHlsBuffer implements AutoCloseable {
                         try{
                             try(OutputStream out=new FileOutputStream(temp)){fetch(p.url,out,MAX_SEGMENT);}
                             if(!temp.renameTo(dest))throw new IOException("Buffer write failed");
-                        }catch(IOException failure){temp.delete();throw failure;}
+                        }catch(IOException failure){
+                            temp.delete();
+                            // A part may be advertised before it reaches the CDN. Only
+                            // skip a repeated 404/410 if a newer part can take over.
+                            // The sequence jump marks the next stored part discontinuous.
+                            if(failure instanceof MissingResource){
+                                if(missingSequence==p.sequence&&i+1<list.parts.size()){
+                                    // Keep a single span until playback resumes so two
+                                    // adjacent holes cannot exhaust the retry budget.
+                                    if(skipFrom<0||p.sequence!=skipThrough+1)skipFrom=p.sequence;
+                                    skipThrough=p.sequence;
+                                    continue;
+                                }
+                                missingSequence=p.sequence;
+                            }else missingSequence=-1;
+                            throw failure;
+                        }
+                        missingSequence=skipFrom=skipThrough=-1;
                         synchronized(this){
                             if(closed){dest.delete();return;}
                             initUri=list.init;

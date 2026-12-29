@@ -523,7 +523,21 @@ public final class AndroidUnifiedTest extends Instrumentation {
         check(VelaEdition.lite(context),"HOME changed selected mode");
         phase="settings-pin";VelaSessions.setPin(context,"2468");VelaSessions.lock();boolean locked=false;try{VelaEdition.select(context,"lite");}catch(IllegalStateException expected){locked=true;}check(locked,"Mode selection bypassed the settings PIN");VelaSessions.unlock(context,"2468");VelaSessions.prefs(context).edit().clear().commit();
         phase="unified-update-channel";String hash=String.join("",Collections.nCopies(64,"a"));JSONObject a=new JSONObject().put("tag_name","v2.0.1-preview").put("draft",false).put("prerelease",true).put("assets",new JSONArray().put(new JSONObject().put("name","Vela-2.0.1-preview.apk").put("browser_download_url",LiteReleaseFeed.REPO+"/releases/download/v2.0.1-preview/Vela-2.0.1-preview.apk").put("state","uploaded").put("size",2000).put("digest","sha256:"+hash)));
-        LiteReleaseFeed.Release release=LiteReleaseFeed.newest(new JSONArray().put(a),"2.0.0-preview",true,true);check(release!=null&&release.json().getJSONArray("assets").getJSONObject(0).getString("name").equals("Vela-2.0.1-preview.apk"),"Unified Lite uses the legacy APK");check(LiteReleaseFeed.newest(new JSONArray().put(a),"0.18.0-preview",true)==null,"Legacy Lite accepted another package's feed");check(LiteUpdateManager.authority(context).equals("tv.vela.launcher.lite-updates"),"Installer provider collides with Full");
+        // The API also returns long release notes, author profiles and checksum files.
+        // Confirm that both Android 8 and current TVs keep only the APK metadata.
+        JSONObject expanded=new JSONObject(a.toString()).put("body",new String(new char[131072]).replace((char)0,'x'))
+                .put("author",new JSONObject().put("extra",new JSONArray().put("ignored")));
+        expanded.getJSONArray("assets").put(new JSONObject().put("name","Vela-2.0.1-preview.apk.sha256"));
+        byte[] response=new JSONArray().put(expanded).toString().getBytes("UTF-8");
+        JSONArray compact=VelaReleaseReader.read(new ByteArrayInputStream(response),response.length,30,()->{});
+        check(compact.length()==1&&!compact.getJSONObject(0).has("body")&&!compact.getJSONObject(0).has("author")
+                &&compact.getJSONObject(0).getJSONArray("assets").length()==1,"Unneeded release metadata retained");
+        result.putString("release_metadata_bytes",response.length+" -> "+compact.toString().getBytes("UTF-8").length);
+        try{
+            VelaReleaseReader.read(new ByteArrayInputStream(response),response.length-1,30,()->{});
+            throw new AssertionError("Oversized metadata accepted");
+        }catch(IOException expected){}
+        LiteReleaseFeed.Release release=LiteReleaseFeed.newest(compact,"2.0.0-preview",true,true);check(release!=null&&release.json().getJSONArray("assets").getJSONObject(0).getString("name").equals("Vela-2.0.1-preview.apk"),"Unified Lite uses the legacy APK");check(LiteReleaseFeed.newest(new JSONArray().put(a),"0.18.0-preview",true)==null,"Legacy Lite accepted another package's feed");check(LiteUpdateManager.authority(context).equals("tv.vela.launcher.lite-updates"),"Installer provider collides with Full");
         result.putString("result","PASS three HDMI layouts, remote selection, preview failure and native passthrough, per-profile mode persistence, native first-run choices and saved presets, Home-to-guide routing, Lite controller without multimedia artwork, embedded mode settings, Android 8 Full refusal / modern reversible Full-Lite flow, saved profile/account retention, unchanged antenna identities/EPG fixes, search and HOME routing across mode changes, launcher-icon and recovery routing, and shared stable/preview selection with API and fallback. Owned emulator, synthetic data only.");
     }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));try{shot("failure");}catch(Exception ignored){}}
     finally{try{for(Activity a:opened)if(!a.isFinishing())ui(a::finish);VelaSessions.prefs(context).edit().clear().commit();context.getSharedPreferences("plex",0).edit().remove("accountToken").commit();VelaEdition.prefs(context).edit().clear().commit();context.getSharedPreferences("personalization",0).edit().clear().commit();TvInputs.prefs(context).edit().remove("hdmi_layout").commit();VelaLayout.prefs(context).edit().remove("document").remove("previous").commit();}catch(Exception ignored){}}

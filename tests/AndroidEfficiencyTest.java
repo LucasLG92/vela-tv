@@ -73,17 +73,37 @@ public final class AndroidEfficiencyTest extends Instrumentation {
         if(!baseline){check(queued==0,"Cancelled requests still occupy the bounded queue");check(visible.get()==1,"Visible poster rejected after abandoned requests");}
         phase="coalesced cancellation";AtomicInteger survivor=new AtomicInteger();int before=count("coalesced");
         ui(()->{CinemaImages.Request first=images.loadTv(url("coalesced"),64,96,b->cancelled.incrementAndGet());images.loadTv(url("coalesced"),64,96,b->survivor.incrementAndGet());first.cancel();});
-        await(()->survivor.get()==1);check(count("coalesced")==before+1&&cancelled.get()==0,"Cancelling one consumer broke the shared request");
+        await(()->survivor.get()==1&&pool.getActiveCount()==0);check(count("coalesced")==before+1&&cancelled.get()==0,"Cancelling one consumer broke the shared request");
         phase="replace a decoded pending delivery";AtomicInteger replacement=new AtomicInteger();
+        android.os.Handler deliveries=(android.os.Handler)field(images,"main");
         ui(()->{
             long completed=pool.getCompletedTaskCount();
             CinemaImages.Request old=images.loadTv(url("replace-delivery"),64,96,b->cancelled.incrementAndGet());
             long until=SystemClock.elapsedRealtime()+10000;
             while(pool.getCompletedTaskCount()==completed&&SystemClock.elapsedRealtime()<until)SystemClock.sleep(5);
             check(pool.getCompletedTaskCount()>completed,"Decode did not finish while UI delivery was held");
-            old.cancel();images.loadTv(url("replace-delivery"),64,96,b->replacement.incrementAndGet());
+            if(!baseline)check(deliveries.hasMessages(0),"Fixture did not hold the decoded bitmap");
+            old.cancel();
+            if(!baseline)check(!deliveries.hasMessages(0),"Last cancellation left decoded artwork waiting on the main queue");
+            images.loadTv(url("replace-delivery"),64,96,b->replacement.incrementAndGet());
         });
-        if(!baseline){await(()->replacement.get()==1);check(cancelled.get()==0,"An abandoned decoded delivery reached its former view");}
+        if(!baseline){await(()->replacement.get()==1&&pool.getActiveCount()==0);check(cancelled.get()==0,"An abandoned decoded delivery reached its former view");}
+        phase="coalesced decoded image release";
+        if(!baseline){
+            ui(()->{
+                long completed=pool.getCompletedTaskCount();
+                CinemaImages.Request first=images.loadTv(url("shared-landscape"),992,558,b->cancelled.incrementAndGet());
+                images.loadTv(url("shared-landscape"),992,558,b->cancelled.incrementAndGet());
+                long until=SystemClock.elapsedRealtime()+10000;
+                while(pool.getCompletedTaskCount()==completed&&SystemClock.elapsedRealtime()<until)SystemClock.sleep(5);
+                first.cancel();
+                check(deliveries.hasMessages(0),"One consumer cancelled a shared decoded bitmap");
+                images.clear();
+                check(!deliveries.hasMessages(0),"Hidden Home retained a queued backdrop");
+            });
+            check(cancelled.get()==0,"Hidden Home received a cleared backdrop");
+            result.putString("queued_artwork","PASS queued discard, shared consumers and clear");
+        }
         phase="clear during pending delivery";AtomicInteger stale=new AtomicInteger();
         ui(()->{images.loadTv(url("clear"),64,96,b->stale.incrementAndGet());images.clear();});
         await(()->pool.getActiveCount()==0);waitForIdleSync();check(stale.get()==0,"Cleared image reached the UI");
@@ -251,6 +271,21 @@ public final class AndroidEfficiencyTest extends Instrumentation {
             check(small.getWidth()==target&&small.getHeight()==target*9/16&&
                     small.getAllocationByteCount()<=full.getAllocationByteCount()/2,"Oversized HD backdrop");
             check(((android.util.LruCache<?,?>)field(heroes,"images")).size()==0,"Backdrop retained in poster cache");
+            phase="smaller than HD artwork";
+            CinemaImages compact=loader();
+            android.util.LruCache<?,?> posters=(android.util.LruCache<?,?>)field(compact,"images");
+            Bitmap card=load(compact,"poster",180,270);
+            int before=posters.size();
+            check(before>0&&compact.brightness()==0,"Poster incorrectly classified as a backdrop");
+            for(int display:new int[]{720,1024}){
+                int width=CinemaHomeView.backdropWidth(960,display,true);
+                Bitmap art=load(compact,"landscape",width,width*9/16);
+                result.putInt("backdrop_"+display+"_cached_kib",posters.size()-before);
+                check(art.getWidth()==width&&posters.size()==before,"Small backdrop displaced the poster cache");
+                check(compact.brightness()>0,"Small backdrop skipped contrast sampling");
+            }
+            check(load(compact,"poster",180,270)==card,"Existing poster was decoded again");
+            ui(compact::close);
         }
         phase="response bounds";
         ByteArrayOutputStream copy=new ByteArrayOutputStream();

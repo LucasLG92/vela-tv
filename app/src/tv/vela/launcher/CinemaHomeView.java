@@ -1974,7 +1974,7 @@ final class CinemaHomeView extends FrameLayout {
         if(pixels<=0||pixels>=1920)return preferred;
         // The layout is a 1920-wide stage. Round up for the 16:9 image pipeline.
         int needed=(pixels*(cinema?1485:1824)+1919)/1920;
-        return Math.min(preferred,Math.max(640,((needed+15)/16)*16));
+        return Math.min(preferred,Math.max(CinemaImages.MIN_BACKDROP_WIDTH,((needed+15)/16)*16));
     }
     private String heroPath(PlexClient.Film film){
         return film.tvSource&&(nightHome||sectionArtwork)&&film.landscape&&android.text.TextUtils.isEmpty(film.art)

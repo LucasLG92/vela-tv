@@ -13,6 +13,8 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
     static final class Fixture implements AutoCloseable {
         final AtomicInteger polls=new AtomicInteger();
         final AtomicInteger restartPolls=new AtomicInteger();
+        final AtomicInteger backToBack=new AtomicInteger();
+        final AtomicInteger lostHits=new AtomicInteger(),lateHits=new AtomicInteger(),busyHits=new AtomicInteger();
         final AtomicInteger emptyHits=new AtomicInteger(),shortHits=new AtomicInteger(),badHits=new AtomicInteger();
         final ServerSocket server=new ServerSocket();final Set<String> paths=Collections.synchronizedSet(new HashSet<>());final Thread worker;volatile boolean closed,rotate;volatile int skip;
         Fixture()throws IOException{server.bind(new InetSocketAddress("127.0.0.1",0));worker=new Thread(this::serve,"hls-test-origin");worker.setDaemon(true);worker.start();}
@@ -26,6 +28,17 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
             else if(path.equals("/p/edge/live.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\none.ts\n#EXTINF:4,\ntwo.ts\n#EXT-X-ENDLIST\n");
             else if(path.equals("/p/edge/two.ts")){status=302;location="chunks/two.ts";body=new byte[0];}
             else if(path.equals("/p/edge/one.ts")||path.equals("/p/edge/chunks/two.ts")||path.equals("/p/edge/init.mp4")){body=new byte[188*4];Arrays.fill(body,(byte)0x47);}
+            else if(path.startsWith("/holes/")){
+                if(path.equals("/holes/pair.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\none.ts\n"
+                    +(paths.contains("/holes/one.ts")?"#EXTINF:4,\ngone.ts\n#EXTINF:4,\ngone2.ts\n#EXTINF:4,\nthree.ts\n#EXT-X-ENDLIST\n":""));
+                else if(path.startsWith("/holes/gone")){backToBack.incrementAndGet();status=410;body=new byte[0];}
+                else if(path.endsWith(".m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:30\n"
+                    +"#EXTINF:4,\none.ts\n#EXTINF:4,\n"+path.substring(7,path.indexOf('.'))+".ts\n#EXTINF:4,\nthree.ts\n#EXT-X-ENDLIST\n");
+                else if(path.equals("/holes/lost.ts")){lostHits.incrementAndGet();status=404;body=new byte[0];}
+                else if(path.equals("/holes/late.ts")&&lateHits.incrementAndGet()==1){status=404;body=new byte[0];}
+                else if(path.equals("/holes/busy.ts")&&busyHits.incrementAndGet()<=2){status=503;body=new byte[0];}
+                else body=text(path);
+            }
             else if(path.equals("/gaps/live.m3u8"))body=text("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:20\n"
                 +"#EXTINF:4,\none.ts\n#EXTINF:4,\n#EXT-X-GAP\nmissing.ts\n"
                 +"#EXT-X-GAP\n#EXTINF:4,\nabsent.ts\n#EXTINF:4,\nfour.ts\n#EXT-X-ENDLIST\n");
@@ -161,6 +174,36 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
             check(read(new URL(new URL(buffer.url()),"21.seg").toString()).equals("/gaps/four.ts"),"Wrong content after declared gap");
         }finally{buffer.close();buffer=null;}
     }
+    void unmarkedGaps()throws Exception{
+        phase="two consecutive unmarked HLS gaps";
+        buffer=new VelaHlsBuffer(context,fixture.url("/holes/pair.m3u8"));
+        try{
+            await(()->(Boolean)field(buffer,"end")||(Boolean)field(buffer,"failed"));
+            check(!(Boolean)field(buffer,"failed")&&fixture.backToBack.get()==4&&buffer.seconds()==8,
+                "Retried media already confirmed missing");
+            check(read(buffer.url()).contains("0.seg\n#EXT-X-DISCONTINUITY\n#EXTINF:4.0,\n1.seg\n#EXT-X-ENDLIST"),
+                "Two adjacent holes should signal a single discontinuity");
+        }finally{buffer.close();buffer=null;}
+        for(String kind:new String[]{"lost","late","busy"}){
+            phase="unmarked HLS gap: "+kind;
+            buffer=new VelaHlsBuffer(context,fixture.url("/holes/"+kind+".m3u8"));
+            try{
+                await(()->(Boolean)field(buffer,"end")||(Boolean)field(buffer,"failed"));
+                check(!(Boolean)field(buffer,"failed"),"A missing middle segment blocked the rest of the window");
+                URL local=new URL(buffer.url());
+                String list=read(buffer.url());
+                if(kind.equals("lost")){
+                    check(fixture.lostHits.get()==2&&buffer.seconds()==8&&list.contains("30.seg\n#EXT-X-DISCONTINUITY\n#EXTINF:4.0,\n31.seg\n#EXT-X-ENDLIST"),
+                        "Permanent gap was not retried once and marked as a discontinuity");
+                    check(read(new URL(local,"31.seg").toString()).equals("/holes/three.ts"),"Skipped the wrong part");
+                }else{
+                    check((kind.equals("late")?fixture.lateHits.get()==2:fixture.busyHits.get()==3)
+                        &&buffer.seconds()==12&&!list.contains("#EXT-X-DISCONTINUITY"),"Dropped recoverable media");
+                    check(read(new URL(local,"31.seg").toString()).equals("/holes/"+kind+".ts"),"Lost delayed media");
+                }
+            }finally{buffer.close();buffer=null;}
+        }
+    }
     void incompleteSegments()throws Exception{
         phase="empty and truncated HTTP 200 media";
         buffer=new VelaHlsBuffer(context,fixture.url("/partial/live.m3u8"));
@@ -222,8 +265,8 @@ public final class AndroidHlsRedirectTest extends Instrumentation {
         check(fixture.paths.containsAll(Arrays.asList("/p/master/live.m3u8","/p/master/levels/live.m3u8","/p/edge/live.m3u8","/p/edge/init.mp4","/p/edge/one.ts","/p/edge/two.ts","/p/edge/chunks/two.ts")),"Relative URLs were not resolved against the final playlist location");
         String playlist=read(buffer.url());check(playlist.contains("10.seg")&&playlist.contains("11.seg")&&playlist.contains("#EXT-X-MAP")&&playlist.contains("#EXT-X-ENDLIST"),"Loopback playlist lost buffered media");File dir=(File)field(buffer,"directory");buffer.close();buffer=null;check(!dir.exists(),"Closed buffer retained its files");
         checkMapRotation();
-        queryResources();temporaryOutage();checkRenditions();declaredGaps();missedSegments();encoderRestart();incompleteSegments();
+        queryResources();temporaryOutage();checkRenditions();declaredGaps();unmarkedGaps();missedSegments();encoderRestart();incompleteSegments();
         phase="redirect-loop";int before=redirected.get();buffer=new VelaHlsBuffer(context,"https://vela-fixture.invalid/cycle.m3u8");await(()->(Boolean)field(buffer,"failed"));check(redirected.get()-before<=6,"Redirect loop was not bounded");buffer.close();buffer=null;
-        phase="unsafe-redirect";buffer=new VelaHlsBuffer(context,"https://vela-fixture.invalid/unsafe.m3u8");await(()->(Boolean)field(buffer,"failed"));check(buffer.bytes()==0,"Unsupported redirect scheme loaded data");buffer.close();buffer=null;success=true;result.putString("result","PASS HTTPS-to-HTTP media redirect, master/media/segment redirects, final URI resolution, bounded loop, invalid scheme, query-only resources, stable and rotating maps, temporary outage recovery, linked audio fallback and disk cleanup");
+        phase="unsafe-redirect";buffer=new VelaHlsBuffer(context,"https://vela-fixture.invalid/unsafe.m3u8");await(()->(Boolean)field(buffer,"failed"));check(buffer.bytes()==0,"Unsupported redirect scheme loaded data");buffer.close();buffer=null;success=true;result.putString("result","PASS HTTPS-to-HTTP media redirect, master/media/segment redirects, final URI resolution, bounded loop, invalid scheme, query-only resources, stable and rotating maps, missing and delayed segments, temporary outage recovery, linked audio fallback and disk cleanup");
     }catch(Throwable e){result.putString("result","FAIL "+phase+": "+e.getClass().getSimpleName()+" · "+e.getMessage());}finally{if(buffer!=null)buffer.close();if(fixture!=null)fixture.close();}finish(success?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);}
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.8
+
+- Full retries missing HLS segments before skipping repeated 404 or 410 responses with a later segment available. The local pause buffer marks the break in the stream.
+- Full and Lite resume live guide tracking on returning to the current gap, including channels without programme data.
+- Home keeps small backdrops out of the poster cache, samples their brightness and releases cancelled images before delivery.
+- Both modes read GitHub releases incrementally and reject trailing data before replacing a pending update.
+
+[Release notes in English and Spanish](guide/releases/3.0.8.md)
+
 ## 3.0.7
 
 - Keep the selected search page and column through a refresh, leaving the cursor and filter focus in place.
