@@ -7,7 +7,19 @@ import java.time.LocalDate;
 final class XmlTvTime {
     private XmlTvTime() {}
 
+    /** A single import usually visits many slots on the same local calendar day. */
+    static final class Reader {
+        private int date = -1;
+        private long midnight;
+
+        long parse(String value) { return XmlTvTime.parse(value, this); }
+    }
+
     static long parse(String value) {
+        return parse(value, null);
+    }
+
+    private static long parse(String value, Reader reader) {
         if (value == null || value.length() > 40) return 0;
         String text = value.trim();
         int digits = 0;
@@ -20,10 +32,19 @@ final class XmlTvTime {
             if (hour > 23 || minute > 59 || second > 59) return 0;
             int offset = offsetSeconds(text, digits);
             if (offset == Integer.MIN_VALUE) return 0;
-            // Validate calendar dates with java.time but avoid allocating time and zone
-            // objects for every start and stop of a large guide.
-            long day = LocalDate.of(number(text, 0, 4), number(text, 4, 2), number(text, 6, 2)).toEpochDay();
-            return day * 86400L + hour * 3600 + minute * 60 + second - offset;
+            // Cache only validated dates. Offsets can change within a day at a DST boundary.
+            int date = number(text, 0, 8);
+            long midnight;
+            if (reader != null && date == reader.date) {
+                midnight = reader.midnight;
+            } else {
+                midnight = LocalDate.of(date / 10000, date / 100 % 100, date % 100).toEpochDay() * 86400L;
+                if (reader != null) {
+                    reader.date = date;
+                    reader.midnight = midnight;
+                }
+            }
+            return midnight + hour * 3600 + minute * 60 + second - offset;
         } catch (DateTimeException invalid) {
             return 0;
         }

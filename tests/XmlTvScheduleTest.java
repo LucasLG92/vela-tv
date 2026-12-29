@@ -153,6 +153,28 @@ public final class XmlTvScheduleTest extends Instrumentation {
         check(guide.now.title.equals("Next") && guide.next == null, "Unbounded last M3U airing");
     }
 
+    private static void checkIntervalRange(Context context) throws Exception {
+        long base = Instant.parse("2100-01-01T00:00:00Z").getEpochSecond();
+        long past = base + Integer.MIN_VALUE, future = base + Integer.MAX_VALUE;
+        try (XmlTvIntervals intervals = new XmlTvIntervals(context.getCacheDir(), 4096, null)) {
+            for (String id : Arrays.asList("compact", "old", "future")) {
+                for (long start : new long[]{base, base, base + 7, past, future, base + 3})
+                    intervals.record(id, start);
+                if (id.equals("old")) intervals.record(id, past - 1);
+                if (id.equals("future")) intervals.record(id, future + 1);
+                for (long start : new long[]{base, past, future})
+                    intervals.defer(id, start, "Slot", "", "", "", "");
+            }
+            int[] found = {0};
+            intervals.resolve((id, start, end, title, description, image, category, eventId) -> {
+                if (start == future) check(id.equals("future") && end == future + 1, "Far future end");
+                else check(end == (start == base ? base + 3 : base), "Incorrect interval after 2038");
+                found[0]++;
+            });
+            check(found[0] == 7, "Lost an inferred interval or invented a final stop");
+        }
+    }
+
     private static void checkCorrectionWindow(Context context, boolean lite) throws Exception {
         String records = programme("Reference", "202611290000", "202611290100", "")
                 + programme("Delayed broadcast", "202611281000", "202611281100", "")
@@ -337,6 +359,8 @@ public final class XmlTvScheduleTest extends Instrumentation {
         }
         try { checkMissingStops(context); result.putString("Missing stops", "PASS"); }
         catch (Throwable e) { result.putString("Missing stops", e.toString()); }
+        try { checkIntervalRange(context); result.putString("Interval precision", "PASS"); }
+        catch (Throwable e) { result.putString("Interval precision", e.toString()); }
         try { checkClump(context); result.putString("Full clump", "PASS"); }
         catch (Throwable e) { result.putString("Full clump", e.toString()); }
         try { checkOverlaps(context); result.putString("Overlaps and repeats", "PASS"); }

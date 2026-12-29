@@ -28,10 +28,16 @@ final class VelaReading {
     static int accent(Context c){return Appearance.accent(c);}
     static void cycle(Context c,String key,int count){SharedPreferences p=prefs(c);p.edit().putInt(key,(choice(c,key,count-1)+1)%count).commit();VelaWorkspace.registry(c).edit().putLong("revision",System.nanoTime()).commit();}
     static void textSize(TextView v,float base){
-        float size=base*scale(v.getContext());
+        float factor=scale(v.getContext());
+        float size=base*factor;
         v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
-        BASE.put(v,base);
-        APPLIED.put(v,size);
+        if(factor==1f){
+            BASE.remove(v);
+            APPLIED.remove(v);
+        }else{
+            BASE.put(v,base);
+            APPLIED.put(v,size);
+        }
     }
     private static void textContrast(TextView v,boolean enabled){
         ColorStateList colors=v.getTextColors();
@@ -47,19 +53,38 @@ final class VelaReading {
         if(!enabled||colors.isStateful())return;
         int color=colors.getDefaultColor(),r=Color.red(color),g=Color.green(color),b=Color.blue(color);
         int light=(r+g+b)/3;
-        if(Color.alpha(color)==255&&light>100&&light<200&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<40){
+        // The theme's secondary tone is slightly above the legacy grey range.
+        if(color==VelaTheme.SECONDARY||(Color.alpha(color)==255&&light>100&&light<200
+                &&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<40)){
             originalColors.put(v,colors);
             v.setTextColor(READABLE_TEXT);
         }
     }
     private static void fitText(TextView v,float scale,boolean contrast){
+        if(scale==1f){
+            Float previous=BASE.remove(v),applied=APPLIED.remove(v);
+            // Rebound labels own their new size. Only undo our own scaling.
+            if(previous!=null&&applied!=null&&Math.abs(applied-v.getTextSize())<=.1f
+                    &&Math.abs(previous-v.getTextSize())>.1f)
+                v.setTextSize(TypedValue.COMPLEX_UNIT_PX,previous);
+            textContrast(v,contrast);
+            return;
+        }
         Float base=BASE.get(v),last=APPLIED.get(v);if(base==null||last!=null&&Math.abs(last-v.getTextSize())>.1f){base=v.getTextSize();BASE.put(v,base);}float size=base*scale;
         int h=v.getHeight();if(h<=0&&v.getLayoutParams()!=null&&v.getLayoutParams().height>0)h=v.getLayoutParams().height;
         if(h>0){int lines=Math.max(1,Math.min(v.getMaxLines(),(int)(h/(base*1.25f))));size=Math.min(size,Math.max(base,(h-v.getPaddingTop()-v.getPaddingBottom())/(1.25f*lines)));}
         APPLIED.put(v,size);if(Math.abs(v.getTextSize()-size)>.1f)v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
         textContrast(v,contrast);
     }
-    static void apply(View root){walk(root,scale(root.getContext()),prefs(root.getContext()).getBoolean("contrast",false));}
+    static void apply(View root){
+        Context c=root.getContext();
+        float factor=scale(c);
+        boolean contrast=prefs(c).getBoolean("contrast",false);
+        // Default settings do not need a traversal on each global layout.
+        // Old views can still need restoring after a preference/profile switch.
+        if(factor==1f&&!contrast&&BASE.isEmpty()&&originalColors.isEmpty())return;
+        walk(root,factor,contrast);
+    }
     private static void walk(View root,float scale,boolean contrast){if(root instanceof VelaHub||root instanceof VelaContentDetails)return;contrast=contrast&&!root.isFocused();if(root instanceof TextView)fitText((TextView)root,scale,contrast);if(root instanceof ViewGroup){ViewGroup group=(ViewGroup)root;for(int i=0;i<group.getChildCount();i++)walk(group.getChildAt(i),scale,contrast);}}
     static final class Stage extends android.widget.FrameLayout {
         private final int width,height;private final boolean safe;

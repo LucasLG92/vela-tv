@@ -33,24 +33,37 @@ final class ContinueWatching {
         result.sort((a,b)->Long.compare(b.lastPlayedMs,a.lastPlayedMs));
         return new ArrayList<>(result.subList(0,Math.min(LIMIT,result.size())));
     }
-    // Watch Next returns fresh objects on every query. Compare the ordered, bounded
-    // snapshots in memory without persisting playback intents or image addresses.
+    // Both Watch Next and library refreshes return fresh objects. Compare the
+    // bounded snapshots without persisting playback intents or image addresses.
     static boolean sameEntries(List<PlexClient.Film> a,List<PlexClient.Film> b){
         if(a==b)return true;
         if(a.size()!=b.size())return false;
         for(int i=0;i<a.size();i++){
             PlexClient.Film x=a.get(i),y=b.get(i);
             if(x==y)continue;
-            if(!Objects.equals(x.key,y.key)||!Objects.equals(x.packageName,y.packageName)
-                    ||x.positionMs!=y.positionMs||x.durationMs!=y.durationMs||x.lastPlayedMs!=y.lastPlayedMs
-                    ||x.progress!=y.progress||x.nextEpisode!=y.nextEpisode||x.landscape!=y.landscape
-                    ||x.thumbAspect!=y.thumbAspect||!Objects.equals(x.intent,y.intent)
-                    ||!Objects.equals(x.thumb,y.thumb)||!Objects.equals(x.art,y.art)
-                    ||!Objects.equals(x.title,y.title)||!Objects.equals(x.summary,y.summary)
-                    ||!Objects.equals(x.provider,y.provider)||!Objects.equals(x.meta,y.meta)
-                    ||!Objects.equals(x.episodeLabel,y.episodeLabel)||!Objects.equals(x.section,y.section))return false;
+            if(!sameItem(x,y))return false;
+            // A combined card can launch either provider. Compare one alternate
+            // and conservatively refresh if a deeper chain is ever supplied.
+            if(x.alternative!=y.alternative&&(!sameItem(x.alternative,y.alternative)
+                    ||x.alternative.alternative!=y.alternative.alternative))return false;
         }
         return true;
+    }
+    private static boolean sameItem(PlexClient.Film x,PlexClient.Film y){
+        return x!=null&&y!=null&&Objects.equals(x.key,y.key)&&Objects.equals(x.packageName,y.packageName)
+                &&x.positionMs==y.positionMs&&x.durationMs==y.durationMs&&x.lastPlayedMs==y.lastPlayedMs
+                &&x.progress==y.progress&&x.nextEpisode==y.nextEpisode&&x.landscape==y.landscape
+                &&x.thumbAspect==y.thumbAspect&&Objects.equals(x.intent,y.intent)
+                &&Objects.equals(x.thumb,y.thumb)&&Objects.equals(x.art,y.art)
+                &&Objects.equals(x.title,y.title)&&Objects.equals(x.summary,y.summary)
+                &&Objects.equals(x.provider,y.provider)&&Objects.equals(x.meta,y.meta)
+                &&Objects.equals(x.episodeLabel,y.episodeLabel)&&Objects.equals(x.section,y.section)
+                &&x.continuing==y.continuing&&x.recentlyAdded==y.recentlyAdded&&x.tvSource==y.tvSource
+                &&x.addedAtMs==y.addedAtMs&&x.homeRating==y.homeRating&&Objects.equals(x.type,y.type)
+                &&Objects.equals(x.detailTitle,y.detailTitle)&&Objects.equals(x.logo,y.logo)
+                &&Objects.equals(x.seriesKey,y.seriesKey)&&Objects.equals(x.videoQuality,y.videoQuality)
+                &&Objects.equals(x.audioFormat,y.audioFormat)&&Objects.equals(x.genres,y.genres)
+                &&x.externalIds.equals(y.externalIds);
     }
     static PlexClient.Film parse(Cursor cursor){
         int kind=cursor.getInt(10);boolean next=kind==TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEXT||kind==TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEW;if(cursor.getInt(11)!=1||(!next&&kind!=TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE)||(next&&cursor.getInt(14)!=TvContract.WatchNextPrograms.TYPE_TV_EPISODE))return null;

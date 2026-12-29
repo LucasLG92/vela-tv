@@ -32,15 +32,44 @@ public class AndroidSidebarRemoveTest extends Instrumentation {
     private void chooseRemove()throws Exception{key(KeyEvent.KEYCODE_DPAD_RIGHT);check((Integer)field(home,"menuAction")==1&&((View)field(home,"shortcutRemove")).hasFocus(),"Remove action cannot be selected");}
     private void fixedUncheckedHome(){try{fixed().get(0).performClick();}catch(Exception e){throw new RuntimeException(e);}}
     private void installed(Context c,String pkg,String path,boolean enabled)throws Exception{ApplicationInfo info=c.getPackageManager().getApplicationInfo(pkg,0);check(info.sourceDir.equals(path)&&info.enabled==enabled&&HomeApps.launchIntent(c.getPackageManager(),pkg)!=null,"Removing a shortcut changed or uninstalled the app");}
+    private void verifyPinCache(Context c)throws Exception{
+        String pkg=c.getPackageName();
+        int[] writes={0};
+        java.util.concurrent.Executor direct=task->{writes[0]++;task.run();};
+        SidebarApps.Pin first=SidebarApps.pin(c,pkg,true,true,direct);
+        check(first.icon!=null&&writes[0]==1,"Missing raster for the refreshed shortcut");
+        SidebarApps.Pin hit=SidebarApps.pin(c,pkg,true,false,direct);
+        check(writes[0]==1&&first.label.equals(hit.label),"Unchanged shortcut missed its cache");
+        Bitmap a=((android.graphics.drawable.BitmapDrawable)first.icon).getBitmap();
+        Bitmap b=((android.graphics.drawable.BitmapDrawable)hit.icon).getBitmap();
+        check(a.sameAs(b),"Cached shortcut changed the icon");
+        File entry=new File(c.getCacheDir(),"rail-v1-"+(pkg.hashCode()&63));
+        try(FileOutputStream broken=new FileOutputStream(entry)){broken.write(0);}
+        SidebarApps.Pin repaired=SidebarApps.pin(c,pkg,true,false,direct);
+        check(repaired.icon!=null&&writes[0]==2,"Truncated cache was not replaced");
+        check(SidebarApps.pin(c,pkg,false,false,direct).icon==null,"Unavailable app kept a cached shortcut");
+        entry.delete();
+    }
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();SharedPreferences prefs=SidebarApps.prefs(c);Map<String,?> saved=new HashMap<>(prefs.getAll());HomeActivity activity=null;SettingsActivity settings=null;ActivityMonitor monitor=null;
         try{
+            verifyPinCache(c);
             SidebarApps.reset(c);for(SidebarApps.Choice choice:SidebarApps.choices(c)){if(SidebarApps.slots(c).length>=10)break;SidebarApps.add(c,choice.pkg);}
             String[] original=SidebarApps.slots(c);String app=original[0];ApplicationInfo info=c.getPackageManager().getApplicationInfo(app,0);String source=info.sourceDir;boolean enabled=info.enabled;
             Intent launch=HomeApps.launchIntent(c.getPackageManager(),app);check(launch!=null&&launch.getComponent()!=null,"Missing monitored app");monitor=addMonitor(launch.getComponent().getClassName(),null,true);
             activity=(HomeActivity)startActivitySync(new Intent(c,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));home=(CinemaHomeView)field(activity,"home");
-            focus(app);holdOK();check(Arrays.equals(original,SidebarApps.slots(c))&&monitor.getHits()==0,"Opening menu changed settings or launched app");
+            check(field(home,"shortcutMenu")==null&&field(home,"reorderHint")==null,"Unused editor inflated at launch");
+            long checked=(Long)field(home,"sidebarCheckedAt");
+            ui(()->{home.pause();home.resume();});
+            check((Long)field(home,"sidebarCheckedAt")==checked,"Quick return queried every pinned package again");
+            ui(()->home.packagesChanged(app,false));
+            check(field(home,"sidebarDocument")==null,"Missed a package change while in the background");
+            ui(()->home.resume());
+            check((Long)field(home,"sidebarCheckedAt")>checked&&Arrays.equals(original,displayed()),"Did not refresh changed apps");
+            focus(app);holdOK();
+            check(((View)field(home,"shortcutMove")).hasFocus(),"First action missing focus on initial long press");
+            check(Arrays.equals(original,SidebarApps.slots(c))&&monitor.getHits()==0,"Opening menu changed settings or launched app");
             key(KeyEvent.KEYCODE_BACK);check(!menu()&&Arrays.equals(original,SidebarApps.slots(c))&&apps().get(0).hasFocus(),"Back failed to close actions and restore focus");
             key(KeyEvent.KEYCODE_DPAD_CENTER);check(monitor.getHits()==1,"Short OK no longer launches app");
             focus(app);holdOK();key(KeyEvent.KEYCODE_DPAD_DOWN);check(!menu()&&field(home,"reorderOriginal")!=null&&displayed()[1].equals(app),"Direct hold-and-arrow move gesture was lost");key(KeyEvent.KEYCODE_BACK);check(Arrays.equals(original,SidebarApps.slots(c)),"Canceling direct move changed saved order");

@@ -565,6 +565,22 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
             result.putLong("saturated_pss_kib",Debug.getPss());
             result.putInt("saturated_cache_kib",cache.size());
             check(cache.size()<=cache.maxSize(),"Artwork cache exceeded budget");
+            // Simulate failed image deliveries followed by a successful, unchanged
+            // metadata refresh. Keep this after the memory and CPU samples.
+            phase="missing artwork after a library refresh";
+            await(()->field(home,"heroBitmap")!=null&&field(home,"heroLoad")==null);
+            View focused=posters.get(0);
+            ImageView photo=pictures.get(first),background=(ImageView)field(home,"backdrop");
+            List<PlexClient.Film> same=new ArrayList<>((List<PlexClient.Film>)field(home,"films"));
+            ui(()->{
+                try{set(home,"heroBitmap",null);}catch(Exception e){throw new RuntimeException(e);}
+                photo.setImageDrawable(null);
+                background.setImageDrawable(null);
+                call("applyLibrary",new Class<?>[]{List.class},same);
+            });
+            await(()->photo.getDrawable()!=null&&background.getDrawable()!=null);
+            check(focused==activity.getCurrentFocus()&&cards.get(first)==focused,"Image retry replaced the focused card");
+            result.putString("image_recovery","PASS same card, restored poster and backdrop");
             result.putString("result","PASS populated Home memory sample");
         }else if(tourSample)tourChecks();else if(controlsSample)controlChecks();else if(fixture.equals("night"))nightChecks();else{
         ui(()->{try{((View)field(home,"play")).requestFocus();}catch(Exception e){throw new RuntimeException(e);}});if(!fixture.equals("before"))compositionChecks();shot("home");

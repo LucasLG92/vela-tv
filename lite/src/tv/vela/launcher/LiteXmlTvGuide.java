@@ -103,6 +103,7 @@ final class LiteXmlTvGuide {
     private void importGuide(InputStream raw,Set<String> wanted,long now,CancellationSignal signal,VelaGuideFix.ImportWindow window)throws Exception {
         Set<String> stations=new HashSet<>(),ids=new HashSet<>();XmlPullParser xml=Xml.newPullParser();xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,false);xml.setInput(new Limited(raw,MAX_XML,signal),null);
         try(XmlTvIntervals intervals=new XmlTvIntervals(file.getParentFile(),MAX_XML,signal);SQLiteDatabase db=open();SQLiteStatement alias=db.compileStatement("INSERT OR IGNORE INTO aliases(name,channel) VALUES (?,?)");SQLiteStatement programme=db.compileStatement("INSERT INTO programmes(channel,start,end,title,description,category,event_id,image) VALUES (?,?,?,?,?,?,?,?)")){
+            XmlTvTime.Reader clock=new XmlTvTime.Reader();
             class Store implements XmlTvIntervals.Sink {
                 int stored;
                 boolean hasUpcoming;
@@ -130,8 +131,8 @@ final class LiteXmlTvGuide {
                                 if(stations.size()>8192)throw new IOException("Channel limit");
                                 if(indexStation(db,alias,wanted,id,Collections.singleton(match(id))))ids.add(id);
                             }
-                            boolean relevant=ids.contains(id);from=relevant?timestamp(xml.getAttributeValue(null,"start")):0;
-                            String stop=xml.getAttributeValue(null,"stop");to=relevant?timestamp(stop):0;
+                            boolean relevant=ids.contains(id);from=relevant?clock.parse(xml.getAttributeValue(null,"start")):0;
+                            String stop=xml.getAttributeValue(null,"stop");to=relevant?clock.parse(stop):0;
                             keep=relevant&&from>0&&(stop==null||to>from);
                             if(keep){
                                 intervals.record(id,from);

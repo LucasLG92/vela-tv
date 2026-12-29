@@ -165,7 +165,8 @@ final class HomeMode {
             checkSelectedHome(adb);
             Watchdog.clear(c);
             s = state(c);
-            s.put("mode", FREE).put("since", System.currentTimeMillis()).put("homeReverted", false).put("switchPending", false)
+            s.put("mode", FREE).put("fingerprint", Build.FINGERPRINT)
+                    .put("since", System.currentTimeMillis()).put("homeReverted", false).put("switchPending", false)
                     .put("disabled", new JSONArray(sorted(disabled)));
             saveRequired(c, s);
             notice(c, Ui.tr("Vela ligado: Início e tela de descanso novos, " + disabled.size() + " apps desligados.",
@@ -513,6 +514,10 @@ final class HomeMode {
     }
 
     // MARK: - State (a file shared by the two processes; atomic writes)
+
+    static boolean hasSavedState(Context c) {
+        return new File(c.getFilesDir(), "home-state.json").exists();
+    }
 
     static JSONObject state(Context c) {
         synchronized (FILE_LOCK) {

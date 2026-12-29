@@ -175,6 +175,7 @@ final class M3uClient {
             }
         }
         Selection selection=new Selection();
+        XmlTvTime.Reader clock=new XmlTvTime.Reader();
         String id="",title="",description="",image="";
         long start=0,end=0;
         boolean keep=false,inTitle=false,inDescription=false,complete=false;
@@ -190,9 +191,9 @@ final class M3uClient {
                     id=parser.getAttributeValue(null,"channel");
                     keep=id!=null&&!id.isEmpty()&&(!selection.hasProgramme||wanted.wants(id));
                     if(keep){
-                        start=timestamp(parser.getAttributeValue(null,"start"));
+                        start=clock.parse(parser.getAttributeValue(null,"start"));
                         String stop=parser.getAttributeValue(null,"stop");
-                        end=timestamp(stop);
+                        end=clock.parse(stop);
                         keep=start>0&&(stop==null||end>start);
                         if(keep){
                             intervals.record(id,start);

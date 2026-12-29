@@ -14,29 +14,56 @@ final class XmlTvIntervals implements Closeable {
     private static final class Station {
         final String channel;
         final int index;
-        long[] starts = new long[4];
+        // Offsets from the first slot preserve seconds even for dates past 2038.
+        // Only stations spanning more than 68 years may need full timestamps.
+        long origin;
+        int[] offsets = new int[4];
+        long[] wide;
         int count;
-        boolean sorted;
+        boolean sorted = true;
 
         Station(String channel, int index) { this.channel = channel; this.index = index; }
 
+        long at(int i) {
+            return wide == null ? origin + offsets[i] : wide[i];
+        }
+
         void record(long start) {
-            if (count == starts.length) starts = Arrays.copyOf(starts, count * 2);
-            starts[count++] = start;
+            if (count == 0) origin = start;
+            else {
+                long previous = at(count - 1);
+                // Multiple titles at the same time share the next boundary.
+                if (start == previous) return;
+                if (start < previous) sorted = false;
+            }
+            long delta = start - origin;
+            if (wide == null && (int) delta == delta) {
+                if (count == offsets.length) offsets = Arrays.copyOf(offsets, count * 2);
+                offsets[count++] = (int) delta;
+            } else {
+                if (wide == null) {
+                    wide = new long[Math.max(offsets.length, count * 2)];
+                    for (int i = 0; i < count; i++) wide[i] = origin + offsets[i];
+                    offsets = null;
+                }
+                if (count == wide.length) wide = Arrays.copyOf(wide, count * 2);
+                wide[count++] = start;
+            }
         }
 
         long next(long start) {
             if (!sorted) {
-                Arrays.sort(starts, 0, count);
+                if (wide == null) Arrays.sort(offsets, 0, count);
+                else Arrays.sort(wide, 0, count);
                 sorted = true;
             }
             int low = 0, high = count;
             while (low < high) {
                 int middle = (low + high) >>> 1;
-                if (starts[middle] <= start) low = middle + 1;
+                if (at(middle) <= start) low = middle + 1;
                 else high = middle;
             }
-            return low == count ? 0 : starts[low];
+            return low == count ? 0 : at(low);
         }
     }
 

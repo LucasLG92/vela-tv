@@ -8,8 +8,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -26,7 +24,18 @@ final class Ui {
     static final Locale ES = new Locale("es", "ES");
     static String language = language();
     static boolean en = language.equals("en"), es = language.equals("es");
-    static Typeface thin, light, displayMedium, displaySemibold, regular, medium, semibold;
+    static Typeface displayMedium, displaySemibold, regular, medium, semibold;
+    private static Typeface thin, light;
+
+    // These weights are only used by large clocks on the ambient screens.
+    static synchronized Typeface thin(Context c) {
+        if (thin == null) thin = font(c.getAssets(), 32, 200);
+        return thin;
+    }
+    static synchronized Typeface light(Context c) {
+        if (light == null) light = font(c.getAssets(), 32, 300);
+        return light;
+    }
     private static boolean loaded,fullFonts;
     private static final Rect BOUNDS = new Rect();
     private static final RectF OVAL = new RectF();
@@ -39,8 +48,6 @@ final class Ui {
         if(!full){AssetManager fonts=c.getAssets();regular=font(fonts,14,400);medium=font(fonts,14,500);displaySemibold=font(fonts,32,600);displayMedium=font(fonts,32,500);semibold=displaySemibold;thin=light=null;loaded=true;return;}
         loaded = true;
         AssetManager a = c.getAssets();
-        thin = font(a, 32, 200);
-        light = font(a, 32, 300);
         displayMedium = font(a, 32, 500);
         displaySemibold = font(a, 32, 600);
         regular = font(a, 14, 400);
@@ -50,13 +57,12 @@ final class Ui {
 
     /** Inter at an optical size (14 = text, 32 = display) and weight; the system font if the file is missing. */
     private static Typeface font(AssetManager a, int opticalSize, int weight) {
-        if (has(a, FONT)) {
-            try {
-                Typeface t = new Typeface.Builder(a, FONT)
-                        .setFontVariationSettings("'opsz' " + opticalSize + ", 'wght' " + weight).build();
-                if (t != null) return t;
-            } catch (RuntimeException ignored) {
-            }
+        try {
+            Typeface t = new Typeface.Builder(a, FONT)
+                    .setFontVariationSettings("'opsz' " + opticalSize + ", 'wght' " + weight).build();
+            if (t != null) return t;
+        } catch (RuntimeException ignored) {
+            // Fall back to the system face if the asset is absent or unusable.
         }
         return android.os.Build.VERSION.SDK_INT>=28?Typeface.create(Typeface.DEFAULT,weight,false):Typeface.create("sans-serif",weight>=600?Typeface.BOLD:Typeface.NORMAL);
     }
@@ -73,14 +79,6 @@ final class Ui {
     static Locale locale() { return L10n.locale(); }
 
     static String apiLanguage() { return locale().toLanguageTag(); }
-
-    private static boolean has(AssetManager a, String path) {
-        try (InputStream in = a.open(path)) {
-            return in != null;
-        } catch (IOException e) {
-            return false;
-        }
-    }
 
     static Paint text(Typeface face, float size, int color) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);

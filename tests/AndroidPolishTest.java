@@ -64,6 +64,13 @@ public final class AndroidPolishTest extends Instrumentation {
             prefs.edit().putBoolean("contrast",false).commit();
             VelaReading.apply(card);
             check(caption.getTextColors()==selector,"Changing contrast discarded the focus or the rebound theme");
+            prefs.edit().putInt("text",2).commit();
+            VelaReading.apply(card);
+            caption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,19f);
+            prefs.edit().putInt("text",0).putBoolean("contrast",false).commit();
+            VelaReading.apply(card);
+            if(VelaReading.scale(c)==1f)
+                check(Math.abs(caption.getTextSize()-19)<.1f,"Reset overwrote a newly rebound caption");
         }finally{prefs.edit().remove("text").remove("contrast").commit();}
     }
     @Override public void onStart(){super.onStart();context=getTargetContext();lite=context.getPackageName().endsWith(".lite");try{
@@ -73,8 +80,15 @@ public final class AndroidPolishTest extends Instrumentation {
         phase="reading-labels";ui(()->readingLabels(context));
         phase="embedded-shell";VelaHub tools=hub();View[] categories=(View[])get(tools,"categories");View gear=nav(7,3);check(tools.getParent()!=activity.findViewById(android.R.id.content),"Tools replaced the launcher shell");bounds(gear);bounds(categories[9]);
         ui(categories[2]::requestFocus);key(KeyEvent.KEYCODE_DPAD_LEFT);check(gear.hasFocus()&&hub()==tools&&(Boolean)get(home(),"sidebarOpen"),"Left did not reach the retained launcher rail");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(categories[2].hasFocus()&&!(Boolean)get(home(),"sidebarOpen"),"Right did not restore the selected tools category");key(KeyEvent.KEYCODE_DPAD_RIGHT);check(((java.util.List<View>)get(tools,"controls")).get(0).hasFocus(),"Right did not enter tools controls");key(KeyEvent.KEYCODE_DPAD_LEFT);check(categories[2].hasFocus(),"Left skipped tool categories");shot("01-reading");
-        phase="async-does-not-steal-rail";ui(()->((VelaHub.Owner)activity).tools(0));tools=hub();EditText input=(EditText)get(tools,"input");VelaHub search=tools;ui(()->{input.setText("No matching demo programme");try{Method m=VelaHub.class.getDeclaredMethod("search");m.setAccessible(true);m.invoke(search);}catch(Exception e){throw new RuntimeException(e);}});gear=nav(7,3);ui(gear::requestFocus);Thread.sleep(1600);waitForIdleSync();check(gear.hasFocus()&&hub()==search,"Background result stole focus from the launcher rail");
-        phase="navigate-from-tools";View apps=nav(4,2);ui(apps::requestFocus);key(KeyEvent.KEYCODE_DPAD_RIGHT);await(()->hub()==null);check(lite?(Integer)get(activity,"section")==2:(Integer)get(home(),"filter")==0&&get(home(),"panels")!=null,"Apps did not open from the retained rail");await(()->{if(lite)return !((java.util.List<?>)get(activity,"tiles")).isEmpty();Object host=get(home(),"panels");Object screen=get(host,"screen");Object grid=get(screen,"grid");return grid!=null&&((GridView)grid).getChildCount()>0;});shot("02-apps");
+        phase="async-does-not-steal-rail";ui(()->((VelaHub.Owner)activity).tools(0));tools=hub();EditText input=(EditText)get(tools,"input");VelaHub search=tools;ui(()->{input.setText("No matching demo programme");input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);});gear=nav(7,3);ui(gear::requestFocus);Thread.sleep(1600);waitForIdleSync();check(gear.hasFocus()&&hub()==search,"Background result stole focus from the launcher rail");
+        phase="navigate-from-tools";View apps=nav(4,2);ui(apps::requestFocus);
+        if(!lite){
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check(hub()==search&&search.hasFocus(),"Right did not return to the open search");
+            ui(apps::requestFocus);
+        }
+        key(lite?KeyEvent.KEYCODE_DPAD_RIGHT:KeyEvent.KEYCODE_DPAD_CENTER);
+        await(()->hub()==null);check(lite?(Integer)get(activity,"section")==2:(Integer)get(home(),"filter")==0&&get(home(),"panels")!=null,"Apps did not open from the retained rail");await(()->{if(lite)return !((java.util.List<?>)get(activity,"tiles")).isEmpty();Object host=get(home(),"panels");Object screen=get(host,"screen");Object grid=get(screen,"grid");return grid!=null&&((GridView)grid).getChildCount()>0;});shot("02-apps");
         phase="settings-return-after-change";gear=nav(7,3);ui(gear::performClick);ui(()->((VelaHub.Owner)activity).tools(2));tools=hub();VelaReading.cycle(context,"density",3);ui(tools::close);check(hub()==null,"Tools failed to close after a preference change");check(lite?(Integer)get(activity,"section")==3:get(home(),"panels")!=null,"Changed tools lost the Settings destination");shot("03-settings");
         phase="large-text-tools";VelaReading.prefs(context).edit().putInt("text",2).putInt("margin",3).commit();ui(()->((VelaHub.Owner)activity).tools(2));tools=hub();categories=(View[])get(tools,"categories");for(int i=0;i<categories.length;i++){View cat=categories[i];ui(cat::requestFocus);bounds(cat);if(i==2)shot("04-large-reading");}key(KeyEvent.KEYCODE_DPAD_LEFT);check(nav(7,3).hasFocus(),"Large layout lost main-rail access");
         result.putString("result","PASS embedded Full/Lite tools, retained launcher navigation, left/right focus boundaries, async results do not steal rail focus, Apps navigation, Settings restored after preference rebuild, 130% text and screen margins, native demo screenshots. Owned emulator only.");

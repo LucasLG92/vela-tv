@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.11
+
+- Full keeps the focused card and loaded images when library data is unchanged. Missing posters and backdrops can recover on refresh.
+- The sidebar skips repeated package checks on quick returns. The app picker reuses the app information Android has already supplied.
+- Full and Lite use a smaller index for XMLTV programme times. Full can release the hidden channel selector without losing the current page.
+- Includes the startup and guide work tested in the local 3.0.10 build. Both editions still use one signed APK.
+
+[Release notes in English and Spanish](guide/releases/3.0.11.md)
+
 ## 3.0.9
 
 - Full and Lite keep the guide labels of unchanged rows when the selection crosses a gap in the schedule.

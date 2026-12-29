@@ -142,11 +142,31 @@ public class AndroidContinueWatchingTest extends Instrumentation {
         fresh.art=film.art;fresh.intent="https://example.com/play-next";
         check(!ContinueWatching.sameEntries(first,second),"Playback link changes ignored");
     }
-    private void replayUnchangedFeed(CinemaHomeView home,PlexClient.Film video)throws Exception{
-        Method apply=CinemaHomeView.class.getDeclaredMethod("applyWatchNext",List.class);
+    private void replayFeed(CinemaHomeView home,String method,PlexClient.Film film)throws Exception{
+        Method apply=CinemaHomeView.class.getDeclaredMethod(method,List.class);
         apply.setAccessible(true);
-        PlexClient.Film copy=video.withAlternative(null);
-        ui(()->{try{apply.invoke(home,Collections.singletonList(copy));}catch(Exception e){throw new AssertionError(e);}});
+        ui(()->{try{apply.invoke(home,Collections.singletonList(film));}catch(Exception e){throw new AssertionError(e);}});
+    }
+    private void checkLibraryRefresh(PlexClient.Film movie)throws Exception{
+        PlexClient.Film alt=movie.withAlternative(null);
+        alt.packageName=JellyfinClient.PACKAGE;
+        List<PlexClient.Film> first=Collections.singletonList(movie.withAlternative(alt));
+        PlexClient.Film second=movie.withAlternative(alt.withAlternative(null));
+        List<PlexClient.Film> next=Collections.singletonList(second);
+        check(ContinueWatching.sameEntries(first,next),"Stable combined card caused a refresh");
+        second.alternative.positionMs++;
+        check(!ContinueWatching.sameEntries(first,next),"Other provider progress did not update");
+        second.alternative=null;
+        check(!ContinueWatching.sameEntries(first,next),"Removed provider still offered");
+        second.alternative=alt;
+        second.logo="/new-logo";
+        check(!ContinueWatching.sameEntries(first,next),"Stale title artwork");
+        second.logo=movie.logo;
+        second.videoQuality="4K";
+        check(!ContinueWatching.sameEntries(first,next),"Stale video metadata");
+        second.videoQuality=movie.videoQuality;
+        second.continuing=false;
+        check(!ContinueWatching.sameEntries(first,next),"Stale shelf membership");
     }
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){
@@ -209,9 +229,24 @@ public class AndroidContinueWatchingTest extends Instrumentation {
             check(((List<?>)field(home,"shelves")).size()==1,"Resume items were duplicated into another shelf");
             ui(()->cards.get(0).requestFocus());sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);waitForIdleSync();check(a.getCurrentFocus()==cards.get(1),"Remote could not move between providers");
             View focused=cards.get(1);
-            replayUnchangedFeed(home,video);
+            replayFeed(home,"applyWatchNext",video.withAlternative(null));
             check(cards.get(1)==focused&&a.getCurrentFocus()==focused,"An identical Watch Next reload replaced the focused card");
             check(visible.get(1).positionMs==2_700_000,"Browsing advanced the playback clock");
+            checkLibraryRefresh(movie);
+            replayFeed(home,"applyLibrary",movie.withAlternative(null));
+            check(cards.get(1)==focused&&a.getCurrentFocus()==focused,"An unchanged library detached the focused shelf");
+            ui(focused::performLongClick);
+            check(field(home,"overlayReturn")==focused,"Missing origin when opening programme details");
+            PlexClient.Film changed=movie.withAlternative(null);
+            changed.positionMs+=60_000;
+            replayFeed(home,"applyLibrary",changed);
+            check(cards.get(1)!=focused&&visible.get(1)==changed&&field(home,"overlayReturn")==cards.get(1),
+                    "A library update behind details retained a stale card");
+            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);waitForIdleSync();
+            check(a.getCurrentFocus()==cards.get(1)&&field(home,"watchedStatus")==null&&field(home,"watchedMark")==null
+                    &&field(home,"detailSheet")==null&&field(home,"overlayReturn")==null,
+                    "Details retained views or failed to focus the updated card");
+            replayFeed(home,"applyLibrary",movie);
             prime.provider="Prime Video";prime.thumb="";prime.art="";square.provider="Otra plataforma";square.thumb="";square.art="";int cache=Visuals.cacheKb(c);
             ui(()->{try{set(home,"watchNext",Arrays.asList(video,prime,square));}catch(Exception e){throw new RuntimeException(e);}});
             for(int size=0;size<3;size++){

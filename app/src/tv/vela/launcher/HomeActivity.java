@@ -22,7 +22,14 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
     private void resumeAutoTune(){if(autoTune==null)autoTune=new VelaAutoTune.Session(this,new VelaAutoTune.Host(){public String source(){return LiveTvData.source(HomeActivity.this);}public boolean allowed(){return foreground&&home!=null;}public void tune(VelaAutoTune.Plan plan){if(channelMenu!=null)channelMenu.close();afterTools(view->{try{view.resumeActivity(plan.activity(VelaWorkspace.active(HomeActivity.this)));}catch(org.json.JSONException unavailable){}});}});autoTune.resume();}
     private boolean channelHeld;private VelaPlaybackPanel channelMenu;private VelaHub hub;private String toolsProfile;private int toolsDestination;private Bundle toolsPanels;private android.view.View toolsReturnFocus;private VelaProgrammeRefresh programmes;private final android.os.Handler toolsMain=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable programmeTick=new Runnable(){public void run(){if(!foreground)return;scanProgrammes();toolsMain.postDelayed(this,60000);}};
-    private void scanProgrammes(){if(hub!=null)return;if(programmes==null)programmes=new VelaProgrammeRefresh(this);programmes.check(new FullToolsData(this){public void activate(VelaHub.Hit hit){}public void closed(boolean changed){}});}
+    private void scanProgrammes(){
+        if(hub!=null||"[]".equals(VelaShows.prefs(this).getString("rules","[]")))return;
+        if(programmes==null)programmes=new VelaProgrammeRefresh(this);
+        programmes.check(new FullToolsData(this){
+            public void activate(VelaHub.Hit hit){}
+            public void closed(boolean changed){}
+        });
+    }
     private VelaSync sync;
     private void stopSync(){if(sync!=null){sync.close();sync=null;}}
     private void startSync(){stopSync();if(!foreground||hub!=null||VelaSessions.guest(this))return;sync=new VelaSync(this);sync.resume(()->{if(foreground&&hub==null)recreate();});}
@@ -59,7 +66,6 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);Watchdog.install(this);if(VelaEdition.route(this,"full"))return;voice.restore(savedInstanceState);long homeCreated=android.os.SystemClock.elapsedRealtimeNanos();
-        Watchdog.install(this);
         if (Watchdog.crashedTooOften(this)) {
             // Don't try to draw again: only show a notice while the main process restores the original home screen.
             HomeMode.requestRevertHome(this);
@@ -87,17 +93,28 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
         receiveSearch(getIntent());
     }
 
+    // Let Android draw the interactive launcher before background housekeeping.
+    // Auto-tuning and a pending install still resume immediately.
+    private final Runnable maintenance=()->{
+        if(!foreground)return;
+        Updates.automatic(this);
+        toolsMain.removeCallbacks(programmeTick);
+        programmeTick.run();
+        VelaShows.schedule(this);
+        if(sync==null)startSync();
+    };
     private boolean startPending;
     private String toolsStart;
     @Override protected void onResume() {
         super.onResume();VelaPerformance.foreground(this);if(isFinishing()||home==null||VelaEdition.route(this,"full"))return;
-        foreground=true;Updates.automatic(this);if(voiceSearchUI!=null)voiceSearchUI.resume();toolsMain.removeCallbacks(programmeTick);programmeTick.run();
-        if(home!=null&&hub==null){if(!startPending||!home.openStart())home.resume();startPending=false;if(!home.showingUpdates())Updates.resumeInstallation(this);}else if(home!=null)home.resumeTools();VelaShows.schedule(this);startSync();
+        foreground=true;if(voiceSearchUI!=null)voiceSearchUI.resume();
+        if(home!=null&&hub==null){if(!startPending||!home.openStart())home.resume();startPending=false;if(!home.showingUpdates())Updates.resumeInstallation(this);}else if(home!=null)home.resumeTools();
+        home.post(maintenance);
         if(!deliverVoice()&&hub!=null)hub.resumeSearch();resumeAutoTune();
     }
 
     @Override protected void onPause() {
-        foreground=false;if(voiceSearchUI!=null)voiceSearchUI.pause();if(autoTune!=null)autoTune.pause();if(remote!=null)remote.cancel();stopSync();toolsMain.removeCallbacksAndMessages(null);if(programmes!=null)programmes.pause();
+        foreground=false;if(home!=null)home.removeCallbacks(maintenance);if(voiceSearchUI!=null)voiceSearchUI.pause();if(autoTune!=null)autoTune.pause();if(remote!=null)remote.cancel();stopSync();toolsMain.removeCallbacksAndMessages(null);if(programmes!=null)programmes.pause();
         if(hub!=null)hub.pause();
         if (home != null) home.pause();
         if(channelMenu!=null)channelMenu.close();super.onPause();
@@ -124,7 +141,7 @@ public class HomeActivity extends Activity implements VelaHub.Owner {
         if(receiveSearch(intent))return;
         if(intent.hasExtra("velaTools")){int page=intent.getIntExtra("velaTools",0);intent.removeExtra("velaTools");tools(page);return;}
         if(hub!=null)hub.close();
-        if(home!=null){if("settings".equals(intent.getStringExtra("velaEntry")))home.settings();else home.reset();}
+        if(home!=null){if("settings".equals(intent.getStringExtra("velaEntry")))home.settings();else home.reset(foreground);}
     }
 
     @Override public void onBackPressed(){if(voiceSearchUI!=null&&voiceSearchUI.active()){voiceSearchUI.cancel();return;}super.onBackPressed();}

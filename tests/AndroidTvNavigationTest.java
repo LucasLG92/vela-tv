@@ -95,7 +95,40 @@ public final class AndroidTvNavigationTest extends Instrumentation {
         ui(()->{player.pause();deferPage=false;});
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(()->requests==pendingRequests+1&&!((Boolean)field(player,"pickerLoading"))&&list.getCount()>0,"Reopening after pause left the channel picker loading");
+        phase="channel-list-memory-pressure";
+        ui(()->((View)quietField(player,"quickAll")).performClick());
+        await(()->list.hasFocus()&&list.getSelectedView()!=null&&list.getCount()==12,"List not ready for memory trim");
+        LiveTvData.Channel tuned=player.selected;
+        int at=list.getSelectedItemPosition();
+        LiveTvData.Guide entry=new LiveTvData.Guide();
+        long stamp=System.currentTimeMillis()/1000;
+        entry.now=new LiveTvData.Programme(stamp-600,stamp+600,"Fixture progress");
+        ui(()->player.channelGuide(Collections.singletonMap(player.pickerChannels.get(at).id,entry)));
+        ViewGroup row=(ViewGroup)list.getSelectedView();
+        check(row.getChildCount()==4&&((int)field(row,"progress"))>=500
+                &&row.getContentDescription().toString().contains(entry.now.title),
+                "The compact row lost guide progress or its accessible programme title");
+        ui(player::trimMemory);
+        check(field(player,"quickList")==list&&list.getSelectedView()==row&&list.hasFocus(),
+                "Memory trim interrupted the open picker");
+        int placements=((List<?>)field(player,"placements")).size();
+        int rows=((ViewGroup)field(player,"quickDrawer")).getChildCount();
         key(KeyEvent.KEYCODE_BACK);
+        ui(player::trimMemory);
+        check(field(player,"quickList")==null&&field(player,"pickerRows")==null
+                &&((ViewGroup)field(player,"quickDrawer")).getChildCount()==0
+                &&((List<?>)field(player,"placements")).size()==placements-rows,
+                "Closed picker views survived memory pressure");
+        int loads=requests;
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        ListView restored=(ListView)field(player,"quickList");
+        await(()->restored.hasFocus()&&restored.getCount()==12&&restored.getSelectedView()!=null,
+                "Picker controls did not recover after memory pressure");
+        check(restored!=list&&player.selected==tuned&&requests==loads
+                &&((List<?>)field(player,"placements")).size()==placements
+                &&player.pickerGuide.containsValue(entry),"Restoring the picker changed channel, reloaded or lost guide data");
+        key(KeyEvent.KEYCODE_BACK);
+        result.putString("picker_trim","PASS four children per row, released hidden controls and restored the cached page");
         phase="organizer-integrated-background-and-release";ui(()->{player.pause();try{set(host,"player",null);}catch(Exception e){throw new RuntimeException(e);}root.removeAllViews();root.addView(host,new FrameLayout.LayoutParams(1920,1080));host.resume();});await(()->!(Boolean)field(host,"loading"),"Guide did not settle before organizing");java.lang.reflect.Method organize=HomeLiveTvView.class.getDeclaredMethod("organize");organize.setAccessible(true);ui(()->{try{organize.invoke(host);}catch(Exception e){throw new RuntimeException(e);}});TvChannelOrganizer embedded=(TvChannelOrganizer)field(host,"organizer");await(()->!(Boolean)field(embedded,"busy"),"Embedded organizer did not load");check(embedded.getBackground()==null&&((View)field(host,"origin")).getVisibility()==View.INVISIBLE&&((View)field(host,"guidePane")).getVisibility()==View.INVISIBLE,"The organizer replaced the page background or left guide text underneath");check(((android.graphics.drawable.ColorDrawable)((View)field(host,"sheet")).getBackground()).getColor()==android.graphics.Color.TRANSPARENT,"Organizer sheet blocks the existing theme");ui(host::pause);check((Boolean)field(embedded,"closed")&&((java.util.concurrent.ExecutorService)field(embedded,"worker")).isShutdown()&&field(host,"organizer")==null,"Leaving TV retained the organizer worker");check(((View)field(host,"origin")).getVisibility()==View.VISIBLE&&((View)field(host,"guidePane")).getVisibility()==View.VISIBLE,"Closing organizer did not restore the guide chrome");
         phase="standalone-previous-next-and-active-row";standaloneNavigation(c);
         result.putString("result","PASS real native Full controls: long OK with timer, repeat and duration-only releases; cancellation; favorite exactly once; no accidental tune; explicit arrow browsing, retry after failed or interrupted tab loads, wrapping CH± and confirming the active channel in Recent; favorites filter, page-edge focus, metadata focus retention, max twelve records, no decoder while browsing; real indexed M3U favorite order across pages, hidden count and gap-free pages, restored channels, encrypted bounded history, source isolation, previous key and success callback deduplication; CH+ across pages using owned unreachable loopback streams. Synthetic demo only.");

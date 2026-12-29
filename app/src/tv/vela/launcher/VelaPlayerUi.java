@@ -92,6 +92,33 @@ final class VelaPlayerUi {
     static String pickerHint(){
         return "OK  ·  "+L10n.text("Watch")+"       "+L10n.text("Hold OK")+"  ·  "+L10n.text("Options");
     }
+    /** One drawing kit per drawer. These drawables are painted directly, never installed on a view. */
+    static final class PickerRows {
+        private final Drawable normal,selected;
+        private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+        PickerRows(Context context){
+            int accent=VelaReading.accent(context);
+            normal=VelaTheme.row(false,accent);
+            selected=VelaTheme.row(true,accent);
+        }
+        void draw(Canvas canvas,int width,int height,float scale,boolean focused,boolean playing,int progress){
+            Drawable background=focused?selected:normal;
+            background.setBounds(0,0,width,height);
+            background.draw(canvas);
+            if(playing){
+                ink.setColor(focused?VelaTheme.INK:VelaTheme.WHITE);
+                canvas.drawCircle(13*scale,55*scale,4*scale,ink);
+            }
+            if(!focused||progress<0)return;
+            float left=116*scale,top=91*scale,bottom=97*scale,length=478*scale,r=3*scale;
+            ink.setColor(0x2817181E);
+            canvas.drawRoundRect(left,top,left+length,bottom,r,r,ink);
+            if(progress>0){
+                ink.setColor(VelaTheme.INK);
+                canvas.drawRoundRect(left,top,left+length*progress/1000f,bottom,r,r,ink);
+            }
+        }
+    }
     /** Reuse one label and one clock while the channel list is being browsed. */
     static final class PickerCaption extends TextView {
         private java.text.SimpleDateFormat clock;

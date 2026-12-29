@@ -182,7 +182,12 @@ public final class AndroidCatalogFiltersTest extends Instrumentation {
         try(ParcelFileDescriptor fd=getUiAutomation().executeShellCommand("getprop ro.kernel.qemu"); InputStream input=new ParcelFileDescriptor.AutoCloseInputStream(fd)){check(input.read()=='1',"Clean emulator required");}Locale.setDefault(new Locale("es","ES"));PlexClient plex=new PlexClient(c);check(!plex.connected()&&!new JellyfinClient(c).connected(),"Refusing personal account");for(SharedPreferences p:new SharedPreferences[]{plex.prefs,JellyfinClient.prefs(c),c.getSharedPreferences("library",0),Updates.prefs(c),Personalization.prefs(c),Visuals.prefs(c),SidebarApps.prefs(c),AmbientWeather.prefs(c)})saved.put(p,new HashMap<>(p.getAll()));
         language=L10n.choice();L10n.choose(c,"es");Ui.init(c);
         URL.setURLStreamHandlerFactory(protocol->protocol.equals("https")?new URLStreamHandler(){protected URLConnection openConnection(URL url){return new FakeHttps(url);}}:null);plex.prefs.edit().putString("serverUri","https://vela-fixture.invalid").putString("serverId","fixture").putString("serverToken","fixture-session").putString("serverName","Plex Demo").commit();Updates.prefs(c).edit().putBoolean("automatic",false).commit();LibraryClient.activate(c,"Plex");Personalization.prepare(c);Personalization.complete(c);int budget=Visuals.cacheKb(c);
-        activity=(HomeActivity)startActivitySync(new Intent(c,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));home=(CinemaHomeView)field(activity,"home");browse(1);check(lastSort.startsWith("addedAt:desc")&&page().total==30,"Movies did not default to latest additions");press((View)field(home,"pageNext"));loaded();check(page().offset==24,"Next page did not advance");
+        activity=(HomeActivity)startActivitySync(new Intent(c,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));home=(CinemaHomeView)field(activity,"home");
+        check(field(home,"catalogControls")==null&&((android.view.ViewGroup)field(home,"pager")).getChildCount()==0,
+                "Home built catalogue actions before opening a library");
+        browse(1);
+        check(field(home,"catalogControls")!=null,"Missing catalogue actions on first use");
+        check(lastSort.startsWith("addedAt:desc")&&page().total==30,"Movies did not default to latest additions");press((View)field(home,"pageNext"));loaded();check(page().offset==24,"Next page did not advance");
         open(false);
         String longTitle=String.join("",Collections.nCopies(105,"a"));
         EditText titleInput=(EditText)field(sheet(),"search");

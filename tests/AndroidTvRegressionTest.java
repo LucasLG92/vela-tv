@@ -63,6 +63,8 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         TvTimelineView timeline=timeline();
         ListView categories=(ListView)field(tv,"categoryList");
         await(()->!visible().isEmpty());
+        check(field(tv,"channelRow")==null&&field(tv,"heroLogo")==null,"Guide built the hidden Channels controls");
+        View firstLogo=timeline.getChildAt(0);
         ui(categories::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(timeline::hasFocus);
@@ -73,6 +75,8 @@ public final class AndroidTvRegressionTest extends Instrumentation {
         pageKey(KeyEvent.KEYCODE_CHANNEL_UP);
         check(row()==0&&(Integer)field(tv,"guideOffset")==rows&&!(Boolean)field(tv,"loading"),
                 "CH+ should advance one screen even when held");
+        check(firstLogo!=null&&timeline.getChildAt(0)==firstLogo&&timeline.getChildCount()==visible().size(),
+                "CH+ rebuilt the guide logos or retained off-page slots");
         pageKey(KeyEvent.KEYCODE_PAGE_UP);
         check(row()==rows-1&&(Integer)field(tv,"guideOffset")==0&&timeline.followsNow(),"Page Up lost the live cursor");
         for(int i=1;i<rows;i++)key(KeyEvent.KEYCODE_DPAD_UP);

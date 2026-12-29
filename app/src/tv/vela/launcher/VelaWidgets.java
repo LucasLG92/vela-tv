@@ -136,6 +136,9 @@ final class VelaWidgets {
             return plate(focused);
         }
         void host(Host value){host=value;}
+        void replaceReturnTarget(View parent,View fallback){
+            if(down!=null&&down.getParent()==parent)returnTo(fallback);
+        }
         void returnTo(View view){down=view;for(FrameLayout card:cards.values())card.setNextFocusDownId(view.getId());}
         boolean focusFirst(){if(cards.isEmpty())return false;cards.values().iterator().next().requestFocus();return true;}
         private TextView text(int size,int color){TextView v=new TextView(getContext());v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);v.setTypeface(Ui.medium);v.setTextColor(color);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);v.setIncludeFontPadding(false);v.setGravity(Gravity.CENTER_VERTICAL);return v;}

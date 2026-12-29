@@ -145,6 +145,7 @@ final class XmlTvGuide {
             XmlPullParser parser=Xml.newPullParser();
             try(XmlTvIntervals intervals=new XmlTvIntervals(context.getCacheDir(),128*1024*1024,null);InputStream schedule=new M3uClient.LimitedInput(decoded,128*1024*1024);SQLiteDatabase db=open();SQLiteStatement alias=db.compileStatement("INSERT OR IGNORE INTO aliases(alias,channel) VALUES (?,?)");SQLiteStatement programme=db.compileStatement("INSERT INTO programmes(channel,start,end,title,category,event_id,description,image) VALUES (?,?,?,?,?,?,?,?)")){
                 parser.setInput(schedule,null);
+                XmlTvTime.Reader clock=new XmlTvTime.Reader();
                 Set<String> stations=new HashSet<>();boolean complete=false;
                 class Store implements XmlTvIntervals.Sink {
                     boolean hasUpcoming;
@@ -174,7 +175,7 @@ final class XmlTvGuide {
                             if(tag.equals("channel")&&parser.getDepth()==2){if(++channels>4096)throw new IOException("Channel limit");channel=parser.getAttributeValue(null,"id");if(channel==null||channel.trim().isEmpty()||channel.length()>256)throw new IOException("Channel ID limit");kind="channel";names=0;indexStation(stations,alias,channel);}
                             else if(tag.equals("icon")&&kind.equals("channel")){String image=parser.getAttributeValue(null,"src");if(image!=null&&image.length()<=4096&&LiveTvData.https(image)){ContentValues logo=new ContentValues();logo.put("channel",channel);logo.put("image",secrets.encode(image));db.insertWithOnConflict("logos",null,logo,SQLiteDatabase.CONFLICT_REPLACE);}}
                             else if(tag.equals("display-name")&&kind.equals("channel")){name.setLength(0);inName=true;}
-                            else if(tag.equals("programme")&&parser.getDepth()==2){if(++programmes>150000)throw new IOException("Programme limit");channel=parser.getAttributeValue(null,"channel");start=M3uClient.timestamp(parser.getAttributeValue(null,"start"));String stop=parser.getAttributeValue(null,"stop");end=M3uClient.timestamp(stop);
+                            else if(tag.equals("programme")&&parser.getDepth()==2){if(++programmes>150000)throw new IOException("Programme limit");channel=parser.getAttributeValue(null,"channel");start=clock.parse(parser.getAttributeValue(null,"start"));String stop=parser.getAttributeValue(null,"stop");end=clock.parse(stop);
                                 keep=start>0&&channel!=null&&channel.length()<=256&&!channel.trim().isEmpty()&&(stop==null||end>start);
                                 if(keep){
                                     intervals.record(channel,start);
