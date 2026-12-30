@@ -1,5 +1,7 @@
 # Vela guide
 
+**Samsung TV** · [Try the Tizen beta](../tizen/README.md). The guide below covers Android TV and Google TV.
+
 [Project home](../README.md) · [Download](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.13) · [Screenshots](../gallery/README.md) · [Español](FEATURES.es.md)
 
 **[Vela 3.0.13 — Live TV controls and smoother navigation](releases/3.0.13.md)**

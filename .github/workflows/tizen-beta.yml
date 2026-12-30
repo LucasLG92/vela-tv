@@ -1,0 +1,59 @@
+name: Samsung TV beta
+on:
+  push:
+    branches: [main]
+    paths: ['tizen/**', '.github/workflows/tizen-beta.yml']
+  pull_request:
+    paths: ['tizen/**', '.github/workflows/tizen-beta.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -B tools/audit_publication.py
+          python3 -B -m unittest discover -s tizen/tests
+          npm install --prefix "$RUNNER_TEMP/vela-tests" --no-fund --no-audit --ignore-scripts jsdom@26.1.0 fake-indexeddb@6.2.4
+          NODE_PATH="$RUNNER_TEMP/vela-tests/node_modules" node --test tizen/tests/*.test.js
+
+  publish:
+    needs: checks
+    if: github.repository == 'LucasLG92/vela-tv' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    concurrency: samsung-prerelease
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Assemble Samsung preview and unsigned widget
+        run: |
+          python3 -B tizen/bundle.py --out "$RUNNER_TEMP/kit"
+          cd "$RUNNER_TEMP/kit"
+          sha256sum --check SHA256SUMS
+      - name: Publish only a new, separately tagged Samsung prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/kit"
+          file=(Vela-Samsung-*-beta.*.zip)
+          [[ "${file[0]}" =~ ^Vela-Samsung-([0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+)\.zip$ ]]
+          version="${BASH_REMATCH[1]}"
+          tag="tizen-v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Keeping existing beta $tag"
+            exit 0
+          fi
+          gh release create "$tag" "${file[0]}" Vela-Tizen-*-unsigned.wgt SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Vela for Samsung TV · $version" --notes-file "$GITHUB_WORKSPACE/tizen/BETA.md"

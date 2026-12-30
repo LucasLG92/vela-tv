@@ -22,3 +22,13 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Samsung TV developer tools and test dependencies
+*.wgt
+*.pfx
+*.crt
+*.csr
+*.der
+*.cert
+*.cer
+node_modules/

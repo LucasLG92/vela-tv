@@ -1,5 +1,7 @@
 # Qué puedes hacer con Vela
 
+**Samsung TV** · [Prueba la beta de Vela para Tizen](../tizen/LEEME.md). Esta guía cubre Android TV y Google TV.
+
 [Descargar Vela 3.0.13](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.13) · [Reproducción en directo](PLAYBACK.md) · [Novedades](releases/3.0.13.md#espa%C3%B1ol) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
 
 Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **Completa** desde Android 11 y **Lite** desde Android 8. Puedes cambiar de modo en **Ajustes → Sistema → Modo de Vela**.

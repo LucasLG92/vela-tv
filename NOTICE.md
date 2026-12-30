@@ -26,3 +26,7 @@ The local QR generator uses [Nayuki's QR Code generator](https://github.com/nayu
 Full's optional local HLS pause includes AndroidX Media3 1.11.1, Apache 2.0, with checksum-pinned dependencies. [Dependency inventory](app/assets/licenses/media3-dependencies.txt), [Apache 2.0](app/assets/licenses/Apache-2.0.txt), [Checker Framework MIT](app/assets/licenses/checker-qual-MIT.txt). Lite does not include this playback engine.
 
 The sidebar uses Lucide and Feather icons under the ISC and MIT licences. [Copyright and licence texts](app/assets/licenses/Lucide.txt).
+
+## Samsung TV beta
+
+The Tizen test kit includes a silent extract of *Sintel* and sample artwork from Blender projects. See the [asset-by-asset credits and Creative Commons licenses](tizen/web/media/credits.txt). Inter is distributed under the [SIL Open Font License 1.1](tizen/web/media/OFL.txt). Vela is an independent project. Samsung, Plex and Jellyfin names identify compatibility targets.

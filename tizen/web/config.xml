@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://github.com/LucasLG92/vela-tv/tizen" version="0.3.0" viewmodes="maximized">
+    <tizen:application id="VelaTVQ80B.Vela" package="VelaTVQ80B" required_version="6.5"/>
+    <content src="index.html"/>
+    <icon src="icon.png"/>
+    <name>Vela Beta</name>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <!-- A user can select any HTTPS video origin. The app also loads guide data, library metadata and cover art. -->
+    <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
+    <tizen:privilege name="http://tizen.org/privilege/filesystem.read"/>
+    <tizen:privilege name="http://tizen.org/privilege/externalstorage"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.info"/>
+    <tizen:privilege name="http://tizen.org/privilege/appmanager.launch"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/voicecontrol"/>
+    <access origin="*"/>
+    <tizen:content-security-policy>default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; img-src 'self' data: blob: file: https:; font-src 'self'; media-src 'self' https: file:; object-src 'self'; base-uri 'none'; form-action 'none'</tizen:content-security-policy>
+    <tizen:setting screen-orientation="landscape" context-menu="disable"
+                   background-support="disable" encryption="disable"
+                   install-location="auto" hwkey-event="enable"/>
+</widget>

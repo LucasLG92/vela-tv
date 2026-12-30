@@ -1,14 +1,14 @@
 <div align="center">
 
-![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
+![Vela — Your library. Live TV. One remote. Android TV, Google TV and Samsung TV (Tizen beta).](gallery/vela-header.svg)
 
-**[Download Vela 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; [Samsung TV · Tizen beta](#samsung-tv--tizen-beta) &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
 Pick up last night's episode, check when the match starts or jump to your console.
 
-**You choose what opens when you press Home.** No sponsored rows. No Vela account.
+Choose what opens when you press **Home** on Android TV. On Samsung, open **Vela Beta** from Smart Hub. No sponsored rows. No Vela account.
 
 [![Vela Home with Continue watching, a focused episode and newly added films](gallery/313-home.webp)](gallery/313-home.webp)
 
@@ -19,6 +19,16 @@ Pick up last night's episode, check when the match starts or jump to your consol
 </div>
 
 **[New in 3.0.13](guide/releases/3.0.13.md)** · See what’s on now and next in one glance. Browse other channels while your show keeps playing. Switch sections with a short slide that never holds up the remote.
+
+## Samsung TV · Tizen beta
+
+[**Get the Samsung beta**](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.3.0-beta.1) · [Quick start](tizen/README.md) · [Probar en español](tizen/LEEME.md)
+
+Try Vela on a Samsung Q80B running Tizen 6.5. Browse the three-hour guide, check what’s next without leaving live TV and pick up a Plex or Jellyfin series from Home. Choose **Lite** for inputs, antenna and apps or **Full** for libraries and playlists.
+
+**Start with the ZIP** for a browser preview with sample content. Testing the installed version requires a Samsung TV certificate for your device. This is a separate beta with one player. The Home button and tuner guide stay with Samsung. Physical Q80B testing is pending.
+
+The screenshots and installation instructions below cover **Android TV and Google TV**. See the [Samsung feature notes and limitations](tizen/README.md#connections-and-limits) for Tizen.
 
 ## Follow the evening across channels
 
@@ -165,6 +175,8 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 <a id="start-in-a-few-minutes"></a>
 
 ## Get started
+
+For Samsung TVs, use the [Tizen beta instructions](tizen/README.md). These steps install the Android release.
 
 1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Samsung TV · 0.3.0-beta.1
+
+First public [Tizen beta](tizen/BETA.md), targeting Tizen 6.5. Full and Lite share one Samsung widget with a customizable home screen, a six-channel guide, remote playback controls and six interface languages. The [test kit](tizen/README.md) includes sample content and tooling for local signing. Android releases continue independently.
+
 ## 3.0.13
 
 - Live TV puts current and upcoming programmes side by side. The channel list distinguishes what is playing from the row you are browsing. Playback controls skip unavailable options and keep focus through track updates.

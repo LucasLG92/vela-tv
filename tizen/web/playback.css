@@ -1,0 +1,71 @@
+/* Vela 3.0.13 playback layout using the TV's 1920 × 1080 reference frame. */
+#playback .osd-start,#playback .osd-next,#playback .osd-title {display:none}
+#playback.osd-live #strip {height:475px;padding:0;background:linear-gradient(transparent,rgba(6,7,9,.55) 41%,rgba(6,7,9,.92) 89%,#090a0d);text-shadow:0 2px 6px #000b}
+#playback.osd-live #channelBadge {width:109px;height:110px;top:184px;left:100px;border-radius:12px}
+#playback.osd-live #strip .kind,#playback.osd-live #strip .line {position:absolute;left:100px;width:1090px;top:175px;margin:0;text-transform:none;font-size:28px;color:#e3e5e3;letter-spacing:-.4px}
+#playback.osd-live #strip.branded .kind,#playback.osd-live #strip.branded .line {left:235px;width:960px}
+#playback.osd-live #strip .line {top:228px}
+#playback.osd-live #strip strong {font-size:61px;line-height:1.28;padding-bottom:4px;max-width:100%;letter-spacing:-2.2px;font-weight:625}
+#playback.osd-live #strip .osd-start,#playback.osd-live .osd-next,#playback.osd-live .osd-title {display:block;position:absolute;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#playback.osd-live .osd-next,#playback.osd-live .osd-title {left:1320px;right:98px;top:175px;font-size:28px;font-weight:550;color:#e3e5e3;letter-spacing:-.4px}
+#playback.osd-live .osd-title {top:245px;color:white;font-size:38px;letter-spacing:-1.3px;font-weight:575}
+#playback.osd-live .osd-start {top:354px;left:100px;font-variant-numeric:tabular-nums;font-size:27px}
+#playback.osd-live #progress {position:absolute;left:206px;top:369px;right:870px;background:#ffffff5c}
+#playback.osd-live #progress div {position:relative}
+#playback.osd-live #progress div:after {content:"";position:absolute;right:-7px;top:-4px;width:15px;height:15px;border-radius:50%;background:#f0f3f1;box-shadow:0 0 0 2px #1117}
+#playback.osd-live #remaining {position:absolute;top:354px;left:1076px;width:292px;margin:0;font-size:26px}
+#playback.osd-live #picture #extra,#playback.osd-live #picture #chList {top:auto;bottom:76px;right:100px;margin:0;padding:0 9px;background:transparent;height:53px;font-weight:500;letter-spacing:-.5px;font-size:24px;text-shadow:0 2px 6px #000;white-space:nowrap;max-width:222px;overflow:hidden}
+#playback.osd-live #picture #extra {right:327px}
+#playback.osd-live:not(.needs-action) #pause {opacity:0;pointer-events:none;position:absolute}
+#playback.osd-live.needs-action #pause {position:fixed;right:98px;top:60px}
+#playback.osd-live #leave:not(:focus) {opacity:0;pointer-events:none}
+#playback.osd-live #picture #extra:hover,#playback.osd-live #picture #chList:hover {background:#fff2}
+#playback:not(.osd-live) #picture #extra {right:57px}
+#playback.with-drawer:before {content:"";position:absolute;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(6,6,9,.5);z-index:1}
+#playback #drawer {z-index:2}
+#drawer .drawer-item {font-size:29px}
+#drawer.osd-channels {top:24px;bottom:24px;right:24px;width:673px;background:#151517fc;border:1px solid #ffffff44;border-radius:42px;padding:23px 27px 0}
+#drawer.osd-channels h2 {margin:0 8px 0 17px;font-size:39px;height:56px;letter-spacing:-1.4px}
+#drawer.osd-channels h2 button {font-size:24px;max-width:305px}
+#drawer.osd-channels h2 .osd-prev {width:auto;padding:0 12px;font-size:21px;letter-spacing:-.15px;height:46px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none}
+#drawer.osd-channels h2 .osd-x {width:54px;height:46px;margin-left:14px;background:none}
+#drawer.osd-channels h2 button:hover {background:#ffffff12}
+.osd-count {margin:3px 17px 14px;font-size:21px;line-height:26px;color:#c8c8ca}
+.osd-tabs {display:flex;align-items:center;padding:3px;background:#ffffff16;border-radius:34px;margin-bottom:15px}
+.osd-tabs button {flex:1;min-width:0;padding:0 6px;text-align:center;border-radius:34px;font-size:22px;letter-spacing:-.4px;color:#d4d4d7;height:54px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.osd-tabs .chosen {background:#ffffff38;color:#fff}
+.osd-tabs button:focus,#drawer .osd-channel:focus,#drawer .osd-tile:focus {background:#f3f6f3;color:#151619}
+#drawer .osd-channel {position:relative;width:100%;height:110px;border-radius:24px;display:block;padding:12px 22px 18px 116px;text-align:left}
+.osd-channel .osd-logo {position:absolute;top:21px;left:34px;width:68px;height:68px;background:#ffffff13;border-radius:14px;display:grid;place-items:center;overflow:hidden;color:inherit;font-size:22px}
+.osd-channel .osd-logo img {width:62px;height:62px;object-fit:contain}
+.osd-channel:focus .osd-logo {background:#26272817}
+.osd-channel.on-air:before {content:"";position:absolute;top:48px;left:11px;width:4px;height:14px;border-radius:5px;background:currentColor;box-shadow:7px -6px currentColor,7px 0 currentColor,14px -2px currentColor}
+.osd-channel span {display:flex;justify-content:space-between;font-size:21px;letter-spacing:-.25px;opacity:.85}
+.osd-channel b,.osd-channel em {font-weight:500;font-style:normal}
+.osd-channel em {flex-shrink:0;margin-left:12px}
+.osd-channel strong,.osd-channel b,.osd-follow>*,.osd-tile span,.osd-tile small,#drawer.osd-tiles h2 span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.osd-channel strong {font-size:25px;font-weight:585;letter-spacing:-.55px;margin-top:8px}
+.osd-channel i {position:absolute;left:18px;right:18px;bottom:0;height:1px;background:#ffffff20}
+.osd-channel:focus i {height:6px;bottom:13px;left:116px;right:22px;background:#16171525;border-radius:8px}
+.osd-channel:focus i div {height:100%;background:currentColor;border-radius:8px}
+.osd-follow,.osd-help,.osd-empty {position:absolute;text-align:center;left:27px;right:27px;bottom:42px;font-size:20px;letter-spacing:-.15px}
+.osd-follow {bottom:90px;color:#d8d8d8}
+.osd-follow strong {font-size:24px;letter-spacing:-.4px;font-weight:580;color:#fafafa}
+.osd-empty {bottom:500px;font-size:26px;color:#c6c6c6}
+#drawer.osd-tiles {top:auto;bottom:0;left:0;width:100%;height:460px;background:linear-gradient(transparent,#070809af 30%,#090a0d 92%);border:none;border-radius:0;padding:173px 99px 0}
+#drawer.osd-tiles h2 {margin:0 0 20px;height:104px;border-bottom:1px solid #ffffff55;justify-content:start;padding-bottom:20px;font-size:38px}
+#drawer.osd-tiles h2 img {width:56px;height:56px;object-fit:contain;margin-right:18px}
+#drawer.osd-tiles h2 button {flex-shrink:0;width:auto;padding:0 26px;margin-left:auto;font-size:23px}
+.osd-buttons {display:flex}
+.osd-tile {min-width:0;flex:1;display:flex;align-items:center;padding:0 27px;border-radius:25px;height:108px;letter-spacing:-.6px;font-size:27px}
+.osd-tile+.osd-tile {margin-left:12px}
+.osd-tile svg {width:41px;height:41px;margin-right:16px;flex-shrink:0}
+.osd-tile small {font-size:22px;letter-spacing:-.28px;opacity:.85;font-weight:445;margin-top:6px}
+.osd-tile:disabled {opacity:.55}
+#tv.large .osd-channel strong {font-size:28px}
+#tv.large .osd-channel span {font-size:23px}
+#tv.large #drawer.osd-tiles .osd-tile {font-size:30px}
+#tv.large #drawer.osd-tiles .osd-tile small {font-size:24px}
+#drawer.osd-channels h2 .osd-prev:focus {background:#f3f6f3;color:#151619}
+#drawer .osd-channel:not(:focus) i div {display:none}
+#playback.osd-live #picture button:focus {text-shadow:none}

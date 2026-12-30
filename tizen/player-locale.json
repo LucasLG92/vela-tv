@@ -1,0 +1,51 @@
+{
+  "Controles": [
+    "Playback controls",
+    "Controlos",
+    "Commandes",
+    "Steuerung",
+    "Comandi"
+  ],
+  "Lista": [
+    "List",
+    "Lista",
+    "Liste",
+    "Liste",
+    "Elenco"
+  ],
+  "OK para ver  ·  Mantén OK para favoritos": [
+    "OK to watch  ·  Hold OK for favourites",
+    "OK para ver  ·  Manter OK para favoritos",
+    "OK pour voir  ·  Appui long pour les favoris",
+    "OK zum Ansehen  ·  OK halten für Favoriten",
+    "OK per vedere  ·  Tieni OK per i preferiti"
+  ],
+  "Añadido a favoritos": [
+    "Added to favourites",
+    "Adicionado aos favoritos",
+    "Ajoutée aux favoris",
+    "Zu Favoriten hinzugefügt",
+    "Aggiunto ai preferiti"
+  ],
+  "Eliminado de favoritos": [
+    "Removed from favourites",
+    "Retirado dos favoritos",
+    "Retirée des favoris",
+    "Aus Favoriten entfernt",
+    "Rimosso dai preferiti"
+  ],
+  "Más": [
+    "More",
+    "Mais",
+    "Plus",
+    "Mehr",
+    "Altro"
+  ],
+  "Señal y reproducción": [
+    "Signal and playback",
+    "Sinal e reprodução",
+    "Signal et lecture",
+    "Signal und Wiedergabe",
+    "Segnale e riproduzione"
+  ]
+}

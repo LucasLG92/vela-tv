@@ -1,0 +1,62 @@
+# Vela for Samsung TV · 0.3.0-beta.1
+
+[Leer en español](LEEME.md) · [Device checks and permissions (ES)](PRIVILEGIOS.md) · [Media credits](web/media/credits.txt) · [Inter license](web/media/OFL.txt)
+
+Browse your library, switch channels and return to your HDMI inputs from one remote-friendly home screen. **Full** brings Plex, Jellyfin and live TV together. **Lite** keeps the focus on inputs, antenna and apps. Switch at any time in **Settings → System → Launcher mode**.
+
+**Samsung beta** targeting the Q80B family and Tizen 6.5. Vela opens from Smart Hub. The TV keeps its system Home button. This edition uses a signed WGT and has a separate installation and update process from the Android APK. Pairing, AVPlay, hardware controls and memory use still need validation on a physical Q80B.
+
+## Try it without installing
+
+Extract **Vela-Samsung-0.3.0-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
+
+1. On a PC, open `web/index.html`. Use the arrows, Enter and Escape. To switch from Spanish, choose **Ajustes → Sistema → Idioma → English**.
+2. To preview on the TV, put a Windows PC with Python 3.12 and the TV on the same trusted home network. Run `Probar-Samsung.cmd`, press **S**, then enter the full address shown on the PC in Samsung Internet. Use the pointer if the browser captures arrow keys.
+3. Choose **Play sample**. Pause and resume the silent 40-second *Sintel* clip. In **Live TV**, explore the sample schedule. Only *Sintel* has a playable video.
+4. Press Ctrl+C on the PC to stop sharing. The preview stops automatically after 30 minutes. Keep the address private. Leave your firewall and router settings intact.
+
+Use only public HTTPS links without credentials in the browser. The preview uses HTTP on your network. Server access rules and supported formats may limit playback. Samsung device controls require the installed app.
+
+## Install on your TV
+
+1. Set up the Tizen CLI, Samsung TV Extension and Samsung Certificate Extension. Follow [Samsung’s TV setup instructions](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html) to enable Developer Mode, connect through Device Manager and permit installation.
+2. Create a [Samsung TV certificate profile](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html) at the public privilege level. Include your TV’s DUID in the distributor certificate. Keep your DUID, keys and passwords private.
+3. Replace both placeholders below with your certificate profile and Device Manager target. This builds, installs and launches Vela on that TV.
+
+```powershell
+python -B install.py --profile "MyProfile" --target MY_TV
+```
+
+If needed, add `--tizen "path to tizen.bat"`. To build only, run `python -B package.py --profile "MyProfile"`. Without a profile the WGT in `out/` is for inspection only. To update, run the install command from the new version using the same author certificate.
+
+## Using the remote
+
+| Screen | Try this |
+| --- | --- |
+| Home | Reorder, rename or hide rows in **Settings → Home and appearance → Organize rows**. Switch profiles, adjust contrast and motion, or assign short and long presses to supported color keys. |
+| Library | Link Plex by code or connect Jellyfin over HTTPS. Browse movies and series, filter, resume, or hold OK on a Continue Watching item to mark it watched. Playback requires AVPlay and a compatible direct stream. |
+| Live TV | Connect an authorized HTTPS M3U or Xtream source and optionally an XMLTV guide. The guide shows six channels over three hours. Move left from the earliest available programme for categories. Hold OK for favorites, hiding and guide corrections. |
+| Guide | Explore **What to watch** for now and tonight. Select a future programme to set a reminder or schedule a switch on a real playlist. Keep Vela in the foreground on Home or Live TV. A blocked switch can become a notification. |
+| Player | Press Right for channels, favorites and recents. Hold OK there to toggle a favorite. With playback information visible, press Left for audio, subtitles and picture controls. Replay and seeking depend on the source. |
+| Devices | Open the currently tuned antenna signal, preview HDMI, browse USB videos or pin up to 12 apps to the sidebar. Samsung controls channel tuning and scanning. Access varies by firmware and region. |
+
+## Connections and limits
+
+Sessions are temporary by default. In the installed app’s Full mode, **Settings → Sources and accounts → Remember connections** can restore library sessions and the last TV source for the selected profile. This includes tokens and any required playlist credentials. Web Crypto encrypts records in IndexedDB with a local profile key. **Profiles have no PIN.** Anyone using that profile can access saved connections. Disable the option to remove this profile’s saved connections. If deletion fails, select **Erase connections** to retry. Guest and browser sessions cannot remember them. If local storage is unavailable or a session expires, connect manually.
+
+Preferences and favorites stay on the device when supported. Optional weather sends the city you choose to [Open-Meteo](https://open-meteo.com/). Vela includes no subscription or paid channels. The beta uses one player, accepts up to 4,000 channels and 24,000 programme entries, and does not import Samsung’s tuner guide. Local recording, simultaneous multiview, cross-TV sync, mobile QR setup and Android’s updater are unavailable.
+
+## Run the checks
+
+From the repository’s `tizen/` directory, use Python 3.12 and Node.js 24. Dependencies stay in a temporary directory on the development PC. Regenerate translations with `python -B locales.py` after editing locale files.
+
+```powershell
+$deps = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString())
+npm install --prefix "$deps" --no-audit --no-fund --ignore-scripts jsdom@26.1.0 fake-indexeddb@6.2.4
+$env:NODE_PATH = Join-Path $deps 'node_modules'
+node --test tests/*.test.js
+python -B -m unittest discover -s tests
+python -B package.py
+```
+
+Automated checks use simulated services and TV APIs. Test signing, installation, real playback and input switching separately on your TV.

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Vela · Samsung TV Beta</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="live.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="device.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="playback.css">
+</head>
+<body>
+  <main id="tv">
+    <div id="shell">
+      <div id="scene"></div>
+      <header><span id="heading"></span><div id="widgets"><span id="meteo"></span><span id="today"></span><time id="clock"></time></div></header>
+      <div id="content"></div>
+      <div id="shade"><aside id="peek" aria-hidden="true" hidden></aside></div>
+      <nav id="rail" aria-label="Secciones"></nav>
+    </div>
+    <section id="rest" hidden></section>
+    <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden></section>
+    <section id="playback" aria-label="Reproducción" hidden>
+      <video id="film" playsinline preload="none"></video>
+      <div id="picture">
+        <button id="leave">‹ &nbsp; Volver</button>
+        <div id="status" role="status"></div>
+        <div id="strip">
+          <img id="channelBadge" alt="" referrerpolicy="no-referrer" hidden>
+          <div class="kind" id="source"></div>
+          <div class="line"><strong id="now"></strong><button id="pause"></button></div>
+          <div id="progress"><div></div></div>
+          <div class="duration"><span id="remaining"></span><span id="following"></span></div>
+        </div>
+      </div>
+      <aside id="drawer" hidden></aside>
+    </section>
+    <div id="toast" role="status" hidden></div>
+  </main>
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
+  <script src="data.js"></script>
+  <script src="player.js"></script>
+  <script src="locales.js"></script>
+  <script src="live.js"></script>
+  <script src="library.js"></script>
+  <script src="device.js"></script>
+  <script src="playback.js"></script>
+  <script src="hub.js"></script>
+  <script src="vault.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

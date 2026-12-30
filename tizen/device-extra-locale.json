@@ -1,0 +1,149 @@
+{
+  "Posición en la barra": [
+    "Position in sidebar",
+    "Posição na barra",
+    "Position dans la barre",
+    "Position in der Seitenleiste",
+    "Posizione nella barra"
+  ],
+  "Ya tienes 12 accesos. Desancla una aplicación para añadir otra.": [
+    "All 12 shortcuts are in use. Unpin an app to add another.",
+    "Já tens 12 atalhos. Desafixa uma aplicação para adicionar outra.",
+    "Les 12 raccourcis sont utilisés. Détachez une appli pour en ajouter une autre.",
+    "Alle 12 Plätze sind belegt. Löse eine App, um eine andere hinzuzufügen.",
+    "Hai già 12 collegamenti. Rimuovi un’app dalla barra per aggiungerne un’altra."
+  ],
+  "Puedes ocultar esta aplicación en tu perfil sin desinstalarla.": [
+    "You can hide this app in your profile without uninstalling it.",
+    "Pode ocultar esta aplicação no seu perfil sem a desinstalar.",
+    "Vous pouvez masquer cette application dans votre profil sans la désinstaller.",
+    "Du kannst die App in deinem Profil ausblenden, ohne sie zu deinstallieren.",
+    "Puoi nascondere questa app nel tuo profilo senza disinstallarla."
+  ],
+  "Subir en la barra": [
+    "Move up in sidebar",
+    "Subir na barra",
+    "Monter dans la barre",
+    "In der Leiste nach oben",
+    "Sposta su nella barra"
+  ],
+  "Bajar en la barra": [
+    "Move down in sidebar",
+    "Descer na barra",
+    "Descendre dans la barre",
+    "In der Leiste nach unten",
+    "Sposta giù nella barra"
+  ],
+  "Ocultar en Vela": [
+    "Hide in Vela",
+    "Ocultar na Vela",
+    "Masquer dans Vela",
+    "In Vela ausblenden",
+    "Nascondi in Vela"
+  ],
+  "Aplicaciones ocultas": [
+    "Hidden apps",
+    "Aplicações ocultas",
+    "Applications masquées",
+    "Ausgeblendete Apps",
+    "App nascoste"
+  ],
+  "Elige qué aplicaciones volver a mostrar en tu perfil.": [
+    "Choose the apps to show in your profile again.",
+    "Escolha as aplicações que pretende voltar a mostrar no seu perfil.",
+    "Choisissez les applications à afficher de nouveau sur votre profil.",
+    "Wähle die Apps, die wieder in deinem Profil erscheinen sollen.",
+    "Scegli quali app mostrare di nuovo nel tuo profilo."
+  ],
+  "Restaurar": [
+    "Restore",
+    "Restaurar",
+    "Restaurer",
+    "Einblenden",
+    "Ripristina"
+  ],
+  "Ocultas": [
+    "Hidden",
+    "Ocultas",
+    "Masquées",
+    "Ausgeblendet",
+    "Nascoste"
+  ],
+  "Nombre personalizado": [
+    "Custom name",
+    "Nome personalizado",
+    "Nom personnalisé",
+    "Eigener Name",
+    "Nome personalizzato"
+  ],
+  "Este nombre solo se aplica a tu perfil.": [
+    "Only your profile will use this name.",
+    "Este nome aplica-se apenas ao seu perfil.",
+    "Ce nom est réservé à votre profil.",
+    "Dieser Name gilt nur für dein Profil.",
+    "Questo nome vale solo per il tuo profilo."
+  ],
+  "Guardar": [
+    "Save",
+    "Guardar",
+    "Enregistrer",
+    "Speichern",
+    "Salva"
+  ],
+  "Restablecer": [
+    "Reset",
+    "Repor",
+    "Réinitialiser",
+    "Zurücksetzen",
+    "Reimposta"
+  ],
+  "Renombrar": [
+    "Rename",
+    "Mudar nome",
+    "Renommer",
+    "Umbenennen",
+    "Rinomina"
+  ],
+  "Mantén OK para mover": [
+    "Hold OK to move",
+    "Mantenha OK para mover",
+    "Maintenez OK pour déplacer",
+    "OK halten zum Verschieben",
+    "Tieni premuto OK per spostare"
+  ],
+  "↑ ↓ Mover   ·   OK Guardar   ·   Atrás Cancelar": [
+    "↑ ↓ Move   ·   OK Save   ·   Back Cancel",
+    "↑ ↓ Mover   ·   OK Guardar   ·   Voltar Cancelar",
+    "↑ ↓ Déplacer   ·   OK Enregistrer   ·   Retour Annuler",
+    "↑ ↓ Verschieben   ·   OK Speichern   ·   Zurück Abbrechen",
+    "↑ ↓ Sposta   ·   OK Salva   ·   Indietro Annulla"
+  ],
+  "Quitar de la barra": [
+    "Remove from sidebar",
+    "Remover da barra",
+    "Retirer de la barre",
+    "Aus Leiste entfernen",
+    "Rimuovi dalla barra"
+  ],
+  "Mover": [
+    "Move",
+    "Mover",
+    "Déplacer",
+    "Verschieben",
+    "Sposta"
+  ],
+  "Entradas en Inicio": [
+    "Inputs on Home",
+    "Entradas no início",
+    "Sources sur l’accueil",
+    "Eingänge auf der Startseite",
+    "Ingressi nella Home"
+  ],
+  "Vista previa en la barra": [
+    "Sidebar preview",
+    "Pré-visualização na barra",
+    "Aperçu dans la barre",
+    "Vorschau in der Leiste",
+    "Anteprima nella barra"
+  ]
+}

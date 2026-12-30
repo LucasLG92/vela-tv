@@ -7,7 +7,7 @@ listed=subprocess.check_output(['git','ls-files','-z','--cached','--others','--e
 files=sorted(set(name for name in listed if name and (root/name).is_file()))
 issues=[]
 private_names={'config.properties','local.properties','adbkey','adbkey.pub','.env'}
-private_suffixes={'.keystore','.jks','.p12','.pem','.key','.apk','.idsig','.log','.zip'}
+private_suffixes={'.keystore','.jks','.p12','.pem','.key','.apk','.idsig','.log','.zip','.wgt','.pfx','.crt','.cer','.csr','.der','.cert'}
 networks=[ipaddress.ip_network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')]
 for name in files:
     path=Path(name)

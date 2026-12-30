@@ -1,0 +1,48 @@
+Vela · Samsung TV · materiales de prueba
+
+p6.jpg (reducción para TV)
+(c) copyright Blender Foundation | durian.blender.org
+https://commons.wikimedia.org/wiki/File:Sintel_poster.jpg
+CC BY 3.0 · https://creativecommons.org/licenses/by/3.0
+
+p7.jpg (reducción para TV)
+Blender Foundation
+https://commons.wikimedia.org/wiki/File:Spring2019AlphaPosterBlender.jpg
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0
+
+p2.jpg (reducción para TV)
+Blender Studio
+https://commons.wikimedia.org/wiki/File:Charge-movie_poster.jpg
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0
+
+p1.jpg (reducción para TV)
+(c) copyright Blender Foundation | peach.blender.org
+https://commons.wikimedia.org/wiki/File:Big_buck_bunny_poster_big.jpg
+CC BY 3.0 · https://creativecommons.org/licenses/by/3.0
+
+p8.jpg (reducción para TV)
+Blender Studio
+https://commons.wikimedia.org/wiki/File:Sprite_Fright-movie_poster.jpg
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0
+
+p4.jpg (reducción para TV)
+Andy Goralczyk and the Blender Foundation
+https://commons.wikimedia.org/wiki/File:CosmosLaundromatPoster.jpg
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0
+
+p5.jpg (reducción para TV)
+Bassam Kurdali, Andy Goralczyk, and the Blender Foundation
+https://commons.wikimedia.org/wiki/File:ElephantsDreamPoster.jpg
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0
+
+sintel.jpg (fondo de Inicio)
+© copyright Blender Foundation www.sintel.org
+https://commons.wikimedia.org/wiki/File:Sintel-screenshot-3.jpg
+CC BY 3.0 · https://creativecommons.org/licenses/by/3.0
+
+demo.mp4 · Sintel © Blender Foundation · https://durian.blender.org/
+CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+Fragmento de 40 segundos convertido a H.264 sin audio para la prueba local.
+
+Inter © The Inter Project Authors · SIL Open Font License 1.1 · OFL.txt
+Icono y diseño de Vela · https://github.com/LucasLG92/vela-tv

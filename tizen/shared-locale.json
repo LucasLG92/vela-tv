@@ -1,0 +1,688 @@
+{
+ "A continuación": [
+  "Coming up",
+  "A seguir",
+  "À venir",
+  "Kommt",
+  "In arrivo"
+ ],
+ "Abrir": [
+  "Open",
+  "Abrir",
+  "Ouvert",
+  "Offen",
+  "Aperto"
+ ],
+ "Acceso no disponible": [
+  "Shortcut unavailable",
+  "Atalho indisponível",
+  "Raccourci indisponible",
+  "Verknüpfung nicht verfügbar",
+  "Scorciatoia non disponibile"
+ ],
+ "Actualizando…": [
+  "Refreshing…",
+  "Atualizando…",
+  "Rafraîchissant…",
+  "Erfrischend…",
+  "Aggiornamento…"
+ ],
+ "Actualizar": [
+  "Refresh",
+  "Atualizar",
+  "Actualiser",
+  "Aktualisieren",
+  "Aggiorna"
+ ],
+ "Ahora": [
+  "Now",
+  "Agora",
+  "Maintenant",
+  "Jetzt",
+  "Adesso"
+ ],
+ "Ajustes": [
+  "Settings",
+  "Ajustes",
+  "Paramètres",
+  "Einstellungen",
+  "Impostazioni"
+ ],
+ "Anclar": [
+  "Pin",
+  "Fixar",
+  "Épingler",
+  "Anheften",
+  "Fissa"
+ ],
+ "Antena": [
+  "Antenna",
+  "Antena",
+  "Antenne",
+  "Antenne",
+  "Antenna"
+ ],
+ "Anterior": [
+  "Previous",
+  "Anterior",
+  "Précédent",
+  "Zurück",
+  "Precedente"
+ ],
+ "Aplicaciones": [
+  "Apps",
+  "Aplicativos",
+  "Applications",
+  "Apps",
+  "App"
+ ],
+ "Audio": [
+  "Audio",
+  "Áudio",
+  "Audio",
+  "Audio",
+  "Audio"
+ ],
+ "Automática": [
+  "Automatic",
+  "Automático",
+  "Automatique",
+  "Automatisch",
+  "Automatico"
+ ],
+ "Azul": [
+  "Blue",
+  "Azul",
+  "Bleu",
+  "Blau",
+  "Blu"
+ ],
+ "Añadir a favoritos": [
+  "Add favorite",
+  "Adicionar aos favoritos",
+  "Ajouter un favori",
+  "Favorit hinzufügen",
+  "Aggiungi preferito"
+ ],
+ "Biblioteca": [
+  "Library",
+  "Biblioteca",
+  "Bibliothèque",
+  "Mediathek",
+  "Libreria"
+ ],
+ "Borrar recientes": [
+  "Clear recent",
+  "Limpar recentes",
+  "Effacer récent",
+  "Klar aktuell",
+  "Cancella recenti"
+ ],
+ "Buscando…": [
+  "Searching…",
+  "Pesquisando…",
+  "Recherche…",
+  "Suche...",
+  "Ricerca…"
+ ],
+ "Buscar": [
+  "Search",
+  "Buscar",
+  "Rechercher",
+  "Suchen",
+  "Cerca"
+ ],
+ "Buscar en la guía": [
+  "Search the guide",
+  "Pesquisar na guia",
+  "Rechercher dans le guide",
+  "TV-Guide durchsuchen",
+  "Cerca nella guida"
+ ],
+ "Cambiar": [
+  "Change",
+  "Alterar",
+  "Changement",
+  "Veränderung",
+  "Cambiare"
+ ],
+ "Canales": [
+  "Channels",
+  "Canais",
+  "Chaînes",
+  "Kanäle",
+  "Canali"
+ ],
+ "Cancelar": [
+  "Cancel",
+  "Cancelar",
+  "Annuler",
+  "Abbrechen",
+  "Annulla"
+ ],
+ "Cargando…": [
+  "Loading…",
+  "Carregando…",
+  "Chargement…",
+  "Laden…",
+  "Caricamento…"
+ ],
+ "Categorías": [
+  "Categories",
+  "Categorias",
+  "Catégories",
+  "Kategorien",
+  "Categorie"
+ ],
+ "Cine": [
+  "Cinema",
+  "Cinema",
+  "Cinéma",
+  "Kino",
+  "Cinema"
+ ],
+ "Cinemático": [
+  "Cinematic",
+  "Cinematográfico",
+  "Cinéma",
+  "Kino",
+  "Cinema"
+ ],
+ "Compacta": [
+  "Compact guide",
+  "Compacta",
+  "Compacte",
+  "Kompakt",
+  "Compatta"
+ ],
+ "Completa": [
+  "Full",
+  "Completa",
+  "Complète",
+  "Vollständig",
+  "Completa"
+ ],
+ "Conectado": [
+  "Connected",
+  "Conectado",
+  "Connecté",
+  "Verbunden",
+  "Collegato"
+ ],
+ "Conectando…": [
+  "Connecting…",
+  "Conectando…",
+  "Connexion…",
+  "Verbinden…",
+  "Connessione…"
+ ],
+ "Conectar": [
+  "Connect",
+  "Conectar",
+  "Se connecter",
+  "Verbinden",
+  "Connettiti"
+ ],
+ "Continuar": [
+  "Resume",
+  "Continuar",
+  "Reprendre",
+  "Fortsetzen",
+  "Riprendi"
+ ],
+ "Contraseña": [
+  "Password",
+  "Senha",
+  "Mot de passe",
+  "Passwort",
+  "Password"
+ ],
+ "Corregir programación": [
+  "Correct programme guide",
+  "Corrigir programação",
+  "Corriger le programme TV",
+  "Programmführer korrigieren",
+  "Correggi programmazione"
+ ],
+ "Desanclar": [
+  "Unpin",
+  "Desafixar",
+  "Détacher",
+  "Lösen",
+  "Rimuovi dagli elementi fissati"
+ ],
+ "En directo": [
+  "Live",
+  "Em direto",
+  "En direct",
+  "Live",
+  "In diretta"
+ ],
+ "En emisión": [
+  "On now",
+  "No ar",
+  "En ce moment",
+  "Jetzt im Fernsehen",
+  "Ora in onda"
+ ],
+ "En pausa": [
+  "Paused",
+  "Em pausa",
+  "En pause",
+  "Pausiert",
+  "In pausa"
+ ],
+ "Entradas HDMI": [
+  "HDMI inputs",
+  "Entradas HDMI",
+  "Entrées HDMI",
+  "HDMI-Eingänge",
+  "Ingressi HDMI"
+ ],
+ "Equilibrado": [
+  "Balanced",
+  "Equilibrado",
+  "Équilibré",
+  "Ausgewogen",
+  "Bilanciato"
+ ],
+ "Esencial": [
+  "Essential",
+  "Essencial",
+  "Essentiel",
+  "Basis",
+  "Essenziale"
+ ],
+ "Esta noche": [
+  "Tonight",
+  "Esta noite",
+  "Ce soir",
+  "Heute Abend",
+  "Stasera"
+ ],
+ "Favoritos": [
+  "Favourites",
+  "Favoritos",
+  "Favoris",
+  "Favoriten",
+  "Preferiti"
+ ],
+ "Fecha": [
+  "Date",
+  "Data",
+  "Date",
+  "Datum",
+  "Data"
+ ],
+ "Guardar": [
+  "Save",
+  "Salvar",
+  "Enregistrer",
+  "Speichern",
+  "Salva"
+ ],
+ "Género": [
+  "Genre",
+  "Gênero",
+  "Genre",
+  "Genre",
+  "Genere"
+ ],
+ "Idioma": [
+  "Language",
+  "Idioma",
+  "Langue",
+  "Sprache",
+  "Lingua"
+ ],
+ "Imagen": [
+  "Picture",
+  "Imagem",
+  "Image",
+  "Bild",
+  "Immagine"
+ ],
+ "Iniciar sesión": [
+  "Sign in",
+  "Entrar",
+  "Connectez-vous",
+  "Melden Sie sich an",
+  "Accedi"
+ ],
+ "Inicio": [
+  "Home",
+  "Início",
+  "Accueil",
+  "Startseite",
+  "Home"
+ ],
+ "Invitado": [
+  "Guest",
+  "Convidado",
+  "Invité",
+  "Gast",
+  "Ospite"
+ ],
+ "Lite": [
+  "Lite",
+  "Lite",
+  "Lite",
+  "Lite",
+  "Lite"
+ ],
+ "Marcado como visto": [
+  "Marked as watched",
+  "Marcado como assistido",
+  "Marqué comme vu",
+  "Als gesehen markiert",
+  "Segnato come visto"
+ ],
+ "Marcar como visto": [
+  "Mark as watched",
+  "Marcar como assistido",
+  "Marquer comme vu",
+  "Als gesehen markieren",
+  "Segna come visto"
+ ],
+ "Mi lista": [
+  "My playlist",
+  "Minha lista",
+  "Ma playlist",
+  "Meine Playlist",
+  "La mia playlist"
+ ],
+ "Modo de Vela": [
+  "Launcher mode",
+  "Modo do Vela",
+  "Mode de Vela",
+  "Vela-Modus",
+  "Modalità Vela"
+ ],
+ "Mostrar": [
+  "Show",
+  "Mostrar",
+  "Afficher",
+  "Zeigen",
+  "Mostra"
+ ],
+ "No": [
+  "No",
+  "Não",
+  "Non",
+  "Nein",
+  "No"
+ ],
+ "No disponible": [
+  "Unavailable",
+  "Não disponível",
+  "Indisponible",
+  "Nicht verfügbar",
+  "Non disponibile"
+ ],
+ "Nombre del canal": [
+  "Channel name",
+  "Nome do canal",
+  "Nom de la chaîne",
+  "Kanalname",
+  "Nome del canale"
+ ],
+ "Normal": [
+  "Normal",
+  "Normal",
+  "Normal",
+  "Normal",
+  "Normale"
+ ],
+ "Oculta": [
+  "Hidden",
+  "Oculto",
+  "Masqué",
+  "Ausgeblendet",
+  "Nascosto"
+ ],
+ "Organizar": [
+  "Organize",
+  "Organizar",
+  "Organiser",
+  "Organisieren",
+  "Organizza"
+ ],
+ "Películas": [
+  "Movies",
+  "Cinema",
+  "Films",
+  "Filme",
+  "Film"
+ ],
+ "Perfiles": [
+  "Profiles",
+  "Perfis",
+  "Profils",
+  "Profile",
+  "Profili"
+ ],
+ "Próximamente": [
+  "Upcoming",
+  "A seguir",
+  "À venir",
+  "Demnächst",
+  "Prossimamente"
+ ],
+ "Pulsación corta": [
+  "Short press",
+  "Pressão curta",
+  "Appui court",
+  "Kurz drücken",
+  "Pressione breve"
+ ],
+ "Pulsación larga": [
+  "Long press",
+  "Pressão longa",
+  "Appui long",
+  "Lang drücken",
+  "Pressione prolungata"
+ ],
+ "Página": [
+  "Page",
+  "Página",
+  "Page",
+  "Seite",
+  "Pagina"
+ ],
+ "Quitar de favoritos": [
+  "Remove favorite",
+  "Remover dos favoritos",
+  "Supprimer le favori",
+  "Favorit entfernen",
+  "Rimuovi preferito"
+ ],
+ "Qué ver": [
+  "What to watch",
+  "O que assistir",
+  "À regarder",
+  "Was läuft",
+  "Cosa guardare"
+ ],
+ "Recientes": [
+  "Recent",
+  "Recentes",
+  "Récents",
+  "Zuletzt gesehen",
+  "Recenti"
+ ],
+ "Reducir movimiento": [
+  "Reduce motion",
+  "Reduzir movimento",
+  "Réduire les mouvements",
+  "Bewegung reduzieren",
+  "Ridurre il movimento"
+ ],
+ "Reintentar": [
+  "Try again",
+  "Tentar novamente",
+  "Réessayez",
+  "Versuchen Sie es erneut",
+  "Riprova"
+ ],
+ "Salvapantallas": [
+  "Screensaver",
+  "Protetor de tela",
+  "Économiseur d’écran",
+  "Bildschirmschoner",
+  "Salvaschermo"
+ ],
+ "Seguir viendo": [
+  "Continue watching",
+  "Continuar assistindo",
+  "Reprendre la lecture",
+  "Weiterschauen",
+  "Continua a guardare"
+ ],
+ "Series": [
+  "Shows",
+  "Séries",
+  "Séries",
+  "Serien",
+  "Serie"
+ ],
+ "Siguiente": [
+  "Next",
+  "Seguinte",
+  "Suivant",
+  "Weiter",
+  "Successivo"
+ ],
+ "Sin conexión": [
+  "Disconnected",
+  "Sem conexão",
+  "Déconnecté",
+  "Getrennt",
+  "Scollegato"
+ ],
+ "Sin programación": [
+  "No programme information",
+  "Sem programação",
+  "Aucune information sur le programme",
+  "Keine Programminformationen",
+  "Nessuna informazione sul programma"
+ ],
+ "Sin resultados": [
+  "No results",
+  "Nenhum resultado",
+  "Aucun résultat",
+  "Keine Ergebnisse",
+  "Nessun risultato"
+ ],
+ "Sistema": [
+  "System",
+  "Sistema",
+  "Système",
+  "System",
+  "Sistema"
+ ],
+ "Subtítulos": [
+  "Subtitles",
+  "Legendas",
+  "Sous-titres",
+  "Untertitel",
+  "Sottotitoli"
+ ],
+ "Sí": [
+  "Yes",
+  "Sim",
+  "Oui",
+  "Ja",
+  "Sì"
+ ],
+ "TV en directo": [
+  "Live TV",
+  "TV em direto",
+  "TV en direct",
+  "Live-TV",
+  "TV in diretta"
+ ],
+ "Televisión": [
+  "Television",
+  "Televisão",
+  "Télévision",
+  "Fernsehen",
+  "Televisione"
+ ],
+ "Todo": [
+  "All",
+  "Tudo",
+  "Tout",
+  "Alle",
+  "Tutto"
+ ],
+ "Todos": [
+  "All results",
+  "Todos",
+  "Tous",
+  "Alle",
+  "Tutti"
+ ],
+ "Todos los canales": [
+  "All channels",
+  "Todos os canais",
+  "Toutes les chaînes",
+  "Alle Sender",
+  "Tutti i canali"
+ ],
+ "Tu biblioteca": [
+  "Your library",
+  "Sua biblioteca",
+  "Votre bibliothèque",
+  "Ihre Bibliothek",
+  "La tua biblioteca"
+ ],
+ "Tu televisión": [
+  "Your television",
+  "Sua televisão",
+  "Votre télévision",
+  "Ihr Fernseher",
+  "La tua televisione"
+ ],
+ "Usuario": [
+  "Username",
+  "Usuário",
+  "Nom d’utilisateur",
+  "Benutzername",
+  "Nome utente"
+ ],
+ "Ver en directo": [
+  "Watch live",
+  "Ver ao vivo",
+  "Regarder en direct",
+  "Live ansehen",
+  "Guarda in diretta"
+ ],
+ "Vista previa": [
+  "Preview",
+  "Prévia",
+  "Aperçu",
+  "Vorschau",
+  "Anteprima"
+ ],
+ "Volver": [
+  "Back",
+  "Voltar",
+  "Retour",
+  "Zurück",
+  "Indietro"
+ ],
+ "canales": [
+  "channels",
+  "canais",
+  "chaînes",
+  "Kanäle",
+  "canali"
+ ],
+ "Últimas subidas": [
+  "Recently added",
+  "Adicionados recentemente",
+  "Ajouts récents",
+  "Zuletzt hinzugefügt",
+  "Aggiunti di recente"
+ ]
+}

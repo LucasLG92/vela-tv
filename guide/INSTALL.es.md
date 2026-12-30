@@ -1,5 +1,7 @@
 # Instalar y actualizar Vela
 
+**Samsung TV** · [Prueba la beta de Vela para Tizen](../tizen/LEEME.md). Esta guía cubre Android TV y Google TV.
+
 [Descargar la APK](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.13) · [Funciones](FEATURES.es.md) · [Capturas](../gallery/README.md) · [English](INSTALL.md)
 
 Usa la misma APK para los dos modos. En Android TV o Google TV con Android 11 o posterior puedes elegir **Completa** o **Lite**. Los equipos con Android 8, 9 o 10 admiten Lite.

@@ -1,5 +1,7 @@
 # Explore Vela
 
+**Samsung TV** · [Try the Tizen beta](../tizen/README.md). The guide below covers Android TV and Google TV.
+
 [Guide index](README.md) · [Using your remote](INTERFACE.md) · [Release history](../CHANGELOG.md)
 
 [Español](FEATURES.es.md) · [Install and update](INSTALL.md) · [Full and Lite](UNIFIED.md) · [Gallery](../gallery/README.md)

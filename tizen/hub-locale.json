@@ -1,0 +1,716 @@
+{
+  "Abrir emisión": [
+    "Open stream",
+    "Abrir emissão",
+    "Ouvrir un flux",
+    "Stream öffnen",
+    "Apri flusso"
+  ],
+  "Aceptar": [
+    "OK",
+    "Aceitar",
+    "Valider",
+    "Bestätigen",
+    "Conferma"
+  ],
+  "Acerca de Vela": [
+    "About Vela",
+    "Sobre a Vela",
+    "À propos de Vela",
+    "Über Vela",
+    "Informazioni su Vela"
+  ],
+  "Ajustar": [
+    "Fit",
+    "Ajustar",
+    "Adapter",
+    "Einpassen",
+    "Adatta"
+  ],
+  "Al abrir Vela": [
+    "When Vela opens",
+    "Ao abrir a Vela",
+    "À l’ouverture de Vela",
+    "Beim Öffnen von Vela",
+    "All’apertura di Vela"
+  ],
+  "Amarillo": [
+    "Yellow",
+    "Amarelo",
+    "Jaune",
+    "Gelb",
+    "Giallo"
+  ],
+  "Aplicaciones ancladas": [
+    "Pinned apps",
+    "Aplicações fixadas",
+    "Applications épinglées",
+    "Angeheftete Apps",
+    "App fissate"
+  ],
+  "Buscar películas, series y canales": [
+    "Search movies, series and channels",
+    "Pesquisar filmes, séries e canais",
+    "Rechercher des films, séries et chaînes",
+    "Filme, Serien und Sender suchen",
+    "Cerca film, serie e canali"
+  ],
+  "Cambiar de modo cierra las sesiones activas.": [
+    "Switching modes ends active sessions.",
+    "Mudar de modo termina as sessões ativas.",
+    "Changer de mode ferme les sessions actives.",
+    "Ein Moduswechsel beendet alle aktiven Sitzungen.",
+    "Il cambio di modalità termina le sessioni attive."
+  ],
+  "Cambiar de perfil cierra las sesiones y libera sus datos. Los ajustes del invitado son temporales.": [
+    "Switching profiles ends active sessions and clears session data. Guest settings are temporary.",
+    "Mudar de perfil termina as sessões e apaga os dados de sessão. As definições de convidado são temporárias.",
+    "Changer de profil ferme les sessions et efface leurs données. Les réglages du profil invité sont temporaires.",
+    "Beim Profilwechsel werden Sitzungen beendet und die Sitzungsdaten gelöscht. Gasteinstellungen sind vorübergehend.",
+    "Il cambio di profilo chiude le sessioni e ne cancella i dati. Le impostazioni degli ospiti sono temporanee."
+  ],
+  "Cambiar señal": [
+    "Switch stream",
+    "Mudar de sinal",
+    "Changer de flux",
+    "Stream wechseln",
+    "Cambia flusso"
+  ],
+  "Ciudad": [
+    "City",
+    "Cidade",
+    "Ville",
+    "Stadt",
+    "Città"
+  ],
+  "Conecta Plex o Jellyfin y elige qué ver.": [
+    "Connect Plex or Jellyfin and choose what to watch.",
+    "Liga o Plex ou o Jellyfin e escolhe o que ver.",
+    "Connectez Plex ou Jellyfin et choisissez votre programme.",
+    "Verbinde Plex oder Jellyfin und wähle, was du sehen möchtest.",
+    "Collega Plex o Jellyfin e scegli cosa guardare."
+  ],
+  "Copia este código o pega el de otro perfil. Aceptar aplica sus ajustes de pantalla e inicio.": [
+    "Copy this code or paste one from another profile. Press OK to apply its display and Home settings.",
+    "Copia este código ou cola o de outro perfil. Prime Aceitar para aplicar as definições do ecrã e do Início.",
+    "Copiez ce code ou collez celui d’un autre profil. Sélectionnez Valider pour appliquer ses réglages d’affichage et d’accueil.",
+    "Kopiere diesen Code oder füge den eines anderen Profils ein. Mit Bestätigen übernimmst du dessen Einstellungen für Anzeige und Startseite.",
+    "Copia questo codice o incollane uno da un altro profilo. Seleziona Conferma per applicare le impostazioni dello schermo e della schermata iniziale."
+  ],
+  "Copiar o restaurar": [
+    "Copy or restore",
+    "Copiar ou restaurar",
+    "Copier ou restaurer",
+    "Kopieren oder wiederherstellen",
+    "Copia o ripristina"
+  ],
+  "Cortos de Blender": [
+    "Blender shorts",
+    "Curtas do Blender",
+    "Courts métrages de Blender",
+    "Blender-Kurzfilme",
+    "Corti di Blender"
+  ],
+  "Cortos de muestra": [
+    "Sample shorts",
+    "Curtas de exemplo",
+    "Exemples de courts métrages",
+    "Kurzfilmbeispiele",
+    "Corti di esempio"
+  ],
+  "Código no válido": [
+    "Invalid code",
+    "Código inválido",
+    "Code non valide",
+    "Ungültiger Code",
+    "Codice non valido"
+  ],
+  "Desactivado": [
+    "Off",
+    "Desativado",
+    "Désactivé",
+    "Aus",
+    "Disattivato"
+  ],
+  "Dirección de vídeo no válida.": [
+    "Invalid video address.",
+    "Endereço de vídeo inválido.",
+    "Adresse vidéo non valide.",
+    "Ungültige Videoadresse.",
+    "Indirizzo video non valido."
+  ],
+  "El tiempo usa la ciudad elegida y los datos de Open-Meteo.": [
+    "Weather uses the city you choose and data from Open-Meteo.",
+    "A meteorologia usa a cidade escolhida e os dados do Open-Meteo.",
+    "La météo utilise la ville choisie et les données d’Open-Meteo.",
+    "Das Wetter verwendet deine gewählte Stadt und Daten von Open-Meteo.",
+    "Il meteo usa la città selezionata e i dati di Open-Meteo."
+  ],
+  "Eliminado de mi lista": [
+    "Removed from My list",
+    "Removido da minha lista",
+    "Retiré de ma liste",
+    "Aus meiner Liste entfernt",
+    "Rimosso dalla mia lista"
+  ],
+  "Emisión externa": [
+    "External stream",
+    "Emissão externa",
+    "Flux externe",
+    "Externer Stream",
+    "Flusso esterno"
+  ],
+  "Emisión finalizada.": [
+    "Stream ended.",
+    "A emissão terminou.",
+    "Diffusion terminée.",
+    "Stream beendet.",
+    "Trasmissione terminata."
+  ],
+  "Emisión no compatible": [
+    "Unsupported stream",
+    "Emissão incompatível",
+    "Flux non pris en charge",
+    "Stream nicht unterstützt",
+    "Flusso non supportato"
+  ],
+  "Enlace directo HTTPS público a un vídeo MP4 o HLS. No uses contraseñas.": [
+    "Enter a public HTTPS link directly to an MP4 or HLS video. Do not include passwords.",
+    "Introduz uma ligação HTTPS pública e direta para um vídeo MP4 ou HLS. Não incluas palavras-passe.",
+    "Saisissez un lien HTTPS public direct vers une vidéo MP4 ou HLS, sans mot de passe.",
+    "Gib einen öffentlichen HTTPS-Direktlink zu einem MP4- oder HLS-Video ein. Verwende keine Passwörter.",
+    "Inserisci un link HTTPS pubblico diretto a un video MP4 o HLS. Non includere password."
+  ],
+  "Entradas, antena y aplicaciones": [
+    "Inputs, antenna and apps",
+    "Entradas, antena e aplicações",
+    "Sources, antenne et applications",
+    "Eingänge, Antenne und Apps",
+    "Ingressi, antenna e app"
+  ],
+  "Escribe para buscar": [
+    "Type to search",
+    "Escreve para pesquisar",
+    "Saisissez votre recherche",
+    "Suchbegriff eingeben",
+    "Digita per cercare"
+  ],
+  "Ficha de muestra · Vídeo no incluido": [
+    "Sample details · Video not included",
+    "Ficha de exemplo · Sem vídeo",
+    "Exemple de fiche · Vidéo non incluse",
+    "Beispielansicht · Ohne Video",
+    "Scheda di esempio · Video non incluso"
+  ],
+  "Filas de TV": [
+    "TV rows",
+    "Filas de TV",
+    "Rangées TV",
+    "TV-Reihen",
+    "Righe TV"
+  ],
+  "Filas de biblioteca": [
+    "Library rows",
+    "Filas da biblioteca",
+    "Rangées de la bibliothèque",
+    "Mediatheksreihen",
+    "Righe della libreria"
+  ],
+  "Fragmento": [
+    "Clip",
+    "Excerto",
+    "Extrait",
+    "Ausschnitt",
+    "Clip"
+  ],
+  "Fragmento local · 40 s · Sin sonido": [
+    "Local clip · 40 s · No sound",
+    "Excerto local · 40 s · Sem som",
+    "Extrait local · 40 s · Sans son",
+    "Lokaler Ausschnitt · 40 s · Ohne Ton",
+    "Clip locale · 40 s · Senza audio"
+  ],
+  "Fuentes y cuentas": [
+    "Sources and accounts",
+    "Fontes e contas",
+    "Sources et comptes",
+    "Quellen und Konten",
+    "Fonti e account"
+  ],
+  "Guarda un corto desde Inicio para encontrarlo aquí.": [
+    "Save a short from Home to find it here.",
+    "Guarda uma curta no Início para a encontrares aqui.",
+    "Enregistrez un court métrage depuis l’accueil pour le retrouver ici.",
+    "Speichere einen Kurzfilm auf der Startseite, um ihn hier zu finden.",
+    "Salva un corto dalla schermata iniziale per ritrovarlo qui."
+  ],
+  "Guardado": [
+    "Saved",
+    "Guardado",
+    "Enregistré",
+    "Gespeichert",
+    "Salvato"
+  ],
+  "Guardados": [
+    "Saved",
+    "Guardados",
+    "Enregistrements",
+    "Gespeichert",
+    "Salvati"
+  ],
+  "Guardados en este perfil": [
+    "Saved in this profile",
+    "Guardados neste perfil",
+    "Enregistrés dans ce profil",
+    "In diesem Profil gespeichert",
+    "Salvati in questo profilo"
+  ],
+  "Guía de prueba": [
+    "Sample guide",
+    "Guia de exemplo",
+    "Exemple de guide",
+    "Beispielprogramm",
+    "Guida di esempio"
+  ],
+  "Hora": [
+    "Time",
+    "Hora",
+    "Heure",
+    "Uhrzeit",
+    "Ora"
+  ],
+  "Inicio y aspecto": [
+    "Home and appearance",
+    "Início e aspeto",
+    "Accueil et apparence",
+    "Startseite und Design",
+    "Home e aspetto"
+  ],
+  "La edición para Samsung se instala por separado. Las actualizaciones de Android no son compatibles.": [
+    "The Samsung edition is a separate installation. Android updates are incompatible.",
+    "A versão para Samsung é instalada separadamente. As atualizações de Android são incompatíveis.",
+    "L’édition Samsung s’installe séparément. Les mises à jour Android sont incompatibles.",
+    "Die Samsung-Version wird separat installiert. Android-Updates sind nicht kompatibel.",
+    "L’edizione per Samsung si installa separatamente. Gli aggiornamenti Android non sono compatibili."
+  ],
+  "La emisión tarda demasiado en responder.": [
+    "The stream is taking too long to respond.",
+    "A emissão está a demorar demasiado a responder.",
+    "Le flux met trop de temps à répondre.",
+    "Der Stream braucht zu lange zum Antworten.",
+    "Il flusso impiega troppo tempo a rispondere."
+  ],
+  "Las conexiones se mantienen solo durante esta sesión.": [
+    "Connections last only for this session.",
+    "As ligações duram apenas durante esta sessão.",
+    "Les connexions ne durent que le temps de cette session.",
+    "Verbindungen bleiben nur für diese Sitzung aktiv.",
+    "Le connessioni restano attive solo per questa sessione."
+  ],
+  "Las funciones dependen de las teclas disponibles en tu mando.": [
+    "Features depend on the buttons available on your remote.",
+    "As funções dependem dos botões do teu comando.",
+    "Les fonctions dépendent des touches de votre télécommande.",
+    "Die Funktionen hängen von den Tasten deiner Fernbedienung ab.",
+    "Le funzioni dipendono dai tasti del telecomando."
+  ],
+  "Lectura y movimiento": [
+    "Readability and motion",
+    "Leitura e movimento",
+    "Lisibilité et animations",
+    "Lesbarkeit und Bewegung",
+    "Leggibilità e movimento"
+  ],
+  "Lista M3U": [
+    "M3U playlist",
+    "Lista M3U",
+    "Liste M3U",
+    "M3U-Wiedergabeliste",
+    "Playlist M3U"
+  ],
+  "Mando y voz": [
+    "Remote and voice",
+    "Comando e voz",
+    "Télécommande et voix",
+    "Fernbedienung und Sprache",
+    "Telecomando e voce"
+  ],
+  "Márgenes": [
+    "Margins",
+    "Margens",
+    "Marges",
+    "Ränder",
+    "Margini"
+  ],
+  "Más contraste": [
+    "Higher contrast",
+    "Mais contraste",
+    "Contraste renforcé",
+    "Höherer Kontrast",
+    "Contrasto elevato"
+  ],
+  "No se ha podido reproducir la emisión.": [
+    "Couldn’t play the stream.",
+    "Não foi possível reproduzir a emissão.",
+    "Impossible de lire le flux.",
+    "Der Stream konnte nicht wiedergegeben werden.",
+    "Impossibile riprodurre il flusso."
+  ],
+  "No se pudo reproducir. Pulsa OK para reintentar.": [
+    "Playback failed. Press OK to retry.",
+    "Falha na reprodução. Prime OK para tentar novamente.",
+    "Échec de la lecture. Appuyez sur OK pour réessayer.",
+    "Wiedergabe fehlgeschlagen. Drücke OK für einen neuen Versuch.",
+    "Riproduzione non riuscita. Premi OK per riprovare."
+  ],
+  "Nombre": [
+    "Name",
+    "Nome",
+    "Nom",
+    "Name",
+    "Nome"
+  ],
+  "Ocultar": [
+    "Hide",
+    "Ocultar",
+    "Masquer",
+    "Ausblenden",
+    "Nascondi"
+  ],
+  "Organizar filas": [
+    "Organize rows",
+    "Organizar filas",
+    "Organiser les rangées",
+    "Reihen anordnen",
+    "Organizza righe"
+  ],
+  "Pausa": [
+    "Pause",
+    "Pausa",
+    "Pause",
+    "Pause",
+    "Pausa"
+  ],
+  "Perfil": [
+    "Profile",
+    "Perfil",
+    "Profil",
+    "Profil",
+    "Profilo"
+  ],
+  "Personaliza Vela para este perfil.": [
+    "Customize Vela for this profile.",
+    "Personaliza a Vela para este perfil.",
+    "Personnalisez Vela pour ce profil.",
+    "Passe Vela für dieses Profil an.",
+    "Personalizza Vela per questo profilo."
+  ],
+  "Plex y Jellyfin": [
+    "Plex and Jellyfin",
+    "Plex e Jellyfin",
+    "Plex et Jellyfin",
+    "Plex und Jellyfin",
+    "Plex e Jellyfin"
+  ],
+  "Preferencias restauradas": [
+    "Preferences restored",
+    "Preferências restauradas",
+    "Préférences restaurées",
+    "Einstellungen wiederhergestellt",
+    "Preferenze ripristinate"
+  ],
+  "Probando otra señal": [
+    "Trying another stream",
+    "A tentar outra emissão",
+    "Essai d’un autre flux",
+    "Anderer Stream wird getestet",
+    "Provo un altro flusso"
+  ],
+  "Prueba de vídeo": [
+    "Video test",
+    "Teste de vídeo",
+    "Test vidéo",
+    "Videotest",
+    "Test video"
+  ],
+  "Pulsa OK para reproducir.": [
+    "Press OK to play.",
+    "Prime OK para reproduzir.",
+    "Appuyez sur OK pour lancer la lecture.",
+    "Drücke OK zum Abspielen.",
+    "Premi OK per riprodurre."
+  ],
+  "Quitar de mi lista": [
+    "Remove from My list",
+    "Remover da minha lista",
+    "Retirer de ma liste",
+    "Aus meiner Liste entfernen",
+    "Rimuovi dalla mia lista"
+  ],
+  "Rellenar": [
+    "Fill",
+    "Preencher",
+    "Remplir",
+    "Ausfüllen",
+    "Riempi"
+  ],
+  "Reloj y tiempo": [
+    "Clock and weather",
+    "Relógio e meteorologia",
+    "Horloge et météo",
+    "Uhr und Wetter",
+    "Orologio e meteo"
+  ],
+  "Rendimiento": [
+    "Performance",
+    "Desempenho",
+    "Performances",
+    "Leistung",
+    "Prestazioni"
+  ],
+  "Reproducción": [
+    "Playback",
+    "Reprodução",
+    "Lecture",
+    "Wiedergabe",
+    "Riproduzione"
+  ],
+  "Reproducir": [
+    "Play",
+    "Reproduzir",
+    "Lire",
+    "Abspielen",
+    "Riproduci"
+  ],
+  "Reproducir prueba": [
+    "Play sample",
+    "Reproduzir exemplo",
+    "Lire l’extrait",
+    "Beispiel abspielen",
+    "Riproduci esempio"
+  ],
+  "Revisa el enlace HTTPS": [
+    "Check the HTTPS link",
+    "Verifica a ligação HTTPS",
+    "Vérifiez le lien HTTPS",
+    "Prüfe den HTTPS-Link",
+    "Controlla il link HTTPS"
+  ],
+  "Revisa el valor": [
+    "Check the value",
+    "Verifica o valor",
+    "Vérifiez la valeur",
+    "Prüfe den Wert",
+    "Controlla il valore"
+  ],
+  "Rojo": [
+    "Red",
+    "Vermelho",
+    "Rouge",
+    "Rot",
+    "Rosso"
+  ],
+  "Se consulta Open-Meteo. Escribe el nombre o un guion para borrar.": [
+    "Open-Meteo will look up the city. Enter its name or a dash to clear it.",
+    "O Open-Meteo pesquisa a cidade. Escreve o nome ou um hífen para a apagar.",
+    "La recherche utilise Open-Meteo. Indiquez la ville ou saisissez un tiret pour l’effacer.",
+    "Open-Meteo sucht nach der Stadt. Gib den Namen ein oder einen Bindestrich zum Löschen.",
+    "La ricerca usa Open-Meteo. Inserisci il nome della città o un trattino per cancellarlo."
+  ],
+  "Se necesita la aplicación instalada en la TV": [
+    "Install the TV app to play this title",
+    "Instala a aplicação na TV para reproduzir este título",
+    "Installez l’application sur le téléviseur pour lire ce titre",
+    "Installiere zum Abspielen die TV-App",
+    "Installa l’app sulla TV per riprodurre questo titolo"
+  ],
+  "Sin sonido": [
+    "No sound",
+    "Sem som",
+    "Sans son",
+    "Ohne Ton",
+    "Senza audio"
+  ],
+  "Sintel y los carteles son muestras de Blender. El fragmento no incluye sonido. La TV necesita permisos para algunas funciones.": [
+    "Sintel and the posters are Blender samples. The clip has no sound. Some features require TV permissions.",
+    "Sintel e os cartazes são exemplos do Blender. O excerto não tem som. Algumas funções exigem permissões da TV.",
+    "Sintel et les affiches sont des exemples de Blender. L’extrait est sans son. Certaines fonctions nécessitent des autorisations sur le téléviseur.",
+    "Sintel und die Filmplakate sind Beispiele von Blender. Der Ausschnitt ist ohne Ton. Einige Funktionen erfordern Berechtigungen auf dem Fernseher.",
+    "Sintel e le locandine sono esempi di Blender. La clip è senza audio. Alcune funzioni richiedono autorizzazioni della TV."
+  ],
+  "Temperatura": [
+    "Temperature",
+    "Temperatura",
+    "Température",
+    "Temperatur",
+    "Temperatura"
+  ],
+  "Temporizador": [
+    "Sleep timer",
+    "Temporizador",
+    "Minuterie de veille",
+    "Abschalttimer",
+    "Timer di spegnimento"
+  ],
+  "Texto grande": [
+    "Large text",
+    "Texto grande",
+    "Grand texte",
+    "Großer Text",
+    "Testo grande"
+  ],
+  "Tus cortos": [
+    "Your shorts",
+    "As tuas curtas",
+    "Vos courts métrages",
+    "Deine Kurzfilme",
+    "I tuoi corti"
+  ],
+  "Usa izquierda o derecha en la lista para cambiar el orden.": [
+    "Press Left or Right in the list to reorder rows.",
+    "Usa esquerda ou direita na lista para mudar a ordem.",
+    "Dans la liste, appuyez sur Gauche ou Droite pour changer l’ordre.",
+    "Ändere die Reihenfolge mit Links oder Rechts in der Liste.",
+    "Usa i tasti sinistra e destra nell’elenco per cambiare l’ordine."
+  ],
+  "Ver prueba": [
+    "Watch sample",
+    "Ver exemplo",
+    "Voir l’extrait",
+    "Beispiel ansehen",
+    "Guarda esempio"
+  ],
+  "Verde": [
+    "Green",
+    "Verde",
+    "Vert",
+    "Grün",
+    "Verde"
+  ],
+  "Vista compacta": [
+    "Compact view",
+    "Vista compacta",
+    "Affichage compact",
+    "Kompaktansicht",
+    "Vista compatta"
+  ],
+  "Voz": [
+    "Voice",
+    "Voz",
+    "Voix",
+    "Spracheingabe",
+    "Voce"
+  ],
+  "¿Salir de Vela?": [
+    "Exit Vela?",
+    "Sair da Vela?",
+    "Quitter Vela ?",
+    "Vela verlassen?",
+    "Uscire da Vela?"
+  ],
+  "Canal anterior": [
+    "Previous channel",
+    "Canal anterior",
+    "Chaîne précédente",
+    "Vorheriger Sender",
+    "Canale precedente"
+  ],
+  "Información técnica": [
+    "Playback information",
+    "Informação técnica",
+    "Informations techniques",
+    "Wiedergabeinfos",
+    "Informazioni tecniche"
+  ],
+  "No se pudo marcar como visto": [
+    "Could not mark as watched",
+    "Não foi possível marcar como visto",
+    "Impossible de marquer comme vu",
+    "Als gesehen markieren fehlgeschlagen",
+    "Impossibile segnare come visto"
+  ],
+  "Mantén OK para marcar como visto": [
+    "Hold OK to mark watched",
+    "Manter OK para marcar como visto",
+    "Maintenir OK pour marquer comme vu",
+    "OK halten, um als gesehen zu markieren",
+    "Tieni premuto OK per segnare come visto"
+  ],
+  "Volver al directo": [
+    "Go live",
+    "Voltar ao direto",
+    "Revenir au direct",
+    "Zur Live-Sendung",
+    "Torna alla diretta"
+  ],
+  "Carteles limpios": [
+    "Clean posters",
+    "Cartazes limpos",
+    "Affiches épurées",
+    "Schlichte Poster",
+    "Locandine pulite"
+  ],
+  "Siguiente episodio": [
+    "Next episode",
+    "Próximo episódio",
+    "Épisode suivant",
+    "Nächste Folge",
+    "Prossimo episodio"
+  ],
+  "Recordar conexiones": [
+    "Remember connections",
+    "Lembrar conexões",
+    "Mémoriser les connexions",
+    "Verbindungen merken",
+    "Ricorda connessioni"
+  ],
+  "Activar": [
+    "Enable",
+    "Ativar",
+    "Activer",
+    "Aktivieren",
+    "Attiva"
+  ],
+  "Borrar conexiones": [
+    "Erase connections",
+    "Apagar conexões",
+    "Effacer les connexions",
+    "Verbindungen löschen",
+    "Elimina connessioni"
+  ],
+  "No se pudo borrar. Vuelve a intentarlo.": [
+    "Could not erase. Try again.",
+    "Falha ao apagar. Tente novamente.",
+    "Échec de la suppression. Réessayez.",
+    "Löschen fehlgeschlagen. Erneut versuchen.",
+    "Eliminazione non riuscita. Riprova."
+  ],
+  "Algunas conexiones solo estarán disponibles durante esta sesión.": [
+    "Some connections will only be available for this session.",
+    "Algumas conexões só estarão disponíveis nesta sessão.",
+    "Certaines connexions seront limitées à cette session.",
+    "Einige Verbindungen gelten nur für diese Sitzung.",
+    "Alcune connessioni saranno disponibili solo in questa sessione."
+  ],
+  "Las conexiones se guardan en este perfil de la TV.": [
+    "Connections are saved in this TV profile.",
+    "As conexões são salvas neste perfil da TV.",
+    "Les connexions sont enregistrées dans ce profil TV.",
+    "Verbindungen werden in diesem TV-Profil gespeichert.",
+    "Connessioni salvate in questo profilo TV."
+  ],
+  "Se borrarán las conexiones guardadas de este perfil.": [
+    "Saved connections for this profile will be erased.",
+    "As conexões salvas deste perfil serão apagadas.",
+    "Les connexions enregistrées pour ce profil seront effacées.",
+    "Die gespeicherten Verbindungen dieses Profils werden gelöscht.",
+    "Le connessioni salvate del profilo verranno eliminate."
+  ],
+  "Se guardarán las fuentes y las sesiones de este perfil en la TV. Cualquiera que lo abra podrá usarlas sin PIN.": [
+    "Sources and sessions will be saved on this TV. Anyone opening this profile can use them without a PIN.",
+    "As fontes e sessões serão salvas na TV. Quem abrir este perfil poderá usá-las sem PIN.",
+    "Les sources et sessions seront enregistrées sur ce téléviseur. Toute personne ouvrant ce profil pourra les utiliser sans code PIN.",
+    "Quellen und Sitzungen werden auf dem TV gespeichert. Jeder mit Zugriff auf das Profil kann sie ohne PIN verwenden.",
+    "Le fonti e le sessioni saranno salvate sulla TV. Chi apre il profilo può usarle senza PIN."
+  ]
+}

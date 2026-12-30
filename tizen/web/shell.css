@@ -1,0 +1,144 @@
+/* Same graphite and pearl contrast as the Android TV surface. */
+#widgets { display:flex;align-items:center;font-size:26px;font-weight:500;letter-spacing:0 }
+#widgets>*:not(:empty) { margin-left:32px }
+#heading { max-width:860px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.ellipsis { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0 }
+nav { width:92px;left:34px;top:44px;bottom:44px;padding:13px 10px;justify-content:space-between;border-radius:49px;z-index:3 }
+nav button,nav button:first-child,nav button:last-child { height:68px;min-height:0;flex:0 1 68px;margin:2px 0;font-size:28px;position:relative }
+nav span { overflow:hidden;text-overflow:ellipsis;margin-right:22px }
+nav img { width:37px;height:37px;border-radius:9px;margin:0 16px;flex-shrink:0 }
+nav button.current:before { content:"";position:absolute;left:-9px;top:26%;height:48%;background:#eef1ed;width:4px;border-radius:4px }
+nav svg {width:33px;height:33px}
+nav button:focus,button.pill:focus,.row:focus,.actions button:focus,.result:focus,.drawer-item:focus { background:#f7f8f5;color:#171c1d }
+#shade { z-index:2 }
+#content.enter {animation:enter .16s ease-out}
+#content .hero {max-width:965px}
+.hero h1.ellipsis { font-size:84px;line-height:1.16;margin-top:24px }
+.hero .kind { max-width:830px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.focusArt {position:absolute;top:-122px;right:82px;height:764px;width:650px;object-fit:contain;opacity:.72;
+    -webkit-mask-image:linear-gradient(180deg,transparent 1%,black 22%,black 50%,transparent 93%)}
+.card { overflow:hidden }
+.card .fallback {position:absolute;left:16px;right:16px;top:39%;text-align:center;overflow:hidden;font-size:23px}
+.card img { position:relative; background:#141519 }
+.cards.compact .card, .dense .cards .card {width:309px;height:172px}
+.cards.compact img { object-fit:contain }
+.dense .cards:not(.compact) .card {width:215px;height:245px}
+.card i {position:absolute;bottom:0;left:0;height:7px;background:#fff}
+.card:focus {transform:translateY(-3px) scale(1.02); box-shadow:0 0 0 4px #090a0d,0 0 0 9px #f7f8f5}
+.shelf .line { height:56px }
+.shelf .hint { margin-left:auto;max-width:675px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.shelfNav { display:flex;align-items:center;margin-left:35px;font-size:23px;background:#ffffff13;border-radius:40px }
+.shelfNav button,.nextpage { width:63px;height:54px;font-size:28px;text-align:center;border-radius:28px }
+.nextpage {background:#ffffff13;margin-left:15px}
+.shelfNav button:focus,.nextpage:focus {color:#111;background:#fff}
+#toast { position:absolute;bottom:60px;left:460px;width:1000px;background:#f7f8f5;color:#171c1d;font-size:28px;
+    text-align:center;border-radius:38px;box-shadow:0 8px 26px #0005;padding:20px 46px;z-index:30;pointer-events:none;overflow-wrap:anywhere }
+.popupContent { min-width:0;flex:1 }
+.popupContent p { white-space:pre-line }
+.popupContent h2 { overflow-wrap:anywhere }
+.popupContent .actions {flex-wrap:wrap;row-gap:12px}
+#content>.settings { margin-top:75px }
+.settings article h1 { font-size:67px;overflow-wrap:anywhere;letter-spacing:-2.2px }
+.settings article img { width:116px;height:116px }
+.settings .options {width:930px}
+.settings .options .row {height:91px}
+.row strong {font-weight:550;max-width:65%}
+.row span {max-width:44%;padding-left:17px}
+.settings article .hint {margin-top:42px}
+.searchLine { display:flex;margin:38px 0 24px }
+.searchLine input { background:#ffffff0b;margin-right:26px }
+.results {display:grid;grid-template-columns:1fr 1fr;gap:12px 19px;margin-top:18px}
+.result { border-radius:21px;background:#ffffff10;height:123px;display:flex;align-items:center;min-width:0;padding:12px 22px }
+.result img,.drawer-item img { width:78px;height:94px;object-fit:contain;border-radius:9px;margin-right:24px;flex-shrink:0 }
+.result small,.drawer-item small { opacity:.78;font-size:23px;display:block;margin-top:6px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis }
+#rest { background:linear-gradient(#0002,#0005),url('media/sintel.jpg') center/cover no-repeat;position:absolute;inset:0;top:0;left:0;width:100%;height:100%;
+    font-size:100px;font-weight:520;letter-spacing:-5px;padding:108px;display:flex;text-shadow:0 2px 42px #000 }
+#picture #extra,#picture #chList {position:absolute;top:51px;right:76px;font-weight:650}
+#picture #chList {right:214px;font-size:32px}
+#strip strong { max-width:1360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+#source,#remaining { max-width:1620px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden }
+#drawer { position:absolute;right:39px;top:28px;bottom:28px;width:660px;border-radius:46px;background:#121214f7;border:2px solid #ffffff34;padding:32px 28px }
+#drawer h2 {display:flex;align-items:center;justify-content:space-between;margin:0 10px 24px}
+#drawer h2 button { width:62px;border-radius:31px;height:62px;background:#ffffff17;text-align:center }
+.drawer-item { width:100%;height:125px;background:#ffffff08;margin-bottom:9px;border-radius:20px;display:flex;align-items:center;padding:18px 24px;overflow:hidden }
+.drawer-item span { min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap }
+#drawer>small {position:absolute;bottom:38px;width:90%;text-align:center;color:#c6ccc9}
+.tv-window,.tv-window body,.tv-window #shell { background:transparent!important }
+.tv-window #scene,.tv-window nav,.tv-window #shell>header,.tv-window #shade { visibility:hidden!important }
+#tv.contrast .hint,#tv.contrast p,#tv.contrast .kind {color:white}
+#tv.contrast button:focus {box-shadow:0 0 0 4px #121316,0 0 0 8px #fff}
+#tv.large .hint,#tv.large .settings .hint {font-size:29px}
+#tv.large .row,#tv.large .actions button {font-size:33px}
+#tv.large .hero p,#tv.large .settings article p {font-size:34px}
+#tv.still * {animation:none!important;transition:none!important}
+#tv.still .card:focus {transform:none}
+
+.open #shade {background:linear-gradient(90deg,#090a0dfa 13%,#090a0db8 52%,#090a0d4a)}
+#peek {position:absolute;left:485px;top:50%;transform:translateY(-50%);width:750px;padding:42px;
+    background:linear-gradient(125deg,#222327fc,#121315f0);border-radius:39px;border:1px solid #ffffff20;box-shadow:0 12px 70px #0005}
+#peek h2 {margin-bottom:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#peek>div {display:flex;align-items:center;padding:17px 0}
+#peek>div+div {border-top:1px solid #ffffff15}
+#peek img {height:118px;width:86px;margin-right:28px;object-fit:contain;border-radius:12px}
+#peek small {display:block;color:#cad0d0;font-size:23px;margin-top:8px}
+#peek p {font-size:24px;color:#cad0d0}
+#peek button {margin-top:24px;padding:15px 26px;background:#ffffff1a;border-radius:42px}
+#peek button::before {content:'→  '}
+#peek button:focus {background:white;color:#131416}
+#widgets {max-width:970px}
+#meteo {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#today,#clock {white-space:nowrap}
+#tv .settings article {min-width:0}
+
+#tv.cinema .focusArt {width:858px;height:930px;top:-166px;right:-68px;opacity:.94}
+#tv.cinema .hero {max-width:865px}
+#tv.cinema .hero h1 {letter-spacing:-3.3px}
+#tv.cinema .card:focus {transform:translateY(-7px) scale(1.05)}
+#tv.eco .focusArt {width:420px;height:538px;top:-68px;right:172px;-webkit-mask-image:none;border-radius:26px}
+#tv.eco .card {transition:none}
+#tv.still .card:focus {transform:none}
+#rest {text-align:center;justify-content:center;letter-spacing:-1px;font-size:70px}
+
+#strip .duration {display:flex;align-items:baseline;justify-content:space-between}
+#remaining {flex-shrink:0}
+#following {margin-left:48px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:26px;color:#d9ddda}
+#strip.branded .kind,#strip.branded .line {margin-left:170px}
+#strip.branded strong {max-width:1240px}
+#channelBadge {position:absolute;width:136px;height:136px;object-fit:contain;top:137px;left:94px;border-radius:20px}
+
+.shelf .line h2 {max-width:52%}
+.shelf .hint {min-width:0}
+.shelfNav,.nextpage {flex-shrink:0}
+#content .hero .actions button {white-space:nowrap;max-width:800px}
+
+/* Keep the current programme separate from the next three and the poster row below it. */
+#tv .focusArt.panorama {width:1600px;height:900px;top:-125px;right:-90px;object-fit:cover;opacity:1;
+    -webkit-mask-image:linear-gradient(to right,transparent 1%,#0004 27%,black 63%),linear-gradient(to bottom,#000c 0%,black 22%,#000e 40%,transparent 84%);
+    -webkit-mask-composite:source-in}
+#tv .hero {text-shadow:0 2px 12px #000a}
+#tv #shell>header {z-index:1}
+#tv .hero h1.ellipsis {letter-spacing:-3px}
+#tv.clean .card .saved,#tv.clean .card .cardService {display:none}
+#tv.clean .cards:not(.compact) .card img {transform:scale(1.09)}
+.resumeProgress {display:flex;align-items:center;font-size:25px;margin-left:12px}
+.resumeProgress span {height:7px;width:275px;background:#ffffff42;border-radius:4px;overflow:hidden}
+.resumeProgress i {display:block;background:white;height:100%}
+.resumeProgress strong {margin-left:21px;font-weight:550}
+.queue {display:flex;justify-content:flex-end;position:absolute;right:0;top:305px}
+.upNext {position:relative;width:211px;height:119px;border-radius:15px;overflow:hidden;background:#262729;margin-left:16px}
+.upNext:focus {box-shadow:0 0 0 5px white}
+.upNext img {width:100%;height:100%;object-fit:cover;object-position:50% 27%;display:block}
+.upNext span {width:100%;padding:0 15px;display:block;font-size:22px}
+.upNext i {position:absolute;left:0;bottom:0;background:#fff;height:5px}
+.upNext small,.cardService,.cardTime {position:absolute;bottom:10px;font-size:18px;font-weight:600;color:white;text-shadow:0 1px 5px black}
+.upNext small:first-of-type,.cardService {left:12px}
+.upNext small:last-of-type,.cardTime {right:12px}
+.upNext:after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,#000d)}
+.upNext small,.upNext i {z-index:1}
+.cardService,.cardTime {background:#08090bc9;padding:5px 12px;border-radius:12px;font-size:20px}
+@keyframes riseShelf {from {transform:translateY(12px);opacity:.84}to{transform:none;opacity:1}}
+.shelf .cards {animation:riseShelf .16s ease-out}
+
+nav button.more-above::after,nav button.more-below::after { content:"";position:absolute;right:5px;width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;opacity:.76 }
+nav button.more-above::after { border-width:2px 0 0 2px;top:10px }
+nav button.more-below::after { border-width:0 2px 2px 0;bottom:10px }

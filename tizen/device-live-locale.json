@@ -1,0 +1,1199 @@
+{
+  "Cine": [
+    "Cinema",
+    "Cinema",
+    "Cinéma",
+    "Kino",
+    "Cinema"
+  ],
+  "Familia": [
+    "Family",
+    "Família",
+    "Famille",
+    "Familie",
+    "Famiglia"
+  ],
+  "Animación": [
+    "Animation",
+    "Animação",
+    "Animation",
+    "Animation",
+    "Animazione"
+  ],
+  "Cortos": [
+    "Short films",
+    "Curtas",
+    "Courts métrages",
+    "Kurzfilme",
+    "Cortometraggi"
+  ],
+  "Aventuras": [
+    "Adventure",
+    "Aventuras",
+    "Aventures",
+    "Abenteuer",
+    "Avventure"
+  ],
+  "Fantasía": [
+    "Fantasy",
+    "Fantasia",
+    "Fantastique",
+    "Fantasy",
+    "Fantasy"
+  ],
+  "Desfase de la guía": [
+    "Guide offset",
+    "Desvio do guia",
+    "Décalage du guide",
+    "Zeitversatz",
+    "Scarto della guida"
+  ],
+  "Cancelar cambio": [
+    "Cancel switch",
+    "Cancelar mudança",
+    "Annuler le changement",
+    "Umschalten abbrechen",
+    "Annulla cambio"
+  ],
+  "Cambio programado": [
+    "Switch scheduled",
+    "Mudança agendada",
+    "Changement prévu",
+    "Wechsel geplant",
+    "Cambio programmato"
+  ],
+  "Cambiar cuando empiece": [
+    "Switch when it starts",
+    "Mudar quando começar",
+    "Changer au début",
+    "Bei Beginn umschalten",
+    "Cambia all’inizio"
+  ],
+  "Cambio programado mientras Vela esté abierta.": [
+    "Channel switch scheduled while Vela is open.",
+    "Mudança agendada enquanto a Vela estiver aberta.",
+    "Changement prévu tant que Vela est ouverte.",
+    "Senderwechsel geplant, solange Vela geöffnet ist.",
+    "Cambio programmato mentre Vela è aperta."
+  ],
+  "Se han quitado los avisos del canal al corregir la guía.": [
+    "Correcting the guide cleared reminders for this channel.",
+    "A correção do guia removeu os avisos deste canal.",
+    "La correction du guide a supprimé les alertes de cette chaîne.",
+    "Durch die Korrektur wurden die Erinnerungen für diesen Sender entfernt.",
+    "La correzione della guida ha eliminato gli avvisi di questo canale."
+  ],
+  "Aplicaciones": [
+    "Apps",
+    "Aplicações",
+    "Applications",
+    "Apps",
+    "App"
+  ],
+  "Abre la aplicación desde Smart Hub.": [
+    "Open the app in Smart Hub.",
+    "Abra a aplicação no Smart Hub.",
+    "Ouvrez l’application depuis Smart Hub.",
+    "Öffne die App über Smart Hub.",
+    "Apri l’app da Smart Hub."
+  ],
+  "Anterior": [
+    "Previous",
+    "Anterior",
+    "Précédent",
+    "Zurück",
+    "Indietro"
+  ],
+  "Siguiente": [
+    "Next",
+    "Seguinte",
+    "Suivant",
+    "Weiter",
+    "Avanti"
+  ],
+  "Buscando apps…": [
+    "Finding apps…",
+    "A procurar aplicações…",
+    "Recherche d’applications…",
+    "Apps werden gesucht…",
+    "Ricerca app…"
+  ],
+  "Smart Hub": [
+    "Smart Hub",
+    "Smart Hub",
+    "Smart Hub",
+    "Smart Hub",
+    "Smart Hub"
+  ],
+  "Abre Vela instalada en tu Samsung para consultar las aplicaciones que comparte el televisor.": [
+    "Open Vela on your Samsung TV to see the apps the TV makes available.",
+    "Abra a aplicação Vela na sua Samsung para ver as aplicações disponíveis.",
+    "Ouvrez Vela sur votre TV Samsung pour voir les applications disponibles.",
+    "Öffne die installierte Vela-App auf deinem Samsung TV, um verfügbare Apps zu sehen.",
+    "Apri Vela installata sulla tua TV Samsung per vedere le app disponibili."
+  ],
+  "Consultando las aplicaciones del televisor.": [
+    "Checking TV apps.",
+    "A procurar aplicações na TV.",
+    "Recherche des applications du téléviseur.",
+    "TV-Apps werden geladen.",
+    "Ricerca delle app sulla TV."
+  ],
+  "El televisor no ha compartido aplicaciones. Pulsa Inicio en el mando y entra en Apps.": [
+    "The TV returned no apps. Press Home on the remote, then open Apps.",
+    "A TV não apresentou aplicações. Prima Início no comando e abra Apps.",
+    "Le téléviseur n’a fourni aucune application. Appuyez sur Accueil puis ouvrez Apps.",
+    "Der Fernseher meldet keine Apps. Drücke die Home-Taste und öffne Apps.",
+    "La TV non ha mostrato app. Premi Home sul telecomando e apri Apps."
+  ],
+  "Volver a Inicio": [
+    "Back to Home",
+    "Voltar ao início",
+    "Retour à l’accueil",
+    "Zur Startseite",
+    "Torna alla Home"
+  ],
+  "Actualizar": [
+    "Refresh",
+    "Atualizar",
+    "Actualiser",
+    "Aktualisieren",
+    "Aggiorna"
+  ],
+  "Tus aplicaciones": [
+    "Your apps",
+    "As suas aplicações",
+    "Vos applications",
+    "Deine Apps",
+    "Le tue app"
+  ],
+  "OK para abrir · Mantén OK para fijar o quitar": [
+    "OK to open · Hold OK to pin or unpin",
+    "OK para abrir · Mantenha OK para afixar ou retirar",
+    "OK pour ouvrir · Appui long pour épingler ou détacher",
+    "OK zum Öffnen · OK halten zum Anheften oder Lösen",
+    "OK per aprire · Tieni premuto OK per fissare o rimuovere"
+  ],
+  "Samsung gestiona la apertura desde Smart Hub.": [
+    "Samsung opens these apps through Smart Hub.",
+    "A Samsung abre estas aplicações pelo Smart Hub.",
+    "Samsung ouvre ces applications via Smart Hub.",
+    "Samsung öffnet diese Apps über Smart Hub.",
+    "Samsung apre queste app da Smart Hub."
+  ],
+  "Desanclar": [
+    "Unpin",
+    "Desafixar",
+    "Détacher",
+    "Lösen",
+    "Rimuovi"
+  ],
+  "Anclar": [
+    "Pin",
+    "Afixar",
+    "Épingler",
+    "Anheften",
+    "Fissa"
+  ],
+  "Vista previa": [
+    "Preview",
+    "Pré-visualizar",
+    "Aperçu",
+    "Vorschau",
+    "Anteprima"
+  ],
+  "Comprueba la conexión en el televisor.": [
+    "Check the connection on your TV.",
+    "Verifique a ligação na TV.",
+    "Vérifiez la connexion du téléviseur.",
+    "Prüfe die Verbindung am Fernseher.",
+    "Verifica il collegamento sulla TV."
+  ],
+  "Conectando…": [
+    "Connecting…",
+    "A ligar…",
+    "Connexion…",
+    "Verbinden…",
+    "Connessione…"
+  ],
+  "No se pudo mostrar la señal. Comprueba la fuente en el televisor.": [
+    "Unable to display the signal. Check the source on your TV.",
+    "Não foi possível mostrar o sinal. Verifique a fonte na TV.",
+    "Signal indisponible. Vérifiez la source du téléviseur.",
+    "Kein Bild. Prüfe die Quelle am Fernseher.",
+    "Impossibile visualizzare il segnale. Controlla la sorgente sulla TV."
+  ],
+  "Cerrar vista": [
+    "Close preview",
+    "Fechar",
+    "Fermer",
+    "Schließen",
+    "Chiudi"
+  ],
+  "Vista previa activa": [
+    "Preview on",
+    "Pré-visualização ativa",
+    "Aperçu actif",
+    "Vorschau aktiv",
+    "Anteprima attiva"
+  ],
+  "Conectado": [
+    "Connected",
+    "Ligado",
+    "Connecté",
+    "Verbunden",
+    "Collegato"
+  ],
+  "Sin conexión": [
+    "Disconnected",
+    "Desligado",
+    "Déconnecté",
+    "Getrennt",
+    "Scollegato"
+  ],
+  "Televisión": [
+    "Television",
+    "Televisão",
+    "Télévision",
+    "Fernsehen",
+    "Televisione"
+  ],
+  "Fuentes": [
+    "Sources",
+    "Fontes",
+    "Sources",
+    "Quellen",
+    "Sorgenti"
+  ],
+  "Antena": [
+    "Antenna",
+    "Antena",
+    "Antenne",
+    "Antenne",
+    "Antenna"
+  ],
+  "Entradas HDMI": [
+    "HDMI inputs",
+    "Entradas HDMI",
+    "Entrées HDMI",
+    "HDMI-Eingänge",
+    "Ingressi HDMI"
+  ],
+  "Con la aplicación instalada, Vela consulta las fuentes que comparte el televisor. Desde el navegador puedes usar el menú Fuente de Samsung.": [
+    "The installed app can access sources shared by the TV. In the browser, use Samsung’s Source menu.",
+    "A aplicação instalada consulta as fontes partilhadas pela TV. No navegador, use o menu Fonte da Samsung.",
+    "L’application installée accède aux sources partagées par le téléviseur. Dans le navigateur, utilisez le menu Source de Samsung.",
+    "Die installierte App erkennt freigegebene TV-Quellen. Im Browser kannst du das Quellenmenü von Samsung nutzen.",
+    "L’app installata rileva le sorgenti condivise dalla TV. Nel browser usa il menu Sorgente di Samsung."
+  ],
+  "Vuelve al canal sintonizado. Para cambiar de canal o buscar emisoras, usa la televisión en directo de Samsung.": [
+    "Return to the tuned channel. To switch channels or scan for stations, use Samsung Live TV.",
+    "Volte ao canal sintonizado. Para mudar de canal ou procurar estações, use a TV em direto da Samsung.",
+    "Retrouvez la chaîne sélectionnée. Pour changer de chaîne ou lancer une recherche, utilisez la TV en direct de Samsung.",
+    "Zurück zum eingestellten Sender. Nutze Samsung Live TV zum Umschalten oder für den Sendersuchlauf.",
+    "Torna al canale sintonizzato. Per cambiare canale o cercare emittenti usa la TV in diretta di Samsung."
+  ],
+  "Abre la imagen aquí o pasa a pantalla completa. Pulsa Atrás para volver.": [
+    "Preview here or switch to full screen. Press Back to return.",
+    "Veja aqui ou em ecrã inteiro. Prima Voltar para regressar.",
+    "Regardez ici ou en plein écran. Appuyez sur Retour pour revenir.",
+    "Öffne die Vorschau oder wechsle ins Vollbild. Mit Zurück kehrst du zurück.",
+    "Guarda qui o a schermo intero. Premi Indietro per tornare."
+  ],
+  "Conecta el dispositivo, enciéndelo y pulsa Actualizar.": [
+    "Connect the device, turn it on and select Refresh.",
+    "Ligue o dispositivo à TV, ative-o e prima Atualizar.",
+    "Branchez l’appareil, allumez-le et sélectionnez Actualiser.",
+    "Schließe das Gerät an, schalte es ein und wähle Aktualisieren.",
+    "Collega il dispositivo, accendilo e premi Aggiorna."
+  ],
+  "Ver ahora": [
+    "Watch now",
+    "Ver agora",
+    "Regarder",
+    "Ansehen",
+    "Guarda ora"
+  ],
+  "Guía de TV": [
+    "TV guide",
+    "Guia de TV",
+    "Guide TV",
+    "TV-Guide",
+    "Guida TV"
+  ],
+  "Explorar USB": [
+    "Browse USB",
+    "Explorar USB",
+    "Explorer USB",
+    "USB öffnen",
+    "Esplora USB"
+  ],
+  "Vídeos locales": [
+    "Local videos",
+    "Vídeos locais",
+    "Vidéos locales",
+    "Lokale Videos",
+    "Video locali"
+  ],
+  "Volver": [
+    "Back",
+    "Voltar",
+    "Retour",
+    "Zurück",
+    "Indietro"
+  ],
+  "Solo en la aplicación": [
+    "App only",
+    "Só na aplicação",
+    "Dans l’application",
+    "Nur in der App",
+    "Solo nell’app"
+  ],
+  "Sin fuentes disponibles": [
+    "No sources available",
+    "Sem fontes disponíveis",
+    "Aucune source disponible",
+    "Keine Quellen verfügbar",
+    "Nessuna sorgente"
+  ],
+  "Acceso no disponible": [
+    "Access unavailable",
+    "Acesso indisponível",
+    "Accès indisponible",
+    "Kein Zugriff",
+    "Accesso non disponibile"
+  ],
+  "Consultando…": [
+    "Checking…",
+    "A verificar…",
+    "Vérification…",
+    "Prüfen…",
+    "Verifica…"
+  ],
+  "Vídeos USB": [
+    "USB videos",
+    "Vídeos USB",
+    "Vidéos USB",
+    "USB-Videos",
+    "Video USB"
+  ],
+  "Abrir": [
+    "Open",
+    "Abrir",
+    "Ouvrir",
+    "Öffnen",
+    "Apri"
+  ],
+  "No se pudo abrir el archivo de la unidad USB.": [
+    "Could not open the file on the USB drive.",
+    "Não foi possível abrir o ficheiro na unidade USB.",
+    "Impossible d’ouvrir le fichier sur le support USB.",
+    "Die Datei auf dem USB-Gerät lässt sich nicht öffnen.",
+    "Impossibile aprire il file sull’unità USB."
+  ],
+  "Para abrir vídeos del USB, usa Vela instalada en el televisor.": [
+    "Use the Vela app installed on your TV to play USB videos.",
+    "Abra os vídeos USB na aplicação Vela instalada na TV.",
+    "Pour lire les vidéos USB, ouvrez Vela sur votre téléviseur.",
+    "Öffne USB-Videos mit der installierten Vela-App auf dem Fernseher.",
+    "Per aprire i video USB usa l’app Vela installata sulla TV."
+  ],
+  "Revisa la unidad USB y el permiso de almacenamiento externo.": [
+    "Check the USB drive and permission to access external storage.",
+    "Verifique a unidade USB e a autorização de acesso ao armazenamento externo.",
+    "Vérifiez le support USB et l’autorisation d’accès au stockage externe.",
+    "Prüfe das USB-Gerät und die Zugriffsrechte für externe Speicher.",
+    "Verifica l’unità USB e l’autorizzazione per la memoria esterna."
+  ],
+  "Elige una unidad para ver sus vídeos.": [
+    "Choose a drive to browse its videos.",
+    "Escolha uma unidade para ver os vídeos.",
+    "Choisissez un support pour voir ses vidéos.",
+    "Wähle ein Laufwerk aus, um Videos zu sehen.",
+    "Scegli un’unità per vedere i video."
+  ],
+  "Conecta una memoria USB y pulsa Actualizar.": [
+    "Connect a USB drive and select Refresh.",
+    "Ligue uma unidade USB e prima Atualizar.",
+    "Branchez un support USB et sélectionnez Actualiser.",
+    "Verbinde ein USB-Gerät und wähle Aktualisieren.",
+    "Collega un’unità USB e premi Aggiorna."
+  ],
+  "Elige una carpeta o un vídeo.": [
+    "Choose a folder or video.",
+    "Escolha uma pasta ou vídeo.",
+    "Choisissez un dossier ou une vidéo.",
+    "Wähle einen Ordner oder ein Video.",
+    "Scegli una cartella o un video."
+  ],
+  "Esta carpeta no contiene vídeos compatibles.": [
+    "No compatible videos in this folder.",
+    "Não há vídeos compatíveis nesta pasta.",
+    "Ce dossier ne contient aucune vidéo compatible.",
+    "Dieser Ordner enthält keine kompatiblen Videos.",
+    "Questa cartella non contiene video compatibili."
+  ],
+  "Inicio": [
+    "Home",
+    "Início",
+    "Accueil",
+    "Startseite",
+    "Home"
+  ],
+  "Buscar": [
+    "Search",
+    "Pesquisar",
+    "Rechercher",
+    "Suche",
+    "Cerca"
+  ],
+  "Revisa el asistente de voz y el idioma del televisor.": [
+    "Check the TV’s voice assistant and language settings.",
+    "Verifique o assistente de voz e o idioma da TV.",
+    "Vérifiez l’assistant vocal et la langue du téléviseur.",
+    "Prüfe Sprachassistent und Sprache der TV-Einstellungen.",
+    "Verifica l’assistente vocale e la lingua della TV."
+  ],
+  "Di «Selecciona Inicio»": [
+    "Say “Select Home”",
+    "Diga «Selecionar Início»",
+    "Dites « Sélectionne Accueil »",
+    "Sag „Startseite auswählen“",
+    "Di’ «Seleziona Home»"
+  ],
+  "Control por voz": [
+    "Voice control",
+    "Controlo por voz",
+    "Commande vocale",
+    "Sprachsteuerung",
+    "Controllo vocale"
+  ],
+  "El asistente de Samsung necesita una aplicación instalada, un mando con micrófono y un idioma compatible. También puedes usar los accesos del mando.": [
+    "Samsung’s assistant needs the installed app, a remote with a microphone and a supported language. You can also use the remote shortcuts.",
+    "O assistente Samsung requer a aplicação instalada, um comando com microfone e um idioma compatível. Também pode usar os atalhos do comando.",
+    "L’assistant Samsung nécessite l’application installée, une télécommande avec micro et une langue compatible. Vous pouvez aussi utiliser les raccourcis.",
+    "Der Samsung-Assistent benötigt die installierte App, eine Fernbedienung mit Mikrofon und eine unterstützte Sprache. Du kannst auch die Tasten verwenden.",
+    "L’assistente Samsung richiede l’app installata, un telecomando con microfono e una lingua compatibile. Puoi usare anche le scorciatoie."
+  ],
+  "Pulsa el micrófono del mando y di el nombre de una opción de abajo. Los comandos se desactivan al salir de esta pantalla.": [
+    "Press the microphone button and say the name of an option below. Commands turn off when you leave this screen.",
+    "Prima o microfone do comando e diga o nome de uma opção abaixo. Os comandos desativam-se ao sair deste ecrã.",
+    "Appuyez sur le micro et dites le nom d’une option ci-dessous. Les commandes se désactivent en quittant cet écran.",
+    "Drücke die Mikrofontaste und nenne eine der folgenden Optionen. Beim Verlassen dieser Seite endet die Sprachsteuerung.",
+    "Premi il microfono e pronuncia il nome di un’opzione qui sotto. I comandi si disattivano quando esci dalla schermata."
+  ],
+  "Activa los comandos para elegir una de estas cuatro opciones con el asistente de Samsung. Vela comparte sus nombres con el asistente.": [
+    "Enable voice commands to choose one of these four options with Samsung’s assistant. Vela shares their names with the assistant.",
+    "Ative os comandos para escolher uma das quatro opções com o assistente Samsung. A Vela partilha os nomes das opções com o assistente.",
+    "Activez les commandes pour choisir une des quatre options via l’assistant Samsung. Vela lui communique leurs noms.",
+    "Aktiviere Sprachbefehle für diese vier Optionen. Vela teilt ihre Namen mit dem Samsung-Assistenten.",
+    "Attiva i comandi per scegliere una delle quattro opzioni con l’assistente Samsung. Vela condivide i nomi delle opzioni con l’assistente."
+  ],
+  "Mando Samsung": [
+    "Samsung remote",
+    "Comando Samsung",
+    "Télécommande Samsung",
+    "Samsung-Fernbedienung",
+    "Telecomando Samsung"
+  ],
+  "Comandos activos": [
+    "Commands on",
+    "Comandos ativos",
+    "Commandes actives",
+    "Sprachbefehle aktiv",
+    "Comandi attivi"
+  ],
+  "Listo para activar": [
+    "Ready to enable",
+    "Pronto a ativar",
+    "Prêt à activer",
+    "Bereit zur Aktivierung",
+    "Pronto per l’attivazione"
+  ],
+  "Usa el mando": [
+    "Use the remote",
+    "Use o comando",
+    "Utilisez la télécommande",
+    "Fernbedienung nutzen",
+    "Usa il telecomando"
+  ],
+  "Desactivar": [
+    "Disable",
+    "Desativar",
+    "Désactiver",
+    "Deaktivieren",
+    "Disattiva"
+  ],
+  "Activar comandos": [
+    "Enable commands",
+    "Ativar comandos",
+    "Activer les commandes",
+    "Befehle aktivieren",
+    "Attiva comandi"
+  ],
+  "Buscar con teclado": [
+    "Search with keyboard",
+    "Usar teclado",
+    "Chercher au clavier",
+    "Mit Tastatur suchen",
+    "Cerca con tastiera"
+  ],
+  "Sin canales. Comprueba el acceso HTTPS y los permisos del servidor.": [
+    "No channels. Check HTTPS access and server permissions.",
+    "Sem canais. Verifique o acesso HTTPS e as permissões do servidor.",
+    "Aucune chaîne. Vérifiez l’accès HTTPS et les autorisations du serveur.",
+    "Keine Sender. Prüfe HTTPS-Zugriff und Serverberechtigungen.",
+    "Nessun canale. Verifica l’accesso HTTPS e i permessi del server."
+  ],
+  "Cargando guía…": [
+    "Loading guide…",
+    "A carregar o guia…",
+    "Chargement du guide…",
+    "TV-Guide wird geladen…",
+    "Caricamento guida…"
+  ],
+  "Guía incompleta. Revisa el XMLTV.": [
+    "Incomplete guide. Check XMLTV.",
+    "Guia incompleto. Verifique o XMLTV.",
+    "Guide incomplet. Vérifiez le XMLTV.",
+    "TV-Guide unvollständig. Prüfe XMLTV.",
+    "Guida incompleta. Verifica XMLTV."
+  ],
+  "Límite de 4000 canales.": [
+    "Limit of 4,000 channels.",
+    "Limite de 4000 canais.",
+    "Limite de 4 000 chaînes.",
+    "Maximal 4.000 Sender.",
+    "Limite di 4.000 canali."
+  ],
+  "En directo": [
+    "Live",
+    "Em direto",
+    "En direct",
+    "Live",
+    "In diretta"
+  ],
+  "Solo Sintel incluye vídeo en la guía de prueba.": [
+    "Only Sintel has video in the demo guide.",
+    "No guia de teste, só Sintel tem vídeo.",
+    "Dans le guide de démonstration, seul Sintel propose une vidéo.",
+    "Im Demo-Guide enthält nur Sintel ein Video.",
+    "Nella guida dimostrativa solo Sintel include un video."
+  ],
+  "Fragmento de prueba": [
+    "Demo clip",
+    "Excerto de teste",
+    "Extrait de démonstration",
+    "Demoausschnitt",
+    "Clip di prova"
+  ],
+  "Quedan": [
+    "Time left",
+    "Tempo restante",
+    "Temps restant",
+    "Verbleibend",
+    "Tempo rimasto"
+  ],
+  "Aviso activado mientras Vela esté abierta.": [
+    "Reminder set while Vela stays open.",
+    "Aviso ativo enquanto a Vela estiver aberta.",
+    "Rappel actif tant que Vela reste ouverte.",
+    "Erinnerung aktiv, solange Vela geöffnet ist.",
+    "Avviso attivo finché Vela resta aperta."
+  ],
+  "Ya hay 24 avisos activos.": [
+    "You already have 24 active reminders.",
+    "Já tem 24 avisos ativos.",
+    "Vous avez déjà 24 rappels actifs.",
+    "Es sind bereits 24 Erinnerungen aktiv.",
+    "Hai già 24 avvisi attivi."
+  ],
+  "Sin canales en esta selección": [
+    "No channels in this selection",
+    "Sem canais nesta seleção",
+    "Aucune chaîne dans cette sélection",
+    "Keine Sender in dieser Auswahl",
+    "Nessun canale nella selezione"
+  ],
+  "Prueba otra categoría o revisa los canales ocultos.": [
+    "Try a different category or check hidden channels.",
+    "Escolha outra categoria ou verifique os canais ocultos.",
+    "Essayez une autre catégorie ou vérifiez les chaînes masquées.",
+    "Wähle eine andere Kategorie oder prüfe ausgeblendete Sender.",
+    "Prova un’altra categoria o controlla i canali nascosti."
+  ],
+  "Aviso activo": [
+    "Reminder on",
+    "Aviso ativo",
+    "Rappel actif",
+    "Erinnerung aktiv",
+    "Avviso attivo"
+  ],
+  "Próximamente": [
+    "Coming up",
+    "Em breve",
+    "À venir",
+    "Demnächst",
+    "In arrivo"
+  ],
+  "Disponible en diferido": [
+    "Replay available",
+    "Disponível em diferido",
+    "Replay disponible",
+    "Wiederholung verfügbar",
+    "Replay disponibile"
+  ],
+  "Finalizado": [
+    "Ended",
+    "Terminou",
+    "Terminé",
+    "Beendet",
+    "Terminato"
+  ],
+  "Sin programación": [
+    "No listing",
+    "Sem programação",
+    "Programme inconnu",
+    "Keine Programmdaten",
+    "Nessuna programmazione"
+  ],
+  "Después": [
+    "Next",
+    "Depois",
+    "Ensuite",
+    "Danach",
+    "Dopo"
+  ],
+  "Todos los canales": [
+    "All channels",
+    "Todos os canais",
+    "Toutes les chaînes",
+    "Alle Sender",
+    "Tutti i canali"
+  ],
+  "Favoritos": [
+    "Favourites",
+    "Favoritos",
+    "Favoris",
+    "Favoriten",
+    "Preferiti"
+  ],
+  "Recientes": [
+    "Recent",
+    "Recentes",
+    "Récents",
+    "Zuletzt",
+    "Recenti"
+  ],
+  "Categorías": [
+    "Categories",
+    "Categorias",
+    "Catégories",
+    "Kategorien",
+    "Categorie"
+  ],
+  "Añadir fuente": [
+    "Add source",
+    "Adicionar fonte",
+    "Ajouter une source",
+    "Quelle hinzufügen",
+    "Aggiungi sorgente"
+  ],
+  "Ver guía": [
+    "Show guide",
+    "Ver guia",
+    "Voir le guide",
+    "TV-Guide",
+    "Guida TV"
+  ],
+  "Ver lista": [
+    "Show list",
+    "Ver lista",
+    "Voir la liste",
+    "Senderliste",
+    "Elenco"
+  ],
+  "Quitar filtro": [
+    "Clear filter",
+    "Limpar filtro",
+    "Effacer le filtre",
+    "Filter löschen",
+    "Rimuovi filtro"
+  ],
+  "Organizar": [
+    "Organise",
+    "Organizar",
+    "Organiser",
+    "Ordnen",
+    "Organizza"
+  ],
+  "Cancelar": [
+    "Cancel",
+    "Cancelar",
+    "Annuler",
+    "Abbrechen",
+    "Annulla"
+  ],
+  "Avisos": [
+    "Reminders",
+    "Avisos",
+    "Rappels",
+    "Erinnerungen",
+    "Avvisi"
+  ],
+  "Guía de prueba": [
+    "Demo guide",
+    "Guia de teste",
+    "Guide de démo",
+    "Demo-Guide",
+    "Guida di prova"
+  ],
+  "En emisión": [
+    "On now",
+    "Em emissão",
+    "En cours",
+    "Jetzt",
+    "In onda"
+  ],
+  "A continuación": [
+    "Coming up",
+    "A seguir",
+    "À suivre",
+    "Als Nächstes",
+    "A seguire"
+  ],
+  "Mantén OK para organizar": [
+    "Hold OK to organise",
+    "Mantenha OK para organizar",
+    "Appui long sur OK pour organiser",
+    "OK halten zum Ordnen",
+    "Tieni premuto OK per organizzare"
+  ],
+  "OK para ver": [
+    "OK to watch",
+    "OK para ver",
+    "OK pour regarder",
+    "OK zum Ansehen",
+    "OK per guardare"
+  ],
+  "← → Programas   ·   Atrás al directo": [
+    "← → Programmes   ·   Back to live",
+    "← → Programas   ·   Voltar ao direto",
+    "← → Programmes   ·   Retour au direct",
+    "← → Sendungen   ·   Zurück zum Live-TV",
+    "← → Programmi   ·   Indietro per la diretta"
+  ],
+  "Sin información": [
+    "No information",
+    "Sem informação",
+    "Aucune information",
+    "Keine Informationen",
+    "Nessuna informazione"
+  ],
+  "Introduce enlaces HTTPS válidos.": [
+    "Enter valid HTTPS links.",
+    "Introduza ligações HTTPS válidas.",
+    "Saisissez des liens HTTPS valides.",
+    "Gib gültige HTTPS-Links ein.",
+    "Inserisci link HTTPS validi."
+  ],
+  "Completa el usuario y la contraseña.": [
+    "Enter your username and password.",
+    "Introduza o utilizador e a palavra-passe.",
+    "Saisissez votre identifiant et votre mot de passe.",
+    "Gib Benutzernamen und Passwort ein.",
+    "Inserisci nome utente e password."
+  ],
+  "Canal o programa": [
+    "Channel or programme",
+    "Canal ou programa",
+    "Chaîne ou programme",
+    "Sender oder Sendung",
+    "Canale o programma"
+  ],
+  "Las cuentas Xtream requieren la aplicación firmada de Samsung y AVPlay.": [
+    "Xtream accounts require the signed Samsung app and AVPlay.",
+    "As contas Xtream requerem a aplicação Samsung assinada e o AVPlay.",
+    "Les comptes Xtream nécessitent l’application Samsung signée et AVPlay.",
+    "Xtream-Konten erfordern die signierte Samsung-App und AVPlay.",
+    "Gli account Xtream richiedono l’app Samsung firmata e AVPlay."
+  ],
+  "En el navegador prueba únicamente listas públicas sin claves ni datos personales.": [
+    "In the browser, only test public playlists without credentials or personal data.",
+    "No navegador, teste apenas listas públicas sem credenciais nem dados pessoais.",
+    "Dans le navigateur, utilisez uniquement des listes publiques sans identifiants ni données personnelles.",
+    "Teste im Browser nur öffentliche Listen ohne Zugangsdaten oder persönliche Angaben.",
+    "Nel browser prova solo elenchi pubblici senza credenziali né dati personali."
+  ],
+  "Usuario": [
+    "Username",
+    "Utilizador",
+    "Identifiant",
+    "Benutzername",
+    "Nome utente"
+  ],
+  "Contraseña": [
+    "Password",
+    "Palavra-passe",
+    "Mot de passe",
+    "Passwort",
+    "Password"
+  ],
+  "Guía XMLTV opcional": [
+    "Optional XMLTV guide",
+    "Guia XMLTV opcional",
+    "Guide XMLTV facultatif",
+    "Optionaler XMLTV-Guide",
+    "Guida XMLTV facoltativa"
+  ],
+  "Desconectar fuente": [
+    "Disconnect source",
+    "Desligar fonte",
+    "Déconnecter la source",
+    "Quelle trennen",
+    "Disconnetti sorgente"
+  ],
+  "Subir en favoritos": [
+    "Move up in favourites",
+    "Subir nos favoritos",
+    "Monter dans les favoris",
+    "In Favoriten nach oben",
+    "Sposta su nei preferiti"
+  ],
+  "Bajar en favoritos": [
+    "Move down in favourites",
+    "Descer nos favoritos",
+    "Descendre dans les favoris",
+    "In Favoriten nach unten",
+    "Sposta giù nei preferiti"
+  ],
+  "Ocultar canal": [
+    "Hide channel",
+    "Ocultar canal",
+    "Masquer la chaîne",
+    "Sender ausblenden",
+    "Nascondi canale"
+  ],
+  "Ocultar categoría": [
+    "Hide category",
+    "Ocultar categoria",
+    "Masquer la catégorie",
+    "Kategorie ausblenden",
+    "Nascondi categoria"
+  ],
+  "Categoría": [
+    "Category",
+    "Categoria",
+    "Catégorie",
+    "Kategorie",
+    "Categoria"
+  ],
+  "Borrar recientes": [
+    "Clear recent channels",
+    "Limpar recentes",
+    "Effacer les chaînes récentes",
+    "Verlauf löschen",
+    "Cancella recenti"
+  ],
+  "Ver desde el principio": [
+    "Watch from the start",
+    "Ver desde o início",
+    "Regarder depuis le début",
+    "Von Anfang an ansehen",
+    "Guarda dall’inizio"
+  ],
+  "Esta fuente no ofrece el programa en diferido.": [
+    "This source has no replay for the programme.",
+    "Esta fonte não tem o programa em diferido.",
+    "Cette source ne propose pas de replay pour cette émission.",
+    "Für diese Sendung bietet die Quelle keine Wiederholung an.",
+    "Questa sorgente non offre il replay del programma."
+  ],
+  "Ver en directo": [
+    "Watch live",
+    "Ver em direto",
+    "Regarder en direct",
+    "Live ansehen",
+    "Guarda in diretta"
+  ],
+  "Revisa la correspondencia XMLTV.": [
+    "Check XMLTV channel matching.",
+    "Verifique a associação XMLTV.",
+    "Vérifiez la correspondance XMLTV.",
+    "Prüfe die XMLTV-Zuordnung.",
+    "Verifica la corrispondenza XMLTV."
+  ],
+  "Qué ver": [
+    "What to watch",
+    "O que ver",
+    "À voir",
+    "Tipps",
+    "Cosa guardare"
+  ],
+  "Corregir programación": [
+    "Fix guide listing",
+    "Corrigir programação",
+    "Corriger la programmation",
+    "Programm korrigieren",
+    "Correggi programmazione"
+  ],
+  "Buscar en la guía": [
+    "Search guide",
+    "Pesquisar no guia",
+    "Rechercher dans le guide",
+    "TV-Guide durchsuchen",
+    "Cerca nella guida"
+  ],
+  "Nombre del canal": [
+    "Channel name",
+    "Nome do canal",
+    "Nom de la chaîne",
+    "Sendername",
+    "Nome del canale"
+  ],
+  "Automática": [
+    "Automatic",
+    "Automática",
+    "Automatique",
+    "Automatisch",
+    "Automatica"
+  ],
+  "Sin coincidencias": [
+    "No matches",
+    "Sem resultados",
+    "Aucun résultat",
+    "Keine Treffer",
+    "Nessun risultato"
+  ],
+  "Elige una emisión para verla o crear un aviso.": [
+    "Pick a programme to watch it or set a reminder.",
+    "Escolha uma emissão para ver ou criar um aviso.",
+    "Choisissez une émission à regarder ou programmez un rappel.",
+    "Wähle eine Sendung zum Ansehen oder erstelle eine Erinnerung.",
+    "Scegli un programma da guardare o imposta un avviso."
+  ],
+  "Sin emisiones en esta selección. Comprueba la guía XMLTV.": [
+    "No programmes in this selection. Check the XMLTV guide.",
+    "Sem emissões nesta seleção. Verifique o guia XMLTV.",
+    "Aucune émission dans cette sélection. Vérifiez le guide XMLTV.",
+    "Keine Sendungen in dieser Auswahl. Prüfe den XMLTV-Guide.",
+    "Nessun programma nella selezione. Verifica la guida XMLTV."
+  ],
+  "Género": [
+    "Genre",
+    "Género",
+    "Genre",
+    "Genre",
+    "Genere"
+  ],
+  "Todos": [
+    "All",
+    "Todos",
+    "Tous",
+    "Alle",
+    "Tutti"
+  ],
+  "Elegir canal": [
+    "Choose channel",
+    "Escolher canal",
+    "Choisir une chaîne",
+    "Sender wählen",
+    "Scegli canale"
+  ],
+  "Canales favoritos": [
+    "Favourite channels",
+    "Canais favoritos",
+    "Chaînes favorites",
+    "Lieblingssender",
+    "Canali preferiti"
+  ],
+  "Canales recientes": [
+    "Recent channels",
+    "Canais recentes",
+    "Chaînes récentes",
+    "Zuletzt gesehen",
+    "Canali recenti"
+  ],
+  "canal": [
+    "channel",
+    "canal",
+    "chaîne",
+    "Sender",
+    "canale"
+  ],
+  "canales": [
+    "channels",
+    "canais",
+    "chaînes",
+    "Sender",
+    "canali"
+  ],
+  "Servidor": [
+    "Server",
+    "Servidor",
+    "Serveur",
+    "Server",
+    "Server"
+  ],
+  "Lista M3U": [
+    "M3U playlist",
+    "Lista M3U",
+    "Liste M3U",
+    "M3U-Liste",
+    "Elenco M3U"
+  ],
+  "Conectar": [
+    "Connect",
+    "Ligar",
+    "Connecter",
+    "Verbinden",
+    "Connetti"
+  ],
+  "Quitar de favoritos": [
+    "Remove from favourites",
+    "Remover dos favoritos",
+    "Retirer des favoris",
+    "Aus Favoriten entfernen",
+    "Rimuovi dai preferiti"
+  ],
+  "Añadir a favoritos": [
+    "Add to favourites",
+    "Adicionar aos favoritos",
+    "Ajouter aux favoris",
+    "Zu Favoriten hinzufügen",
+    "Aggiungi ai preferiti"
+  ],
+  "No hay avisos.": [
+    "No reminders.",
+    "Sem avisos.",
+    "Aucun rappel.",
+    "Keine Erinnerungen.",
+    "Nessun avviso."
+  ],
+  "No hay canales ni categorías ocultas.": [
+    "No hidden channels or categories.",
+    "Não há canais nem categorias ocultas.",
+    "Aucune chaîne ou catégorie masquée.",
+    "Keine ausgeblendeten Sender oder Kategorien.",
+    "Nessun canale o categoria nascosti."
+  ],
+  "Cancelar aviso": [
+    "Cancel reminder",
+    "Cancelar aviso",
+    "Annuler le rappel",
+    "Erinnerung löschen",
+    "Annulla avviso"
+  ],
+  "Avisarme cuando empiece": [
+    "Remind me when it starts",
+    "Avisar quando começar",
+    "M’avertir au début",
+    "An den Start erinnern",
+    "Avvisami all’inizio"
+  ],
+  "Buscar en TV": [
+    "Search TV",
+    "Pesquisar na TV",
+    "Rechercher à la TV",
+    "TV durchsuchen",
+    "Cerca in TV"
+  ],
+  "Tu televisión": [
+    "Your TV",
+    "A sua TV",
+    "Votre télévision",
+    "Dein Fernseher",
+    "La tua TV"
+  ],
+  "Busca por nombre de canal o por el título de la emisión actual.": [
+    "Search for a channel or a programme on now.",
+    "Procure um canal ou o título da emissão atual.",
+    "Cherchez une chaîne ou le titre de l’émission en cours.",
+    "Suche nach einem Sender oder der laufenden Sendung.",
+    "Cerca il nome del canale o il titolo del programma in onda."
+  ],
+  "Listas y cuentas solo durante esta sesión. Usa HTTPS. El proveedor debe permitir la conexión desde Vela.": [
+    "Playlists and accounts last for this session only. Use HTTPS. Your provider must allow Vela to connect.",
+    "As listas e contas duram apenas esta sessão. Use HTTPS. O fornecedor deve permitir a ligação da Vela.",
+    "Listes et comptes limités à cette session. Utilisez HTTPS. Votre fournisseur doit autoriser Vela à se connecter.",
+    "Listen und Konten gelten nur für diese Sitzung. Nutze HTTPS. Dein Anbieter muss Verbindungen von Vela zulassen.",
+    "Elenchi e account restano solo per questa sessione. Usa HTTPS. Il fornitore deve consentire la connessione da Vela."
+  ],
+  "Pulsa OK para cancelar un aviso.": [
+    "Press OK to cancel a reminder.",
+    "Prima OK para cancelar um aviso.",
+    "Appuyez sur OK pour annuler un rappel.",
+    "Drücke OK zum Löschen einer Erinnerung.",
+    "Premi OK per annullare un avviso."
+  ],
+  "Mantén OK en un canal para ordenar favoritos u ocultar canales y categorías. Pulsa OK aquí para restaurarlos.": [
+    "Hold OK on a channel to reorder favourites or hide channels and categories. Press OK here to restore them.",
+    "Mantenha OK num canal para ordenar favoritos ou ocultar canais e categorias. Prima OK aqui para os repor.",
+    "Maintenez OK sur une chaîne pour trier les favoris ou masquer des chaînes et catégories. Appuyez ici sur OK pour les restaurer.",
+    "Halte OK bei einem Sender, um Favoriten zu sortieren oder Sender und Kategorien auszublenden. Drücke hier OK zum Wiederherstellen.",
+    "Tieni premuto OK su un canale per ordinare i preferiti o nascondere canali e categorie. Premi OK qui per ripristinarli."
+  ],
+  "Usa enlaces HTTPS públicos sin claves.": [
+    "Use public HTTPS links without credentials.",
+    "Use ligações HTTPS públicas sem credenciais.",
+    "Utilisez des liens HTTPS publics sans identifiants.",
+    "Nutze öffentliche HTTPS-Links ohne Zugangsdaten.",
+    "Usa link HTTPS pubblici senza credenziali."
+  ],
+  "Esta noche": [
+    "Tonight",
+    "Esta noite",
+    "Ce soir",
+    "Heute Abend",
+    "Stasera"
+  ],
+  "Ahora": [
+    "Now",
+    "Agora",
+    "Maintenant",
+    "Jetzt",
+    "Ora"
+  ],
+  "Ver opciones": [
+    "Options",
+    "Ver opções",
+    "Options",
+    "Optionen",
+    "Opzioni"
+  ],
+  "Guía": [
+    "Guide",
+    "Guia",
+    "Guide",
+    "Programm",
+    "Guida"
+  ],
+  "La fuente funciona solo en esta sesión. No se pudo guardar.": [
+    "Source available for this session only. Could not save it.",
+    "A fonte só está disponível nesta sessão. Não foi possível guardá-la.",
+    "Source disponible pour cette session seulement. Échec de l’enregistrement.",
+    "Quelle nur in dieser Sitzung verfügbar. Speichern fehlgeschlagen.",
+    "Fonte disponibile solo in questa sessione. Salvataggio non riuscito."
+  ],
+  "No se pudo borrar la fuente guardada. Inténtalo de nuevo.": [
+    "Could not delete the saved source. Try again.",
+    "Não foi possível apagar a fonte guardada. Tenta novamente.",
+    "Impossible de supprimer la source enregistrée. Réessayez.",
+    "Gespeicherte Quelle konnte nicht gelöscht werden. Erneut versuchen.",
+    "Impossibile eliminare la fonte salvata. Riprova."
+  ],
+  "No se pudo recuperar la fuente. Conecta de nuevo.": [
+    "Could not restore the source. Connect again.",
+    "Não foi possível recuperar a fonte. Volta a ligar.",
+    "Impossible de restaurer la source. Reconnectez-vous.",
+    "Quelle konnte nicht geladen werden. Erneut verbinden.",
+    "Impossibile ripristinare la fonte. Riconnettiti."
+  ],
+  "Vela recordará la última fuente HTTPS conectada en este perfil. Desconectar fuente la borra.": [
+    "Vela will remember the last HTTPS source connected to this profile. Disconnect it to forget it.",
+    "A Vela recorda a última fonte HTTPS ligada a este perfil. Desliga a fonte para a apagar.",
+    "Vela mémorise la dernière source HTTPS connectée à ce profil. Déconnectez-la pour l’effacer.",
+    "Vela merkt sich die letzte HTTPS-Quelle dieses Profils. Zum Entfernen die Quelle trennen.",
+    "Vela memorizza l’ultima fonte HTTPS collegata al profilo. Scollegala per dimenticarla."
+  ]
+}
