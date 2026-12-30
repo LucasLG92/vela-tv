@@ -75,20 +75,63 @@
         tv.classList.toggle('eco',get('performance')==='eco');
         tv.classList.toggle('contrast',get('contrast',false));
         tv.classList.toggle('dense',get('dense',false));
+        tv.classList.toggle('dimArt',get('artTone')==='dim');
+        tv.classList.toggle('clearArt',get('artTone')==='clear');
         resize();
     }
+    // Keep navigation and the editor on a single allowlist. Settings, Home and
+    // the profile stay anchored, and the app drawer remains reachable.
+    function railRows(draft=get(lite()?'railLite':'railFull',{})){
+        const keys=lite()?['antenna','inputs','apps','search']:['live','movies','series','library','fav','inputs','antenna','apps','search'];
+        return keys.map((key,i)=>{
+            const pref=draft&&draft[key]||{};
+            return {key,title:t(sections[key]),hidden:key!=='apps'&&pref.hidden===true,
+                order:Number.isInteger(pref.order)&&pref.order>=0&&pref.order<keys.length?pref.order:i};
+        }).sort((a,b)=>a.order-b.order);
+    }
+    function railIcon(id){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+        const path=document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d',shape[id]||shape.apps);svg.appendChild(path);
+        return svg;
+    }
     function refreshRail() {
-        const ids=lite()?['home','antenna','inputs','apps','search']:['home','live','movies','series','library','fav','inputs','antenna','apps','search'];
+        const before=routes,ids=['home',...railRows().filter(r=>!r.hidden).map(r=>r.key)];
         routes=ids.map(id=>({id,title:t(sections[id])}));
         if(device && device.pins) routes.push(...device.pins().slice(0,12).map((obj,i)=>({...obj,id:'pin'+i})));
-        routes.push({id:'profiles',title:profileName(profile)},{id:'settings',title:t(sections.settings)});
+        routes.unshift({id:'profiles',title:profileName(profile),profile});
+        routes.push({id:'settings',title:t(sections.settings)});
+        // Background updates replace callbacks, but only rebuild the SVGs and
+        // reload pinned icons when the visible navigation actually changes.
+        if(before.length===routes.length&&routes.every((r,i)=>{
+            const old=before[i];
+            return r.id===old.id&&r.title===old.title&&r.image===old.image&&r.profile===old.profile;
+        })){
+            routes.forEach((route,n)=>{
+                const b=rail.children[n],selected=route.id===current;
+                if(selected===b.classList.contains('current'))return;
+                b.classList.toggle('current',selected);
+                if(selected)b.setAttribute('aria-current','page');
+                else b.removeAttribute('aria-current');
+            });
+            revealPin(-1);return;
+        }
+        rail.classList.toggle('short',routes.length<11);
+        rail.style.height=routes.length<8?(routes.length*68+72)+'px':'';
+        rail.classList.toggle('busy',routes.length>=14);
         rail.textContent='';
         routes.forEach((route,n)=>{
             const b=document.createElement('button');
             b.dataset.key='nav'+n; b.setAttribute('aria-label',route.title);
             if(current===route.id){b.className='current';b.setAttribute('aria-current','page');}
-            b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(shape[route.id]||shape.apps)+'"/></svg><span></span>';
-            if(route.image && /^(file:|blob:|data:image\/|https:)/i.test(route.image)){
+            b.append(railIcon(route.id),document.createElement('span'));
+            if(route.id==='profiles'){
+                const avatar=document.createElement('b');
+                avatar.textContent=Array.from(route.title.trim())[0]||'V';
+                if(profile!=='guest'&&route.title===t('Perfil')+' '+profile)avatar.textContent=profile;
+                b.firstChild.replaceWith(avatar);
+            }else if(route.image && /^(file:|blob:|data:image\/|https:)/i.test(route.image)){
                 const img=document.createElement('img');img.src=route.image; img.alt='';
                 b.firstChild.replaceWith(img);
             }
@@ -102,7 +145,7 @@
     function revealPin(position) {
         const offset=routes.findIndex(r=>r.id.startsWith('pin'));
         if(offset<0)return;
-        const count=routes.length-offset-2,slots=15-offset-2;
+        const count=routes.length-offset-1,slots=15-offset-1;
         if(count<=slots)return;
         const start=Math.min(count-slots,Math.max(0,position-offset-Math.floor(slots/2)));
         for(let i=0;i<count;i++){
@@ -115,8 +158,10 @@
     let previewTimer,pinWait,editPin;
     const peek=$('peek');
     function endPreview(){
-        clearTimeout(previewTimer);peek.hidden=true;peek.textContent='';
+        clearTimeout(previewTimer);peek.hidden=true;peek.textContent='';peek.className='';
+        $('shade').classList.remove('hasPeek');
     }
+    const editable=r=>r&&(r.id==='home'||(lite()&&r.id==='inputs'));
     function preview(route) {
         endPreview();
         const pin=route.id.startsWith('pin');
@@ -124,13 +169,18 @@
         previewTimer=setTimeout(()=>{
             if(!shell.classList.contains('open'))return;
             const objects=pin?[]:root.VelaHub.peek(route.id);
-            if(!pin&&!objects.length)return;
+            if(!pin&&!objects.length&&!editable(route))return;
             peek.hidden=false;
+            if(!pin && objects.length){
+                $('shade').classList.add('hasPeek');
+                root.VelaHub.renderPeek(peek,route,objects,editable(route));
+                return;
+            }
             const label=document.createElement('h2');
             label.textContent=route.title;peek.append(label);
             if(pin&&routes.length>15){
                 const start=routes.findIndex(r=>r.id.startsWith('pin'));
-                label.textContent+='   ·   '+(routes.indexOf(route)-start+1)+' / '+(routes.length-start-2);
+                label.textContent+='   ·   '+(routes.indexOf(route)-start+1)+' / '+(routes.length-start-1);
             }
             if(pin){
                 const hint=document.createElement('p');
@@ -148,25 +198,20 @@
                 }
                 return;
             }
-            const seen=new Set();
-            for(const item of objects){
-                if(seen.has(item.title))continue;
-                seen.add(item.title);
-                const row=document.createElement('div'),text=document.createElement('span');
-                text.className='ellipsis';text.textContent=item.title;
-                if(item.subtitle){const v=document.createElement('small');v.className='ellipsis';v.textContent=item.subtitle;text.append(v);}
-                if(item.image && /^(media\/|file:|data:image\/|blob:)/.test(item.image)){
-                    const img=document.createElement('img');img.src=item.image;img.alt='';row.append(img);
-                }
-                row.append(text);peek.append(row);
-                if(seen.size===3)break;
+            if(editable(route)){
+                const hint=document.createElement('p');
+                hint.textContent=t('Mantén OK para editar Inicio');peek.append(hint);
             }
         },pin?0:210);
     }
     function openRail(pos){
-        if(!shell.classList.contains('open'))focusReturn=document.activeElement;
+        if(!shell.classList.contains('open')){
+            focusReturn=document.activeElement;
+            if(screen&&screen.blur)screen.blur();
+        }
         shell.classList.add('open');pane.classList.remove('enter');
-        if(pos==null)pos=Math.max(0,routes.findIndex(r=>r.id===current));
+        if(pos==null)pos=routes.findIndex(r=>r.id===current);
+        if(pos<0)pos=1;
         revealPin(pos);
         const active=rail.children[pos];if(active){active.focus({preventScroll:true});preview(routes[pos]);}
     }
@@ -200,6 +245,7 @@
             if(closed||player.active()||shell.classList.contains('open'))return;
             refreshRail();
             if((current==='home'||current==='fav')&&screen&&screen.refresh)screen.refresh();
+            if(current==='home')root.VelaHub.updateWidgets();
         },140);
     }
     function dismissDialog(){
@@ -233,6 +279,7 @@
         pane.textContent='';pane.className='';shell.className='';
         $('heading').textContent=t(sections[current]);
         refreshRail();
+        if(current==='home'&&get('inputRows',true)&&device.refreshInputs)device.refreshInputs();
         const generation=++session;
         screen=current==='live'?target.mount(context,options):target.mount(context,current,options);
         if(generation!==session)return;
@@ -269,7 +316,7 @@
             play:o=>{if(fixed===profile){wake();player.play(o);}},
             playFile:(uri,title)=>{if(native&&fixed===profile)player.play({url:uri,title,usb:true});},
             search:q=>go('search',{query:q}),rest:()=>startRest(true),
-            labels:sections, refreshRail, refreshClock:updateClock,canAutoTune
+            labels:sections, railRows, railIcon, refreshRail, refreshClock:updateClock,canAutoTune
         };
         const owner=context;
         context.vault=native && fixed!=='guest' ? root.VelaVault(fixed,()=>!closed&&context===owner&&owner.get('remember',false)) : null;
@@ -288,13 +335,79 @@
         $('clock').hidden=!get('clock',true);
         $('clock').textContent=now.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'});
         $('today').textContent=get('date',false)?now.toLocaleDateString(locale,{weekday:'short',day:'numeric',month:'short'}):'';
-        if(root.VelaHub.weather)root.VelaHub.weather($('meteo'));
+        $('clockBlock').hidden=$('clock').hidden&&!$('today').textContent;
+        const owner=context;
+        if(root.VelaHub.weather)root.VelaHub.weather($('meteo')).then(()=>{
+            if(context===owner&&restFrame)restForecast();
+        });
+        root.VelaHub.updateWidgets();
+        if(!$('rest').hidden)drawRest(now);
+        else if(screen&&screen.tick&&current==='home'&&!player.active()&&!shell.classList.contains('open'))screen.tick();
         minuteTimer=setTimeout(updateClock,60050-Date.now()%60000);
+    }
+    // Share the minute tick and the existing weather result, including late arrivals.
+    // Only keep the current slide mounted. Never persist or fetch private posters here.
+    let restFrame=null;
+    function restForecast(){
+        const box=$('restWeather'),weather=$('meteo');
+        if(box.firstChild&&weather.firstChild&&box.dataset.observed===weather.dataset.observed)return;
+        box.textContent='';
+        for(const child of weather.children)box.append(child.cloneNode(true));
+        box.dataset.observed=weather.dataset.observed||'';
+        box.hidden=!box.firstChild;
+    }
+    function restImage(frame){
+        const mode=get('restStyle','art');
+        if(mode==='art'){
+            const film=root.VELA_FILMS[frame%root.VELA_FILMS.length];
+            return film.id===6?'media/sintel.jpg':'media/p'+film.id+'.jpg';
+        }
+        if(mode!=='library'||lite()||profile==='guest'||!root.VelaLibrary)return '';
+        const posters=new Set();
+        for(const row of root.VelaLibrary.home(true)){
+            for(const item of row.items){
+                if(/^blob:/.test(item.image))posters.add(item.image);
+                if(posters.size===24)break;
+            }
+            if(posters.size===24)break;
+        }
+        return posters.size?Array.from(posters)[frame%posters.size]:'';
+    }
+    function drawRest(now){
+        const rest=$('rest');
+        if(!restFrame){
+            rest.innerHTML='<div id="restInfo"><time></time><div id="restDate"></div><div id="restWeather"></div></div>';
+            restFrame={at:0,index:-1};
+        }
+        rest.querySelector('time').textContent=$('clock').textContent;
+        $('restDate').textContent=now.toLocaleDateString(language==='en'?'en-GB':language,{weekday:'long',day:'numeric',month:'long'});
+        restForecast();
+        if(restFrame.index>=0&&Math.abs(now-restFrame.at)<30000)return;
+        restFrame.at=now.getTime();
+        const frame=++restFrame.index,src=restImage(frame);
+        const prior=rest.querySelector('img');
+        if(prior)prior.remove();
+        rest.dataset.corner=String(frame%4);
+        rest.className='';
+        if(!src)return;
+        rest.className=src==='media/sintel.jpg'?'landscape':'gallery';
+        const image=document.createElement('img');
+        image.alt='';
+        image.onerror=()=>{
+            if(image.parentNode===rest){image.remove();rest.className='';}
+        };
+        rest.prepend(image);image.src=src;
+    }
+    function clearRest(){
+        restFrame=null;
+        const rest=$('rest');
+        rest.textContent='';rest.className='';
     }
     function wake(){
         activity=Date.now();
         if($('rest').hidden)return false;
-        $('rest').hidden=true;$('rest').textContent='';shell.hidden=false;
+        $('rest').hidden=true;clearRest();shell.hidden=false;
+        if(current==='home'&&screen&&screen.tick)screen.tick();
         if(screen&&screen.focus)screen.focus();
         return true;
     }
@@ -304,14 +417,12 @@
         const rest=$('rest');
         if(shell.classList.contains('open'))closeRail(false);
         shell.hidden=true; rest.hidden=false;
-        rest.textContent=$('clock').textContent+($('meteo').textContent?'  ·  '+$('meteo').textContent:'');
-        rest.style.backgroundPosition=(35+Math.floor(Math.random()*31))+'% center';
-        rest.style.alignItems=(new Date().getMinutes()%2)?'end':'start';
+        drawRest(new Date());
     }
     function idle(){
         clearTimeout(saveTimer);
         if(closed||document.hidden)return;
-        if(!$('rest').hidden || (get('idle',0)>0 && Date.now()-activity>get('idle',0)*60000))startRest();
+        if($('rest').hidden && get('idle',0)>0 && Date.now()-activity>get('idle',0)*60000)startRest();
         saveTimer=setTimeout(idle,30000);
     }
     const keys={13:'OK',32:'Toggle',37:'Left',38:'Up',39:'Right',40:'Down',10009:'Back',27:'Back',8:'Back',
@@ -324,8 +435,13 @@
             ({Enter:'OK',Escape:'Back',BrowserBack:'Back',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Tab:'Tab',ContextMenu:'Menu',F1:'Red',F2:'Green',F3:'Yellow',F4:'Blue'})[e.key]);
         if(!k||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
         if(up&&!$('rest').hidden){delete lastKeys[k];e.preventDefault();return;}
-        if(!up&&wake()){delete lastKeys[k];e.preventDefault();return;}
+        if(!up&&wake()){lastKeys[k]={woke:true};e.preventDefault();return;}
+        if(lastKeys[k]&&lastKeys[k].woke&&(up||e.repeat)){
+            if(up)delete lastKeys[k];
+            e.preventDefault();return;
+        }
         if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.defaultPrevented)return;
+        if(!up&&k!=='OK'&&pinWait){clearTimeout(pinWait);pinWait=null;}
         const currentKey=lastKeys[k];
         if(!up && !e.repeat)lastKeys[k]={section:session,player:player.active(),rail:shell.classList.contains('open'),time:Date.now()};
         if(up){
@@ -385,11 +501,14 @@
                 }
                 return;
             }
-            if(k==='OK'&&routes[i]&&routes[i].id.startsWith('pin')){
+            if(k==='OK'&&(editable(routes[i])||routes[i]&&routes[i].id.startsWith('pin'))){
                 const route=routes[i],button=lastKeys[k].button=rail.children[i];
                 pinWait=setTimeout(()=>{
                     pinWait=null;
                     if(document.activeElement!==button||!shell.classList.contains('open'))return;
+                    if(editable(route)){
+                        go('settings',{tab:'rows',quick:true});return;
+                    }
                     editPin={from:Number(route.id.slice(3)),to:Number(route.id.slice(3))};
                     preview(route);
                 },650);
@@ -412,14 +531,21 @@
     }
     function suspend(){
         clearTimeout(minuteTimer);clearTimeout(saveTimer);
+        if(restFrame)clearRest();
         player.close(true);
         if (screen && screen.suspend)screen.suspend();
+        endPreview();
         clearTimeout(pinWait);pinWait=null;
         lastKeys={};
     }
     function resume(){
         if(closed)return;
         activity=Date.now();updateClock();idle();
+        if(shell.classList.contains('open')){
+            const i=Array.from(rail.children).indexOf(document.activeElement);
+            if(routes[i])preview(routes[i]);
+        }
+        if(current==='home'&&get('inputRows',true)&&device.refreshInputs)device.refreshInputs(true);
         if(screen && screen.resume)screen.resume();
     }
     document.addEventListener('keydown',key);

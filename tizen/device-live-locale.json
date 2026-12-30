@@ -1195,5 +1195,40 @@
     "Vela mémorise la dernière source HTTPS connectée à ce profil. Déconnectez-la pour l’effacer.",
     "Vela merkt sich die letzte HTTPS-Quelle dieses Profils. Zum Entfernen die Quelle trennen.",
     "Vela memorizza l’ultima fonte HTTPS collegata al profilo. Scollegala per dimenticarla."
+  ],
+  "Actualizando canales…": [
+    "Updating channels…",
+    "Atualizando canais…",
+    "Mise à jour des chaînes…",
+    "Sender aktualisieren…",
+    "Aggiornamento canali…"
+  ],
+  "Guía anterior disponible. Revisa el XMLTV.": [
+    "Showing the previous guide. Check your XMLTV feed.",
+    "Guia anterior disponível. Verifique a fonte XMLTV.",
+    "Ancien guide conservé. Vérifiez la source XMLTV.",
+    "Bisheriger Programmführer bleibt verfügbar. XMLTV-Quelle prüfen.",
+    "Guida precedente ancora disponibile. Controlla la fonte XMLTV."
+  ],
+  "Han cambiado las emisiones. Se quitaron los avisos sin coincidencia.": [
+    "The schedule changed. Unmatched reminders were removed.",
+    "A programação mudou. Avisos sem correspondência foram removidos.",
+    "La programmation a changé. Les rappels sans correspondance ont été retirés.",
+    "Programmänderung. Erinnerungen ohne passende Sendung wurden entfernt.",
+    "Il palinsesto è cambiato. I promemoria senza corrispondenza sono stati rimossi."
+  ],
+  "Qué ver ahora": [
+    "What to watch now",
+    "O que ver agora",
+    "À voir maintenant",
+    "Jetzt ansehen",
+    "Cosa guardare ora"
+  ],
+  "No se pudo actualizar. Se conserva la lista anterior.": [
+    "Could not update. The previous channel list is still available.",
+    "Falha na atualização. A lista anterior continua disponível.",
+    "Échec de la mise à jour. La liste précédente reste disponible.",
+    "Aktualisierung fehlgeschlagen. Die bisherige Senderliste bleibt verfügbar.",
+    "Aggiornamento non riuscito. L’elenco precedente è ancora disponibile."
   ]
 }

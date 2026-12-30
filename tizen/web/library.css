@@ -79,7 +79,6 @@
 .vl-detail-copy .vl-summary { color:#d5d8d6; -webkit-line-clamp:4 }
 .vl-detail-copy .vl-button { text-shadow:none }
 .vl-detail-copy .vl-button:focus { box-shadow:0 5px 25px #0005 }
-.vl-detail-copy .vl-actions:first-of-type .vl-button:first-child { font-weight:650 }
 .contrast .vl-detail-backdrop { opacity:.1 }
 
 .vl-filter { display:flex; align-items:center; padding-bottom:40px }
@@ -93,4 +92,48 @@
 .vl-filter-value { float:right; max-width:48%; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; opacity:.78 }
 .vl-catalog .vl-actions .vl-button { min-width:0 }
 .vl-catalog .vl-page { white-space:nowrap; padding-left:10px }
-.vl-detail .vl-actions .vl-button { min-width:0 }
+.vl-detail .vl-actions .vl-button { min-width:0; flex-shrink:1; text-overflow:ellipsis }
+.vl-detail-copy .vl-actions .vl-button:first-child { font-weight:620 }
+.vl-catalog .vl-actions .vl-name { flex-shrink:2; min-width:0; margin-left:18px }
+.vl-filter-list button[aria-current="true"]:not(:focus) { background:#ffffff27 }
+
+.vl-episodes .vl-card { width:calc((100% - 66px)/4) }
+.vl-episodes .vl-covers { margin-top:35px }
+.vl-episodes .vl-art { height:220px }
+.vl-episodes .vl-fallback { font-weight:570; font-size:35px; letter-spacing:-1px }
+.vl-episodes .vl-title { font-size:26px; font-weight:550; margin:15px 0 4px }
+.vl-episodes .vl-duration { color:#b6bbbc; font-size:23px; font-variant-numeric:tabular-nums }
+.contrast .vl-episodes .vl-duration { color:inherit }
+
+/* Movies & Series share the same 7-column baseline as Home. Keep control
+   geometry fixed when a long title or a late backdrop replaces the preview. */
+.vl-featured .vl-spot { position:relative; height:454px; width:925px; display:flex; flex-direction:column; justify-content:center; padding-bottom:11px; text-shadow:0 2px 12px #08080b90 }
+.vl-spot .vl-heading { font-size:87px; line-height:1.04; letter-spacing:-3.6px; margin:0 0 16px; -webkit-line-clamp:2 }
+.vl-spot .vl-description { font-size:27px; font-weight:550; color:#e4e6e5; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.vl-spot .vl-summary { font-size:28px; line-height:1.34; min-height:2.68em; -webkit-line-clamp:2; margin:13px 0 0; color:#d5d9d8 }
+.vl-spot .vl-actions { margin-top:27px }
+.vl-spot .vl-button { font-size:27px; height:71px; min-width:0; background:#ffffff1a; text-shadow:none }
+.vl-spot .vl-button[aria-pressed=true]:before { content:"✓"; margin-right:12px }
+.vl-featured .vl-scene,.vl-featured .vl-portrait { position:absolute; pointer-events:none; z-index:0 }
+.vl-featured .vl-scene { top:-126px; right:-88px; width:1450px; height:816px; object-fit:cover; object-position:50% 30%;
+    -webkit-mask-image:linear-gradient(to right,transparent 1%,#0001 21%,#0005 40%,#000 73%),linear-gradient(to bottom,#0008,#000 20%,#000 41%,transparent 86%); -webkit-mask-composite:source-in }
+.vl-featured .vl-portrait { width:540px; height:475px; top:-20px; right:40px; object-fit:contain; opacity:.87;
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 75%,transparent 100%) }
+.vl-featured .vl-spot,.vl-featured>.vl-actions,.vl-featured>.vl-covers { position:relative; z-index:1 }
+.vl-featured>.vl-actions { background:#ffffff12; border-radius:38px; min-height:69px; padding:4px 5px }
+.vl-featured>.vl-actions .vl-button { min-width:0; background:transparent; color:#d8dcdb; font-size:25px; padding:13px 21px; height:61px }
+.vl-featured>.vl-actions .vl-button:focus { background:#f7f8f5; color:#15181a }
+.vl-featured>.vl-actions .vl-button + .vl-button { margin-left:3px }
+.vl-featured>.vl-actions .vl-page { font-size:23px; padding:0 17px; color:#c3c6c7 }
+.vl-featured .vl-covers { margin-top:31px; align-items:flex-start }
+.vl-featured .vl-title { display:none }
+.vl-featured .vl-card { width:calc((100% - 132px)/7) }
+.vl-featured .vl-art { height:322px; border-radius:18px }
+.vl-featured .vl-card:focus .vl-art { box-shadow:0 0 0 3px #090a0d,0 0 0 7px #f7f8f5; transform:translateY(-3px) }
+#tv:not(.eco) .vl-featured .vl-art { transition:transform .12s ease-out }
+.contrast .vl-featured .vl-scene { opacity:.35 }
+.contrast .vl-spot .vl-description,.contrast .vl-spot .vl-summary { color:white }
+#tv.still .vl-featured .vl-card:focus .vl-art { transform:none }
+.vl-detail .vl-detail-art { box-shadow:inset 0 0 0 1px #ffffff18 }
+.vl-detail-copy .vl-actions + .vl-actions .vl-button:not(:focus) { background:none; color:#d5d9d8 }
+.vl-detail-copy .vl-footnote { font-size:24px; margin-top:22px; color:#b7bcbb }

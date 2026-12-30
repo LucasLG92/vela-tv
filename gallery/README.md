@@ -1,6 +1,20 @@
 # Vela in pictures
 
-[Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
+[Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Samsung beta](#samsung-tv-beta) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
+
+## Samsung TV beta
+
+[Download the Samsung kit](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.0-beta.1) · [Set up a TV](../tizen/README.md) · [En español](../tizen/LEEME.md)
+
+These are browser captures of **Vela for Tizen 0.6.0-beta.1** using the included sample collection and fictional schedule. The [Blender Foundation artwork and credits](../tizen/web/media/credits.txt) are included in the kit.
+
+| Home | Expanded sidebar |
+| --- | --- |
+| [![Home with the sample collection](samsung-060-home.webp)](samsung-060-home.webp) | [![Movies preview in the expanded sidebar](samsung-060-rail.webp)](samsung-060-rail.webp) |
+| **Guide** | **Search** |
+| [![Spring in the sample guide](samsung-060-guide.webp)](samsung-060-guide.webp) | [![Search with filters and posters](samsung-060-search.webp)](samsung-060-search.webp) |
+| **Sidebar editor** | **Screensaver** |
+| [![Changing the sidebar order](samsung-060-sidebar.webp)](samsung-060-sidebar.webp) | [![Clock over sample artwork](samsung-060-clock.webp)](samsung-060-clock.webp) |
 
 ## Vela 3.0.13
 

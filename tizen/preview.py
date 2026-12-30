@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT = Path(__file__).resolve().parent / "web"
 WEBAPIS = b'<script src="$WEBAPIS/webapis/webapis.js"></script>'
 FILES = {"index.html", "app.css", "app.js", "data.js", "player.js", "vault.js",
-         "locales.js", "live.js", "library.js", "device.js", "playback.js", "hub.js", "live.css", "library.css", "device.css", "shell.css", "playback.css", "icon.png"}
+         "locales.js", "live.js", "library.js", "device.js", "playback.js", "editor.js", "hub.js", "live.css", "library.css", "device.css", "shell.css", "playback.css", "icon.png"}
 MEDIA = re.compile(r"media/[a-zA-Z0-9_-]+\.(?:png|jpg|webp|mp4|woff2|ttf)")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".png": "image/png",

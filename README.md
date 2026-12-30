@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Android TV, Google TV and Samsung TV (Tizen beta).](gallery/vela-header.svg)
 
-**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; [Samsung TV · Tizen beta](#samsung-tv--tizen-beta) &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.0 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -22,11 +22,17 @@ Choose what opens when you press **Home** on Android TV. On Samsung, open **Vela
 
 ## Samsung TV · Tizen beta
 
-[**Get the Samsung beta**](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.3.0-beta.1) · [Quick start](tizen/README.md) · [Probar en español](tizen/LEEME.md)
+[**Download Samsung 0.6.0 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.0-beta.1/Vela-Samsung-0.6.0-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.0-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
 
-Try Vela on a Samsung Q80B running Tizen 6.5. Browse the three-hour guide, check what’s next without leaving live TV and pick up a Plex or Jellyfin series from Home. Choose **Lite** for inputs, antenna and apps or **Full** for libraries and playlists.
+Put your most-used sections first, hide the ones you skip and see a preview before you save. **Lite** keeps HDMI, antenna and apps close. **Full** adds Plex, Jellyfin, M3U and Xtream. Each profile remembers its sidebar layout for each mode.
 
-**Start with the ZIP** for a browser preview with sample content. Testing the installed version requires a Samsung TV certificate for your device. This is a separate beta with one player. The Home button and tuner guide stay with Samsung. Physical Q80B testing is pending.
+| Preview a film from the sidebar | Find a title across sources |
+| --- | --- |
+| [![Movies selected in Vela for Samsung](gallery/samsung-060-rail.webp)](gallery/samsung-060-rail.webp) | [![Search results in Vela for Samsung](gallery/samsung-060-search.webp)](gallery/samsung-060-search.webp) |
+
+[See all six Samsung screens](gallery/README.md#samsung-tv-beta) from the browser demo with [Blender Foundation sample media](tizen/web/media/credits.txt). Extract the ZIP and open `web/index.html` to try it without an account.
+
+**Testing on a TV** requires a WGT signed for your device. Vela opens from Smart Hub. Samsung manages the Home button and tuner guide. The beta targets the Q80B family on Tizen 6.5, with physical TV validation still pending.
 
 The screenshots and installation instructions below cover **Android TV and Google TV**. See the [Samsung feature notes and limitations](tizen/README.md#connections-and-limits) for Tizen.
 

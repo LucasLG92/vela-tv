@@ -1,4 +1,4 @@
-# Vela para televisores Samsung · 0.3.0-beta.1
+# Vela para televisores Samsung · 0.6.0-beta.1
 
 [Read in English](README.md) · [Pruebas y permisos del televisor](PRIVILEGIOS.md) · [Créditos de las imágenes y el vídeo](web/media/credits.txt) · [Licencia de Inter](web/media/OFL.txt)
 
@@ -6,13 +6,38 @@ Pasa de tu biblioteca a la guía de televisión o a una entrada HDMI con el mand
 
 **Beta para Samsung** con la familia Q80B y Tizen 6.5 como referencia. Vela se abre desde Smart Hub y el botón Inicio sigue a cargo del sistema. Esta edición usa un WGT firmado y se instala y actualiza por separado de la APK de Android. Falta validar la vinculación de cuentas, AVPlay, los controles de hardware y el consumo de memoria en una Q80B real.
 
+## Qué probar en la beta 0.6.0
+
+- **Organizar la barra lateral.** Entra en **Ajustes → Inicio y aspecto → Barra lateral**. Mantén OK, mueve la sección con las flechas y confirma con OK. Pulsa derecha para ocultar o mostrar una sección. Revisa los iconos y elige **Guardar cambios** o **Cancelar**. Cada perfil guarda por separado el orden de Completa y Lite. Inicio y Ajustes permanecen fijos. Puedes mover Aplicaciones, que siempre queda accesible.
+- **Elegir cómo ver los HDMI.** En **Inicio y aspecto → Vista de HDMI**, elige **Tarjetas**, **Monitor** o **Cine**. Puedes recorrer los puertos sin cambiar la señal. Si hay conexión, el icono puede reflejar el nombre que le des al dispositivo. La vista previa y el cambio de entrada dependen de los permisos de Samsung.
+- **Buscar en varias fuentes.** Usa los filtros sobre los seis resultados para ver películas, series, canales, apps o entradas HDMI disponibles. Prueba con un número de puerto o un nombre personalizado. La selección se mantiene aunque la biblioteca tarde en responder.
+- **Configurar el salvapantallas.** En **Ajustes → Widgets → Fondo del salvapantallas**, elige arte de muestra o reloj oscuro. En Completa puedes activar las imágenes de tu biblioteca ya cargada. Pulsa **Vista previa** para comprobarlo. Si hay previsión disponible, verás el tiempo. Invitado y Lite solo ofrecen fondos públicos u oscuros.
+- **Encontrar tus apps ancladas.** En Aplicaciones, las favoritas siguen el orden de la barra y se identifican con una estrella.
+
+### Inicio, biblioteca y televisión
+
+- **Navegar por Inicio.** Baja a los carteles. El título, los datos y la sinopsis cambian con la selección. Al volver a una fila se recupera su último cartel. En la aplicación instalada, **Play** inicia la película o episodio compatible y **OK** abre la ficha. En la barra lateral, detente en Películas o Series para ver una selección de tu biblioteca con las imágenes disponibles.
+- **Explorar la biblioteca.** Películas y Series muestran hasta siete carteles a la vez. Pulsa arriba para acceder a las opciones y vuelve con abajo. En el navegador puedes probar Películas con los cortos de muestra sin conectar una cuenta.
+- **Ajustar la tele.** Muévete por las categorías de la izquierda y pulsa derecha para entrar en las opciones. En **Fuentes y cuentas → TV en directo** elige la miniatura de Guía o Lista. En **Inicio y aspecto → Intensidad del fondo** elige el nivel de imagen que te resulte más cómodo.
+- **Usar los widgets.** Configura un **Acceso rápido** en **Ajustes → Widgets**. En Inicio pulsa arriba desde la cabecera. Con una ciudad configurada puedes abrir la previsión de tres días. Cuando tengas un aviso o un cambio programado, el widget del próximo programa te lleva a su horario sin comenzar la reproducción.
+- **Buscar una emisión.** En **TV en directo → Qué ver** puedes recorrer seis programas por página. Alterna Ahora, Esta noche y A continuación o filtra por género según la información de la guía.
+- **Cambiar de canal.** Durante un directo, pulsa arriba o abajo o escribe la posición en la lista si el mando tiene números. **OK** confirma el cambio. **Atrás** cancela la selección. Con la información visible, mantén OK para cambiar el favorito. En una señal real, OK muestra u oculta la información y Atrás la cierra antes de salir. En el vídeo de muestra, OK pausa y reanuda.
+
+### Otros controles
+
+- **Personalizar Inicio.** En la barra lateral, mantén OK sobre Inicio. En Lite también funciona sobre Entradas HDMI. Mantén OK en una fila, muévela con las flechas y confirma con OK. Pulsa derecha para ver sus opciones. Baja hasta **Guardar cambios** o **Cancelar**. Atrás deshace el movimiento en curso.
+- **Elegir contenido.** En la pestaña **Contenido** puedes unir o separar Plex y Jellyfin en Seguir viendo. Las filas **Ahora en TV** y **Esta noche** necesitan una fuente activa con programación. La vista previa muestra las filas disponibles en ese momento.
+- **Volver a una serie.** Con una biblioteca conectada y un formato compatible, pulsa OK sobre **Continuar** para reanudar desde la cabecera. Mantén OK para abrir la ficha o marcar el título como visto. Al acabar un episodio desde su ficha, Vela ofrece el siguiente si el servidor confirma la secuencia.
+- **Televisión.** Elige guía o lista en **Ajustes → Fuentes y cuentas → TV en directo**. Al actualizar la misma fuente, Vela conserva la selección si el canal sigue disponible. El reproductor limita los reintentos de una señal bloqueada y recuerda durante la sesión qué alternativa funcionó.
+- **Probar sin cuentas.** Reproduce varios segundos de la muestra y pulsa Atrás. Verás el progreso en Inicio y podrás probar el editor. Los canales de la guía de muestra son ficticios.
+
 ## Probar sin instalar
 
-Extrae **Vela-Samsung-0.3.0-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
+Extrae **Vela-Samsung-0.6.0-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
 
 1. En un PC, abre `web/index.html`. Las flechas, Intro y Escape hacen de mando. El idioma se cambia en **Ajustes → Sistema → Idioma**.
 2. Para verlo en la tele, conecta un PC Windows con Python 3.12 y el televisor a la misma red doméstica de confianza. Abre `Probar-Samsung.cmd`, pulsa **S** y escribe en Samsung Internet la dirección completa que aparece en el PC. Si el navegador se queda con las flechas, usa el puntero.
-3. Elige **Reproducir prueba**. Pausa y reanuda el fragmento de *Sintel* de 40 segundos sin sonido. En **TV en directo** puedes recorrer una guía con horarios simulados. Solo *Sintel* incluye vídeo.
+3. Elige **Reproducir prueba**. Pausa y reanuda el fragmento de *Sintel* de 40 segundos sin sonido. En **TV en directo** puedes recorrer una guía con horarios simulados. Solo *Sintel* incluye vídeo. Ábrelo en la guía y pulsa derecha para comprobar el panel de canales.
 4. Pulsa Ctrl+C en el PC para dejar de compartir. La prueba termina automáticamente a los 30 minutos. Mantén la dirección en privado. Deja el cortafuegos y el router con su configuración habitual.
 
 En el navegador utiliza solo enlaces HTTPS públicos sin claves ni datos personales. La vista previa se comparte por HTTP en tu red. Las reglas de acceso del servidor y los formatos compatibles pueden limitar la reproducción. Las funciones propias del televisor requieren instalar Vela.

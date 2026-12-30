@@ -18,6 +18,10 @@
     }
     const symbols = {
         inputs:'<path d="M3 7h18v6l-4 4H7l-4-4zM7 10v2m3-2v2m4-2v2m3-2v2"/>',
+        screen:'<rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M12 17v3m-5 0h10"/>',
+        computer:'<rect x="4" y="4" width="16" height="12" rx="1.5"/><path d="M4 16 2 19h20l-2-3m-9 1h2"/>',
+        console:'<path d="M9 7h6c4-3 6 3 7 9 0 4-2.5 4-5.5-.5h-9C4.5 20 2 20 2 16 3 10 5 4 9 7ZM6 11h4m-2-2v4m7-1h.1m2-2h.1"/>',
+        box:'<rect x="2" y="6" width="20" height="12" rx="3"/><path d="m10 9 5 3-5 3z"/>',
         antenna:'<path d="M6 4a9 9 0 0 0 0 13M18 4a9 9 0 0 1 0 13M9 7a5 5 0 0 0 0 7M15 7a5 5 0 0 1 0 7M12 12v9m-3 0h6"/><circle cx="12" cy="10.5" r="1.5"/>',
         apps:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
         voice:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 1 0 14 0m-7 7v4m-3 0h6"/>',
@@ -133,7 +137,7 @@
             },
             focus() {
                 requested = true;
-                const dest = last || root.querySelector('button');
+                const dest = last || root.querySelector('button:not([hidden])');
                 if (dest) dest.focus({preventScroll:true});
             },
             select(node) {
@@ -208,7 +212,12 @@
     }
     function applications(p) {
         const {c,t} = p;
-        let index = 0, updatePin, hold, handled = false, pressed, apps=[], managing=false, restoring=false;
+        let index = 0, updatePin, hold, handled = false, pressed, apps=[], managing=false, restoring=false, favorites=false;
+        function filterPins() {
+            const id=apps[index].id;
+            favorites=!favorites;
+            render(id);
+        }
         function setHidden(id,hide) {
             const hidden=hiddenIds();
             if (hide) {
@@ -237,10 +246,12 @@
             if(direction)p.select((direction>0?down:up)||back);
         }
         p.back=()=>{
+            if (favorites && !managing && !restoring) {filterPins();return true;}
             if (!managing && !restoring) return false;
-            if (restoring) index=0;
+            if (restoring) { index=0;favorites=false; }
+            const keep=managing && apps[index] && apps[index].id;
             managing=restoring=false;
-            render();
+            render(keep);
             return true;
         };
         function toggle() {
@@ -255,12 +266,13 @@
             c.changed();
             render();
         }
-        function render() {
+        function render(keepId) {
             if (!p.alive()) return;
             clearTimeout(hold);hold=null;
             managing=false;
             p.clear();
             if (!catalogue.length) {
+                apps=[];favorites=restoring=false;
                 const loading = appState === 'loading';
                 const title = loading ? t('Buscando apps…') : t('Smart Hub');
                 const copy = !c.native ? t('Abre Vela instalada en tu Samsung para consultar las aplicaciones que comparte el televisor.')
@@ -274,33 +286,47 @@
             const hidden=hiddenIds();
             const concealed=catalogue.filter(a=>hidden.has(a.id));
             if (!concealed.length) restoring=false;
-            apps=restoring?concealed:catalogue.filter(a=>!hidden.has(a.id));
+            const ids=activePins();
+            if (!ids.length || restoring) favorites=false;
+            apps=restoring?concealed:favorites?ids.map(id=>catalogue.find(a=>a.id===id)):catalogue.filter(a=>!hidden.has(a.id));
             const swap=()=>{restoring=!restoring;index=0;render();};
+            if (keepId) {
+                const found=apps.findIndex(app=>app.id===keepId);
+                if (found>=0 || favorites) index=Math.max(0,found);
+            }
             if (!apps.length) {
                 const {actions}=hero(p,'apps',t('Aplicaciones'),t('Aplicaciones ocultas'),t('Elige qué aplicaciones volver a mostrar en tu perfil.'));
                 p.button(actions,t('Restaurar'),swap);
                 return;
             }
             index = Math.min(index,apps.length-1);
-            const canLaunch = typeof api('application').launch === 'function';
-            const ids = activePins();
+            const manager=api('application');
+            const canLaunch = manager && typeof manager.launch === 'function';
             const top = element(p.root, 'div', 'dv-top');
             const heading = element(top, 'div', 'dv-overview');
-            element(heading, 'h2', '', restoring?t('Aplicaciones ocultas'):t('Tus aplicaciones'));
+            const headingText=restoring?t('Aplicaciones ocultas'):favorites?t('Favoritos'):t('Tus aplicaciones');
+            const selection=element(heading,'h2','');
+            p.root.setAttribute('aria-label',headingText+' · '+apps.length);
             element(heading, 'p', '', restoring?t('Elige qué aplicaciones volver a mostrar en tu perfil.'):canLaunch ? t('OK para abrir · Mantén OK para fijar o quitar') : t('Samsung gestiona la apertura desde Smart Hub.'));
             const actions = p.row(top,'dv-actions');
             const pin = p.button(actions, '', toggle);
             if (!restoring) p.button(actions,t('Organizar'),organize);
+            if (!restoring && ids.length) {
+                const filter=p.button(actions,favorites?t('Ver todas'):'★  '+t('Favoritos'),filterPins);
+                filter.setAttribute('aria-pressed',String(favorites));
+            }
             if (concealed.length) p.button(actions,restoring?t('Volver'):t('Ocultas')+' · '+concealed.length,swap);
             if (!restoring) p.button(actions, t('Actualizar'),scanApps);
             updatePin = () => {
+                selection.textContent=restoring || favorites ? headingText+' · '+apps.length : apps[index].name;
                 pin.textContent = restoring?t('Restaurar'):ids.includes(apps[index].id) ? '★  ' + t('Desanclar') : '☆  ' + t('Anclar');
                 pin.setAttribute('aria-label',pin.textContent + ' · ' + apps[index].name);
             };
             updatePin();
             featureGrid(p,apps,(row,app,i) => {
                 const b = p.button(row,'',() => restoring?setHidden(app.id,false):appItems([app])[0].open(),'dv-app',() => { index=i; updatePin(); });
-                const logo = element(b,'span','dv-logo',app.name.slice(0,1).toUpperCase());
+                b.setAttribute('aria-label',app.name+(ids.includes(app.id)?' · '+t('Posición en la barra')+' '+(ids.indexOf(app.id)+1):''));
+                const logo = element(b,'span','dv-logo',Array.from(app.name)[0].toUpperCase());
                 if (app.icon) {
                     const img = element(logo,'img','');
                     img.alt = '';
@@ -308,10 +334,14 @@
                     img.onerror = () => img.remove();
                     img.src = app.icon;
                 }
-                element(b,'span','dv-title',app.name);
-                if (ids.includes(app.id)) element(b,'span','dv-star','★ '+(ids.indexOf(app.id)+1));
+                const caption=element(b,'span','dv-caption');
+                if (ids.includes(app.id)) {
+                    const star=element(caption,'span','dv-star','★');
+                    element(star,'span','',' '+(ids.indexOf(app.id)+1)).hidden=!favorites;
+                }
+                element(caption,'span','dv-title',app.name);
                 return b;
-            },index,5,3,i => {index=i; render();});
+            },index,6,3,i => {index=i; render();});
         }
         p.intercept = (k,e) => {
             if (k==='Menu' && !managing && !restoring && apps.length && (!e || e.type!=='keyup')) {organize();return true;}
@@ -336,7 +366,7 @@
             return true;
         };
         p.cleanup = p.suspend = () => {clearTimeout(hold);hold=null;pressed=null;handled=false;};
-        p.renderApps = render;
+        p.renderApps = () => render(apps[index] && apps[index].id);
         render();
         if (appState !== 'loading' && c.native) scanApps();
     }
@@ -345,19 +375,98 @@
         const label=context.get('hdmiAlias'+port,'');
         return typeof label==='string'?label.slice(0,32).trim():'';
     }
+    // VIDEOSOURCE only identifies the port. A user label can suggest artwork,
+    // never a connection, a brand name, or a signal that Samsung did not report.
+    function portArt(name) {
+        const slug=norm(name);
+        if (/\b(nintendo|switch|ps[1-5]?|playstation|xbox|wii|console|consola)\b/.test(slug)) return 'console';
+        if (/\b(pc|mac|macbook|imac|laptop|computer|ordenador|portatil)\b/.test(slug)) return 'computer';
+        if (/\b(mecool|chromecast|firestick|apple tv|fire tv|roku|shield|box)\b/.test(slug)) return 'box';
+        return 'screen';
+    }
+    // Home, HDMI and antenna share a single SystemInfo lookup. Neither discovering
+    // a port nor selecting its card on Home calls TVWindow.show / setSource.
+    let inputRequest=null,inputCache=null,inputTime=0;
+    function invalidateInputs(){
+        if(inputRequest){
+            clearTimeout(inputRequest.timer);
+            inputRequest.listener=null;
+            inputRequest=null;
+        }
+        ports=[];inputCache=null;inputTime=0;
+    }
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidateInputs();});
+    window.addEventListener('pagehide',invalidateInputs);
+    function videoInputs(data){
+        if(!data || !Array.isArray(data.connected))return null;
+        const found=new Map();
+        function add(src,connected){
+            if(!src || (src.type!=='HDMI'&&src.type!=='TV'))return;
+            if(src.type==='HDMI' && (!Number.isInteger(src.number)||src.number<1||src.number>2147483647))return;
+            const key=src.type==='TV'?'TV':'HDMI '+src.number;
+            // Samsung reports signal=null in SystemInfo even for a connected cable.
+            // Never infer a live picture, and let an explicit disconnected state win.
+            if(found.has(key)&&(src.type==='TV'||!found.get(key).connected))return;
+            found.set(key,{src,connected:connected && src.signal!==false});
+        }
+        for(const src of data.connected)add(src,true);
+        for(const src of data.disconnected||[])add(src,false);
+        return Array.from(found.values()).sort((a,b)=>a.src.number-b.src.number);
+    }
+    function queryInputs(force,listener){
+        if(!context||!context.native||document.hidden)return;
+        if(inputRequest){
+            // There is at most one visible hardware panel.
+            if(listener)inputRequest.listener=listener;
+            return;
+        }
+        const age=Date.now()-inputTime;
+        if(!force && inputTime && age>=0 && age<(inputCache?15000:1000)){
+            if(listener)listener(inputCache);
+            return;
+        }
+        const c=context,info=api('systeminfo');
+        const request=inputRequest={listener};
+        const done=data=>{
+            if(inputRequest!==request||c!==context)return;
+            clearTimeout(request.timer);
+            inputRequest=null;
+            if(document.hidden)return;
+            try {inputCache=videoInputs(data);}catch(_){inputCache=null;}
+            inputTime=Date.now();
+            const detected=(inputCache||[]).filter(v=>v.src.type==='HDMI'&&v.connected).map(v=>v.src.number);
+            const changed=ports.length!==detected.length||ports.some((n,i)=>detected[i]!==n);
+            ports=detected;
+            const notify=request.listener;request.listener=null;
+            if(notify)notify(inputCache);
+            if(changed&&context===c)c.changed();
+        };
+        if(!info||typeof info.getPropertyValue!=='function'){done(null);return;}
+        request.timer=setTimeout(()=>done(null),6000);
+        try {info.getPropertyValue('VIDEOSOURCE',done,()=>done(null));}
+        catch(_){done(null);}
+    }
+    function refreshInputs(force=false){
+        // pageshow may immediately follow either start or visibilitychange.
+        // Hidden views have already invalidated their snapshot, so no delay on wake.
+        const age=Date.now()-inputTime;
+        if(context&&context.get('inputRows',true))queryInputs(force&&age>=1000);
+    }
     function sources(p, initial) {
         const {c,t} = p, aerial = p.section === 'antenna';
         const info = api('systeminfo'), tv = api('tvwindow');
-        const enabled = !!(tv && info && tv.show && tv.setSource && info.getPropertyValue);
+        const discovery=!!(info && typeof info.getPropertyValue==='function');
+        const enabled=!!(discovery && tv && typeof tv.show==='function' && typeof tv.setSource==='function' && typeof tv.hide==='function');
+        const canList=discovery && (!aerial || enabled);
         let options = [], index = 0, generation = 0, timer, overlayTimer, busy, visible, full;
-        let status, display, preview, label, previewing, usb, editing;
+        let status, display, preview, label, previewing, usb, editing, portKey;
         const normal = () => {
             if (full) c.fullscreen(false);
             full = visible = busy = false;
             p.root.classList.remove('dv-full','dv-previewing');
             if (display) display.hidden = true;
             if (preview) preview.textContent=t('Vista previa');
-            if (status) status.textContent=label;
+            if (status) status.textContent=portKey ? options[index].title : label;
             clearTimeout(overlayTimer);
         };
         const hide = () => {try {tv.hide(none,none,'MAIN');} catch (_) {}};
@@ -428,7 +537,7 @@
         }
         function rename(port) {
             close();
-            editing=true;
+            editing=true;portKey=null;
             p.clear();
             const view=hero(p,'inputs',t('Nombre personalizado'),'HDMI '+port,t('Este nombre solo se aplica a tu perfil.'));
             const input=document.createElement('input');
@@ -455,18 +564,126 @@
             };
             input.focus();
         }
+        function exploreUSB() {
+            close();
+            portKey=null;
+            usb=usbPanel(p,() => { usb=null;render();p.focus(); });
+        }
+        // A single, stable 16:9 surface is shared across the three layouts.
+        // Focus changes move the highlight and copy only. TVWindow needs a click.
+        function switcher() {
+            const saved=c.get('hdmiStyle','cards');
+            const mode=['monitor','cinema'].includes(saved)?saved:'cards';
+            const vertical=mode==='monitor';
+            const wrap=element(p.root,'div','dv-switch dv-'+mode);
+            const summary=element(wrap,'div','dv-summary');
+            const kind=element(summary,'span','dv-state');
+            const title=element(summary,'h1','');
+            previewing=element(wrap,'div','dv-stage');
+            const artwork=element(previewing,'span','dv-art');
+            status=element(previewing,'span','dv-status');
+            const actions=p.row(wrap,'dv-actions');
+            const first=Math.max(0,Math.min(index-1,options.length-4));
+            const shown=options.slice(first,first+4);
+            let row, lastConnected;
+            function describe() {
+                const entry=options[index], active=entry.connected;
+                const name=alias(entry.src.number);
+                label=active?t('Conectado'):t('Sin conexión');
+                kind.textContent=(name?entry.title+'  ·  ':'')+label;
+                kind.classList.toggle('dv-linked',active);
+                title.textContent=name||entry.title;
+                display.textContent='‹   '+t('Volver')+'    ·    '+title.textContent;
+                const glyph=active?portArt(name):'screen';
+                if (artwork.dataset.glyph!==glyph) {
+                    artwork.dataset.glyph=glyph;
+                    artwork.textContent='';
+                    symbol(artwork,glyph);
+                }
+                status.textContent=entry.title;
+                // Keep the action row while moving between similar ports.
+                if (lastConnected===active) return;
+                lastConnected=active;
+                actions.textContent='';
+                preview=null;
+                if (active && enabled) {
+                    p.button(actions,t('Ver ahora'),()=>open(true));
+                    preview=p.button(actions,t('Vista previa'),()=>open(false));
+                }
+                p.button(actions,t('Renombrar'),()=>rename(options[index].src.number));
+                p.button(actions,t('Actualizar'),()=>refresh(true));
+            }
+            describe();
+            if (mode==='cards') element(wrap,'h2','',t('Tus conexiones'));
+            row=p.row(wrap,'dv-ports');
+            function select(next) {
+                if (next===index) return;
+                if (busy||visible) close();
+                row.children[index-first].classList.remove('dv-active');
+                index=next;
+                row.children[index-first].classList.add('dv-active');
+                describe();
+            }
+            shown.forEach((entry,i)=>{
+                const name=alias(entry.src.number);
+                const state=entry.connected?t('Conectado'):t('Sin conexión');
+                const focus=()=>select(first+i);
+                const b=tile(p,row,entry.connected?portArt(name):'screen',name||entry.title,
+                    (name?entry.title+' · ':'')+state,()=>{
+                        focus();
+                        if (!entry.connected) c.toast(t('Comprueba la conexión en el televisor.'));
+                        else if (!enabled) c.toast(t('Abre esta entrada desde el menú Fuente de Samsung.'));
+                        else open(true);
+                    },focus);
+                b.classList.toggle('dv-active',index===first+i);
+                if (entry.connected) b.classList.add('dv-linked');
+            });
+            tile(p,row,'folder',t('Explorar USB'),t('Vídeos locales'),exploreUSB);
+            const focusPort=()=>row.children[index-first].focus({preventScroll:true});
+            const focusActions=()=>actions.firstChild.focus({preventScroll:true});
+            portKey=k=>{
+                const active=document.activeElement;
+                if (actions.contains(active)) {
+                    if ((!vertical&&k==='Down')||(vertical&&(k==='Up'||(k==='Left'&&active===actions.firstChild)))) {
+                        focusPort();return true;
+                    }
+                    return false;
+                }
+                if (!row.contains(active)) return false;
+                if (vertical&&k==='Left') {c.rail();return true;}
+                if ((!vertical&&k==='Up')||(vertical&&k==='Right')) {focusActions();return true;}
+                const usbFocused=active===row.lastChild;
+                const step=k===(vertical?'Down':'Right')?1:k===(vertical?'Up':'Left')?-1:0;
+                if (!step) return false;
+                const next=(usbFocused?first+shown.length:index)+step;
+                if (next<0) {
+                    if (!vertical) c.rail();
+                } else if (next>=first && next<first+shown.length) {
+                    row.children[next-first].focus({preventScroll:true});
+                } else if (next<options.length) {
+                    close();index=next;render();
+                } else if (!usbFocused) row.lastChild.focus({preventScroll:true});
+                else if (vertical) focusActions();
+                return true;
+            };
+            p.select(row.children[index-first]);
+        }
         function render(message) {
             if (!p.alive()) return;
             p.clear();
+            display = element(p.root,'button','dv-return','');
+            display.hidden = true;
+            display.onclick = () => {close();p.focus();};
+            portKey=null;
             const entry = options[index];
-            const selected = entry && entry.connected;
+            if (!aerial && !message && entry) {switcher();return;}
+            const selected = !message && entry && entry.connected;
             label = message || (selected ? t('Conectado') : t('Sin conexión'));
             const custom=entry && !aerial && alias(entry.src.number);
             const kind = custom ? entry.title+' · '+t('Nombre personalizado'):aerial ? t('Televisión') : t('Fuentes');
             const title = custom || (entry ? entry.title : aerial ? t('Antena') : t('Entradas HDMI'));
-            const copy = !enabled ? t('Con la aplicación instalada, Vela consulta las fuentes que comparte el televisor. Desde el navegador puedes usar el menú Fuente de Samsung.')
+            const copy = !canList ? t('Con la aplicación instalada, Vela consulta las fuentes que comparte el televisor. Desde el navegador puedes usar el menú Fuente de Samsung.')
                 : aerial ? t('Vuelve al canal sintonizado. Para cambiar de canal o buscar emisoras, usa la televisión en directo de Samsung.')
-                : selected ? t('Abre la imagen aquí o pasa a pantalla completa. Pulsa Atrás para volver.')
                 : t('Conecta el dispositivo, enciéndelo y pulsa Actualizar.');
             const view = hero(p,p.section,kind,title,copy);
             previewing = view.stage;
@@ -476,65 +693,32 @@
                 p.button(view.actions,t('Ver ahora'),() => open(true));
                 preview = p.button(view.actions,t('Vista previa'),() => open(false));
             }
-            if (enabled) p.button(view.actions,t('Actualizar'),refresh);
-            if (!enabled) p.button(view.actions, t('Volver a Inicio'), () => c.go('home'));
+            if (canList) p.button(view.actions,t('Actualizar'),()=>refresh(true));
+            else p.button(view.actions, t('Volver a Inicio'), () => c.go('home'));
             if (aerial) {
                 if (!c.lite()) p.button(view.actions,t('Guía de TV'),() => c.go('live'));
             } else {
-                if (entry && !message) p.button(view.actions,t('Renombrar'),()=>rename(entry.src.number));
-                const row = p.row(p.root,'dv-sources');
-                if (options.length >= 4) row.classList.add('dv-four');
-                const begin = Math.max(0,Math.min(index-1,options.length-4));
-                options.slice(begin,begin+4).forEach((item,offset) => {
-                    const b = tile(p,row,'inputs',item.title,alias(item.src.number) || (item.connected?t('Conectado'):t('Sin conexión')),() => {
-                        if (index===begin+offset) { if (selected) open(true);return; }
-                        close(); index=begin+offset;render();p.focus();
-                    });
-                    if (index===begin+offset) b.classList.add('dv-active');
-                });
-                tile(p,row,'folder',t('Explorar USB'),t('Vídeos locales'),() => {
-                    close();
-                    usb=usbPanel(p,() => { usb=null;render();p.focus(); });
-                });
+                tile(p,p.row(p.root,'dv-sources'),'folder',t('Explorar USB'),t('Vídeos locales'),exploreUSB);
             }
-            display = element(p.root,'button','dv-return','‹   '+t('Volver')+'    ·    '+title);
-            display.hidden = true;
-            display.onclick = () => {close();p.focus();};
+            display.textContent='‹   '+t('Volver')+'    ·    '+title;
         }
-        function refresh() {
+        function refresh(force=false) {
             close();
-            if (!enabled) {render(t('Solo en la aplicación'));return;}
+            if (!canList) {render(t('Solo en la aplicación'));return;}
             const op = ++generation;
             const done = data => {
                 if (op!==generation || !p.alive()) return;
-                ++generation;clearTimeout(timer);
+                ++generation;
                 const old = options[index];
-                const next = new Map();
-                function add(list, connected) {
-                    for (const src of list || []) {
-                        if (!src || src.type!==(aerial?'TV':'HDMI')) continue;
-                        const title = aerial ? t('Antena') : 'HDMI '+src.number;
-                        if (!next.has(title)) next.set(title,{src,title,connected});
-                    }
-                }
-                if (data) {
-                    add(data.connected,true);
-                    add(data.disconnected,false);
-                }
-                options = Array.from(next.values()).sort((a,b) => a.src.number-b.src.number);
-                if (!aerial) {
-                    ports=options.filter(item=>item.connected).map(item=>item.src.number);
-                    c.changed();
-                }
+                options=(data||[]).filter(v=>v.src.type===(aerial?'TV':'HDMI')).map(({src,connected})=>
+                    ({src,connected,title:aerial?t('Antena'):'HDMI '+src.number}));
                 index = old ? options.findIndex(item => item.title===old.title) : options.findIndex(item=>item.src.number===initial);
                 initial=null;
                 if (index<0) index=Math.max(0,options.findIndex(item => item.connected));
                 render(data ? (options.length ? '' : t('Sin fuentes disponibles')) : t('Acceso no disponible'));
             };
             render(t('Consultando…'));
-            timer = setTimeout(() => done(null),6000);
-            try {info.getPropertyValue('VIDEOSOURCE',done,() => done(null));}
-            catch (_) {done(null);}
+            queryInputs(force,done);
         }
         const leave = event => {
             if (document.hidden || (event.type==='focusin' && !p.owns())) {
@@ -544,12 +728,14 @@
         document.addEventListener('visibilitychange',leave);
         document.addEventListener('focusin',leave);
         p.cleanup = () => {
+            if(inputRequest)inputRequest.listener=null;
             document.removeEventListener('visibilitychange',leave);
             document.removeEventListener('focusin',leave);
             if (usb) usb.close();
             close();
         };
         p.suspend = () => { if (visible || busy) close(); };
+        p.resume = () => { if (p.alive() && !editing && !usb && !visible && !busy && !document.hidden)refresh(); };
         p.tvBusy=()=>visible||busy;
         p.back = () => {
             if (editing) {editing=false;render();p.focus();return true;}
@@ -569,7 +755,7 @@
                 }
                 return true;
             }
-            return false;
+            return portKey ? portKey(key) : false;
         };
         refresh();
     }
@@ -742,7 +928,7 @@
         ++appRequest;
         clearTimeout(appTimeout);
         catalogue=[];
-        ports=[];
+        invalidateInputs();
         appState='';
         context=null;
     }
@@ -762,7 +948,7 @@
         return current;
     }
     window.VelaDevice = {
-        init, mount, unmount, reset,
+        init, mount, unmount, reset, refreshInputs,
         movePin,
         unpin(index) {
             const ids=activePins();
@@ -776,8 +962,9 @@
             const c=context;
             return ports.map(port=>{
                 const custom=alias(port), name='HDMI '+port;
-                return {title:custom||name,subtitle:custom?name+' · '+c.t('Nombre personalizado'):c.t('Entradas HDMI'),
-                    open() {if (context===c) c.go('inputs',{port});}};
+                return {id:'hdmi-'+port,port,status:c.t('Conectado'),title:custom||name,
+                    subtitle:custom?name+' · '+c.t('Nombre personalizado'):c.t('Entradas HDMI'),
+                    open() {if(context===c&&ports.includes(port))c.go('inputs',{port});}};
             });
         },
         pins() {

@@ -2782,5 +2782,71 @@
     "height": 720,
     "version": "3.0.13",
     "sha256": "1705b8103849b5bcae24d84dcb213d9ee145e3fbf30c7f99fdf900bc08fdee24"
+  },
+  {
+    "file": "samsung-060-home.webp",
+    "title": "Vela for Samsung TV · Home and the sample collection",
+    "source": "Chromium browser preview of the Samsung Tizen beta. Bundled sample media by the Blender Foundation. No physical TV or personal account.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.0-beta.1",
+    "sha256": "c56fbf1f281a7250cd5b2f299f7f2c6d094874c8c2946e36ad93db284ac330f5"
+  },
+  {
+    "file": "samsung-060-rail.webp",
+    "title": "Vela for Samsung TV · Movie preview in the expanded sidebar",
+    "source": "Chromium browser preview of the Samsung Tizen beta. Bundled sample media by the Blender Foundation. No physical TV or personal account.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.0-beta.1",
+    "sha256": "98683d7406a83b9ee4d2abf82e3bc598973faba08cfff303da0df22920aac99f"
+  },
+  {
+    "file": "samsung-060-sidebar.webp",
+    "title": "Vela for Samsung TV · Reorder and hide sections",
+    "source": "Chromium browser preview of the Samsung Tizen beta. Bundled sample media by the Blender Foundation. No physical TV or personal account.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.0-beta.1",
+    "sha256": "ff436ea03b703b7881bfe1877f7964e7d2eb2322a981597a00b8280c30b36862"
+  },
+  {
+    "file": "samsung-060-search.webp",
+    "title": "Vela for Samsung TV · Search across sources",
+    "source": "Chromium browser preview of the Samsung Tizen beta. Bundled sample media by the Blender Foundation. No physical TV or personal account.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.0-beta.1",
+    "sha256": "937d31ccadcfd6cbf96a2ec774ddd4283f69de4e38f6113c644004a9cddcd99c"
+  },
+  {
+    "file": "samsung-060-guide.webp",
+    "title": "Vela for Samsung TV · Programme guide and next show",
+    "source": "Chromium browser preview of the Samsung Tizen beta. Bundled sample media by the Blender Foundation. No physical TV or personal account.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.0-beta.1",
+    "sha256": "5b92813e961a974f09940b6aaf90ce9f912e4c092c23692186db7ed3852bd431"
+  },
+  {
+    "file": "samsung-060-clock.webp",
+    "title": "Vela for Samsung TV · Screensaver with sample artwork",
+    "source": "Chromium browser preview of the Samsung Tizen beta. Bundled sample media by the Blender Foundation. No physical TV or personal account.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.0-beta.1",
+    "sha256": "86af3cd3cb8f6eb359e39093aacda433a057b263e84a843626961b30494931dc"
   }
 ]

@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '../web/player.js'), 'utf8')
 const stream = 'https://example.invalid/channel.m3u8?key=private';
 
 function fixture(native = true) {
-    const calls = [], events = [], timers = new Set(), surfaces = new Set();
+    const calls = [], events = [], timers = new Set(), surfaces = new Set(), delays=[];
     const av = {
         open() { calls.push('open'); },
         setListener(listener) { this.listener = listener; },
@@ -21,7 +21,7 @@ function fixture(native = true) {
     };
     const window = {
         webapis: native ? { avplay: av } : undefined,
-        setTimeout(callback, ms) { assert.equal(ms, 20000); timers.add(callback); return callback; },
+        setTimeout(callback, ms) { delays.push(ms);timers.add(callback); return callback; },
         clearTimeout(id) { timers.delete(id); }
     };
     const video = {
@@ -48,8 +48,43 @@ function fixture(native = true) {
     vm.runInNewContext(source, {window});
     const create = () => new window.VelaPlayer(video, (state, detail) => events.push([state, detail]));
     const states = () => events.map(([state]) => state);
-    return {player: create(), create, av, calls, events, states, video, timers, surfaces};
+    return {player: create(), create, av, calls, events, states, video, timers, surfaces,delays};
 }
+
+test('AVPlay tries a backup sooner and uses the full wait for a single source',()=>{
+    const {av,player,delays,timers}=fixture();
+    player.open(stream,false,true);av.ok();av.listener.onbufferingstart();
+    player.open(stream,false,false);
+    assert.deepEqual(delays,[12000,12000,20000]);
+    player.stop();
+    assert.equal(timers.size,0);
+});
+test('Unsupported pause and audio changes never close the live decoder',()=>{
+    const {av,player,states,surfaces}=fixture();
+    player.open(stream);av.ok();
+    const pause=av.pause;
+    av.pause=()=>{throw Error('NotSupportedError');};
+    assert.equal(player.toggle(),false);
+    assert.equal(surfaces.size,1);
+    assert.equal(states().at(-1),'playing');
+    av.pause=pause;player.toggle();
+    av.getTotalTrackInfo=()=>[{type:'AUDIO',index:0}];
+    assert.equal(player.tracks('AUDIO').length,0);
+    player.toggle();assert.equal(player.tracks('AUDIO').length,1);
+    player.stop();
+});
+test('A live clock avoids asking for duration and distinguishes an absent clock from zero',()=>{
+    const {player,av}=fixture();let calls=0;
+    av.getDuration=()=>{calls++;return 101000;};
+    player.open(stream);av.ok();
+    av.getCurrentTime=()=>NaN;
+    assert.equal(player.progress(true),null);
+    av.getCurrentTime=()=>0;
+    assert.equal(player.progress(true).seconds,0);
+    assert.equal(calls,0);
+    assert.equal(player.progress().duration,101);
+    player.stop();
+});
 
 test('AVPlay opens fullscreen, preserves aspect, and closes on completion', () => {
     const {player, av, states, video, timers, calls, surfaces} = fixture();

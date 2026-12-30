@@ -29,29 +29,29 @@
             }
         }
 
-        function notify(s, state, detail) {
+        function notify(s, state, detail, reason) {
             if (s !== current || s.state === state) return;
             // A TV may alternate buffering/playing without advancing the stream.
             if(state==='loading'&&s.started){
                 const now=Date.now();
                 if(!s.firstStall||now-s.firstStall>30000){s.firstStall=now;s.stalls=0;}
-                if(++s.stalls>8){state='error';detail=failure;}
+                if(++s.stalls>8){state='error';detail=failure;reason='stall';}
             }
             s.state = state;
             root.clearTimeout(s.timer);
             if (state === 'loading') {
                 s.timer = root.setTimeout(function () {
-                    notify(s, 'error', 'La emisión tarda demasiado en responder.');
-                }, 20000);
+                    notify(s, 'error', 'La emisión tarda demasiado en responder.', 'timeout');
+                }, s.wait);
             } else if (state === 'ended' || state === 'error') {
                 stop();
             }
-            onState(state, detail || '');
+            onState(state, detail || '', reason);
         }
 
-        function fail(s) {
+        function fail(s, code) {
             // Player errors may include the stream URL and provider credentials.
-            notify(s, 'error', failure);
+            notify(s, 'error', failure, code==='PLAYER_ERROR_CONNECTION_FAILED'?'network':undefined);
         }
 
         function nativePlay(s, url) {
@@ -69,8 +69,8 @@
                     if (s.started && s.state === 'loading') notify(s, 'playing');
                 },
                 onstreamcompleted: function () { notify(s, 'ended', 'Emisión finalizada.'); },
-                onerror: function () { fail(s); },
-                onerrormsg: function () { fail(s); }
+                onerror: function (code) { fail(s,code); },
+                onerrormsg: function (code) { fail(s,code); }
             });
             // Samsung specifies a fixed 1920 × 1080 reference rectangle, including on UHD TVs.
             s.av.setDisplayRect(0, 0, 1920, 1080);
@@ -82,7 +82,7 @@
                     s.started = true;
                     notify(s, 'playing');
                 } catch (_) { fail(s); }
-            }, function () { fail(s); });
+            }, function (code) { fail(s,code); });
         }
 
         function playVideo(s) {
@@ -100,7 +100,9 @@
                 waiting: function () { if (!video.paused) notify(s, 'loading', 'Cargando…'); },
                 pause: function () { if (video.paused && !video.ended) notify(s, 'paused', 'En pausa'); },
                 ended: function () { if (video.ended) notify(s, 'ended', 'Emisión finalizada.'); },
-                error: function () { if (video.error) fail(s); }
+                error: function () {
+                    if (video.error) notify(s,'error',failure,video.error.code===2?'network':undefined);
+                }
             };
             Object.keys(s.events).forEach(function (name) {
                 video.addEventListener(name, s.events[name]);
@@ -109,7 +111,7 @@
             playVideo(s);
         }
 
-        this.open = function (url, fromStorage) {
+        this.open = function (url, fromStorage, fastFallback) {
             if (disposed) return;
             if (owner) owner();
             var remote = typeof url === 'string' && /^https?:\/\/[^\s/]+(?:\/\S*)?$/i.test(url);
@@ -118,7 +120,7 @@
                 onState('error', 'Dirección de vídeo no válida.');
                 return;
             }
-            var s = current = {events: {}, display: video.style.display};
+            var s = current = {events: {}, display: video.style.display, wait:fastFallback?12000:20000};
             owner = stop;
             notify(s, 'loading', 'Cargando…');
             if (s !== current) return;
@@ -131,7 +133,7 @@
 
         this.toggle = function () {
             var s = current;
-            if (!s || (s.state !== 'playing' && s.state !== 'paused')) return;
+            if (!s || (s.state !== 'playing' && s.state !== 'paused')) return false;
             var pause = s.state === 'playing';
             try {
                 if (s.av) {
@@ -140,18 +142,26 @@
                     notify(s, pause ? 'paused' : 'playing', pause ? 'En pausa' : '');
                 } else if (pause) video.pause();
                 else playVideo(s);
-            } catch (_) { fail(s); }
+                return true;
+            } catch (_) {
+                // Unsupported live pause is a control failure, not a broken stream.
+                if (pause) return false;
+                fail(s);
+                return false;
+            }
         };
 
         // Portable controls for the web runtime and Samsung's AVPlay.
-        this.progress = function () {
+        this.progress = function (clockOnly) {
             if (!current) return null;
             try {
                 const av = current.av;
                 const sec = av ? av.getCurrentTime()/1000 : video.currentTime;
+                if (!Number.isFinite(sec) || sec < 0) return null;
+                if (clockOnly) return {seconds:sec,duration:0};
                 let end = 0;
                 try {end = av ? av.getDuration()/1000 : video.duration;} catch (_) { /* A live stream may have no duration. */ }
-                return {seconds: Number.isFinite(sec) ? Math.max(0,sec) : 0, duration: Number.isFinite(end) ? Math.max(0,end) : 0};
+                return {seconds:sec, duration: Number.isFinite(end) ? Math.max(0,end) : 0};
             } catch (_) { return null; }
         };
         // Read a live window only when the source explicitly makes one available.
@@ -198,17 +208,18 @@
             if (!current) return [];
             try {
                 if (current.av) {
+                    if (type==='AUDIO' && current.state==='paused') return [];
                     let selected;
                     try { selected=current.av.getCurrentStreamInfo().find(track=>track.type===type); } catch (_) {}
                     return current.av.getTotalTrackInfo().filter(t=>t.type===type).map(t=>{
                         let label='';
                         try { const data=JSON.parse(t.extra_info); label=data.language||data.track_lang||''; } catch (_) {}
-                        return {id:t.index, label:String(label || t.index+1),
+                        return {id:t.index, label:String(label || t.index+1).slice(0,48),
                             current:!!(selected && selected.index===t.index) && !(type==='TEXT'&&current.silent)};
                     });
                 }
                 const source=type==='AUDIO'?video.audioTracks:video.textTracks;
-                return Array.from(source||[],(v,i)=>({id:i,label:v.label||v.language||String(i+1),
+                return Array.from(source||[],(v,i)=>({id:i,label:String(v.label||v.language||i+1).slice(0,48),
                     current:type==='AUDIO'?v.enabled:v.mode==='showing'}));
             } catch (_) { return []; }
         };
@@ -216,8 +227,13 @@
             if (!current) return false;
             try {
                 if (current.av) {
+                    if (type==='AUDIO' && current.state==='paused') return false;
                     if (type==='TEXT') current.av.setSilentSubtitle(id===-1);
-                    if (id!==-1) current.av.setSelectTrack(type,id);
+                    if (id!==-1) try {current.av.setSelectTrack(type,id);}
+                    catch (_) {
+                        if(type==='TEXT'&&current.silent)current.av.setSilentSubtitle(true);
+                        return false;
+                    }
                     if (type==='TEXT')current.silent=id===-1;
                 } else {
                     const source=type==='AUDIO'?video.audioTracks:video.textTracks;

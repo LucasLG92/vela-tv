@@ -56,9 +56,9 @@ const address = 'https://list.invalid/tv.m3u';
 const channels = '#EXTM3U\n' + Array.from({length:14},(_,i)=>
     '#EXTINF:-1 tvg-id="'+i+'" group-title="'+(i<8?'General':'Cine')+'",Canal '+i+' HD\nlive/'+i+'.m3u8').join('\n');
 
-function guide(id) {
+function guide(id,now=Date.now()) {
     const stamp = d=>new Date(d+3600000).toISOString().slice(0,19).replace(/\D/g,'')+' +0100';
-    const start = Date.now()-15*60000;
+    const start = now-15*60000;
     const items = ['Previo','Ahora &amp; cine [COLOR tomato]T1[/COLOR]','Después','Más tarde'];
     return '<tv><channel id="'+id+'"><display-name>Canal 0</display-name></channel>'+
         items.map((title,i)=>'<programme start="'+stamp(start+(i-1)*1800000)+'" stop="'+stamp(start+i*1800000)+'" channel="'+id+'">'+
@@ -506,4 +506,283 @@ test('Forgetting a source wins over a pending vault write',async t=>{
     f.el('source').click();f.el('disconnect').click();hold();await settle();
     assert.equal(vault.value,null);
     assert.equal(vault.log.at(-1),'remove:live');
+});
+
+function pieces(value,width=7) {
+    const bytes=new TextEncoder().encode(value);
+    let pos=0;
+    return new Response(new ReadableStream({
+        pull(controller) {
+            if(pos>=bytes.length){controller.close();return;}
+            controller.enqueue(bytes.subarray(pos,pos+width));pos+=width;
+        }
+    }));
+}
+test('M3U and XMLTV stream across line breaks, attributes, UTF-8 bytes and the final line',async t=>{
+    const f=fixture(t,url=>url===address?
+        pieces('#EXTM3U url-tvg="epg.xml"\r\n#EXTINF:-1 tvg-id="0" tvg-name="Café, Cine HD",\r\n#EXTGRP:Niños\r\nclips/0.ts',1):
+        pieces(guide('0'),5));
+    f.connect(address);await settle();
+    assert.equal(f.api.search('cafe')[0].title,'Café, Cine');
+    assert.match(f.api.search('cafe')[0].subtitle,/Ahora/);
+    f.press('Right','OK');
+    assert.equal(f.plays[0].url,'https://list.invalid/clips/0.ts');
+});
+test('Xtream streams a nested response and rejects a truncated replacement without losing the list',async t=>{
+    let valid=true;
+    const entries=[{name:'Café, "live" [a,b] \\',stream_id:8,
+        category_id:'2',provider:[{text:'quotes " } ], ]'},null,false]},null,
+        {name:'Segundo canal',stream_id:9}];
+    const f=fixture(t,url=>{
+        if(url.includes('get_live_categories'))return [{category_id:2,category_name:'Niños'}];
+        if(url.includes('get_live_streams'))return pieces(valid?' \n'+JSON.stringify(entries)+'\r\n':'[{"name":"Reemplazo","stream_id":1},',1);
+        return guide('0');
+    },true);
+    f.connect('https://host.invalid','test','placeholder');await settle();
+    assert.equal(f.api.search('Café')[0].title,entries[0].name);
+    assert.ok(f.api.search('Segundo')[0]);
+    valid=false;f.el('sync').click();await settle();
+    assert.ok(f.api.search('Segundo')[0]);
+    assert.equal(f.api.search('Reemplazo').length,0);
+    assert.match(f.d.querySelector('.vl-warning').textContent,/lista anterior/);
+});
+test('refresh keeps the category, channel, guide and selected programme through provider reordering',async t=>{
+    const epg='https://guide.invalid/tv.xml',routes={[address]:channels,[epg]:guide('10')};
+    const f=fixture(t,url=>routes[url]);f.connect(address,'','',epg);await settle();
+    f.press('OK','Down','Down','Down','Down','Right','Down','Down','Right','OK');
+    f.el('switch').click();
+    assert.match(f.text(),/Cambio programado/);
+    assert.equal(f.focus(),'row:2');
+    routes[address]=channels.replace('#EXTM3U','#EXTM3U\n#EXTINF:-1 group-title="Cine",Nuevo\nhttps://video.invalid/added.ts');
+    routes[epg]=pieces(guide('10').slice(0,-12));
+    f.el('sync').click();await settle();
+    assert.match(f.d.querySelector('.vl-axis .vl-tick').textContent,/Cine/);
+    assert.match(f.d.querySelector('.vl-warning').textContent,/Guía anterior/);
+    assert.equal(f.api.search('Nuevo').length,1);
+    assert.equal(f.api.search('Ahora').length,1);
+    assert.equal(f.api.search('Ahora')[0].title,'Canal 10');
+    assert.match(f.d.querySelector('.vl-feature h2').textContent,/Después/);
+    assert.match(f.text(),/Cambio programado/);
+    f.press('Right');assert.equal(f.focus(),'row:3');
+    // The provider moved the boundary. The selected slot should not jump
+    // backwards, and the reminder for the former title must be cancelled.
+    routes[epg]=guide('10',Date.now()+15000).replace('Después','Cambio de programación');
+    f.el('sync').click();await settle();
+    assert.equal(f.el('alerts'),null);assert.match(f.hints.at(-1),/sin coincidencia/);
+    assert.match(f.d.querySelector('.vl-feature h2').textContent,/Cambio de programación/);
+});
+test('zapping remains valid across refresh and points at the new stream',async t=>{
+    let finish;
+    const f=fixture(t,{[address]:channels});
+    f.connect(address);await settle();
+    f.d.defaultView.fetch=()=>new Promise(resolve=>{finish=resolve;});
+    f.el('sync').click();f.press('Down','Down','OK');
+    const playing=f.plays.at(-1);
+    assert.equal(playing.subtitle,'Canal 1');
+    const body=channels.replace(/#EXTINF:.*Canal 0 HD\nlive\/0\.m3u8\n/,'').replace('live/2.m3u8','new/2.m3u8');
+    finish(new Response(body));await settle();
+    assert.equal(playing.channelList.length,13);
+    assert.equal(playing.channelList.index,0);
+    assert.equal(playing.channelList.at(0).title,'Canal 1');
+    playing.channelList.at(1).open();
+    assert.equal(f.plays.at(-1).url,'https://list.invalid/new/2.m3u8');
+    assert.equal(f.focus(),'row:0');
+});
+test('guide ticks reuse rows, update the show, and refresh only the XMLTV after standby',async t=>{
+    const epg='https://guide.invalid/tv.xml',f=fixture(t,{[address]:channels,[epg]:guide('0')});
+    const w=f.d.defaultView;
+    let tick;
+    const set=w.setInterval.bind(w);
+    w.setInterval=(fn,ms)=>{if(ms===30000)tick=fn;return set(fn,ms);};
+    f.api.mount(f.ctx);f.connect(address,'','',epg);await settle();
+    f.press('Right');
+    const node=f.el('row:0');
+    tick();assert.equal(f.el('row:0'),node);
+    const now=w.Date.now();
+    w.Date.now=()=>now+1800000;
+    tick();
+    assert.match(f.d.querySelector('.vl-feature h2').textContent,/Después/);
+    assert.equal(f.focus(),'row:0');
+    f.screen.suspend();
+    w.Date.now=()=>now+5*3600000;
+    tick();assert.deepEqual(f.calls,[address,epg]);
+    f.screen.resume();await settle();
+    assert.deepEqual(f.calls,[address,epg,epg]);
+    tick();assert.deepEqual(f.calls,[address,epg,epg]);
+    assert.equal(f.focus(),'row:0');
+});
+test('Home programme shelves are opt-in, bounded, and keep simulcast choice and future actions',async t=>{
+    const epg='https://guide.invalid/tv.xml';
+    const evening=new Date();evening.setHours(19,45,0,0);
+    const start=+evening,stamp=v=>new Date(v).toISOString().slice(0,19).replace(/\D/g,'')+' +0000';
+    const xml='<tv>'+Array.from({length:14},(_,i)=>
+        ['Ahora','Noche'].map((name,n)=>'<programme channel="'+i+'" start="'+stamp(start+(n*30-15)*60000)+'" stop="'+stamp(start+(n*30+15)*60000)+'">'+
+            '<title>'+name+' '+Math.max(1,i)+'</title><icon src="https://photos.invalid/img.jpg"/></programme>').join('')).join('')+'</tv>';
+    const f=fixture(t,{[address]:channels,[epg]:xml});f.d.defaultView.Date.now=()=>start;
+    f.connect(address,'','',epg);await settle();
+    assert.equal(f.api.home().length,0);
+    f.storage.liveNow=true;f.storage.liveTonight=true;
+    const rows=f.api.home();
+    assert.deepEqual(Array.from(rows,r=>r.id),['live-now','live-tonight']);
+    assert.ok(rows.every(r=>r.compact&&r.items.length===12&&r.items[0].image==='https://photos.invalid/img.jpg'));
+    assert.equal(rows[0].items[0].progress,.5);
+    assert.equal(rows[0].items[0].secondsLeft,900);
+    assert.equal(rows[1].items[0].progress,0);
+    assert.equal(rows[1].items[1].title,'Noche 2');
+    rows[0].items[0].open();
+    assert.equal(f.el('match1').textContent,'Canal 1');
+    f.el('match1').click();assert.equal(f.plays.at(-1).subtitle,'Canal 1');
+    rows[1].items[1].open();
+    assert.equal(f.focus(),'remind');
+    f.el('switch').click();assert.ok(f.el('alerts'));
+    assert.deepEqual(f.calls,[address,epg]);
+    assert.doesNotMatch(JSON.stringify(f.storage),/https|Noche/);
+});
+test('live view settings and What to watch shortcuts apply when remounting',t=>{
+    const f=fixture(t);
+    f.storage.liveView='list';f.api.mount(f.ctx);
+    assert.equal(f.d.querySelector('.vl-hours').textContent,'En emisiónA continuación');
+    f.el('mode').click();assert.equal(f.storage.liveView,'guide');
+    f.api.mount(f.ctx,{discover:'now'});assert.match(f.el('when').textContent,/Ahora/);
+    f.press('Back');assert.equal(f.focus(),'discover');
+    f.api.mount(f.ctx,{discover:'tonight'});assert.match(f.el('when').textContent,/Esta noche/);
+});
+
+test('large M3U yields between input blocks and only displays one page of 4,000 retained channels',async t=>{
+    const data='#EXTM3U\n'+Array.from({length:4100},(_,i)=>
+        '#EXTINF:-1 tvg-id="'+i+'" group-title="Noticias",Señal '+i+'\nmedia/'+i+'.ts').join('\n');
+    const f=fixture(t,{[address]:data}),w=f.d.defaultView;
+    const native=w.setTimeout.bind(w);
+    let turns=0;
+    w.setTimeout=(fn,ms)=>{
+        if(ms===0){turns++;setImmediate(fn);return -1;}
+        return native(fn,ms);
+    };
+    f.connect(address);
+    for(let i=0;i<20&&f.el('cancel');i++)await settle();
+    assert.ok(turns>=3);
+    assert.equal(f.api.search('señal').length,48);
+    assert.equal(f.api.search('Señal 3999').length,1);
+    assert.equal(f.api.search('Señal 4000').length,0);
+    assert.equal(f.d.querySelectorAll('.vl-line').length,6);
+    assert.match(f.text(),/4000 canales/);
+});
+test('stale or cancelled guide refreshes cannot replace the last valid listings',async t=>{
+    const epg='https://guide.invalid/tv.xml';
+    const routes={[address]:channels,[epg]:guide('0')};
+    const f=fixture(t,url=>routes[url]);f.connect(address,'','',epg);await settle();
+    let done;
+    routes[epg]=new Promise(resolve=>{done=resolve;});
+    f.el('sync').click();await settle();
+    assert.equal(f.api.search('ahora').length,1);
+    f.el('cancel').click();
+    done(new Response(guide('0').replace('Ahora','Obsoleto')));await settle();
+    assert.equal(f.api.search('ahora').length,1);
+    assert.equal(f.api.search('Obsoleto').length,0);
+    routes[epg]='<tv></tv>';
+    f.el('sync').click();await settle();
+    assert.equal(f.api.search('ahora').length,1);
+    assert.match(f.text(),/correspondencia/);
+});
+
+test('guide demo uses the live information drawer but never requests a missing channel video',t=>{
+    const f=fixture(t);
+    f.press('Right','OK');
+    const sample=f.plays[0];
+    assert.equal(sample.demoLive,true);
+    assert.equal(sample.groupTitle,'Todos los canales');
+    assert.equal(sample.live,false);
+    assert.equal(sample.channelList.length,6);
+    assert.equal(sample.channelList.at(0).programme,'Sintel');
+    sample.channelList.at(1).open();
+    assert.equal(f.plays.length,1);
+    assert.match(f.hints.at(-1),/Solo Sintel/);
+    sample.channelList.at(0).toggleFavorite();
+    assert.equal(sample.channelGroup('favorites').length,1);
+});
+
+test('What to watch displays six cards and follows the selected card through genre and schedule switches',t=>{
+    const f=fixture(t);
+    f.el('discover').click();
+    assert.equal(f.d.querySelectorAll('.vl-grid .vl-event').length,6);
+    assert.equal(f.d.querySelectorAll('.vl-scene').length,6);
+    assert.equal(f.d.querySelectorAll('.vl-track:not([hidden])').length,6);
+    assert.match(f.el('event0').textContent,/Sintel/);
+    f.press('Right','Down');assert.equal(f.focus(),'event4');
+    f.press('Up','Up');assert.equal(f.focus(),'genre');
+    f.press('Down');assert.equal(f.focus(),'event1');
+    f.press('Up','Right');assert.equal(f.focus(),'genre');
+    assert.doesNotMatch(f.el('genre').textContent,/Todos/);
+    assert.ok(f.d.querySelectorAll('.vl-event').length<6);
+    f.press('Up','Left');assert.equal(f.el('when').textContent,'A continuación');
+    assert.equal(f.d.querySelectorAll('.vl-track:not([hidden])').length,0);
+    f.press('Down','Down','Down','Right','OK');
+    assert.equal(f.focus(),'remind');
+    f.press('Back');assert.equal(f.focus(),'event4');
+    assert.equal(f.el('when').textContent,'A continuación');
+    f.press('Back');assert.equal(f.focus(),'discover');
+    assert.equal(f.d.querySelector('.vl-scene'),null);
+    assert.equal(f.d.querySelector('.vl-feature h2').textContent,'Sintel');
+});
+
+test('What to watch limits artwork to the selected card in Essential mode, including on resume',t=>{
+    const f=fixture(t);f.storage.performance='eco';
+    f.el('discover').click();
+    assert.equal(f.d.querySelectorAll('.vl-scene').length,1);
+    f.press('Right','Right','Down');
+    assert.equal(f.focus(),'event5');
+    assert.ok(f.el('event5').querySelector('.vl-scene'));
+    assert.equal(f.d.querySelectorAll('.vl-scene').length,1);
+    f.screen.suspend();f.screen.resume();
+    assert.equal(f.focus(),'event5');
+    assert.equal(f.d.querySelectorAll('.vl-scene').length,1);
+    assert.equal(f.calls.length,0);
+});
+
+test('What to watch pages by remote, updates progress in place and rolls to the next programme',async t=>{
+    const epg='https://guide.invalid/tv.xml',start=Date.now();
+    const xml='<tv>'+Array.from({length:14},(_,i)=>guide(i.toString()).replace(/^<tv>.*?<programme/,'<programme')
+        .replace('</tv>','').replace('Ahora','Canal '+i).replace('Después','Otra '+i)).join('')+'</tv>';
+    const f=fixture(t,{[address]:channels,[epg]:xml}),w=f.d.defaultView;
+    let tick;
+    const set=w.setInterval.bind(w);
+    w.setInterval=(fn,ms)=>{if(ms===30000)tick=fn;return set(fn,ms);};
+    w.Date.now=()=>start;
+    f.api.mount(f.ctx);f.connect(address,'','',epg);await settle();
+    f.el('discover').click();
+    assert.equal(f.d.querySelectorAll('.vl-event').length,6);
+    f.press('ChannelDown','ChannelDown');assert.equal(f.focus(),'event0');
+    assert.match(f.el('event0').textContent,/Canal 12/);
+    assert.equal(f.d.querySelectorAll('.vl-event').length,2);
+    f.press('Left');assert.equal(f.focus(),'event5');
+    assert.match(f.el('event5').textContent,/Canal 11/);
+    f.press('Right','Right');assert.equal(f.focus(),'event1');
+    const tile=f.el('event1');
+    w.Date.now=()=>start+3*60000;tick();
+    assert.equal(f.el('event1'),tile);
+    assert.match(tile.textContent,/Quedan 12 min/);
+    w.Date.now=()=>start+18*60000;tick();
+    assert.equal(f.focus(),'event1');
+    assert.match(f.el('event1').textContent,/Otra 13/);
+    assert.deepEqual(f.calls,[address,epg]);
+});
+
+test('focused time follows the actual broadcast, long titles fit two lines and the row reads one show',async t=>{
+    const epg='https://guide.invalid/tv.xml';
+    const title='Una película sobre los océanos y sus misterios';
+    const f=fixture(t,{[address]:channels,[epg]:guide('0').replace('Ahora &amp; cine [COLOR tomato]T1[/COLOR]',title)});
+    f.connect(address,'','',epg);await settle();
+    f.press('Right');
+    const line=f.el('row:0'),live=line.querySelector('.vl-air');
+    assert.equal(f.d.querySelector('.vl-feature h2.vl-long span').textContent,title);
+    assert.ok(live.classList.contains('marked'));
+    assert.doesNotMatch(line.getAttribute('aria-label'),/Después/);
+    f.press('Right');
+    assert.equal(live.classList.contains('marked'),false);
+    assert.equal(line.querySelector('.vl-air'),live);
+    assert.match(line.getAttribute('aria-label'),/Después/);
+    assert.doesNotMatch(line.getAttribute('aria-label'),/océanos/);
+    f.press('Back');
+    assert.equal(f.focus(),'row:0');
+    assert.match(f.el('row:0').getAttribute('aria-label'),/océanos/);
 });

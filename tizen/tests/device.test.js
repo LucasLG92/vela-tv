@@ -211,6 +211,64 @@ test('HDMI requires confirmation, closes preview and opens tuner separately',t=>
     assert.equal(events.at(-1)[0],'hide');
 });
 
+test('Home detects HDMI on demand without opening TVWindow and shares the lookup with the HDMI screen',t=>{
+    const calls=[],events=[],api=tvApi(events);
+    api.systeminfo.getPropertyValue=(name,ok)=>{assert.equal(name,'VIDEOSOURCE');calls.push(ok);};
+    const f=fixture(t,api);
+    let changes=0;f.ctx.changed=()=>changes++;
+    f.store.set('inputRows',false);f.device.refreshInputs();assert.equal(calls.length,0);
+    f.store.set('inputRows',true);f.store.set('hdmiAlias2','Console');
+    f.ctx.lite=()=>true;
+    f.device.refreshInputs();f.device.refreshInputs(true);f.mount('inputs');
+    assert.equal(calls.length,1);
+    calls[0]({connected:[{type:'HDMI',number:2,signal:null},{type:'TV',number:1}]});
+    assert.equal(f.doc.querySelector('h1').textContent,'Console');
+    const item=f.device.home()[0];
+    assert.equal(item.port,2);assert.equal(item.title,'Console');
+    assert.match(item.subtitle,/HDMI 2/);assert.equal(item.status,'Conectado');
+    f.device.refreshInputs();f.device.refreshInputs(true);
+    assert.equal(calls.length,1);assert.equal(changes,1);
+    f.mount('antenna');
+    assert.equal(calls.length,1);assert.equal(events.length,0);
+    f.click('Actualizar');assert.equal(calls.length,2);
+    calls[1]({connected:[{type:'HDMI',number:2}]});
+    assert.equal(changes,1);
+    assert.equal(events.length,0);
+});
+test('Only unique, confirmed HDMI ports reach Home and old entries cannot open after disconnection',t=>{
+    const events=[],api=tvApi(events),f=fixture(t,api);
+    api.systeminfo.getPropertyValue=(name,ok)=>ok({connected:[
+        {type:'HDMI',number:3},{type:'HDMI',number:3},{type:'HDMI',number:1,signal:true},
+        {type:'HDMI',number:2,signal:false},{type:'HDMI',number:4},
+        {type:'HDMI',number:0},{type:'HDMI',number:'9'},{type:'HDMI',number:1.75},
+        {type:'HDMI'},null,{type:'DVI',number:5}
+    ],disconnected:[{type:'HDMI',number:4},{type:'HDMI',number:6}]});
+    f.device.refreshInputs();
+    const cards=f.device.home();
+    assert.deepEqual(Array.from(cards,item=>item.title),['HDMI 1','HDMI 3']);
+    f.mount('inputs');api.systeminfo.getPropertyValue=(name,ok,fail)=>fail();
+    f.click('Actualizar');assert.equal(f.device.home().length,0);
+    cards[0].open();assert.equal(f.actions.length,0);assert.equal(events.length,0);
+});
+test('Stale HDMI callbacks after sleep, timeout or profile switch never overwrite the new snapshot',t=>{
+    const events=[],api=tvApi(events),calls=[],f=fixture(t,api);
+    const w=f.doc.defaultView;let hidden=false,expire;
+    Object.defineProperty(f.doc,'hidden',{get:()=>hidden});
+    w.setTimeout=(fn,ms)=>{assert.equal(ms,6000);expire=fn;return ms;};
+    api.systeminfo.getPropertyValue=(name,ok)=>calls.push(ok);
+    const answer=(i,n)=>calls[i]({connected:[{type:'HDMI',number:n}]});
+    f.device.refreshInputs();hidden=true;
+    f.doc.dispatchEvent(new w.Event('visibilitychange'));
+    f.device.refreshInputs();assert.equal(calls.length,1);
+    hidden=false;f.doc.dispatchEvent(new w.Event('visibilitychange'));
+    f.device.refreshInputs(true);answer(1,2);answer(0,1);
+    assert.equal(f.device.home()[0].port,2);
+    f.device.init(f.ctx);f.device.refreshInputs();
+    f.device.init(f.ctx);f.device.refreshInputs();
+    answer(3,3);answer(2,1);assert.equal(f.device.home()[0].port,3);
+    f.mount('inputs');f.click('Actualizar');expire();answer(4,2);
+    assert.equal(f.device.home().length,0);assert.equal(events.length,0);
+});
 test('HDMI shelf uses only detected inputs, custom labels and a user-initiated refresh',t=>{
     let queries=0;
     const events=[], device=tvApi(events), original=device.systeminfo.getPropertyValue;
@@ -291,4 +349,123 @@ test('USB is opened only on demand and lists only mounted removable volumes and 
     assert.deepEqual(f.actions.pop(),['file:///example/removable_sda1/Películas/film.mp4','film.mp4']);
     assert.equal(f.store.size,0);
     assert(inputs.back());assert(inputs.back());assert(inputs.back());assert(!inputs.back());
+});
+
+test('The app grid filters in sidebar order and keeps the selected app after organizing or refreshing',t=>{
+    const apps=Array.from({length:19},(_,i)=>({id:String(i),name:'TV '+String(i).padStart(2,'0')}));
+    const f=fixture(t,{application:{getAppsInfo(ok){ok(apps);}}});
+    f.store.set('pinnedApps',['10','1','7']);
+    const panel=f.mount('apps');
+    const names=()=>Array.from(f.doc.querySelectorAll('.dv-app .dv-title'),n=>n.textContent);
+    const selected=()=>f.doc.activeElement.querySelector('.dv-title').textContent;
+    assert.equal(names().length,18);
+    assert.equal(f.doc.querySelectorAll('.dv-app .dv-star').length,3);
+    f.click('Favoritos');
+    assert.deepEqual(names(),['TV 10','TV 01','TV 07']);
+    panel.key('Right');
+    f.click('Organizar');f.click('Subir en la barra');
+    assert(panel.back());
+    assert.equal(selected(),'TV 01');
+    assert.deepEqual(names(),['TV 01','TV 10','TV 07']);
+    panel.key('Right');f.click('Ver todas');
+    assert.equal(selected(),'TV 10');
+    apps.unshift({id:'new',name:'A new app'});
+    f.click('Actualizar');
+    assert.equal(selected(),'TV 10');
+    f.click('Siguiente');
+    assert.deepEqual(names(),['TV 17','TV 18']);
+    f.click('Favoritos');
+    assert.equal(selected(),'TV 01');
+    assert(panel.back());
+    assert.equal(selected(),'TV 01');
+    assert(!panel.back());
+});
+
+test('Unpinning the last favorite returns to the full app grid',t=>{
+    const f=fixture(t,{application:{getAppsInfo(ok){ok([{id:'first',name:'A'},{id:'second',name:'B'}]);}}});
+    f.store.set('pinnedApps',['first']);
+    f.mount('apps');
+    f.click('Favoritos');
+    assert.equal(f.doc.querySelectorAll('.dv-app').length,1);
+    f.click('Desanclar');
+    assert.equal(f.doc.querySelectorAll('.dv-app').length,2);
+    assert(!f.doc.querySelector('.dv-star'));
+    assert(f.doc.activeElement.classList.contains('dv-app'));
+});
+
+for (const mode of ['cards','monitor','cinema']) {
+    test('HDMI '+mode+' browses without switching, uses only confirmed ports and closes previews on change',t=>{
+        const events=[], device=tvApi(events);
+        device.systeminfo.getPropertyValue=(name,ok)=>ok({
+            connected:[2,3,4,5].map(number=>({type:'HDMI',number})),
+            disconnected:[{type:'HDMI',number:1}]
+        });
+        const f=fixture(t,device);
+        f.store.set('hdmiStyle',mode);
+        f.store.set('hdmiAlias1','My console');
+        f.store.set('hdmiAlias2','PC');
+        f.store.set('hdmiAlias3','Chromecast');
+        const panel=f.mount('inputs');
+        const vertical=mode==='monitor';
+        const prev=()=>panel.key(vertical?'Up':'Left'), next=()=>panel.key(vertical?'Down':'Right');
+        const toActions=()=>panel.key(vertical?'Right':'Up'), toPorts=()=>panel.key(vertical?'Up':'Down');
+        const art=()=>f.doc.querySelector('.dv-art').dataset.glyph;
+        const title=()=>f.doc.querySelector('h1').textContent;
+        const firstStage=f.doc.querySelector('.dv-stage');
+        assert(f.doc.querySelector('.dv-switch.dv-'+mode));
+        assert.match(f.doc.activeElement.textContent,/HDMI 2/);
+        assert.equal(art(),'computer');
+        prev();assert.equal(art(),'screen');
+        assert.match(f.doc.querySelector('.dv-state').textContent,/Sin conexión/);
+        panel.key('OK');
+        assert.match(f.actions.pop(),/conexión/);
+        next();next();
+        assert.equal(title(),'Chromecast');
+        assert.equal(art(),'box');
+        assert.equal(firstStage,f.doc.querySelector('.dv-stage'));
+        toActions();assert.equal(f.doc.activeElement.textContent,'Ver ahora');
+        panel.key('Right');assert.equal(f.doc.activeElement.textContent,'Vista previa');
+        assert.equal(events.length,0);
+        panel.key('OK');assert.deepEqual(events[1],['HDMI',3]);
+        toPorts();prev();
+        assert.equal(title(),'PC');
+        assert.deepEqual(events[2],['hide']);
+        next();next();next();assert.equal(title(),'HDMI 5');
+        assert.equal(events.length,3);
+        next();assert.match(f.doc.activeElement.textContent,/Explorar USB/);
+        prev();panel.key('OK');
+        assert.equal(events.at(-2)[1],'BEHIND');
+        assert.deepEqual(events.at(-1),['HDMI',5]);
+        assert(panel.back());
+        if (vertical) {panel.key('Left');assert.equal(f.actions.pop(),'rail');}
+    });
+}
+
+test('Invalid HDMI presentation falls back to Cards, never creating a port in the browser',t=>{
+    const events=[],f=fixture(t,tvApi(events));
+    f.store.set('hdmiStyle','unknown');
+    f.mount('inputs');
+    assert(f.doc.querySelector('.dv-cards'));
+    const browser=fixture(t);
+    browser.store.set('hdmiStyle','monitor');
+    browser.store.set('hdmiAlias1','PC');
+    browser.mount('inputs');
+    assert(!browser.doc.querySelector('.dv-switch'));
+    assert(!browser.ctx.pane.textContent.includes('HDMI 1'));
+    assert(!browser.ctx.pane.textContent.includes('PC'));
+});
+
+test('Samsung may report connected devices without granting TVWindow access',t=>{
+    const f=fixture(t,{systeminfo:tvApi([]).systeminfo});
+    const panel=f.mount('inputs');
+    assert.equal(f.doc.querySelector('h1').textContent,'HDMI 2');
+    assert(!f.buttons().some(b=>b.textContent==='Ver ahora'||b.textContent==='Vista previa'));
+    panel.key('OK');
+    assert.match(f.actions.pop(),/Fuente/);
+    f.click('Renombrar');
+    f.doc.querySelector('input').value='PC';
+    f.click('Guardar');
+    assert.equal(f.device.home()[0].title,'PC');
+    f.click('Actualizar');
+    assert.equal(f.doc.querySelector('h1').textContent,'PC');
 });

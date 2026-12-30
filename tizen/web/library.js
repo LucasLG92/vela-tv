@@ -3,8 +3,8 @@
     // Only the current profile may keep services connected. Persistent sessions require an explicit native vault opt-in.
     let ctx, profile, view, current, generation = 0, poll, device, selected;
     const services = new Map(), pending = new Set(), pictures = new Map(), imagesWaiting = [];
-    let activeImages = 0;
-    const PAGE = 14, SHELF = 7, WAIT = 12000, MAX_SAVED = 60;
+    let activeImages = 0, serviceSerial = 0, pendingStart;
+    const PAGE = 14, SHELF = 7, EPISODE_COLUMNS = 4, WAIT = 12000, MAX_SAVED = 60;
     const t = value => ctx.t(value);
     const enc = encodeURIComponent;
     const list = value => Array.isArray(value) ? value : [];
@@ -14,9 +14,17 @@
     const eco = () => ctx.get('performance', 'normal') === 'eco';
     const category = item => item.type === 'movie' ? 'movies' : 'series';
     const visibleOnHome = (s, key) => key !== 'resume' || ctx.get('resume' + name(s), true);
+    const shelfID = (s, key) => name(s).toLowerCase() + '-' + key;
+    function artPolicy() {
+        const rows = ctx.get('shelves', {}), master = ctx.get('libRows', true), merge = ctx.get('mergeResume', true);
+        return (s, key) => {
+            const id = key === 'resume' && merge ? 'continue' : shelfID(s, key);
+            return master && visibleOnHome(s, key) && !(rows && rows[id] && rows[id].hidden);
+        };
+    }
     const allRows = s => s.rows.concat(Array.from(s.collections.values()));
     const connected = s => s && services.get(name(s)) === s;
-    const running = v => !v || v === view;
+    const running = v => !v || v === view || (v === pendingStart && ctx.section === v.section);
     const validID = (s, id) => s.plex ? /^[0-9]{1,20}$/.test(id) : /^[a-f0-9]{32}$/i.test(id);
     const tokenOK = token => typeof token === 'string' && /^[a-z0-9._~+\/=-]{8,2048}$/i.test(token);
     const secureApp = () => ctx.native || root.location.protocol === 'https:' ||
@@ -39,12 +47,12 @@
     function headers(s) {
         if (s.plex) {
             const h = {'X-Plex-Client-Identifier': s.device || clientID(), 'X-Plex-Product': 'Vela',
-                'X-Plex-Version': '0.3.0', 'X-Plex-Platform': 'Tizen'};
+                'X-Plex-Version': '0.6.0', 'X-Plex-Platform': 'Tizen'};
             if (s.token) h['X-Plex-Token'] = s.token;
             return h;
         }
         return {Authorization: 'MediaBrowser Client="Vela", Device="Samsung TV", DeviceId="' +
-            (s.device || clientID()) + '", Version="0.3.0"' + (s.token ? ', Token="' + s.token + '"' : '')};
+            (s.device || clientID()) + '", Version="0.6.0"' + (s.token ? ', Token="' + s.token + '"' : '')};
     }
 
     async function request(s, path, options) {
@@ -99,8 +107,8 @@
         return path;
     }
 
-    function resizePath(s, path, small) {
-        const width = small ? 224 : 340, height = width * 1.5;
+    function resizePath(s, path, small, wide) {
+        const width = small ? 224 : wide ? 400 : 340, height = wide ? width * 9 / 16 : width * 1.5;
         if (s.plex) return '/photo/:/transcode?width=' + width + '&height=' + height + '&minSize=1&upscale=0&url=' + enc(path);
         return path + '?maxWidth=' + width + '&maxHeight=' + height + '&quality=' + (small ? 78 : 84);
     }
@@ -146,9 +154,10 @@
     }
 
     function trimArt() {
-        const keep = new Set();
+        const keep = new Set(), preload = services.size && artPolicy();
         services.forEach(s => allRows(s).forEach(row => {
-            if (visibleOnHome(s, row.key)) row.items.forEach(item => keep.add(item.art));
+            if (preload(s, row.key)) row.items.forEach(item => keep.add(item.art));
+            else row.triedHome = false;
         }));
         services.forEach(s => savedPage(s).forEach(item => keep.add(item.art)));
         if (view) view.visible.forEach(item => keep.add(item.art));
@@ -156,6 +165,7 @@
         for (const [k, pic] of pictures) {
             if (!connected(pic.s) || !keep.has(k)) {
                 if (pic.url) URL.revokeObjectURL(pic.url);
+                else pic.abort.abort();
                 pictures.delete(k);
             }
         }
@@ -168,7 +178,7 @@
         else activeImages++;
         try {
             if (pictures.get(item.art) !== pic || !connected(s)) return '';
-            const blob = await request(s, resizePath(s, item.path, pic.small), {image: true, timeout: 6500});
+            const blob = await request(s, resizePath(s, item.path, pic.small, item.wide), {image: true, timeout: 6500, abort: pic.abort});
             if (pictures.get(item.art) !== pic || !connected(s)) return '';
             pic.url = URL.createObjectURL(blob);
             return pic.url;
@@ -183,7 +193,7 @@
         const key = item.art;
         let pic = pictures.get(key);
         if (!pic) {
-            pic = {s, small: eco()};
+            pic = {s, small: eco(), abort: new AbortController()};
             pictures.set(key, pic);
             pic.job = fetchPicture(s, item, pic).catch(() => {
                 if (pictures.get(key) === pic) pictures.delete(key);
@@ -198,14 +208,20 @@
         async function worker() {
             while (n < items.length && running(v)) {
                 const item = items[n++];
-                if (!connected(item.s)) continue;
+                if (!connected(item.s) || (v && !v.showImage.has(item))) continue;
                 const src = await picture(item.s, item, v);
-                if (src && running(v) && connected(item.s)) update(item, src);
+                if (src && running(v) && connected(item.s) && (!v || v.showImage.has(item))) update(item, src);
             }
         }
         await Promise.all([worker(), worker(), worker()]);
     }
 
+    function durationText(seconds) {
+        if (seconds < 60) return Math.ceil(seconds) + ' s';
+        const minutes = Math.ceil(seconds / 60);
+        return [minutes >= 60 ? Math.floor(minutes / 60) + ' h' : '',
+            minutes % 60 ? minutes % 60 + ' min' : ''].filter(Boolean).join(' ');
+    }
     function normalize(s, raw) {
         if (!raw) return null;
         const p = s.plex, id = String(p ? raw.ratingKey : raw.Id);
@@ -224,10 +240,12 @@
         const number = type === 'episode' && amount(episode) ?
             (season != null ? (!ctx.lang || ctx.lang === 'es' || ctx.lang === 'pt' ? 'T' : 'S') + amount(season) + ' · ' : '') + 'E' + amount(episode) : '';
         const year = amount(p ? raw.year : raw.ProductionYear);
-        const subtitle = [number || year, length ? Math.ceil(length / 60) + ' min' : '',
-            ...(p ? list(raw.Genre).map(g => g.tag) : list(raw.Genres)).slice(0, 2).map(g => label(g, 26))].filter(Boolean).join(' · ');
+        const rating = amount(p ? raw.audienceRating || raw.rating : raw.CommunityRating);
+        const subtitle = [number || year, length ? durationText(length) : '',
+            ...(p ? list(raw.Genre).map(g => g.tag) : list(raw.Genres)).slice(0, 2).map(g => label(g, 26)),
+            rating && rating <= 10 ? '★ ' + rating.toFixed(1) : ''].filter(Boolean).join(' · ');
         const series = String(p ? raw.grandparentRatingKey : raw.SeriesId);
-        const item = {s, id, type, title, parent, number, subtitle, path, backdrop: backdropPath(s, raw),
+        const item = {s, id, type, title, parent, number, year, subtitle, path, backdrop: backdropPath(s, raw),
             series: type === 'episode' && validID(s, series) ? series : '', art: name(s) + ':' + path, length,
             summary: label(p ? raw.summary : raw.Overview, 700), offset: offset < length ? offset : 0,
             watched: p ? amount(raw.viewCount) > 0 : !!user.Played};
@@ -241,8 +259,19 @@
         if (connected(s) && s.saved.includes(id)) remember(s, item);
         return item;
     }
-    function items(s, data, limit) {
-        return list(data).slice(0, limit).map(row => normalize(s, row)).filter(Boolean);
+    function items(s, data, limit, stills = false) {
+        return list(data).slice(0, limit).map(row => {
+            const item = normalize(s, row);
+            if (!item || !stills || item.type !== 'episode') return item;
+            // Keep the series poster for Home, but use each episode's own still
+            // in the season browser. Do not fetch a missing or foreign image.
+            let path = '';
+            if (s.plex) {
+                if (/^\/library\/metadata\/\d+\/thumb(?:\/\d+)?$/.test(row.thumb) &&
+                    row.thumb.split('/')[3] === item.id) path = row.thumb;
+            } else if (row.ImageTags && row.ImageTags.Primary) path = '/Items/' + item.id + '/Images/Primary';
+            return {...item, path, art: name(s) + ':wide:' + path, wide: true};
+        }).filter(Boolean);
     }
     function plexRows(data) {
         const c = data.MediaContainer || {};
@@ -250,7 +279,8 @@
     }
     function publicCard(item, resume = false) {
         const image = pictures.get(item.art);
-        const card = {title: item.parent || item.title, subtitle: [name(item.s), item.number || item.subtitle].filter(Boolean).join(' · '),
+        const card = {id: item.s.serial + ':' + item.id, title: item.parent || item.title, subtitle: [name(item.s), item.number || item.subtitle].filter(Boolean).join(' · '),
+            description: item.summary, year: item.year, metadata: item.subtitle, episodeTitle: item.parent ? item.title : '',
             image: image && image.url || '', progress: item.length ? item.offset / item.length : 0,
             saved: item.s.saved.includes(item.id), section: category(item), service: name(item.s),
             secondsLeft: item.offset ? Math.ceil(item.length - item.offset) : 0,
@@ -261,6 +291,10 @@
                 ctx.go('library', {item: item.id});
             }};
         if (item.backdrop && !eco()) card.loadBackdrop = () => backdrop(item);
+        if (ctx.native && root.webapis && root.webapis.avplay && item.type !== 'show') {
+            if (resume === true) card.play = () => quickPlay(item);
+            else card.playFromHome = () => quickPlay(item, false);
+        }
         if (resume === true && !item.watched && item.type !== 'show') {
             // The Home screen asks for confirmation before invoking this action.
             card.markWatched = async () => {
@@ -323,8 +357,7 @@
             remember(s, item);
         }
         if (s.storage) ctx.set(s.storage, s.saved.slice());
-        button.textContent = t(remove ? 'Guardar en Vela' : 'Quitar de Vela');
-        button.setAttribute('aria-pressed', String(!remove));
+        savedState(button, s.saved, item.id);
         trimArt();
         ctx.changed();
     }
@@ -405,7 +438,8 @@
             overview(Math.min(view.row, rows.filter(r => r.items.length).length), view.col);
         // Preload only the artwork still needed on Home after leaving this page.
         else {
-            const all = visibleOnHome(s, 'resume') ? rows[0].items.concat(rows[1].items) : rows[1].items;
+            const preload = artPolicy();
+            const all = rows.flatMap(row => preload(s, row.key) ? row.items : []);
             await loadArt(all, null, function () {});
             if (s.version === version && connected(s)) ctx.changed();
         }
@@ -415,11 +449,11 @@
     const orderJf = ['DateCreated', 'SortName', 'DatePlayed', 'PremiereDate', 'ProductionYear', 'CommunityRating', 'Runtime'];
     async function query(s, opts, v) {
         const {section, page, order, filter, term, show} = opts;
-        const size = term ? SHELF : PAGE, start = size * page;
+        const size = term ? SHELF : show ? 2 * EPISODE_COLUMNS : PAGE, start = size * page;
         let raw, total;
         if (s.plex) {
             const type = section === 'movies' ? 1 : 2;
-            let path = show ? '/library/metadata/' + show + '/allLeaves?' :
+            let path = show ? '/library/metadata/' + (opts.season ? opts.season.id + '/children?' : show + '/allLeaves?') :
                 (opts.folder ? '/library/sections/' + opts.folder.value : '/library') +
                 '/all?type=' + type + '&sort=' + orderPlex[order] + '&includeExternalMetadata=0' + filterArgs(s, opts) + '&';
             if (!show && filter) path += (['', 'unwatched=1', 'unwatched=0', 'inProgress=1'][filter]) + '&';
@@ -429,7 +463,8 @@
             raw = list(c.Metadata);
             total = c.totalSize;
         } else {
-            let path = show ? '/Shows/' + show + '/Episodes?isMissing=false' :
+            let path = show ? '/Shows/' + show + '/Episodes?isMissing=false' +
+                (opts.season ? '&seasonId=' + opts.season.id : '') :
                 '/Items?recursive=true&includeItemTypes=' + (section === 'movies' ? 'Movie' : 'Series') +
                 '&sortBy=' + orderJf[order] + '&sortOrder=' + (order === 1 ? 'Ascending' : 'Descending') + filterArgs(s, opts);
             if (!show && filter) path += filter === 3 ? '&filters=IsResumable' : '&isPlayed=' + (filter === 2);
@@ -438,8 +473,8 @@
             raw = list(c.Items);
             total = c.TotalRecordCount;
         }
-        const found = items(s, raw, size);
-        return {found, next: total == null ? raw.length >= size : start + size < +total};
+        const found = items(s, raw, size, !!show);
+        return {found, total: amount(total), next: total == null ? raw.length >= size : start + size < +total};
     }
 
     async function find(queryText) {
@@ -475,7 +510,8 @@
     function leave() {
         clearTimeout(poll);
         if (view) {
-            if (view.kind === 'detail') clearBackdrop();
+            clearTimeout(view.previewTimer);
+            if (view.kind === 'detail' || view.kind === 'catalog') clearBackdrop();
             for (const job of pending) if (job.view === view) job.abort.abort();
             view.node.querySelectorAll('input').forEach(input => { input.value = ''; });
             view.node.remove();
@@ -500,6 +536,7 @@
         if (!view) return;
         const line = view.rows[y] || view.rows[0];
         if (!line || !line.length) return;
+        if (view.reveal) view.reveal(y);
         const button = line[Math.min(line.length - 1, Math.max(x, 0))];
         if (restore || view.focusable) button.focus({preventScroll: true});
         else { view.row = view.rows.indexOf(line); view.col = line.indexOf(button); }
@@ -527,8 +564,10 @@
     }
     function key(k, e) {
         if (!view || (e && e.type === 'keyup')) return false;
+        view.interacted = true;
         const {row: y, col: x, rows} = view;
         if (k === 'Back') return back();
+        if (view.browse && view.browse(k, y, x, e)) return true;
         if (k === 'OK' || k === 'Play' || k === 'Toggle') {
             if (view.kind === 'credentials' && Date.now() < view.ignoreOKUntil) return true;
             if ((!e || !e.repeat) && rows[y] && rows[y][x]) rows[y][x].click();
@@ -538,7 +577,7 @@
         } else if (k === 'Right') focusAt(y, x + 1);
         else if (k === 'Up' || k === 'Down') {
             const next = y + (k === 'Down' ? 1 : -1);
-            if (rows[next]) {
+            if (rows[next] && rows[next].length) {
                 if (e && e.repeat && rows[next][0].tagName === 'INPUT') return true;
                 focusAt(next, x);
             }
@@ -570,7 +609,9 @@
         focusAt(0, 0);
         return v;
     }
-    function home(previewOnly = false) {
+    function home(previewOnly = false, options = {}) {
+        const preload = artPolicy();
+        const includeDisabled = previewOnly && options.includeHiddenResume;
         const rows = [];
         // A profile may switch to Eco while the Settings pane is still mounted.
         // Avoid revoking an object URL used by an on-screen image.
@@ -587,11 +628,11 @@
         }
         for (const key of ['resume', 'latest', 'movies', 'series']) {
             services.forEach(s => allRows(s).forEach(r => {
-                if (r.key !== key || !r.items.length || !visibleOnHome(s, key)) return;
-                rows.push({id: name(s).toLowerCase() + '-' + key, section: key === 'resume' ? 'resume' : category(r.items[0]),
+                if (r.key !== key || !r.items.length || (!includeDisabled && !visibleOnHome(s, key))) return;
+                rows.push({id: shelfID(s, key), section: key === 'resume' ? 'resume' : category(r.items[0]),
                     title: (r.title || t(key === 'resume' ? 'Seguir viendo' : 'Últimas subidas')) +
                     ' · ' + name(s), items: r.items.map(item => publicCard(item, key === 'resume'))});
-                if (previewOnly || r.triedHome) return;
+                if (previewOnly || r.triedHome || !preload(s, key)) return;
                 r.triedHome = true;
                 const missing = r.items.filter(item => item.path && !(pictures.get(item.art) || {}).url);
                 if (missing.length) loadArt(missing, null, function () {}).then(() => {
@@ -704,13 +745,15 @@
             const id = ctx.get(s.storage + '.' + section, '');
             if (typeof id === 'string' && validID(s, id)) s.selection[section] = id;
         }
+        s.serial = ++serviceSerial;
         s.version = 0;
         s.playId = 0;
         s.rows = [];
         services.set(name(s), s);
         if (restoring) {
             if (!current) current = s;
-            if (view && view.kind === 'welcome') {
+            if (view && view.samples && !view.interacted) show('movies');
+            else if (view && view.kind === 'welcome') {
                 if (view.back) sources(view.target, view.back);
                 else show(view.target);
             }
@@ -909,13 +952,16 @@
         action(line, name(s) + '  ▾', () => sources(section, () => show(section)));
     }
     function artwork(box, item, v) {
-        const fallback = el(box, 'span', 'fallback', item.title);
+        const fallback = el(box, 'span', 'fallback', item.wide && item.number ? item.number : item.title);
         v.visible.push(item);
         function set(src) {
-            if (!src || !running(v) || !box.isConnected) return;
+            if (!src || !running(v) || !box.isConnected || box.querySelector('img')) return;
             const img = el(box, 'img');
             img.alt = '';
-            img.onload = () => { fallback.hidden = true; };
+            img.onload = () => {
+                fallback.hidden = true;
+                if (running(v) && v.posterLoaded) v.posterLoaded(item, src);
+            };
             img.onerror = () => { img.remove(); fallback.hidden = false; };
             img.src = src;
         }
@@ -934,20 +980,202 @@
             trimArt();
         });
     }
+    // The title and actions follow the selected poster. Keep the two batches of
+    // seven as lightweight buttons, decoding the second only when it is revealed.
+    function spotlight(v) {
+        v.node.classList.add('vl-featured');
+        const hero = el(v.node, 'article', 'spot');
+        const title = el(hero, 'h1', 'heading');
+        const meta = el(hero, 'p', 'description');
+        const summary = el(hero, 'p', 'summary');
+        const actions = row(hero);
+        const strips = [];
+        let selected, picture;
+        v.pick = (item, open, index) => {
+            if (selected === item) return;
+            selected = item;
+            v.position = index;
+            title.textContent = item.title;
+            meta.textContent = [item.sample ? t('Cortos de Blender') : name(item.s), item.subtitle,
+                item.offset ? durationText(item.length - item.offset) + ' ' + t('restantes') :
+                    item.watched ? '✓ ' + t('Visto') : ''].filter(Boolean).join('   ·   ');
+            summary.textContent = item.summary || '';
+            actions.textContent = '';
+            actions.items.length = 0;
+            const canPlay = item.sample ? item.id === 6 : ctx.native && root.webapis && root.webapis.avplay && item.type === 'movie';
+            v.playSelected = canPlay ? () => item.sample ? root.VelaHub.demo() : open(true) : null;
+            if (canPlay) {
+                action(actions, '▶   ' + t(item.offset ? 'Continuar' : item.sample ? 'Reproducir prueba' : 'Reproducir'),
+                    v.playSelected);
+            }
+            action(actions, t('Ver ficha'), () => open(false));
+            const save = action(actions, '', () => {
+                if (item.sample) toggleSample(item, save);
+                else toggleSaved(item, save);
+            });
+            savedState(save, item.sample ? list(ctx.get('saved', [])) : item.s.saved, item.id);
+            v.updateCount(index);
+            clearTimeout(v.previewTimer);
+            if (picture) { picture.remove(); picture = null; }
+            clearBackdrop();
+            const render = (src, wide) => {
+                if (!src || !running(v) || selected !== item) return;
+                if (picture) picture.remove();
+                picture = el(v.node, 'img', wide ? 'scene' : 'portrait');
+                picture.alt = '';
+                picture.onerror = function () {
+                    this.remove();
+                    if (wide && picture === this) cover();
+                };
+                picture.src = src;
+            };
+            const cover = () => render(item.sample ? item.poster : (pictures.get(item.art) || {}).url, false);
+            v.posterLoaded = (loaded, src) => {
+                if (loaded === item && !picture) render(src, false);
+            };
+            if (item.sample && !eco() && item.id === 6) render('media/sintel.jpg', true);
+            else if (!eco() && item.backdrop) {
+                v.previewTimer = setTimeout(async () => {
+                    if (!running(v) || selected !== item) return;
+                    const url = await backdrop(item);
+                    if (url) render(url, true);
+                    else cover();
+                }, 180);
+            } else cover();
+        };
+        v.addStrip = (line, load) => {
+            line.hidden = true;
+            strips.push({line, load});
+        };
+        v.reveal = y => {
+            const active = strips[y - 2];
+            if (!active || !active.line.hidden) return;
+            for (const strip of strips) {
+                if (strip === active) continue;
+                strip.line.hidden = true;
+                // Eco keeps decoded covers only for the current strip. The
+                // thumbnail cache still retains art shared with Home or My List.
+                if (strip.loaded && eco() && !v.samples) {
+                    strip.line.querySelectorAll('.vl-art img,.vl-fallback').forEach(node => node.remove());
+                    strip.loaded = false;
+                    v.visible.length = 0;
+                    v.showImage.clear();
+                }
+            }
+            active.line.hidden = false;
+            if (!active.loaded) { active.load(); active.loaded = true; }
+        };
+        v.browse = (k, y, x, e) => {
+            if (!strips.length) return false;
+            if ((k === 'Play' || k === 'Toggle') && y >= 2 && v.playSelected) {
+                if (!e || !e.repeat) v.playSelected();
+            } else if (k === 'Up' && y >= 2) {
+                focusAt(1, v.filterColumn || 0);
+            } else if (k === 'Down' && y === 1) {
+                v.filterColumn = x;
+                focusAt(2 + Math.floor(v.position / SHELF), v.position % SHELF);
+            } else if (k === 'Right' && y >= 2 && x === v.rows[y].length - 1) {
+                if (v.rows[y + 1]) focusAt(y + 1, 0);
+                else if (v.next) v.next();
+            } else if (k === 'Left' && y > 2 && !x) {
+                focusAt(y - 1, v.rows[y - 1].length - 1);
+            } else if (k === 'Down' && y === v.rows.length - 1 && v.next) v.next();
+            else return false;
+            return true;
+        };
+    }
+
+    function savedState(button, ids, id) {
+        const saved = ids.includes(id);
+        button.textContent = t(saved ? 'Quitar de Vela' : 'Guardar en Vela');
+        button.setAttribute('aria-pressed', String(saved));
+    }
+    function toggleSample(item, button) {
+        const ids = list(ctx.get('saved', []));
+        const next = ids.includes(item.id) ? ids.filter(id => id !== item.id) : ids.concat(item.id);
+        ctx.set('saved', next);
+        savedState(button, next, item.id);
+        ctx.changed();
+    }
+    function sampleDetail(item, close) {
+        const v = page('detail', close);
+        if (item.id === 6 && !eco()) {
+            const scene = el(v.node, 'img', 'detail-backdrop');
+            scene.src = 'media/sintel.jpg';
+            scene.alt = '';
+        }
+        const box = el(v.node, 'div', 'detail-art');
+        const poster = el(box, 'img');
+        poster.alt = '';
+        poster.src = item.poster;
+        const copy = el(v.node, 'div', 'detail-copy');
+        title(copy, t('Cortos de Blender'), item.title, item.subtitle);
+        el(copy, 'p', 'summary', item.summary);
+        const canPlay = item.id === 6;
+        el(copy, 'p', 'footnote', t(canPlay ? 'Fragmento local · 40 s · Sin sonido' : 'Ficha de muestra · Vídeo no incluido'));
+        if (canPlay) action(row(copy), '▶   ' + t(item.offset ? 'Continuar' : 'Reproducir prueba'), () => root.VelaHub.demo());
+        const bar = row(copy);
+        const save = action(bar, '', () => toggleSample(item, save));
+        savedState(save, list(ctx.get('saved', [])), item.id);
+        action(bar, t('Volver'), close);
+        focusAt(0, 0);
+    }
+    function sampleMovies(sort = 0, selectedId) {
+        const v = page('catalog');
+        spotlight(v);
+        v.samples = true;
+        const films = root.VELA_FILMS.map(f => ({id:f.id, title:f.title, sample:true,
+            subtitle:f.year + ' · ' + t(f.genre), summary:t(f.description), poster:'media/p' + f.id + '.jpg',
+            length:f.id === 6 ? 40 : 0, offset:f.id === 6 ? ctx.get('clip', 0) : 0, year:f.year}));
+        if (sort === 1) films.sort((a,b) => a.title.localeCompare(b.title));
+        if (sort === 2) films.sort((a,b) => b.year - a.year);
+        const top = row(v.node);
+        action(top, t('Plex y Jellyfin') + '  ›', () => {
+            const id = films[v.position].id;
+            sources('movies', () => current ? show('movies') : sampleMovies(sort, id));
+        });
+        action(top, t(['Cortos de muestra', 'De la A a la Z', 'Año'][sort]) + '   ›',
+            () => sampleMovies((sort + 1) % 3, films[v.position].id));
+        const count = el(top, 'span', 'page');
+        v.updateCount = index => { count.textContent = (index + 1) + ' / ' + films.length; };
+        covers(v, films, i => sampleMovies(sort, films[i].id));
+        focusAt(2, films.findIndex(item => item.id === selectedId));
+    }
+
     function covers(v, group, restore, episodes) {
         const line = row(v.node, 'covers');
+        const deferred = [], offset = (v.rows.length - 3) * SHELF;
         group.forEach((item, index) => {
-            const label = episodes ? item.number + ' · ' + item.title : item.parent || item.title;
-            const button = action(line, '', () => details(item.s, item.id, () => restore(index)), 'card');
+            const label = episodes ? [item.number, item.title].filter(Boolean).join(' · ') : item.parent || item.title;
+            const close = () => restore(index);
+            const open = playMovie => item.sample ? sampleDetail(item, close) : details(item.s, item.id, close, {playMovie});
+            const button = action(line, '', () => open(false), 'card');
+            if (v.pick) {
+                button.preview = () => v.pick(item, open, offset + index);
+                button.addEventListener('focus', button.preview);
+            }
             button.setAttribute('aria-label', label);
             const box = el(button, 'div', 'art');
-            artwork(box, item, v);
+            if (item.sample) {
+                const img = el(box, 'img');
+                img.alt = '';
+                img.src = item.poster;
+            } else if (v.pick) deferred.push(() => artwork(box, item, v));
+            else artwork(box, item, v);
             if (item.watched) el(box, 'span', 'seen', '✓');
             if (item.offset > 0) {
                 const bar = el(box, 'div', 'progress');
                 el(bar, 'i').style.width = Math.round(100 * item.offset / item.length) + '%';
             }
             el(button, 'div', 'title', label);
+            if (episodes && item.length) {
+                const duration = durationText(item.length - item.offset);
+                el(button, 'div', 'duration', item.offset ? duration + ' ' + t('restantes') : duration);
+            }
+        });
+        if (v.addStrip) v.addStrip(line, () => {
+            deferred.forEach(load => load());
+            if (deferred.length) renderImages(v);
         });
     }
     function homeOptions() {
@@ -1225,9 +1453,116 @@
         render(selected);
     }
 
-    async function catalog(opts, focus = 1, x = 0, close) {
+    // Load only identifiers and labels when the viewer asks to jump seasons.
+    // Episode artwork is requested later for the current page alone.
+    async function seasons(s, show, v) {
+        const path = s.plex ? '/library/metadata/' + show + '/children?' + pageArgs(0, 256) :
+            '/Shows/' + show + '/Seasons?userId=' + s.uid + '&isMissing=false&enableImages=false';
+        const data = await request(s, path, {view: v, timeout: 5000});
+        const found = [];
+        for (const raw of list(s.plex ? data.MediaContainer.Metadata : data.Items).slice(0, 256)) {
+            if (!raw || (s.plex ? raw.type !== 'season' : raw.Type !== 'Season')) continue;
+            const id = String(s.plex ? raw.ratingKey : raw.Id);
+            const parent = s.plex ? raw.parentRatingKey : raw.SeriesId;
+            if (!validID(s, id) || (parent && String(parent) !== show)) continue;
+            const number = Number(s.plex ? raw.index : raw.IndexNumber);
+            const text = label(s.plex ? raw.title : raw.Name, 90);
+            if (!text && !Number.isInteger(number)) continue;
+            found.push({id, number, title: text || (t('Temporada') + ' ' + number)});
+        }
+        return found;
+    }
+    async function pickSeason(s, opts, close, cancel) {
+        const busy = wait(t('Cargando…'), cancel);
+        try {
+            const choices = await seasons(s, opts.show, busy);
+            if (!running(busy) || !connected(s)) return;
+            if (!choices.length) return notice(t('No hay resultados para este filtro.'), cancel);
+            const active = choices.findIndex(c => opts.season && c.id === opts.season.id);
+            function panel(start) {
+                const v = page('filter', cancel);
+                const left = el(v.node, 'article');
+                title(left, t('Temporadas'), opts.title, name(s));
+                const right = el(v.node, 'div', 'filter-list');
+                const choose = season => catalog({...opts, season, page: 0}, 1, 0, close);
+                choices.slice(start, start + 6).forEach((season, i) => {
+                    const chosen = start + i === active;
+                    const b = action(row(right), (chosen ? '✓  ' : '') + season.title, () => choose(season));
+                    if (chosen) b.setAttribute('aria-current', 'true');
+                });
+                const footer = row(right);
+                if (start > 0) {
+                    v.prev = () => panel(start - 6);
+                    action(footer, '‹  ' + t('Anterior'), v.prev);
+                }
+                if (start + 6 < choices.length) {
+                    v.next = () => panel(start + 6);
+                    action(footer, t('Siguiente') + '  ›', v.next);
+                }
+                action(footer, t('Todo'), () => choose(null));
+                action(footer, t('Volver'), cancel);
+                focusAt(active >= start && active < start + 6 ? active - start : 0, 0);
+            }
+            panel(Math.floor(Math.max(0, active) / 6) * 6);
+        } catch (_) {
+            if (running(busy)) notice(t('No se pudo cargar esta página.'), cancel,
+                () => pickSeason(s, opts, close, cancel));
+        }
+    }
+
+    // Never infer an episode by incrementing an ID. Verify a neighbouring pair
+    // from the same series. A missing, unordered or stale reply keeps Replay.
+    async function followingEpisode(s, item, raw, v) {
+        const opts = {view: v, timeout: 4000};
+        const season = Number(s.plex ? raw.parentIndex : raw.ParentIndexNumber);
+        const episode = Number(s.plex ? raw.index : raw.IndexNumber);
+        const accept = candidate => {
+            if (!candidate) return null;
+            const next = normalize(s, candidate);
+            if (!next || next.type !== 'episode' || next.id === item.id || next.series !== item.series) return null;
+            const sn = Number(s.plex ? candidate.parentIndex : candidate.ParentIndexNumber);
+            const ep = Number(s.plex ? candidate.index : candidate.IndexNumber);
+            return sn > season || (sn === season && ep > episode) ? next : null;
+        };
+        if (!s.plex) {
+            const data = await request(s, '/Shows/' + item.series + '/Episodes?isMissing=false&userId=' + s.uid +
+                '&startItemId=' + item.id + '&limit=2' + jfFields, opts);
+            const pair = list(data.Items);
+            return pair[0] && pair[0].Id === item.id ? accept(pair[1]) : null;
+        }
+        const parent = String(raw.parentRatingKey);
+        const hasSeason = validID(s, parent);
+        const path = '/library/metadata/' + (hasSeason ? parent + '/children?' : item.series + '/allLeaves?');
+        const offset = hasSeason && Number.isSafeInteger(episode) ? Math.max(0, episode - 5) : 0;
+        const batch = 32;
+        const data = (await request(s, path + pageArgs(offset, batch), opts)).MediaContainer;
+        const rows = list(data.Metadata).slice(0, batch);
+        const i = rows.findIndex(row => row && String(row.ratingKey) === item.id);
+        if (i < 0 || !running(v)) return null;
+        if (i + 1 < rows.length) return accept(rows[i + 1]);
+        if (!hasSeason || !season || offset + rows.length < data.totalSize || rows.length === batch) return null;
+        const entries = await seasons(s, item.series, v);
+        if (!running(v)) return null;
+        const current = entries.findIndex(entry => entry.id === parent && entry.number === season);
+        const following = current >= 0 && entries[current + 1];
+        if (!following || following.number <= season) return null;
+        const data2 = await request(s, '/library/metadata/' + following.id + '/children?' + pageArgs(0, 1), opts);
+        return accept(list(data2.MediaContainer.Metadata)[0]);
+    }
+
+    function episodeAction(bar, next, close) {
+        const text = [t(next.offset ? 'Continuar' : 'Siguiente episodio'), next.number].filter(Boolean).join('   ·   ');
+        const b = action(bar, text, () => details(next.s, next.id, close, {playSeries: next.series}));
+        b.setAttribute('aria-label', text + '   ·   ' + next.title);
+        return b;
+    }
+
+    async function catalog(opts, focus = 1, x = 0, close, restoreID) {
         const s = current, {section, page: index, order, filter, show: series} = opts;
         const v = page('catalog', close);
+        if (series) v.node.classList.add('vl-episodes');
+        else spotlight(v);
+        const toolbar = series ? 0 : 1;
         const top = row(v.node);
         const again = (change, pos) => catalog(Object.assign({}, opts, change), pos, 0, close);
         if (!series) {
@@ -1241,11 +1576,13 @@
             action(top, t('Filtros') + (filtered ? '  ✓' : '  ›'), () => facets(s, opts, () => catalog(opts, 0, 4, close)));
         } else {
             action(top, '‹  ' + t('Volver'), close);
+            action(top, (opts.season ? opts.season.title : t('Temporadas')) + '   ›',
+                () => pickSeason(s, opts, close, () => catalog(opts, 0, 1, close)));
             el(top, 'span', 'name', opts.title);
         }
-        el(top, 'span', 'page', t('Página') + ' ' + (index + 1));
+        const count = el(top, 'span', 'page', t('Página') + ' ' + (index + 1));
         const loading = el(v.node, 'p', 'empty', t('Cargando…'));
-        focusAt(0, focus === 0 ? x : 0);
+        focusAt(toolbar, focus === 0 ? x : 0);
         const control = document.activeElement;
         try {
             const result = await query(s, opts, v);
@@ -1253,12 +1590,17 @@
             loading.remove();
             const groups = result.found;
             if (!groups.length) el(v.node, 'p', 'empty', t('No hay resultados para este filtro.'));
-            for (let i = 0; i < groups.length; i += SHELF) {
-                const y = 1 + i / SHELF;
-                covers(v, groups.slice(i, i + SHELF), column => catalog(opts, y, column, close), series);
+            const columns = series ? EPISODE_COLUMNS : SHELF;
+            if (!series) v.updateCount = pos => {
+                count.textContent = result.total ? (index * PAGE + pos + 1) + ' / ' + result.total :
+                    t('Página') + ' ' + (index + 1);
+            };
+            for (let i = 0; i < groups.length; i += columns) {
+                const y = 1 + i / columns;
+                covers(v, groups.slice(i, i + columns), column => catalog(opts, y, column, close, groups[i + column].id), series);
             }
             if (index || result.next) {
-                const bottom = row(v.node, 'pager');
+                const bottom = series ? row(v.node, 'pager') : top;
                 if (index) {
                     v.prev = () => again({page: index - 1}, 1);
                     action(bottom, '‹  ' + t('Anterior'), v.prev);
@@ -1268,8 +1610,19 @@
                     action(bottom, t('Siguiente') + '  ›', v.next);
                 }
             }
-            if (document.activeElement === control && focus && groups.length) focusAt(focus, x);
-            renderImages(v);
+            if (groups.length) {
+                const matched = restoreID ? groups.findIndex(item => item.id === restoreID) : -1;
+                const pos = matched >= 0 ? matched : focus ? Math.min(groups.length - 1, (focus - 1) * columns + x) : 0;
+                const y = toolbar + 1 + Math.floor(pos / columns);
+                const column = pos % columns;
+                const move = !v.interacted && document.activeElement === control && focus;
+                if (!series) {
+                    v.reveal(y);
+                    v.rows[y][column].preview();
+                }
+                if (move) focusAt(y, column);
+            }
+            if (series) renderImages(v);
         } catch (_) {
             if (!running(v)) return;
             loading.textContent = t('No se pudo cargar esta página.');
@@ -1283,16 +1636,16 @@
         return compatible(s, '/UserPlayedItems/' + id + '?userId=' + s.uid,
             '/Users/' + s.uid + '/PlayedItems/' + id, {method: 'POST', ignore: true});
     }
-    function progress(s, item, stream, phase, seconds) {
+    function progress(s, item, stream, phase, seconds, paused) {
         if (!connected(s)) return;
         const data = {method: 'POST', ignore: true, timeout: 5000};
         if (s.plex) {
             return request(s, '/:/timeline?ratingKey=' + item.id + '&key=' + enc('/library/metadata/' + item.id) +
-                '&state=' + (phase === 'Stopped' ? 'stopped' : 'playing') + '&time=' + Math.round(seconds * 1000) +
+                '&state=' + (phase === 'Stopped' ? 'stopped' : paused ? 'paused' : 'playing') + '&time=' + Math.round(seconds * 1000) +
                 '&duration=' + Math.round(item.length * 1000), data);
         }
         data.body = {ItemId: item.id, MediaSourceId: stream.source, PlaySessionId: stream.session,
-            PositionTicks: Math.round(seconds * 1e7), PlayMethod: 'DirectPlay', CanSeek: true, IsPaused: false};
+            PositionTicks: Math.round(seconds * 1e7), PlayMethod: 'DirectPlay', CanSeek: true, IsPaused: !!paused};
         return request(s, '/Sessions/Playing' + (phase ? '/' + phase : ''), data);
     }
     async function direct(s, item, raw, v) {
@@ -1315,6 +1668,44 @@
         return {source: source.Id, session, url: s.base + '/Videos/' + item.id + '/stream?static=true&mediaSourceId=' +
             enc(source.Id) + (session ? '&playSessionId=' + enc(session) : '') + '&api_key=' + enc(s.token)};
     }
+    function clearLoading(start) {
+        clearTimeout(start.timer);
+        if (start.hint) { start.hint = false; ctx.toast(''); }
+    }
+    function cancelQuickPlay() {
+        if (!pendingStart) return;
+        clearLoading(pendingStart);
+        for (const job of pending) if (job.view === pendingStart) job.abort.abort();
+        pendingStart = null;
+    }
+    // A canceled start or a repeated key returns null: only a true failure
+    // should open the full details screen as a fallback.
+    async function quickPlay(item, resume = true) {
+        const s = item.s, id = item.id;
+        if (!connected(s) || ctx.section !== 'home' || !ctx.native ||
+            (pendingStart && pendingStart.item === item) ||
+            !allRows(s).some(row => (row.key === 'resume') === resume && row.items.some(candidate => candidate.id === id)))
+            return null;
+        cancelQuickPlay();
+        const start = pendingStart = {section: ctx.section, item};
+        start.timer = setTimeout(() => {
+            if (running(start)) { start.hint = true; ctx.toast(t('Cargando…')); }
+        }, 450);
+        try {
+            const raw = await metadata(s, id, {view:start});
+            if (!running(start) || !connected(s)) return null;
+            const updated = normalize(s, raw);
+            if (!updated || updated.id !== id || updated.type !== item.type || updated.series !== item.series) throw Error();
+            const ok = await play(start, updated, raw, updated.offset);
+            return ok ? true : running(start) ? false : null;
+        } catch (_) {
+            return running(start) ? false : null;
+        } finally {
+            clearLoading(start);
+            if (pendingStart === start) pendingStart = null;
+        }
+    }
+
     async function play(v, item, raw, start, close) {
         if (!ctx.native || !root.webapis || !root.webapis.avplay) {
             ctx.toast(t('Se necesita la aplicación instalada en la TV'));
@@ -1326,59 +1717,76 @@
         try {
             const stream = await direct(s, item, raw, v);
             if (!running(v) || !connected(s)) return;
+            if (v === pendingStart) clearLoading(v);
             let position = start, last = 0, started = false, ended = false;
             const playId = ++s.playId;
-            let reports = Promise.resolve();
-            function send(phase, elapsed) {
-                reports = reports.then(() => progress(s, item, stream, phase, elapsed)).catch(() => {});
+            let reports = Promise.resolve(), paused = false;
+            function send(phase, elapsed, pauseState = paused) {
+                reports = reports.then(() => progress(s, item, stream, phase, elapsed, pauseState)).catch(() => {});
             }
             ctx.play({url: stream.url, private: true, title: item.title, subtitle: item.parent || name(s),
                 live: false, start,
                 onStart() {
                     started = true; last = Date.now();
+                    if (v.node && running(v)) {
+                        const art = v.node.querySelector('.vl-detail-backdrop');
+                        if (art) art.remove();
+                        clearBackdrop();
+                    }
                     send('', start);
                 },
                 onProgress(seconds) {
                     position = amount(seconds);
-                    if (started && Date.now() - last >= 10000) {
+                    if (started && !paused && Date.now() - last >= 10000) {
                         send('Progress', position);
                         last = Date.now();
                     }
                 },
+                onPause(value, seconds) {
+                    if (!started || ended || paused === value || !connected(s) || s.playId !== playId) return;
+                    if (Number.isFinite(seconds)) position = amount(seconds);
+                    paused = value;
+                    last = Date.now();
+                    send('Progress', position);
+                },
                 onEnd() { ended = true; },
-                onClose() {
+                onClose(quiet) {
                     if (!started || !connected(s)) return;
                     // The player closes before it signals natural completion.
                     Promise.resolve().then(() => {
                         if (playId === s.playId && connected(s)) {
                             s.justPlayed = {id: item.id, ended, offset: ended ? 0 : position, until: Date.now() + 15000};
                         }
-                        send('Stopped', ended && item.length ? item.length : position);
+                        send('Stopped', ended && item.length ? item.length : position, false);
+                        // Reuse the validated metadata on Back, even while the server is catching up.
+                        if (!quiet && close && running(v) && !v.busy && playId === s.playId && connected(s))
+                            details(s, item.id, close, {cached: raw, ended});
                         reports.then(async () => {
                             if (!connected(s)) return;
                             if (ended) await mark(s, item.id).catch(() => {});
                             if (!connected(s)) return;
                             if (playId !== s.playId) return;
                             refresh(s, null, ended && item.id);
-                            if (running(v) && !v.busy) details(s, item.id, close);
                         });
                     });
                 }});
+            return true;
         } catch (_) {
-            if (running(v)) ctx.toast(t('Este archivo no está disponible para reproducción directa.'));
+            if (running(v) && v !== pendingStart) ctx.toast(t('Este archivo no está disponible para reproducción directa.'));
         } finally { v.busy = false; }
     }
 
-    async function details(s, id, close) {
+    async function details(s, id, close, options = {}) {
         if (!connected(s) || !validID(s, id)) return close();
         const loading = wait(t('Cargando…'), close);
         const reopen = () => details(s, id, close);
         try {
             const opts = {view: loading};
-            const raw = await metadata(s, id, opts);
+            const raw = options.cached || await metadata(s, id, opts);
             if (!running(loading)) return;
             const item = normalize(s, raw);
-            if (!item || item.id !== id) throw Error();
+            if (!item || item.id !== id ||
+                (options.playSeries && (item.type !== 'episode' || item.series !== options.playSeries))) throw Error();
             const v = page('detail', close);
             if (item.backdrop && !eco()) backdrop(item).then(src => {
                 if (!src || !running(v)) return;
@@ -1395,21 +1803,30 @@
             if (item.offset) {
                 const track = el(side, 'div', 'progress');
                 el(track, 'i').style.width = 100 * item.offset / item.length + '%';
-                const mins = Math.ceil((item.length - item.offset) / 60);
-                const left = [mins >= 60 ? Math.floor(mins / 60) + ' h' : '', mins % 60 ? mins % 60 + ' min' : ''];
-                el(side, 'span', 'sub', left.filter(Boolean).join(' ') + ' ' + t('restantes'));
+                el(side, 'span', 'sub', durationText(item.length - item.offset) + ' ' + t('restantes'));
             }
             const bar = row(side);
             if (item.type === 'show') {
-                action(bar, t('Ver episodios'), () => catalog({show: item.id, page: 0, title: item.title}, 1, 0, reopen));
+                const resume = s.rows.find(r => r.key === 'resume');
+                const pendingEpisode = resume && resume.items.find(e => e.series === item.id && (!e.watched || e.offset));
+                if (pendingEpisode) episodeAction(bar, pendingEpisode, reopen);
+                const opts = {show: item.id, page: 0, title: item.title};
+                action(bar, t('Ver episodios'), () => catalog(opts, 1, 0, reopen));
+                action(bar, t('Temporadas'), () => pickSeason(s, opts, reopen, reopen));
             } else {
-                action(bar, t(item.offset ? 'Continuar' : 'Reproducir'), () => play(v, item, raw, item.offset, close));
+                const primary = action(bar, '▶   ' + t(item.offset ? 'Continuar' : 'Reproducir'), () => play(v, item, raw, item.offset, close));
+                if (options.ended && item.series) {
+                    followingEpisode(s, item, raw, v).then(next => {
+                        if (!running(v) || !connected(s) || !next || !next.number || v.busy) return;
+                        const button = episodeAction(bar, next, close);
+                        if (!v.interacted && document.activeElement === primary) button.focus({preventScroll: true});
+                    }).catch(() => {});
+                }
                 if (item.offset) action(bar, t('Desde el inicio'), () => play(v, item, raw, 0, close));
             }
             const bottom = row(side);
-            const pinned = s.saved.includes(item.id);
-            const save = action(bottom, t(pinned ? 'Quitar de Vela' : 'Guardar en Vela'), () => toggleSaved(item, save));
-            save.setAttribute('aria-pressed', String(pinned));
+            const save = action(bottom, '', () => toggleSaved(item, save));
+            savedState(save, s.saved, item.id);
             if (item.type !== 'show' && !item.watched) {
                 action(bottom, t('Marcar como visto'), async () => {
                     if (v.busy) return;
@@ -1431,21 +1848,27 @@
             action(bottom, t('Volver'), close);
             focusAt(0, 0);
             renderImages(v);
+            if ((options.playSeries || (options.playMovie && item.type === 'movie')) && document.activeElement === v.rows[0][0]) play(v, item, raw, item.offset, close);
         } catch (_) {
             if (running(loading)) notice(t('No se pudo abrir la ficha.'), close, reopen);
         }
     }
 
     function show(section) {
+        if (!current && section === 'movies' && ctx.get('samples', !ctx.native) &&
+            root.VELA_FILMS && root.VELA_FILMS.length && root.VelaHub && root.VelaHub.demo)
+            return sampleMovies();
         if (!current) return sources(section);
         if (section === 'movies' || section === 'series') catalog({section, page: 0, order: 0, filter: 0});
         else overview();
     }
     function unmount() {
+        cancelQuickPlay();
         leave();
         trimArt();
     }
     function reset() {
+        cancelQuickPlay();
         clearBackdrop();
         leave();
         generation++;
@@ -1478,5 +1901,5 @@
         else show(section);
         return {key, focus() { if (view) focusAt(view.row, view.col, true); }, back};
     }
-    root.VelaLibrary = {init, mount, unmount, reset, persist, search: find, home, saved, clearBackdrop};
+    root.VelaLibrary = {init, mount, unmount, reset, persist, search: find, home, saved, clearBackdrop, cancelQuickPlay};
 })(window);

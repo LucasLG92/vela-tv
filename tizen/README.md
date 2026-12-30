@@ -1,4 +1,4 @@
-# Vela for Samsung TV · 0.3.0-beta.1
+# Vela for Samsung TV · 0.6.0-beta.1
 
 [Leer en español](LEEME.md) · [Device checks and permissions (ES)](PRIVILEGIOS.md) · [Media credits](web/media/credits.txt) · [Inter license](web/media/OFL.txt)
 
@@ -6,9 +6,34 @@ Browse your library, switch channels and return to your HDMI inputs from one rem
 
 **Samsung beta** targeting the Q80B family and Tizen 6.5. Vela opens from Smart Hub. The TV keeps its system Home button. This edition uses a signed WGT and has a separate installation and update process from the Android APK. Pairing, AVPlay, hardware controls and memory use still need validation on a physical Q80B.
 
+## What to try in beta 0.6.0
+
+- **Arrange the sidebar.** Open **Settings → Home and appearance → Sidebar**. Hold OK, move with Up or Down and press OK again. Press Right to hide or show a section. Review the icons, then choose **Save changes** or **Cancel**. Each profile keeps separate Full and Lite layouts. Home and Settings stay fixed. Apps can move and always remains available.
+- **Choose an HDMI layout.** Select **Cards**, **Monitor** or **Cinema** under **Home and appearance → HDMI layout**. Moving between ports leaves the current source alone. Connected ports can show a device icon based on your chosen name. Preview and switching depend on Samsung permissions.
+- **Search across sources.** Use the filters above the six results to switch between films, shows, channels, apps and available HDMI inputs. Try a port number or its custom name. Late library results keep the current selection in place.
+- **Set the idle screen.** Open **Settings → Widgets → Screensaver background**. Choose sample artwork or a dark clock. Full profiles can also opt into artwork from their loaded library. Use **Preview** to check it. Weather appears when a forecast is available. Guest and Lite profiles use public or dark backgrounds.
+- **Find pinned apps.** In Apps, the favorites view follows your sidebar order. A star marks pinned apps.
+
+### Home, libraries and TV
+
+- **Browse Home.** Move down to a poster to see its synopsis and metadata. Return to a row to pick up at the last selection. In the installed app, **Play** starts a compatible film or episode and **OK** opens its details. Pause on Movies or Series in the sidebar for a preview using available artwork.
+- **Explore your library.** Browse up to seven posters at a time in Movies and Series. Move up for filters and actions, then back down to the selected poster. Try Movies in the browser with the bundled shorts.
+- **Set up the TV.** Browse categories on the left and press Right to enter their options. Choose a Guide or List thumbnail in **Sources and accounts → Live TV**. Adjust **Backdrop intensity** under **Home and appearance**.
+- **Reach your widgets.** Set **Quick access** under **Settings → Widgets**. Press Up from the Home header. Open the weather for a three-day forecast when a city is configured. An upcoming reminder or switch links to its time slot without starting playback.
+- **Find a programme.** Open **Live TV → What to watch** for six programmes per page. Browse now, tonight or next, then filter by genre when the guide supplies it.
+- **Change channels.** During live TV, press Up or Down or enter a position in the list using the remote number keys. Press **OK** to confirm or **Back** to cancel. Hold OK with information visible to toggle a favorite. On a real stream, OK shows or hides information and Back dismisses it before leaving. On the demo clip, OK pauses and resumes.
+
+### More controls
+
+- **Edit Home.** Hold OK on Home in the sidebar, or on HDMI inputs in Lite. Hold OK on a row, move it with Up or Down and press OK to drop it. Press Right for row options. Move down to **Save changes** or **Cancel**. Back undoes the current move.
+- **Choose content.** Use the **Content** tab to combine Plex and Jellyfin in Continue watching or keep separate rows. **On TV now** and **Tonight** need an active playlist with programme data. The preview shows rows with available content.
+- **Resume a series.** For compatible direct streams, press OK on **Resume** in the header to keep watching. Hold OK for details or to mark an item watched. After playback from an episode page, Vela can offer the next episode when the server confirms the sequence.
+- **Live TV.** Choose list or guide in **Settings → Sources and accounts → Live TV**. Updates to the same playlist retain your selection when the channel is available. The player limits retries for stalled streams and temporarily remembers a working alternative.
+- **Try it offline.** Play the bundled sample for a few seconds and go back. Home shows your progress. Try editing the rows. The sample guide uses fictional channels.
+
 ## Try it without installing
 
-Extract **Vela-Samsung-0.3.0-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
+Extract **Vela-Samsung-0.6.0-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
 
 1. On a PC, open `web/index.html`. Use the arrows, Enter and Escape. To switch from Spanish, choose **Ajustes → Sistema → Idioma → English**.
 2. To preview on the TV, put a Windows PC with Python 3.12 and the TV on the same trusted home network. Run `Probar-Samsung.cmd`, press **S**, then enter the full address shown on the PC in Samsung Internet. Use the pointer if the browser captures arrow keys.

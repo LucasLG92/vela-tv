@@ -1,5 +1,13 @@
 # Changelog
 
+## Samsung TV · 0.6.0-beta.1
+
+- Arrange Home rows and sidebar sections with the remote. Preview changes and save separate sidebar layouts for Full and Lite.
+- Find movies, shows, channels, apps and connected HDMI inputs in a paged search. The selection stays in place as results arrive.
+- Choose Cards, Monitor or Cinema for inputs. Browse pinned apps in sidebar order. Use a dark clock, sample artwork or opt into loaded library artwork on the idle screen.
+- Resume compatible library playback from Home, browse episodes and move between the guide, upcoming programmes and live channels.
+- The sidebar reuses unchanged icons and buttons. Settings returns to the last source option. The [Samsung kit](tizen/README.md) ships separately from Android 3.0.13.
+
 ## Samsung TV · 0.3.0-beta.1
 
 First public [Tizen beta](tizen/BETA.md), targeting Tizen 6.5. Full and Lite share one Samsung widget with a customizable home screen, a six-channel guide, remote playback controls and six interface languages. The [test kit](tizen/README.md) includes sample content and tooling for local signing. Android releases continue independently.

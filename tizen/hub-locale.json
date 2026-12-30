@@ -712,5 +712,334 @@
     "Les sources et sessions seront enregistrées sur ce téléviseur. Toute personne ouvrant ce profil pourra les utiliser sans code PIN.",
     "Quellen und Sitzungen werden auf dem TV gespeichert. Jeder mit Zugriff auf das Profil kann sie ohne PIN verwenden.",
     "Le fonti e le sessioni saranno salvate sulla TV. Chi apre il profilo può usarle senza PIN."
+  ],
+  "Tu inicio": [
+    "Your Home",
+    "O seu início",
+    "Votre accueil",
+    "Dein Startbildschirm",
+    "La tua home"
+  ],
+  "Contenido": [
+    "Content",
+    "Conteúdo",
+    "Contenu",
+    "Inhalte",
+    "Contenuti"
+  ],
+  "Unir «Seguir viendo»": [
+    "Combine Continue watching",
+    "Juntar Continuar assistindo",
+    "Regrouper Reprendre la lecture",
+    "Weiterschauen zusammenführen",
+    "Unisci Continua a guardare"
+  ],
+  "Seguir viendo · Plex": [
+    "Continue watching · Plex",
+    "Continuar assistindo · Plex",
+    "Reprendre · Plex",
+    "Weiterschauen · Plex",
+    "Continua a guardare · Plex"
+  ],
+  "Seguir viendo · Jellyfin": [
+    "Continue watching · Jellyfin",
+    "Continuar assistindo · Jellyfin",
+    "Reprendre · Jellyfin",
+    "Weiterschauen · Jellyfin",
+    "Continua a guardare · Jellyfin"
+  ],
+  "Ahora en TV": [
+    "On TV now",
+    "Agora na TV",
+    "En ce moment à la TV",
+    "Jetzt im TV",
+    "Ora in TV"
+  ],
+  "Esta noche": [
+    "Tonight",
+    "Hoje à noite",
+    "Ce soir",
+    "Heute Abend",
+    "Stasera"
+  ],
+  "Guardar cambios": [
+    "Save changes",
+    "Salvar alterações",
+    "Enregistrer",
+    "Änderungen speichern",
+    "Salva modifiche"
+  ],
+  "Los cambios se aplican al guardar.": [
+    "Changes take effect when saved.",
+    "As alterações são aplicadas ao salvar.",
+    "Enregistrez pour appliquer les changements.",
+    "Änderungen gelten nach dem Speichern.",
+    "Le modifiche si applicano al salvataggio."
+  ],
+  "Tamaño": [
+    "Size",
+    "Tamanho",
+    "Taille",
+    "Größe",
+    "Dimensione"
+  ],
+  "Mover": [
+    "Move",
+    "Mover",
+    "Déplacer",
+    "Verschieben",
+    "Sposta"
+  ],
+  "Aplicaciones": [
+    "Apps",
+    "Aplicações",
+    "Applications",
+    "Apps",
+    "App"
+  ],
+  "Aún no hay filas disponibles.": [
+    "No rows available yet.",
+    "Nenhuma fila disponível.",
+    "Aucune rangée disponible.",
+    "Noch keine Reihen verfügbar.",
+    "Nessuna riga disponibile."
+  ],
+  "Activa una fuente en Contenido o conecta una biblioteca para mostrar sus filas.": [
+    "Choose a source under Content or link a library to show its rows.",
+    "Escolha uma fonte em Conteúdo ou ligue uma biblioteca para ver as filas.",
+    "Activez une source sous Contenu ou connectez une bibliothèque pour afficher ses rangées.",
+    "Aktiviere unter Inhalte eine Quelle oder verbinde eine Mediathek für weitere Reihen.",
+    "Attiva una sorgente in Contenuti o collega una libreria per mostrarne le righe."
+  ],
+  "Solo aparecen filas cuando hay contenido disponible.": [
+    "Rows appear when content is available.",
+    "As filas aparecem quando há conteúdo.",
+    "Les rangées apparaissent quand du contenu est disponible.",
+    "Reihen erscheinen, sobald Inhalte verfügbar sind.",
+    "Le righe appaiono quando ci sono contenuti."
+  ],
+  "Mantén OK para editar Inicio": [
+    "Hold OK to edit Home",
+    "Mantenha OK para editar o início",
+    "Maintenez OK pour modifier l’accueil",
+    "OK halten zum Bearbeiten der Startseite",
+    "Tieni premuto OK per modificare la home"
+  ],
+  "Vista inicial": [
+    "Default view",
+    "Vista inicial",
+    "Vue par défaut",
+    "Startansicht",
+    "Vista iniziale"
+  ],
+  "Elige la vista inicial y qué programas aparecen en Inicio.": [
+    "Choose the starting view and which shows appear on Home.",
+    "Escolha a vista inicial e os programas que aparecem no início.",
+    "Choisissez la vue par défaut et les émissions à afficher à l’accueil.",
+    "Wähle die Startansicht und die Sendungen auf der Startseite.",
+    "Scegli la vista iniziale e i programmi da mostrare nella home."
+  ],
+  "Ver ficha": [
+    "View details",
+    "Ver detalhes",
+    "Voir les détails",
+    "Details anzeigen",
+    "Vedi dettagli"
+  ],
+  "Todo": [
+    "All",
+    "Tudo",
+    "Tout",
+    "Alle",
+    "Tutto"
+  ],
+  "Seguir viendo": [
+    "Continue watching",
+    "Continuar assistindo",
+    "Reprendre la lecture",
+    "Weiterschauen",
+    "Continua a guardare"
+  ],
+  "Lista": [
+    "List",
+    "Lista",
+    "Liste",
+    "Liste",
+    "Elenco"
+  ],
+  "Guía": [
+    "Guide",
+    "Guia",
+    "Guide",
+    "Programm",
+    "Guida"
+  ],
+  "Explorar esta noche": [
+    "Browse tonight",
+    "Explorar esta noite",
+    "Découvrir la soirée",
+    "Heute Abend entdecken",
+    "Esplora la serata"
+  ],
+  "Sigue con tu serie": [
+    "Up next for you",
+    "Continue a sua série",
+    "Reprendre votre série",
+    "Deine Serie fortsetzen",
+    "Riprendi la serie"
+  ],
+  "Suave": [
+    "Subtle",
+    "Suave",
+    "Discrète",
+    "Dezent",
+    "Tenue"
+  ],
+  "Intensa": [
+    "Vivid",
+    "Intensa",
+    "Vive",
+    "Kräftig",
+    "Intensa"
+  ],
+  "Intensidad del fondo": [
+    "Backdrop intensity",
+    "Intensidade do fundo",
+    "Intensité du fond",
+    "Hintergrundstärke",
+    "Intensità sfondo"
+  ],
+  "Elige qué aparece al abrir Vela y cómo se ve cada fila.": [
+    "Choose what opens with Vela and how each row looks.",
+    "Escolha o que vê ao abrir o Vela e o estilo das filas.",
+    "Choisissez l’écran d’accueil et la présentation des rangées.",
+    "Wähle die Startansicht und das Layout der Reihen.",
+    "Scegli cosa mostrare all’avvio e lo stile delle righe."
+  ],
+  "Ajusta los textos, los carteles y los márgenes de pantalla.": [
+    "Adjust text, posters and screen margins.",
+    "Ajuste o texto, os cartazes e as margens do ecrã.",
+    "Réglez le texte, les affiches et les marges.",
+    "Passe Text, Poster und Bildschirmränder an.",
+    "Regola testo, poster e margini dello schermo."
+  ],
+  "← Menú de Vela     → Opciones": [
+    "← Vela menu     → Options",
+    "← Menu Vela     → Opções",
+    "← Menu Vela     → Options",
+    "← Vela-Menü     → Optionen",
+    "← Menu Vela     → Opzioni"
+  ],
+  "Atrás para volver": [
+    "Press Back to return",
+    "Prima Voltar para regressar",
+    "Appuyez sur Retour",
+    "Zurück zum Menü",
+    "Premi Indietro per tornare"
+  ],
+  "Acceso rápido": [
+    "Quick access",
+    "Acesso rápido",
+    "Accès rapide",
+    "Schnellzugriff",
+    "Accesso rapido"
+  ],
+  "Próximo programa": [
+    "Upcoming",
+    "A seguir",
+    "À suivre",
+    "Demnächst",
+    "In arrivo"
+  ],
+  "Pulsa Play para reproducir": [
+    "Press Play to watch",
+    "Prima Play para ver",
+    "Appuyez sur Lecture",
+    "Wiedergabetaste drücken",
+    "Premi Play per guardare"
+  ],
+  "Widgets": [
+    "Widgets",
+    "Widgets",
+    "Widgets",
+    "Widgets",
+    "Widget"
+  ],
+  "Pulsa arriba en Inicio para ver tus accesos. El tiempo usa Open-Meteo.": [
+    "Press Up on Home for shortcuts. Weather by Open-Meteo.",
+    "Prima Cima no Início para ver os atalhos. Tempo por Open-Meteo.",
+    "Appuyez sur Haut à l’accueil pour vos raccourcis. Météo par Open-Meteo.",
+    "Auf der Startseite nach oben für Kurzbefehle. Wetter von Open-Meteo.",
+    "Premi Su nella Home per le scorciatoie. Meteo di Open-Meteo."
+  ],
+  "Barra lateral": [
+    "Sidebar",
+    "Barra lateral",
+    "Barre latérale",
+    "Seitenleiste",
+    "Barra laterale"
+  ],
+  "Tarjetas": [
+    "Cards",
+    "Cartões",
+    "Cartes",
+    "Karten",
+    "Schede"
+  ],
+  "Monitor": [
+    "Monitor",
+    "Monitor",
+    "Moniteur",
+    "Monitor",
+    "Monitor"
+  ],
+  "Fondo del salvapantallas": [
+    "Screensaver background",
+    "Fundo do protetor de tela",
+    "Fond de l’écran de veille",
+    "Bildschirmschoner-Hintergrund",
+    "Sfondo del salvaschermo"
+  ],
+  "Arte de muestra": [
+    "Sample artwork",
+    "Imagens de exemplo",
+    "Images de démonstration",
+    "Beispielbilder",
+    "Immagini di esempio"
+  ],
+  "Reloj oscuro": [
+    "Dark clock",
+    "Relógio escuro",
+    "Horloge sombre",
+    "Dunkle Uhr",
+    "Orologio scuro"
+  ],
+  "Restablecer orden y visibilidad": [
+    "Reset order and visibility",
+    "Redefinir ordem e visibilidade",
+    "Réinitialiser l’ordre et la visibilité",
+    "Reihenfolge und Sichtbarkeit zurücksetzen",
+    "Ripristina ordine e visibilità"
+  ],
+  "Inicio y Ajustes permanecen fijos.": [
+    "Home and Settings stay in place.",
+    "Início e Configurações ficam fixos.",
+    "Accueil et Réglages restent fixes.",
+    "Start und Einstellungen bleiben fest.",
+    "Home e Impostazioni restano fissi."
+  ],
+  "Aplicaciones siempre está disponible.": [
+    "Apps is always available.",
+    "Aplicativos está sempre disponível.",
+    "Applications reste accessible.",
+    "Apps bleibt immer verfügbar.",
+    "App è sempre disponibile."
+  ],
+  "Vista de HDMI": [
+    "HDMI layout",
+    "Vista HDMI",
+    "Vue HDMI",
+    "HDMI-Ansicht",
+    "Vista HDMI"
   ]
 }

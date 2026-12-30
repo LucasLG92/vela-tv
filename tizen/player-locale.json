@@ -1,4 +1,25 @@
 {
+  "Sin conexión. Esperando a que vuelva la red…": [
+    "Offline. Waiting for the network to return…",
+    "Sem ligação. A aguardar o regresso da rede…",
+    "Hors connexion. En attente du retour du réseau…",
+    "Offline. Auf Netzwerkverbindung warten…",
+    "Offline. In attesa della rete…"
+  ],
+  "Reconectando al directo…": [
+    "Reconnecting to live TV…",
+    "A retomar o direto…",
+    "Reconnexion au direct…",
+    "Live-TV wird neu verbunden…",
+    "Riconnessione alla diretta…"
+  ],
+  "Olvidar señal preferida": [
+    "Forget preferred signal",
+    "Esquecer sinal preferido",
+    "Oublier le signal préféré",
+    "Bevorzugtes Signal vergessen",
+    "Dimentica segnale preferito"
+  ],
   "Controles": [
     "Playback controls",
     "Controlos",

@@ -726,3 +726,376 @@ test('A vault error leaves the library usable and never stores account data in w
     assert.ok(f.api.home(true).length>0);
     assert.equal(await f.api.persist(),false);
 });
+
+test('Jellyfin season picker pages locally, keeps focus and only fetches the selected episodes', async t => {
+    const f = fixture(t, {response(url, init, reply) {
+        if (url.pathname === '/Shows/' + uuid(2) + '/Seasons') return reply({Items: Array.from({length: 8},
+            (_, i) => ({Id: uuid(20 + i), Type:'Season', SeriesId:uuid(2), IndexNumber:i+1}))});
+        if (url.searchParams.get('seasonId') === uuid(26))
+            return reply({Items:[{...movie(7,'Episode'), ParentIndexNumber:7}]});
+    }});
+    await f.jelly();
+    f.click('Series');await turn();f.press('OK');await turn();
+    f.click('Temporadas');await turn();
+    assert.equal(f.focus().textContent,'Temporada 1');
+    assert.equal(f.requests.filter(r => r.p.endsWith('/Episodes')).length,0);
+    f.press('ChannelUp');assert.equal(f.focus().textContent,'Temporada 7');
+    f.press('OK');await turn();
+    assert.match(f.focus().textContent,/T7 · E1/);
+    f.click('Temporada 7');await turn();
+    assert.equal(f.focus().getAttribute('aria-current'),'true');
+    f.press('Back');await turn();
+    assert.match(f.focus().textContent,/Temporada 7/);
+    assert.ok(f.requests.every(r => !r.p.endsWith('/Episodes') || r.q.get('seasonId') === uuid(26)));
+});
+
+function jellyEpisodes(url, init, reply) {
+    const next = {...movie(4, 'Episode'), IndexNumber:2, UserData:{}};
+    if (url.pathname === '/UserItems/Resume') return reply({Items:[movie(3,'Episode')]});
+    if (url.searchParams.get('startItemId') === uuid(3)) return reply({Items:[movie(3,'Episode'),next]});
+    if (url.pathname === '/Items/' + uuid(4)) return reply(next);
+}
+
+test('show shortcut launches the correct resumable Jellyfin episode and waits for OK on next', async t => {
+    const f=fixture(t,{response:jellyEpisodes});
+    await f.jelly();
+    f.click('Series');await turn();f.press('OK');await turn();
+    assert.match(f.focus().textContent,/Continuar.*T2 · E1/);
+    f.press('OK');await turn();
+    const first=f.stream();
+    assert.ok(first.url.includes(uuid(3)));
+    first.onStart();first.onPause(true,250);first.onPause(true,251);first.onPause(false,250);first.onClose(false);first.onEnd();
+    await turn();await turn();
+    const reports=f.requests.filter(r=>r.p === '/Sessions/Playing/Progress').map(r=>JSON.parse(r.body));
+    assert.deepEqual(reports.map(r=>r.IsPaused),[true,false]);
+    assert.deepEqual(reports.map(r=>r.PositionTicks),[250e7,250e7]);
+    assert.equal(f.stream(),first);
+    assert.match(f.focus().textContent,/Siguiente episodio.*T2 · E2/);
+    assert.equal(f.requests.filter(r=>r.p === '/Items/'+uuid(3)).length,1);
+    f.press('OK');await turn();
+    assert.ok(f.stream().url.includes(uuid(4)));
+    assert.equal(f.stream().start,0);
+    assert.ok(f.pane.textContent.includes('Episode 4'));
+    assert.equal(f.pane.outerHTML.includes('session-code'),false);
+});
+
+test('a late Next Up response never steals focus or crosses series boundaries', async t => {
+    let finish;
+    const f=fixture(t,{response(url,init,reply) {
+        if(url.searchParams.get('startItemId'))return new Promise(ok=>{finish=()=>ok(reply({Items:[movie(3,'Episode'),
+            {...movie(4,'Episode'),IndexNumber:2,SeriesId:uuid(19)}]}));});
+        return jellyEpisodes(url,init,reply);
+    }});
+    await f.jelly();
+    f.api.home()[0].items[0].open();await turn();
+    f.press('OK');await turn();
+    const stream=f.stream();stream.onStart();stream.onClose(false);stream.onEnd();await turn();
+    f.press('Down');const button=f.focus();
+    finish();await turn();
+    assert.equal(f.focus(),button);
+    assert.equal(f.pane.textContent.includes('Siguiente episodio'),false);
+    assert.equal(f.requests.some(r=>r.p === '/Items/'+uuid(4)),false);
+});
+
+test('a Plex season finale can continue to the next season with one OK, including pause state',async t=>{
+    const make=(ratingKey,season,index)=>({...plexMovie(ratingKey),type:'episode',grandparentTitle:'Show',
+        parentRatingKey:String(10+season),grandparentRatingKey:'10',parentIndex:season,index,viewOffset:0});
+    const a=make('37',1,3),b=make('38',2,1);
+    const f=fixture(t,{response(url,init,reply){
+        const path=url.pathname;
+        const pack=(...items)=>reply({MediaContainer:{Metadata:items}});
+        if(path==='/hubs/continueWatching')return pack(a);
+        if(path==='/library/metadata/37')return pack(a);
+        if(path==='/library/metadata/38')return pack(b);
+        if(path==='/library/metadata/11/children')return pack(a);
+        if(path==='/library/metadata/10/children')return pack(...[1,2].map(index=>({type:'season',ratingKey:String(10+index),index})));
+        if(path==='/library/metadata/12/children')return pack(b);
+    }});
+    await f.plex();f.api.home()[0].items[0].open();await turn();
+    f.press('OK');await turn();const first=f.stream();
+    first.onStart();first.onPause(true,111);first.onPause(false,111);first.onClose(false);first.onEnd();
+    await turn();await turn();
+    assert.deepEqual(f.requests.filter(r=>r.p==='/:/timeline').map(r=>r.q.get('state')),['playing','paused','playing','stopped']);
+    assert.match(f.focus().textContent,/Siguiente episodio.*T2 · E1/);
+    assert.equal(f.stream(),first);f.press('OK');await turn();
+    assert.notEqual(f.stream(),first);
+    assert.equal(f.stream().title,'Film 38');
+});
+
+test('hidden rows and disabled services keep metadata for editing without fetching art on Home',async t=>{
+    const stored=new Map([['shelves',{continue:{hidden:true},'plex-latest':{hidden:true}}]]);
+    const f=fixture(t,{stored});
+    await f.plex();
+    const photos=()=>f.requests.filter(r=>r.p==='/photo/:/transcode');
+    assert.ok(photos().length>=2); // Library, not Home.
+    f.api.unmount();
+    const before=photos().length;
+    const card=f.api.home()[0].items[0];
+    assert.ok(card.id);
+    assert.equal(f.api.home(true)[0].items[0].id,card.id);
+    assert.equal(card.image,'');
+    stored.set('resumePlex',false);
+    assert.equal(f.api.home().length,1);
+    assert.equal(f.api.home(true,{includeHiddenResume:true}).length,2);
+    stored.set('resumePlex',true);
+    stored.set('shelves',{});
+    stored.set('libRows',false);
+    f.api.home();await turn();await turn();
+    assert.equal(photos().length,before);
+    stored.set('libRows',true);
+    f.api.home();await turn();await turn();
+    assert.equal(photos().length,before+2);
+});
+
+test('leaving a catalog aborts unnecessary artwork requests while Home keeps active images',async t=>{
+    const jobs=[];
+    const f=fixture(t,{response(url,init){
+        if(url.pathname.endsWith('/Images/Primary')&&!url.pathname.includes(uuid(1))&&!url.pathname.includes(uuid(2))){
+            jobs.push(init.signal);
+            return new Promise((ok,fail)=>init.signal.addEventListener('abort',()=>fail(Error('cancelled'))));
+        }
+    }});
+    await f.jelly();f.ctx.go('movies');await turn();await turn();
+    assert.ok(jobs.length>=1&&jobs.length<=3);
+    f.api.unmount();await turn();
+    assert.ok(jobs.every(signal=>signal.aborted));
+    assert.ok(f.api.home()[0].items[0].image.startsWith('blob:'));
+});
+
+test('native quick play starts from Home and returns there without mounting the library',async t=>{
+    const f=fixture(t);
+    await f.jelly();
+    f.api.unmount();
+    f.ctx.section='home';
+    const rows=f.api.home();
+    assert.equal(rows[1].items[0].play,undefined);
+    const card=rows[0].items[0];
+    const play=card.play();
+    assert.equal(await card.play(),null);
+    assert.equal(await play,true);
+    const stream=f.stream();
+    assert.equal(stream.start,210);
+    stream.onStart();stream.onProgress(321);stream.onClose(false);
+    await turn();await turn();
+    assert.equal(f.pane.childElementCount,0);
+    assert.equal(f.ctx.section,'home');
+    assert.equal(f.api.home()[0].items[0].secondsLeft,3600-321);
+    const browser=fixture(t,{native:false});
+    await browser.plex();
+    assert.equal(browser.api.home()[0].items[0].play,undefined);
+});
+
+test('moving out of Home while a Plex film loads cancels it and ignores late replies',async t=>{
+    let release,signal;
+    const f=fixture(t,{response(url,init,reply){
+        if(url.pathname==='/library/metadata/21'){
+            signal=init.signal;
+            return new Promise(ok=>{release=()=>ok(reply({MediaContainer:{Metadata:[plexMovie()]}}));});
+        }
+    }});
+    await f.plex();
+    f.api.unmount();f.ctx.section='home';
+    const card=f.api.home()[0].items[0];
+    const start=card.play();await turn();
+    f.api.cancelQuickPlay();
+    assert.ok(signal.aborted);
+    release();assert.equal(await start,null);assert.equal(f.stream(),null);
+    assert.equal(f.notices.length,0);
+    f.ctx.section='settings';
+    assert.equal(await card.play(),null);
+});
+
+test('delayed starts offer feedback and only a real playback failure suggests a details fallback',async t=>{
+    let done;
+    const f=fixture(t,{response(url,init,reply) {
+        if (url.pathname.endsWith('/PlaybackInfo')) return new Promise(ok=>{done=()=>ok(reply({MediaSources:[]}));});
+    }});
+    await f.jelly();
+    f.api.unmount();
+    f.ctx.section='home';
+    const original=f.w.setTimeout;
+    f.w.setTimeout=(fn,ms)=>original(fn,ms===450?0:ms);
+    const start=f.api.home()[0].items[0].play();
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.deepEqual(f.notices,['Cargando…']);
+    done();assert.equal(await start,false);
+    assert.deepEqual(f.notices,['Cargando…','']);
+    assert.equal(f.stream(),null);
+});
+
+test('episode pages request at most eight real landscape frames without replacing the series poster', async t=>{
+    const f=fixture(t,{response(url,init,reply){
+        if(!url.pathname.endsWith('/Episodes'))return;
+        const start=+url.searchParams.get('startIndex');
+        return reply({Items:Array.from({length:start ? 1:8},(_,i)=>({
+            ...movie(30+start+i,'Episode'),IndexNumber:start+i+1,ImageTags:{Primary:'tag'}
+        })),TotalRecordCount:9});
+    }});
+    await f.jelly();
+    f.click('Series');await turn();f.press('OK');await turn();f.click('Ver episodios');
+    for(let i=0;i<10;i++)await turn();
+    assert.equal(f.pane.querySelectorAll('.vl-episodes .vl-art img').length,8);
+    assert.equal(f.pane.querySelectorAll('.vl-episodes .vl-covers').length,2);
+    assert.match(f.focus().textContent,/57 min restantes/);
+    const wide=f.requests.filter(r=>r.p.endsWith('/Images/Primary')&&r.q.get('maxWidth')==='400');
+    assert.equal(wide.length,8);
+    assert.equal(wide[0].p,'/Items/'+uuid(30)+'/Images/Primary');
+    assert.equal(wide[0].q.get('maxHeight'),'225');
+    f.press('ChannelUp');await turn();
+    assert.ok(f.requests.some(r=>r.p.endsWith('/Episodes')&&r.q.get('limit')==='8'&&r.q.get('startIndex')==='8'));
+    assert.match(f.focus().textContent,/T2 · E9/);
+    assert.ok(f.api.home()[1].items[0].image.startsWith('blob:'));
+});
+
+test('Movies keeps one strip on screen, loads the next on demand, and returns to a title after reordering', async t => {
+    let order = Array.from({length: 14}, (_, i) => i + 1);
+    const f = fixture(t, {response(url, init, reply) {
+        if (url.pathname === '/Items') return reply({Items: order.map(i => movie(i)), TotalRecordCount: 14});
+        if (url.pathname === '/Items/' + uuid(8)) return reply(movie(8));
+    }});
+    await f.jelly();
+    f.ctx.go('movies');
+    for (let i=0; i<10; i++) await turn();
+    const hero = () => f.pane.querySelector('.vl-spot h1').textContent;
+    const visible = () => f.pane.querySelectorAll('.vl-covers:not([hidden]) .vl-card');
+    const onPage = n => f.requests.some(r => r.p === '/Items/' + uuid(n) + '/Images/Primary');
+    assert.equal(hero(), 'Movie 1');
+    assert.equal(visible().length, 7);
+    assert.ok(onPage(7) && !onPage(8));
+    f.press(...Array(7).fill('Right'));
+    assert.equal(hero(), 'Movie 8');
+    assert.equal(f.focus(), visible()[0]);
+    assert.equal(f.pane.querySelector('.vl-page').textContent, '8 / 14');
+    assert.ok(onPage(8));
+    f.press('Left');
+    assert.equal(hero(), 'Movie 7');
+    f.press('Right', 'Up', 'Down');
+    assert.equal(f.focus(), visible()[0]);
+    assert.equal(hero(), 'Movie 8');
+    f.press('OK'); await turn();
+    assert.equal(f.pane.querySelector('.vl-detail .vl-heading').textContent, 'Movie 8');
+    order = [8, ...order.filter(id => id !== 8)];
+    f.press('Back'); await turn();
+    assert.equal(hero(), 'Movie 8');
+    assert.equal(f.focus(), visible()[0]);
+    assert.equal(f.pane.querySelector('.vl-page').textContent, '1 / 14');
+});
+
+test('Movie hero starts the selected movie only after an explicit request and supports saving from the catalogue', async t => {
+    const f = fixture(t);
+    await f.jelly();
+    f.ctx.go('movies'); await turn();
+    f.press('Up', 'Up');
+    assert.match(f.focus().textContent, /Continuar/);
+    f.press('Right', 'Right', 'OK');
+    assert.equal(f.focus().getAttribute('aria-pressed'), 'true');
+    assert.equal(f.api.saved()[0].title, 'Movie 1');
+    assert.equal(f.stream(), null);
+    f.press('Left', 'Left', 'OK'); await turn();
+    assert.equal(f.stream().start, 210);
+    assert.equal(f.stream().title, 'Movie 1');
+    assert.ok(f.stream().private);
+    assert.doesNotMatch(f.pane.outerHTML, /jelly.invalid|test-jelly-token/);
+});
+
+test('The catalogue debounces backdrops and releases the active panorama on exit', async t => {
+    const f = fixture(t, {response(url, init, reply) {
+        if (url.pathname === '/library/all') return reply({MediaContainer: {
+            Metadata: ['21', '22', '23'].map(id => ({
+                ...plexMovie(id), art:'/library/metadata/' + id + '/art',
+                summary:'Synopsis ' + id, audienceRating:8.3, year:2020
+            }))
+        }});
+    }});
+    await f.plex();
+    f.ctx.go('movies'); await turn();
+    const shots = () => f.requests.filter(r => (r.q.get('url') || '').endsWith('/art'));
+    f.press('Right', 'Right');
+    assert.equal(shots().length, 0);
+    assert.match(f.pane.querySelector('.vl-spot .vl-summary').textContent, /Synopsis 23/);
+    assert.match(f.pane.querySelector('.vl-spot .vl-description').textContent, /2020 · 2 h · ★ 8\.3.*1 h 30 min restantes/);
+    await new Promise(resolve => setTimeout(resolve,240));
+    assert.deepEqual(shots().map(r => r.q.get('url')), ['/library/metadata/23/art']);
+    const image = f.pane.querySelector('.vl-scene').src;
+    f.api.unmount();
+    assert.ok(f.revoke.includes(image));
+});
+
+test('Local sample catalogue, direct clip, details, save, sort and return use only bundled assets', async t => {
+    const f = fixture(t, {native:false});
+    f.w.eval(readFileSync(resolve(__dirname,'../web/data.js'), 'utf8'));
+    let played = 0;
+    f.w.VelaHub = {demo() { played++; }};
+    f.ctx.go('movies');
+    assert.equal(f.pane.querySelector('.vl-scene').getAttribute('src'), 'media/sintel.jpg');
+    assert.equal(f.pane.querySelectorAll('.vl-card').length, 7);
+    f.press('Up','Up','OK');
+    assert.equal(played, 1);
+    f.press('Down','Down','Right','OK');
+    assert.match(f.pane.querySelector('.vl-heading').textContent, /Spring/);
+    assert.match(f.pane.textContent, /Vídeo no incluido/);
+    f.press('OK', 'Back');
+    assert.deepEqual(Array.from(f.stored.get('saved')), [7]);
+    assert.equal(f.focus().getAttribute('aria-label'), 'Spring');
+    f.press('Up', 'Right', 'OK');
+    assert.equal(f.focus().getAttribute('aria-label'), 'Spring');
+    assert.match(f.pane.textContent, /De la A/);
+    assert.equal(f.requests.length, 0);
+    f.stored.set('samples',false);
+    f.ctx.go('movies');
+    assert.ok(f.pane.querySelector('.vl-services'));
+});
+
+test('Eco discards each previously shown strip, preserving shared Home art and loading only seven posters', async t => {
+    const f = fixture(t, {stored: new Map([['performance', 'eco']])});
+    await f.jelly();
+    f.ctx.go('movies');
+    const posters = () => f.pane.querySelectorAll('.vl-card img');
+    for (let i=0; i<10; i++) await turn();
+    const first = posters()[0].src;
+    const third = posters()[2].src;
+    assert.equal(posters().length, 7);
+    f.press('Down');
+    for (let i=0; i<10; i++) await turn();
+    assert.equal(posters().length, 7);
+    assert.ok(f.revoke.includes(third));
+    assert.ok(!f.revoke.includes(first));
+    assert.equal(f.pane.querySelector('.vl-spot h1').textContent, 'Movie 8');
+    f.press('Left');
+    for (let i=0; i<10; i++) await turn();
+    assert.equal(posters().length, 7);
+    assert.equal(posters()[0].src, first);
+    assert.equal(f.pane.querySelector('.vl-spot h1').textContent, 'Movie 7');
+});
+
+test('Media Play resumes a movie without opening another title, while OK still opens its detail', async t => {
+    const f = fixture(t);
+    await f.plex();
+    f.ctx.go('movies'); await turn();
+    f.press('OK'); await turn();
+    assert.equal(f.stream(), null);
+    f.press('Back'); await turn();
+    f.press('Play'); await turn();
+    assert.equal(f.stream().start, 1800);
+    assert.equal(f.stream().title, 'Film 21');
+    const manifest = readFileSync(resolve(__dirname,'../web/config.xml'), 'utf8');
+    const version = manifest.match(/<widget[^>]+version="([^"]+)"/)[1];
+    assert.equal(f.requests.find(r => r.p === '/library/all').headers['X-Plex-Version'], version);
+});
+
+test('Play on a recent Plex film resolves its own metadata and cannot auto-start the wrong id',async t=>{
+    let wrong=true;
+    const f=fixture(t,{response(url,init,reply){
+        if(url.pathname==='/library/metadata/22')
+            return reply({MediaContainer:{Metadata:[plexMovie(wrong?'21':'22')]}});
+    }});
+    await f.plex();f.api.unmount();f.ctx.section='home';
+    const item=f.api.home()[1].items[0];
+    assert.equal(item.title,'Film 22');
+    assert.equal(await item.playFromHome(),false);
+    assert.equal(f.stream(),null);
+    wrong=false;
+    assert.equal(await item.playFromHome(),true);
+    assert.equal(f.stream().title,'Film 22');
+    assert.equal(f.ctx.section,'home');
+});

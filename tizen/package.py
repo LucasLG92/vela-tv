@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 FILES = ("config.xml", "index.html", "icon.png", "app.css", "data.js", "player.js", "vault.js",
-         "locales.js", "live.js", "library.js", "device.js", "playback.js", "hub.js", "live.css", "library.css", "device.css", "shell.css", "playback.css", "app.js")
+         "locales.js", "live.js", "library.js", "device.js", "playback.js", "editor.js", "hub.js", "live.css", "library.css", "device.css", "shell.css", "playback.css", "app.js")
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".woff2", ".ttf"}
 NOTICES = {"media/OFL.txt", "media/credits.txt"}
 SIGNATURES = {"author-signature.xml", "signature1.xml"}

@@ -1,6 +1,5 @@
 /* Same graphite and pearl contrast as the Android TV surface. */
 #widgets { display:flex;align-items:center;font-size:26px;font-weight:500;letter-spacing:0 }
-#widgets>*:not(:empty) { margin-left:32px }
 #heading { max-width:860px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .ellipsis { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0 }
 nav { width:92px;left:34px;top:44px;bottom:44px;padding:13px 10px;justify-content:space-between;border-radius:49px;z-index:3 }
@@ -85,7 +84,6 @@ nav button:focus,button.pill:focus,.row:focus,.actions button:focus,.result:focu
 #peek button {margin-top:24px;padding:15px 26px;background:#ffffff1a;border-radius:42px}
 #peek button::before {content:'→  '}
 #peek button:focus {background:white;color:#131416}
-#widgets {max-width:970px}
 #meteo {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #today,#clock {white-space:nowrap}
 #tv .settings article {min-width:0}
@@ -119,7 +117,6 @@ nav button:focus,button.pill:focus,.row:focus,.actions button:focus,.result:focu
 #tv #shell>header {z-index:1}
 #tv .hero h1.ellipsis {letter-spacing:-3px}
 #tv.clean .card .saved,#tv.clean .card .cardService {display:none}
-#tv.clean .cards:not(.compact) .card img {transform:scale(1.09)}
 .resumeProgress {display:flex;align-items:center;font-size:25px;margin-left:12px}
 .resumeProgress span {height:7px;width:275px;background:#ffffff42;border-radius:4px;overflow:hidden}
 .resumeProgress i {display:block;background:white;height:100%}
@@ -142,3 +139,299 @@ nav button:focus,button.pill:focus,.row:focus,.actions button:focus,.result:focu
 nav button.more-above::after,nav button.more-below::after { content:"";position:absolute;right:5px;width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;opacity:.76 }
 nav button.more-above::after { border-width:2px 0 0 2px;top:10px }
 nav button.more-below::after { border-width:0 2px 2px 0;bottom:10px }
+/* Home editor. Use one fixed six-row window and cached thumbnail images. */
+.editHome { position:relative;padding-top:7px }
+.editHead,.editTabs,.editFoot,.editBody,.editRow,.editTool,.editArt {display:flex;align-items:center}
+.editHead,.editTool {justify-content:space-between}
+.editHead h1 {font-size:52px;font-weight:600;letter-spacing:-1.8px}
+.editTabs {margin:30px 0 24px}
+.editTab {min-width:276px;border-radius:20px;text-align:center;padding:13px 36px;margin-right:12px;font-size:27px;color:#c0c3c6}
+.editTab.chosen,.editRow.chosen {background:#ffffff18;color:#fafaf9}
+.editBody {align-items:stretch;height:555px}
+.editRows {width:755px;flex-shrink:0;padding-right:48px;border-right:1px solid #ffffff20}
+.editTools {padding-left:54px;flex:1;min-width:0}
+.editTools h2 {margin-bottom:20px}
+.editRow,.editTool {width:100%;height:84px;border-radius:22px;padding:0 24px;margin:0 0 7px;font-size:29px}
+.editTool {height:76px;margin:8px 0;background:#ffffff0b}
+.editRow strong {font-weight:550;flex:1}
+.editRow small,.editTool small {font-size:23px;margin-left:12px;opacity:.78;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editRow .handle {width:34px;flex:none;color:inherit;opacity:.65}
+.editTab:focus,.editTool:focus,.editRow:focus,.editHome .pill:focus {background:#f6f7f5;color:#121317}
+.editRow.moving {outline:3px solid #fff;outline-offset:3px}
+.editArt {height:168px;margin-bottom:26px}
+.editArt div {width:112px;height:168px;overflow:hidden;border-radius:12px;background:#ffffff12;margin-right:16px;display:flex;align-items:center;justify-content:center}
+.editArt.wide div {width:180px;height:102px}
+.editArt img {display:block;width:100%;height:100%;object-fit:cover;min-width:0;min-height:0}
+.editArt.wide img {object-fit:contain}
+.editArt span {font-size:19px;max-width:92%}
+.editFoot {position:absolute;top:790px;left:0;right:0}
+.editFoot .hint {margin-left:auto;text-align:right}
+.editTools p,.editRows p {margin:16px 0 28px}
+.previewRow {font-size:29px;padding:16px 2px;border-bottom:1px solid #ffffff15}
+#tv.large .editRow,#tv.large .editTool {font-size:33px}
+.searchFilters {height:68px;display:flex;align-items:center;margin-bottom:25px}
+.searchFilters .hint {margin-left:auto;max-width:345px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.searchTab {height:61px;padding:0 27px;background:transparent;color:#bec1c4;border-radius:34px;margin-right:8px;font-size:26px;white-space:nowrap}
+.searchTab.chosen {color:#f4f4f5;background:#ffffff1a}
+.searchTab:focus {color:#101113;background:#f8f8f7}
+#content .result {height:149px;min-width:0}
+#content .result img {height:118px;width:94px}
+#content .result span {min-width:0}
+/* Keep the same left and baseline anchors as the Android hero at 1920 × 1080. */
+#heading .steps {display:inline-flex;vertical-align:middle;margin-left:19px;align-items:center}
+.steps i {height:9px;width:9px;display:inline-block;background:#ffffff65;border-radius:20px;margin-right:8px}
+.steps .on {width:25px;background:#fff}
+#content .hero.featured {display:flex;flex-direction:column;justify-content:flex-end;top:24px;height:451px;max-width:903px}
+#content .featured h1 {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;overflow-wrap:anywhere;line-height:1.04;font-size:94px;letter-spacing:-4px;margin:12px 0 23px}
+#content .featured .actions {margin-top:24px}
+#content .featured .actions button {max-width:370px;flex-shrink:0}
+#content .featured .kind:empty {display:none}
+#content .queue {top:351px}
+#content .upNext {width:212px}
+#content .upNext small {bottom:13px;font-size:17px}
+#content .upNext small:last-of-type {max-width:118px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#content .upNext span {position:absolute;top:29px;left:0}
+#content .resumeProgress {min-width:0}
+#content .resumeProgress strong {max-width:255px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#content .resumeProgress span {min-width:84px;flex-shrink:1}
+#content .shelf .line {justify-content:flex-start}
+.shelfNav {margin-left:auto}
+.shelfNav button:disabled {opacity:.36;cursor:default}
+#content .shelf .line h2+.hint:not(:empty) {padding:0 12px 0 24px}
+#content .focusArt {pointer-events:none}
+#tv:not(.eco) .focusArt:not(.panorama) {
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,black 23%,black 53%,transparent 93%),
+        linear-gradient(to right,transparent 9%,#000 34%,#000 65%,transparent 91%);
+    -webkit-mask-composite:source-in;
+}
+#content .featured .actions {max-width:895px}
+#content .featured p.ellipsis {max-width:895px}
+#content .featured button:focus {background:#f7f8f5;color:#111}
+#content .card .fallback {white-space:nowrap;text-overflow:ellipsis}
+#content .card:focus .fallback {color:white}
+#tv.still .shelf .cards {animation:none}
+#widgets #meteo:not(:empty) {display:flex;align-items:center;min-width:0;margin-left:19px}
+#meteo .weatherIcon {display:flex;align-items:center;margin-right:10px}
+#meteo svg {width:39px;height:39px;stroke-width:1.75}
+.weatherPlace {min-width:0;max-width:275px;line-height:1.12}
+.weatherPlace strong {font-weight:550;font-size:27px}
+.weatherPlace small {display:block;font-size:18px;color:#d7dadc;margin-top:3px}
+#shell.vl-browsing #widgets #meteo:not(:empty) {display:none}
+/* Always identify an on-air card, including a station with a transparent logo. */
+#content .onAir {background:linear-gradient(145deg,#28292c,#16171a)}
+#content .onAir img {display:block;position:absolute;top:7%;left:8%;width:45%;height:39%;object-position:left center;object-fit:contain;background:none;border-radius:4px}
+#content .onAir.withArt img {inset:0;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;-webkit-mask-image:linear-gradient(#000a,#0008 40%,transparent 93%)}
+.onAirMeta {display:block;position:absolute;bottom:15px;left:19px;right:19px;text-shadow:0 2px 6px #000}
+.onAirMeta strong,.onAirMeta small {display:block;font-size:23px;font-weight:600;line-height:1.28}
+.onAirMeta small {font-size:20px;font-weight:450;margin-top:3px;color:#dcdee0}
+.onAirMeta .timeLeft {position:absolute;bottom:110%;right:0;font-size:18px}
+.onAir:focus .onAirMeta {color:white}
+
+/* Like the Android rail, the capsule hugs its contents instead of spanning the screen. */
+#rail {top:50%;bottom:auto;transform:translateY(-50%);height:862px;width:80px;padding:14px 8px;left:33px;
+    background:linear-gradient(164deg,#292a2ae8,#131416f0 56%,#191a1cf2);border:1.5px solid #ffffff2c;
+    border-radius:42px;box-shadow:0 10px 24px #0002}
+#rail.short {height:618px}
+#rail.busy {height:982px}
+#rail button {height:54px;min-height:0;flex:0 1 54px;font-size:26px;margin:2px 0}
+#rail button:first-child {margin:5px 0 24px}
+#rail button:first-child:after {content:"";position:absolute;bottom:-13px;left:8px;right:8px;height:1px;background:#ffffff20}
+#rail b {width:42px;height:42px;font-size:22px;margin:0 10px;background:#ffffff28;text-transform:uppercase}
+#rail svg {width:31px;height:31px;margin:0 15.5px;stroke-width:1.62}
+#rail img {margin:0 13px;width:36px;height:36px}
+#rail button.current:before {left:0;height:44%;top:28%}
+#rail button.current:not(:focus) {background:none}
+#rail button.current:not(:focus):not(:first-child) {background:radial-gradient(circle at 31px center,#ffffff24 0,#ffffff24 23px,transparent 24px)}
+#shell.open #rail {width:329px;border-radius:38px;background:linear-gradient(155deg,#29292bf7,#121315fa)}
+#shell.open #rail button:focus:before {display:none}
+#shell.open #rail button:focus b {color:#fff;background:#4a4b4b}
+#rail button:focus {background:#f3f5f2;color:#151618}
+#rail button span {margin-left:7px;letter-spacing:-.4px}
+#shade.hasPeek {background:#090a0d}
+#peek.railStory {left:0;right:0;top:0;bottom:0;padding:0;width:auto;transform:none;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at 87% 14%,#252628,#090a0d 64%)}
+#peek.railStory img {position:absolute;object-fit:contain;right:110px;top:110px;width:630px;height:830px;border-radius:0;margin:0;
+    -webkit-mask-image:linear-gradient(transparent,#000 20%,#000 68%,transparent),linear-gradient(to right,transparent 3%,#000 26%,#000 75%,transparent 98%);
+    -webkit-mask-composite:source-in}
+#peek.railStory img.storyBackdrop {right:0;width:1700px;top:0;height:1080px;object-fit:cover;opacity:.76;
+    -webkit-mask-image:linear-gradient(90deg,transparent 13%,#0004 40%,black 78%),linear-gradient(black 58%,transparent)}
+#peek.railStory img.storyApp {width:310px;height:310px;border-radius:50px;top:380px;right:260px;-webkit-mask-image:none}
+.storyCopy {position:absolute;left:460px;width:828px;top:50%;transform:translateY(-50%);text-shadow:0 1px 9px #0008}
+#peek.railStory h2 {font-size:82px;line-height:1.06;font-weight:650;letter-spacing:-3px;margin:46px 0 22px;white-space:normal;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#peek.railStory p {font-size:31px;color:#e3e3e4}
+#peek .storyDescription {font-size:27px!important;display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;margin-top:24px}
+#peek .storyMore {margin-top:57px;width:742px}
+#peek .storyRow {display:flex;align-items:center;font-size:29px;min-height:60px;justify-content:space-between}
+#peek .storyRow small {margin:0 0 0 40px;max-width:45%;flex-shrink:0}
+#peek.railStory p.storyHint {margin-top:62px;font-size:24px;color:#c2c2c4}
+.storyProgress {display:flex;align-items:center;margin-top:32px}
+.storyProgress span {height:7px;width:384px;margin-right:22px;background:#fff3;border-radius:6px;overflow:hidden}
+.storyProgress i {background:white;height:100%;display:block}
+.storyProgress strong {font-size:25px;font-weight:550}
+/* Focused Home artwork keeps its original edges and any printed badges. */
+#content .hero.browsing {top:52px;width:910px}
+#content .browsing .kind {display:none}
+#content .hero.browsing h1 {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    white-space:normal;overflow-wrap:anywhere;line-height:1.05;font-size:78px;margin:6px 0 29px}
+#content .heroIntro {font-size:28px;line-height:1.35;color:#e2e4e6;max-width:810px;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:19px}
+#content .heroIntro:empty {display:none}
+#content .shelf {bottom:0}
+#content .shelf.selected {bottom:90px}
+#content .shelf .cards {margin-top:18px}
+#content .shelf.selected .cards {margin-top:20px}
+#content .shelf.selected .card {overflow:visible}
+#content .card .posterAction {display:none}
+#content .card:focus .posterAction {display:block;position:absolute;bottom:-58px;left:-3px;right:-3px;height:59px;
+    background:#f6f7f5;color:#111315;line-height:56px;font-size:23px;font-weight:610;letter-spacing:-.55px;
+    padding:0 9px;text-align:center;border-radius:0 0 18px 18px}
+#content .card:focus .posterAction:before {content:"›";margin-right:11px;font-size:26px}
+#content .shelf.selected .card:focus {transform:translateY(-4px) scale(1.018);box-shadow:0 0 0 4px #f6f7f5}
+#tv.still #content .shelf.selected .card:focus {transform:none}
+#content .shelf .card i {border-radius:8px}
+.shelfHint {margin-left:auto;font-size:23px;color:#d0d1d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#content .shelfNav {background:none;margin-left:18px;color:#dbddde}
+#content .shelfNav span {font-size:20px}
+#content .shelf .nextpage {background:none;font-size:43px;width:39px}
+#content .shelf .nextpage:focus {background:#fff}
+#tv.dimArt .focusArt {opacity:.46}
+#tv.clearArt .focusArt {opacity:1}
+#tv.dimArt #shell.home #scene {opacity:.55}
+#tv.clearArt #shell.home #scene {background-size:100% 100%,100% 100%,1670px auto}
+#tv.contrast .focusArt {opacity:.33}
+#tv.contrast #shell.home #scene {opacity:.42}
+#tv.contrast .storyCopy p {color:white}
+#tv.contrast .preferences .groupButton {color:white}
+#tv.eco #shell.home #scene {background:radial-gradient(ellipse at 80% 6%,#242528,#090a0d 70%)}
+#tv.eco .focusArt.panorama {width:660px;height:375px;top:22px;right:12px;-webkit-mask-image:none;border-radius:16px}
+#tv .shelf.selected .card {border-radius:15px}
+
+/* Settings keep section names, preview and navigation in one fixed TV safe area. */
+#content>.settings.preferences {position:absolute;top:15px;bottom:15px;width:100%;margin:0;align-items:stretch}
+.preferences article {position:relative;width:462px;flex:none;border-right:1px solid #ffffff1a;padding:0 36px 0 0}
+#content .preferences h1 {font-size:41px;font-weight:600;line-height:1.13;letter-spacing:-1.6px;margin:6px 0 15px}
+#tv .preferences article p {font-size:24px;color:#c5c6c7;line-height:1.32;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+#tv .preferences .groups {position:absolute;top:196px;left:0;right:36px}
+#tv .preferences .groupButton {display:flex;justify-content:flex-start;background:none;height:72px;margin-bottom:8px;
+    color:#c5c6c8;border-radius:20px;padding:0 21px;letter-spacing:-.48px}
+#tv .preferences .groupButton.chosen {color:#f7f8f6;background:#ffffff18}
+#tv .preferences .groupButton:focus,#tv .preferences .prefRow:focus {background:#f7f8f5;color:#111415}
+.preferences .groupButton svg {height:29px;width:29px;margin-right:21px}
+.preferences .groupButton strong {max-width:350px;font-size:27px;font-weight:520}
+.prefOwner,.prefFooter {position:absolute;bottom:8px;display:flex;align-items:center;justify-content:space-between;font-size:22px;color:#c6c7cb}
+.prefOwner {left:0;right:36px;border-top:1px solid #ffffff1a;padding-top:22px}
+.prefOwner span:first-child {margin-right:20px}
+.prefOwner span:last-child {white-space:nowrap}
+.prefFooter {left:14px;right:22px;white-space:pre}
+.preferences .options {flex:1;margin-left:35px;position:relative;min-width:0}
+#tv .preferences .prefRow {height:89px;padding:0 28px;background:#ffffff0d;position:relative;
+    border-radius:0;margin:0;font-size:28px;letter-spacing:-.4px}
+#tv .preferences .prefRow strong {font-weight:500;max-width:78%}
+#tv .preferences .prefRow span {font-size:25px;opacity:.8}
+#tv.large .preferences .prefRow strong {font-size:32px}
+#tv.large .preferences .prefRow span {font-size:29px}
+#tv .preferences .prefRow:first-child,#tv .preferences .viewChoices+.prefRow {border-radius:23px 23px 0 0}
+#tv .preferences .prefRow:nth-last-child(2) {border-radius:0 0 23px 23px}
+#tv .preferences .prefRow:focus {border-radius:23px}
+.prefRow+.prefRow:not(:focus):before {position:absolute;content:"";left:28px;right:28px;top:0;height:1px;background:#ffffff12}
+.viewChoices {display:flex;justify-content:space-between;margin-bottom:28px}
+.viewChoice {display:flex;align-items:center;padding:0 23px;border-radius:24px;height:176px;width:49%;background:#ffffff12}
+.viewChoice strong {font-size:28px;margin-left:24px;font-weight:550}
+.viewChoice:focus {background:#f7f8f5;color:#141619}
+.viewChoice span:not(:empty) {margin-left:auto;background:#ecefeb;color:#101212;border-radius:50%;text-align:center;line-height:39px;width:39px;font-size:23px}
+.viewChoice:focus span {background:#17191b;color:white}
+.sketch {display:grid;grid-template-columns:30px 1fr 1.5fr;gap:4px;width:208px;height:108px;padding:21px 14px 12px 26px;background:#0b0c0e;
+    position:relative;border-radius:12px;flex:none}
+.sketch:before {content:"";position:absolute;left:9px;top:12px;bottom:12px;width:7px;background:#36373a;border-radius:8px}
+.sketch:after {content:"";position:absolute;top:9px;left:26px;height:5px;width:46px;background:#ddd;border-radius:6px}
+.sketch i {background:#34353a;border-radius:4px}
+.sketch i:nth-child(3n+1) {background:#222327}
+.sketch i:nth-child(2) {background:#ededeb}
+.sketch.list {grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr}
+.sketch.list i:nth-child(n+7){display:none}
+.sketch.list i {background:radial-gradient(circle,#777 4px,#333437 5px)}
+.sketch.list i:first-child {background:radial-gradient(circle,#111 5px,#eeeeef 6px)}
+
+/* Do not tile masked images. A repeating edge can show a one-pixel seam at HD scale. */
+#tv .focusArt,#tv .vl-featured .vl-scene,#tv .vl-detail-backdrop,#tv .vl-feature img.vl-art,#tv #peek.railStory img {
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    /* Mask edges on a fractional TV scale can be sampled outside the first pixel. */
+    clip-path:inset(0 0 0 3px)
+}
+#tv .shelf .line h2+.hint {margin-left:0}
+#tv .shelf .line .shelfHint {padding-left:12px}
+#tv .shelf .line .shelfHint:empty {padding-left:0}
+#tv .shelf.selected .cards .card:focus img {border-radius:15px}
+#widgets {max-width:1180px;min-width:0;justify-content:flex-end}
+#widgets>*:not(:empty) {margin-left:20px}
+#widgets button {border-radius:38px;display:block;font-size:23px;font-weight:520;color:#f5f6f5;
+    padding:9px 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:278px}
+#widgets #shortcut {background:#1b1c20d9;box-shadow:inset 0 0 0 1px #ffffff18}
+#widgets #shortcut:after {content:"  ›";font-size:25px}
+#widgets #upcoming {line-height:1.2;max-width:310px;min-width:128px;text-shadow:0 2px 6px #000b}
+#widgets #upcoming:focus {text-shadow:none}
+#upcoming strong,#upcoming small {display:block}
+#upcoming strong {font-weight:550}
+#upcoming small {font-size:18px;margin-top:3px;opacity:.8}
+#widgets #clockBlock {display:flex;flex-direction:column-reverse;align-items:flex-end;justify-content:center;line-height:1.13}
+#widgets #today {font-size:19px;color:#ddd;margin-top:4px}
+#widgets #today:empty,#widgets #meteo:empty {display:none}
+#widgets #meteo:not(:empty) {padding:8px 14px 8px 18px;max-width:302px;flex-shrink:1;cursor:pointer}
+#widgets #meteo:disabled {pointer-events:none}
+#widgets #clockBlock:not([hidden])+#meteo:not(:empty):not(:focus) {border-left:1px solid #ffffff3b;border-radius:0}
+#widgets #shortcut:focus,#widgets button:focus {background:#f6f7f5;color:#111415;text-shadow:none}
+#meteo:focus small {color:#171717}
+#widgets #clockBlock:not([hidden])+button:focus {padding-left:19px}
+#shell #heading {flex:0 1 auto;min-width:0}
+#shell>header {height:71px;top:43px;pointer-events:none}
+#widgets button {pointer-events:auto}
+#tv .forecastStrip {display:flex;margin-top:25px;justify-content:space-between}
+.forecastStrip .day {display:flex;flex-direction:column;justify-content:center;align-items:center;width:32%;min-width:0;padding:24px;
+    background:#ffffff0b;border-radius:25px}
+.day strong {font-size:28px;max-width:100%;font-weight:520;text-transform:capitalize}
+.day svg {width:52px;height:52px;margin:17px 0}
+.day span {font-size:31px;font-weight:540}
+
+/* Search shares the six-up poster rail, with a square variant for logos and inputs. */
+#content .searchLine {align-items:center;margin:15px 0 25px;background:#ffffff0c;box-shadow:inset 0 0 0 1px #ffffff17;height:91px;border-radius:26px;padding:8px}
+.searchBox {display:flex;align-items:center;min-width:0;flex:1;padding:0 24px;border-radius:20px;color:#c4c6ca}
+.searchBox:focus-within {box-shadow:0 0 0 3px #f5f5f5;color:white;background:#ffffff09}
+#content .searchBox input {width:100%;margin:0;padding:0 0 0 23px;min-width:0;border:0;background:none;font-size:31px}
+.searchBox input::placeholder {color:#b4b6bb}
+#content .searchLine .pill {height:75px;border-radius:20px;margin:0 0 0 15px}
+#content .searchLine .pill:not(:focus) {background:transparent}
+.searchLine .pill svg {margin-right:15px}
+#content .searchFilters {margin-bottom:38px}
+#content .searchTab {border-radius:16px;position:relative;padding:0 21px;font-weight:520}
+#content .searchTab.chosen:not(:focus) {background:transparent;color:#fff}
+#content .searchTab.chosen:not(:focus):after {content:"";position:absolute;bottom:-3px;height:4px;left:21px;right:21px;border-radius:4px;background:currentColor}
+#content .results {grid-template-columns:repeat(6,minmax(0,1fr));gap:26px;margin:0}
+#content .results .result {display:flex;align-items:stretch;flex-direction:column;background:transparent;color:#e3e3e5;padding:0;height:auto;border-radius:0}
+.searchArt {position:relative;display:block;width:100%;padding-top:150%;overflow:hidden;border-radius:20px;
+    background:linear-gradient(145deg,#2c2d31,#191a1d);box-shadow:inset 0 0 0 1px #ffffff12}
+.results:not(.hasPosters) .iconResult .searchArt {padding-top:100%}
+.searchLeft {position:absolute;bottom:32px;right:13px;font-size:21px;padding:3px 11px;background:#090a0dcd;color:white;border-radius:20px}
+.searchInitials {position:absolute;top:0;left:0;width:100%;height:100%;display:grid;place-items:center;color:#c7c8ce;font-weight:650;font-size:52px;letter-spacing:-2px}
+.searchInitials:before {content:attr(data-letters)}
+#content .result .searchArt img {position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}
+#content .iconResult .searchArt img {padding:40px;object-fit:contain}
+.searchProgress {position:absolute;bottom:15px;left:17px;right:17px;border-radius:6px;overflow:hidden;height:6px;background:#ffffff42;box-shadow:0 1px 5px #0006}
+.searchProgress i {display:block;background:white;height:100%}
+.searchName {margin-top:19px;font-size:28px;line-height:1.21;letter-spacing:-.7px;font-weight:590;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#content .result small {color:#bcbec4;opacity:1;font-weight:450;font-size:23px}
+#content .results .result:focus {color:white}
+.result:focus .searchArt {box-shadow:0 0 0 5px #f6f7f5;transform:translateY(-3px) scale(1.015)}
+#tv.still .result:focus .searchArt {transform:none}
+#tv.large .searchName {font-size:32px}
+#tv.large #content .result small {font-size:27px}
+.searchFoot {position:absolute;left:0;bottom:0;right:0;display:flex;align-items:center;justify-content:space-between}
+.searchFoot .hint {white-space:pre;font-variant-numeric:tabular-nums}
+.searchBack {color:#c6c7cb;font-size:25px;padding:12px 24px;border-radius:31px}
+.searchBack:focus {color:#121214;background:#fff}
+
+/* Preview the edited sections with the same vector glyphs as the navigation rail. */
+.editRail {display:inline-flex;align-items:center;margin:14px 0 42px;padding:12px;border:1px solid #ffffff24;
+    border-radius:44px;background:linear-gradient(150deg,#292a2a,#17181a)}
+.editRail svg {width:62px;height:62px;padding:15px;fill:none;stroke:#d2d3d4;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.editRail .selected {background:#f6f7f5;stroke:#101113;border-radius:50%}
+.editTabs .hint {margin-left:24px}

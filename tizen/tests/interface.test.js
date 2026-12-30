@@ -123,6 +123,7 @@ test('Guide, channel selector, paging and zapping wrap at the real end of the pl
     press(428);assert.equal(f.opened.at(-1),'https://stream.invalid/s99.m3u8');
     press(39);assert.ok(d.querySelector('#drawer').textContent.includes('100 / 100'));
     press(38,13);assert.equal(f.opened.at(-1),'https://stream.invalid/s98.m3u8');
+    press(10009);assert.ok(d.getElementById('picture').classList.contains('quiet'));
     press(10009);assert.equal(d.activeElement.dataset.live,'row:98');
 });
 for(const lang of ['es','en','pt','fr','it','de'])test('Every section mounts with focus in '+lang,async t=>{
@@ -234,7 +235,8 @@ test('long app rails keep Settings reachable and never focus a hidden pin',t=>{
         assert.equal(d.querySelectorAll('nav button:not([hidden])').length,15);
         press(40);
     }
-    press(40);assert.equal(focus(),'Ajustes');
+    assert.equal(focus(),'Ajustes');
+    press(40);assert.equal(focus(),'Perfil 1');
     press(38,38);assert.equal(focus(),'Player p11');
     press(10009);assert.equal(d.querySelector('nav [aria-label="Player p0"]').hidden,false);
 });
@@ -246,7 +248,7 @@ test('opt-in is only on installed profiles, then erase and return to session-onl
         Object.defineProperty(win,'crypto',{value:require('node:crypto').webcrypto});
         win.tizen={application:{getCurrentApplication:()=>({appInfo:{id:'self'}}),getAppsInfo:ok=>ok([])}};
     });
-    const row=label=>Array.from(d.querySelectorAll('.options .row')).find(b=>b.textContent.includes(label));
+    const row=label=>Array.from(d.querySelectorAll('.settings .row')).find(b=>b.textContent.includes(label));
     nav('Ajustes');row('Fuentes y cuentas').click();
     assert.match(row('Recordar conexiones').textContent,/No/);
     for(const mode of ['Sí','No']){
@@ -260,4 +262,490 @@ test('opt-in is only on installed profiles, then erase and return to session-onl
     const guest=row('Invitado');guest.click();
     nav('Ajustes');row('Fuentes y cuentas').click();
     assert.equal(row('Recordar conexiones'),undefined);
+});
+// Android-style Home, remote-only editing and progressive search.
+async function holdOk(f){
+    const send=type=>f.d.activeElement.dispatchEvent(new f.w.KeyboardEvent(type,{keyCode:13,bubbles:true,cancelable:true}));
+    send('keydown');await new Promise(r=>setTimeout(r,710));send('keyup');
+}
+test('Search recycles the six-poster page, respects focus, and restores a later result',async t=>{
+    const {w,d,nav,press,focus}=screen(t);
+    const matches=Array.from({length:14},(_,i)=>({id:'m'+i,title:'Nebula '+i,section:'movies',
+        image:'media/p1.jpg',progress:i===0 ? 0.34 : 0,open:()=>nav('Aplicaciones')}));
+    w.VelaLibrary.search=()=>matches;
+    nav('Buscar');
+    const field=d.activeElement;
+    field.value='Nebula';field.dispatchEvent(new w.Event('input'));press(13);await settle();
+    assert.equal(d.querySelectorAll('.posterResult img').length,6);
+    assert.equal(d.querySelector('.searchProgress i').style.width,'34%');
+    const first=d.activeElement;
+    press(39,39,39,39,39,39);
+    assert.match(focus(),/^Nebula 6 /);
+    assert.ok(!first.isConnected);
+    press(37);assert.match(focus(),/^Nebula 5 /);
+    press(40,40);assert.match(focus(),/^Nebula 13 /);
+    assert.equal(d.querySelectorAll('.result').length,2);
+    press(13,10009);await settle();
+    assert.match(focus(),/^Nebula 13 /);
+    press(40);assert.equal(d.activeElement.className,'searchBack');
+    press(38);assert.match(focus(),/^Nebula 13 /);
+    assert.ok(!JSON.stringify(w.localStorage).includes('Nebula'));
+});
+test('Search matches connected HDMI aliases and port numbers locally in Lite',async t=>{
+    const {w,d,nav,press,focus}=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.lite','true'));
+    let opened=0,lookups=0;
+    w.VelaDevice.home=()=>[{id:'hdmi-2',port:2,title:'Salón',open:()=>opened++}];
+    w.VelaLibrary.search=()=>{lookups++;return [];};
+    nav('Buscar');
+    assert.equal(d.querySelectorAll('.searchTab').length,3);
+    const field=d.activeElement;
+    for(const query of ['HDMI2','salon']){
+        field.value=query;field.dispatchEvent(new w.Event('input'));
+        press(13);await settle();
+        assert.match(focus(),/^Salón /);press(13,38,38);
+    }
+    assert.equal(opened,2);assert.equal(lookups,0);
+});
+test('Search keeps the selected logo when a poster arrives and supports missing artwork',async t=>{
+    const {w,d,nav,press}=screen(t);
+    let resolve;
+    w.VelaLibrary.search=()=>new Promise(r=>{resolve=r;});
+    w.VelaLive.search=()=>[{title:'Spot TV',image:'https://example.invalid/logo.png'}];
+    nav('Buscar');const field=d.activeElement;
+    field.value='Spot';field.dispatchEvent(new w.Event('input'));press(13);await settle();
+    const card=d.activeElement;
+    assert.ok(card.matches('.iconResult'));
+    resolve([{title:'Spot',section:'series',image:'http://example.invalid/insecure.jpg'}]);await settle();
+    assert.equal(d.activeElement,card);
+    assert.equal(d.querySelector('.posterResult img'),null);
+    assert.equal(d.querySelector('.posterResult .searchInitials').dataset.letters,'SP');
+});
+test('Search suggestions only use cached library cards and preserve the profile filters',t=>{
+    const {w,d,nav}=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.resumePlex','false'));
+    let requests=0;
+    w.VelaLibrary.search=()=>{requests++;return [];};
+    w.VelaLibrary.home=preview=>{
+        assert.equal(preview,true);
+        const item={id:1,title:'Cached episode',service:'Jellyfin',section:'series'};
+        return [{section:'resume',items:[{...item,id:2,title:'Hidden title',service:'Plex'},item]},
+            {section:'series',items:[item]}];
+    };
+    nav('Buscar');
+    const cards=Array.from(d.querySelectorAll('.searchName'),el=>el.textContent);
+    assert.deepEqual(cards.filter(x=>x==='Cached episode'),['Cached episode']);
+    assert.ok(!cards.includes('Hidden title'));
+    assert.equal(requests,0);
+});
+function injectLibrary(f){
+    const opened=[],list=['P1','P2'],row=(id,service)=>({id,title:id,service,open:()=>opened.push(id)});
+    f.w.VelaLibrary.home=()=>[
+        {id:'plex-resume',title:'Plex',section:'resume',items:list.map(id=>row(id,'Plex'))},
+        {id:'jellyfin-resume',title:'Jellyfin',section:'resume',items:[row('J1','Jellyfin')]},
+        {id:'plex-latest',title:'New',items:[row('One','Plex'),row('Two','Plex')]}
+    ];
+    f.nav('Inicio');return {opened,list};
+}
+test('Home interleaves services, follows the title across updates and remembers the selection',t=>{
+    const f=screen(t),{d,press}=f,{list,opened}=injectLibrary(f);
+    assert.equal(d.querySelector('#heading').textContent,'Seguir viendo');
+    press(39,13,39,13);assert.deepEqual(opened,['J1','P2']);
+    list.unshift('P0');press(40,38);
+    assert.equal(d.querySelector('.hero h1').textContent,'P2');
+    press(40,39);
+    assert.equal(f.focus(),'Two');
+});
+test('holding Home opens a draft, move can be undone and only Save persists order',async t=>{
+    const f=screen(t),{w,d,focus,press}=f;injectLibrary(f);
+    press(37);await holdOk(f);
+    const order=()=>Array.from(d.querySelectorAll('.editRow'),b=>b.getAttribute('aria-label'));
+    assert.equal(focus(),'Seguir viendo');
+    const before=order();
+    await holdOk(f);press(40);
+    assert.deepEqual(order().slice(0,2),['New','Seguir viendo']);
+    press(10009);assert.deepEqual(order(),before);
+    press(39,40,40,40,13,40,13);
+    assert.equal(order()[0],'New');
+    assert.equal(w.localStorage.getItem('vela.samsung.v2.1.shelves'),null);
+    press(40,40);assert.equal(focus(),'Guardar cambios');
+    press(13);
+    assert.equal(d.querySelector('.hero h1').textContent,'One');
+    const layout=JSON.parse(w.localStorage.getItem('vela.samsung.v2.1.shelves'));
+    assert.equal(layout['plex-latest'].order,0);
+    assert.doesNotMatch(JSON.stringify(layout),/P1|P2|J1/);
+});
+test('cancel discards a hidden row and source changes, saving can split services',t=>{
+    const f=screen(t),{w,d,press,focus}=f;injectLibrary(f);
+    press(10133,39,13);
+    assert.ok(d.querySelector('.editRow').textContent.includes('Oculta'));
+    press(37,38,39,40,40,13);
+    assert.equal(focus(),'Unir «Seguir viendo»');
+    d.querySelector('.editFoot button:last-of-type').click();
+    assert.equal(w.localStorage.getItem('vela.samsung.v2.1.mergeResume'),null);
+    assert.equal(w.localStorage.getItem('vela.samsung.v2.1.shelves'),null);
+    press(10133,38,39,40,40,13);
+    d.querySelector('.editFoot button').click();
+    assert.equal(w.localStorage.getItem('vela.samsung.v2.1.mergeResume'),'false');
+    assert.equal(d.querySelector('#heading').textContent,'Plex');
+    assert.equal(d.querySelector('.shelf h2').textContent,'Jellyfin');
+});
+test('empty Lite editor remains usable, excludes Full services and opens from HDMI',async t=>{
+    const f=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.lite','true'));
+    const {press,d,focus}=f;
+    press(37,40,40);assert.equal(focus(),'Entradas HDMI');
+    await holdOk(f);
+    assert.equal(focus(),'Organizar filas');
+    press(39,40);
+    assert.deepEqual(Array.from(d.querySelectorAll('.editRow'),b=>b.getAttribute('aria-label')),['Entradas en Inicio','Aplicaciones ancladas']);
+    press(10009);assert.equal(d.querySelector('.editHome'),null);
+});
+test('deferred library response cannot take focus away from a fast channel, channel filters and Back persist',async t=>{
+    const {d,w,nav,press,focus}=screen(t);let finish;
+    w.VelaLibrary.search=()=>new Promise(r=>{finish=r;});
+    w.VelaLive.search=()=>[{id:'abc',title:'Target HD',subtitle:'Now',open:()=>nav('Aplicaciones')}];
+    nav('Buscar');const field=d.activeElement;field.value='Target';field.dispatchEvent(new w.Event('input'));
+    press(13);await settle();assert.ok(focus().startsWith('Target HD'));
+    finish([{id:'def',title:'Target',section:'movies'}]);await settle();
+    assert.ok(focus().startsWith('Target HD'));assert.equal(d.querySelectorAll('.result').length,2);
+    press(38,39,39,39,40);assert.ok(focus().startsWith('Target HD'));assert.equal(d.querySelectorAll('.result').length,1);
+    press(13,10009);await settle();
+    assert.ok(focus().startsWith('Target HD'));assert.equal(d.querySelector('.searchLine input').value,'Target');
+});
+test('two searches resolve out of order without stale items or duplicate requests',async t=>{
+    const {d,w,nav,press}=screen(t),jobs=[];
+    w.VelaLibrary.search=term=>new Promise(r=>jobs.push({term,r}));
+    nav('Buscar');const field=d.activeElement;
+    for(const text of ['Echo','Echoes']){
+        field.value=text;field.dispatchEvent(new w.Event('input'));press(13);await settle();
+    }
+    assert.equal(jobs.length,2);
+    for(const {term,r} of jobs.reverse()){r([{title:term,section:'series'}]);await settle();}
+    assert.equal(d.querySelectorAll('.result').length,1);
+    assert.ok(d.activeElement.textContent.startsWith('Echoes'));
+});
+test('Home plays directly, falls back to details and cancels pending starts on rail navigation',async t=>{
+    const {d,nav,press,w}=screen(t);
+    let resolve,details=0,plays=0,cancels=0;
+    w.VelaLibrary.home=()=>[{id:'r',section:'resume',items:[{id:1,title:'Film',service:'Plex',
+        secondsLeft:34,play:()=>{plays++;return new Promise(r=>{resolve=r;});},open:()=>details++}]}];
+    w.VelaLibrary.cancelQuickPlay=()=>{if(resolve)cancels++;};
+    nav('Inicio');assert.match(d.querySelector('.resumeProgress').textContent,/34 s/);
+    press(13,13);assert.equal(plays,1);
+    resolve(false);await settle();assert.equal(details,1);
+    press(13,37);resolve(false);await settle();assert.ok(cancels>0);assert.equal(details,1);
+});
+test('TV preferences set the initial view independently of connected services',t=>{
+    const {nav,d,w}=screen(t);
+    const row=label=>Array.from(d.querySelectorAll('.settings .row')).find(b=>b.querySelector('strong').textContent===label);
+    nav('Ajustes');row('Fuentes y cuentas').click();row('TV en directo').click();
+    d.querySelectorAll('.viewChoice')[1].click();row('Ahora en TV').click();row('Esta noche').click();
+    for(const [key,value] of [['liveView','list'],['liveNow',true],['liveTonight',true]])
+        assert.equal(JSON.parse(w.localStorage.getItem('vela.samsung.v2.1.'+key)),value);
+});
+test('live Home cards identify station and show even when a logo is missing',t=>{
+    const f=screen(t),{nav,d,press,w}=f;
+    const opened=[];
+    const channel={id:'demo1',title:'Channel',subtitle:'The Programme',secondsLeft:4080,progress:.25,open:()=>opened.push(1)};
+    w.VelaLive.home=()=>[{id:'live-favorites',title:'Live',section:'live',compact:true,items:[channel]}];
+    nav('Inicio');
+    const card=d.querySelector('.card.onAir');
+    assert.equal(card.querySelector('strong').textContent,'Channel');
+    assert.match(card.textContent,/The Programme/);
+    assert.equal(card.querySelector('.timeLeft').textContent,'1 h 8 min');
+    assert.equal(card.querySelector('i').style.width,'25%');
+    press(40,13);assert.deepEqual(opened,[1]);
+});
+test('weather has a compact symbol, value and place, with no repeated lookup on navigation',async t=>{
+    const {w,d,nav}=screen(t);const prefix='vela.samsung.v2.1.';
+    let count=0;
+    w.fetch=async()=>({ok:true,json:async()=>++count===1?
+        {results:[{name:'Example',latitude:0,longitude:0}]}:{current:{temperature_2m:14.4,weather_code:3,is_day:1}}});
+    w.localStorage.setItem(prefix+'city','"Example"');
+    nav('Inicio');await settle();
+    assert.ok(d.querySelector('#meteo svg'));
+    assert.equal(d.querySelector('#meteo strong').textContent.trim(),'14 °C');
+    assert.equal(d.querySelector('#meteo small').textContent,'Example');
+    nav('Ajustes');await settle();assert.equal(count,2);
+    w.localStorage.removeItem(prefix+'city');nav('Inicio');assert.equal(d.querySelector('#meteo').textContent,'');
+});
+test('one HDMI on Lite Home opens the right input page without asking for the port again',t=>{
+    const f=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.lite','true'));
+    const {nav,w,press,d}=f;let open=0;
+    w.VelaDevice.home=()=>[{port:2,title:'Game',subtitle:'HDMI 2',open:()=>open++}];
+    nav('Inicio');assert.equal(d.querySelector('.hero').dataset.hdmi,'2');
+    assert.equal(d.querySelector('.hero h1').textContent,'Game');assert.equal(open,0);
+    press(13);assert.equal(open,1);
+});
+test('sample progress is local, with seconds remaining and no network needed',t=>{
+    const {d,press,opened}=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.clip','15'));
+    assert.equal(d.querySelector('.resumeProgress strong').textContent,'25 s');
+    press(13);assert.deepEqual(opened,['media/demo.mp4']);
+});
+
+// Android parity · local, simulated TV and remote controls
+test('a single Continue watching shelf can resume without a second row and has no dead Down target', t=>{
+    const f=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.samples','false'));
+    const {w,d,nav,press}=f;
+    let played=0;
+    w.VelaLibrary.home=()=>[{id:'r',section:'resume',title:'Resume',items:[{
+        id:'a',title:'One',subtitle:'Plex',play:()=>{played++;},open:()=>assert.fail('wrong action')
+    }]}];
+    nav('Inicio');press(40,13);
+    assert.ok(d.activeElement.textContent.includes('Continuar'));
+    assert.equal(played,1);
+});
+test('Home keeps a different poster per row and puts its synopsis above the original artwork',t=>{
+    const f=screen(t),{w,d,nav,press,focus}=f;
+    const items=prefix=>Array.from({length:10},(_,i)=>({id:prefix+i,title:prefix+i,description:'Summary '+i,open(){}}));
+    const a=items('Film'),b=items('Series');
+    w.VelaLibrary.home=()=>[{id:'first',title:'F',items:a},{id:'second',title:'S',items:b}];
+    nav('Inicio');press(40,...Array(8).fill(39));
+    assert.equal(focus(),'Film8');
+    assert.equal(d.querySelector('.heroIntro').textContent,'Summary 8');
+    assert.ok(d.querySelector('.hero .actions').hidden);
+    assert.ok(d.activeElement.querySelector('.posterAction'));
+    press(40,39,39,38);assert.equal(focus(),'Film8');
+    press(40);assert.equal(focus(),'Series2');
+    press(10009);assert.equal(d.querySelector('.hero .actions').hidden,false);
+    a.unshift({id:'extra',title:'Extra',open(){}});
+    press(40);assert.equal(focus(),'Film8');
+    assert.ok(d.querySelectorAll('.shelf .card').length<=7);
+});
+test('the expanded rail reuses a local image, skips remote images and restores the active title',async t=>{
+    const f=screen(t),{w,d,press,focus}=f;
+    const data=[{title:'Drama',section:'series',description:'D',image:'https://remote.invalid/photo.jpg',progress:.5,secondsLeft:120}];
+    let fetches=0;
+    w.fetch=async()=>{fetches++;throw Error('preview request');};
+    w.VelaLibrary.home=()=>[{section:'resume',items:data}];
+    press(40,37,40,40,40);
+    await new Promise(resolve=>setTimeout(resolve,260));
+    assert.equal(focus(),'Series');
+    assert.match(d.querySelector('.railStory').textContent,/Drama/);
+    assert.equal(d.querySelector('.railStory img'),null);
+    assert.equal(fetches,0);
+    data[0]={title:'Film',section:'movies',image:'media/p2.jpg'};
+    press(38);await new Promise(resolve=>setTimeout(resolve,260));
+    assert.equal(focus(),'Películas');
+    assert.equal(d.querySelector('.railStory img').getAttribute('src'),'media/p2.jpg');
+    assert.equal(fetches,0);
+    press(10009);assert.equal(focus(),'Sintel');
+    assert.equal(d.querySelector('#peek').childElementCount,0);
+});
+test('Settings previews groups without changing values, Right and OK keep the same TV view',t=>{
+    const f=screen(t),{w,d,press,nav}=f,prefix='vela.samsung.v2.1.';
+    nav('Ajustes');press(40,40);
+    assert.equal(d.activeElement.textContent,'Fuentes y cuentas');
+    assert.equal(w.localStorage.getItem(prefix+'liveView'),null);
+    press(39,13,39,13);
+    assert.equal(w.localStorage.getItem(prefix+'liveView'),'"list"');
+    assert.equal(d.activeElement.getAttribute('aria-pressed'),'true');
+    press(40,38);assert.match(d.activeElement.textContent,/Lista/);
+    press(37);assert.equal(w.localStorage.getItem(prefix+'liveView'),'"guide"');
+    press(10009,10009);assert.equal(d.activeElement.textContent,'Fuentes y cuentas');
+    press(38,38,39,40,40,40,39);
+    assert.equal(w.localStorage.getItem(prefix+'artTone'),'"clear"');
+    assert.equal(d.querySelector('#tv').classList.contains('clearArt'),true);
+});
+test('a per-profile shortcut is actionable only from Home, Back returns to the hero, Lite skips libraries',t=>{
+    const {d,press,nav,focus}=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.shortcut','"now"'));
+    press(38);assert.equal(d.activeElement.id,'shortcut');
+    press(10009);assert.match(focus(),/Reproducir prueba/);
+    press(38,13);assert.ok(d.querySelector('.vl-event'));
+    assert.ok(d.getElementById('shortcut').hidden);
+    nav('Inicio');press(38,40);assert.match(focus(),/Reproducir prueba/);
+    const lite=screen(t,'es',w=>{
+        w.localStorage.setItem('vela.samsung.v2.1.lite','true');
+        w.localStorage.setItem('vela.samsung.v2.1.shortcut','"series"');
+    });
+    assert.ok(lite.d.getElementById('shortcut').hidden);
+    lite.press(38);assert.equal(lite.focus(),'Entradas HDMI');
+});
+test('upcoming widget returns to the scheduled programme without tuning or persisting titles',t=>{
+    const f=screen(t),{w,d,nav,press,opened}=f;
+    nav('TV en directo');press(39,39,13);
+    assert.equal(d.activeElement.dataset.live,'remind');
+    press(13);nav('Inicio');
+    const upcoming=d.getElementById('upcoming');
+    assert.equal(upcoming.hidden,false);
+    assert.equal(upcoming.querySelector('strong').textContent,'Spring');
+    press(38);assert.equal(d.activeElement,upcoming);
+    press(13);assert.equal(d.activeElement.dataset.live,'row:0');
+    assert.match(d.activeElement.getAttribute('aria-label'),/Spring/);
+    assert.equal(opened.length,0);
+    press(13,13);nav('Inicio');
+    assert.equal(upcoming.hidden,true);
+    assert.doesNotMatch(JSON.stringify(w.localStorage),/Spring/);
+});
+test('the forecast reuses the current observation, limits days and returns to the widget',async t=>{
+    const {w,d,nav,press}=screen(t);
+    let count=0;
+    w.fetch=async()=>({ok:true,json:async()=>++count===1?
+        {results:[{name:'Example',latitude:1,longitude:1}]}:
+        {current:{temperature_2m:17.2,weather_code:2,is_day:1},daily:{time:['2026-03-10','2026-03-11','2026-03-12','2026-03-13'],
+            temperature_2m_min:[6,5,4,0],temperature_2m_max:[22,16,19,17],weather_code:[1,60,90,90]}}});
+    w.localStorage.setItem('vela.samsung.v2.1.city','"Example"');
+    nav('Inicio');await settle();press(38);
+    assert.equal(d.activeElement.id,'meteo');
+    press(13);assert.equal(d.querySelectorAll('.forecastStrip .day').length,3);
+    press(10009);assert.equal(d.activeElement.id,'meteo');
+    press(40);assert.match(d.activeElement.textContent,/Reproducir prueba/);
+    assert.equal(count,2);
+});
+
+test('the media key starts the selected Home film, leaves OK for details and cancels stale fallback',async t=>{
+    const f=screen(t),{w,nav,press}=f;
+    const opened=[],played=[];let finish;
+    w.VelaLibrary.home=()=>[{id:'added',title:'New',items:['A','B'].map(title=>({
+        title,open:()=>opened.push(title),playFromHome:()=>{played.push(title);return new Promise(s=>{finish=s;});}
+    }))}];
+    nav('Inicio');press(40,39,32,32,37);finish(false);await settle();
+    assert.deepEqual(played,['B']);assert.deepEqual(opened,[]);
+    press(13);assert.deepEqual(opened,['A']);
+    press(39,32);finish(false);await settle();assert.deepEqual(opened,['A','B']);
+});
+
+test('screensaver shares weather and minute tick, rotates local images and releases them on suspend',async t=>{
+    let tick,now=Date.UTC(2026,1,1,12),requests=0;
+    const {w,d,nav,press}=screen(t,'es',w=>{
+        const Clock=w.Date,timeout=w.setTimeout;
+        w.Date=class extends Clock {
+            constructor(...args){super(...(args.length?args:[now]));}
+            static now(){return now;}
+        };
+        w.setTimeout=(cb,ms,...args)=>{
+            if(cb.name==='updateClock'){tick=cb;return;}
+            return timeout(cb,ms,...args);
+        };
+        w.localStorage.setItem('vela.samsung.v2.1.city','"Example"');
+        w.fetch=async()=>({ok:true,json:async()=>++requests===1?
+            {results:[{name:'Example',latitude:0,longitude:0}]}:{current:{temperature_2m:14.4,weather_code:3,is_day:1}}});
+    });
+    nav('Ajustes');press(40,13,40,40,40,40,40,13);
+    const rest=d.querySelector('#rest');
+    assert.equal(rest.querySelector('img').getAttribute('src'),'media/sintel.jpg');
+    await settle();
+    assert.equal(rest.querySelector('small').textContent,'Example');
+    assert.ok(rest.querySelector('svg'));
+    assert.equal(rest.querySelector('strong').textContent.trim(),'14 °C');
+    const prior=rest.querySelector('time').textContent;
+    now+=60000;tick();
+    assert.notEqual(rest.querySelector('time').textContent,prior);
+    assert.equal(rest.querySelector('time').textContent,d.querySelector('#clock').textContent);
+    assert.equal(rest.querySelectorAll('img').length,1);
+    assert.match(rest.querySelector('img').getAttribute('src'),/^media\/p\d\.jpg$/);
+    assert.equal(requests,2);
+    const hide=new w.Event('pagehide');hide.persisted=true;w.dispatchEvent(hide);
+    assert.equal(rest.childElementCount,0);
+    w.dispatchEvent(new w.Event('pageshow'));
+    assert.equal(rest.querySelectorAll('img').length,1);
+    for(const repeat of [false,true,true]){
+        d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{keyCode:13,repeat,bubbles:true,cancelable:true}));
+    }
+    d.activeElement.dispatchEvent(new w.KeyboardEvent('keyup',{keyCode:13,bubbles:true,cancelable:true}));
+    assert.ok(rest.hidden);assert.equal(rest.childElementCount,0);
+    assert.equal(d.querySelector('#shell').hidden,false);
+});
+
+test('dark rest mode needs no artwork, private mode accepts cached images only and respects Lite',t=>{
+    const {w,d,nav,press}=screen(t);
+    const rest=d.querySelector('#rest'),prefix='vela.samsung.v2.1.';
+    nav('Ajustes');press(40,13,40,40,40,40,40);
+    let reads=0;
+    w.VelaLibrary.home=preview=>{
+        assert.equal(preview,true);reads++;
+        return [{items:[{image:'https://example.invalid/ignore.jpg'},{image:'blob:cached'}]}];
+    };
+    w.localStorage.setItem(prefix+'restStyle','"dark"');
+    press(13);assert.ok(rest.querySelector('time'));assert.equal(rest.querySelector('img'),null);
+    assert.equal(reads,0);
+    press(10009);
+    w.localStorage.setItem(prefix+'restStyle','"library"');
+    press(13);assert.equal(rest.querySelector('img').getAttribute('src'),'blob:cached');
+    rest.querySelector('img').dispatchEvent(new w.Event('error'));
+    assert.equal(rest.querySelector('img'),null);
+    assert.ok(rest.querySelector('time'));
+    press(10009);
+    w.localStorage.setItem(prefix+'lite','true');
+    press(13);assert.equal(rest.querySelector('img'),null);assert.equal(reads,1);
+});
+
+test('guest screensaver never accesses an active household library',t=>{
+    const {w,d,nav,press}=screen(t,'es',w=>{
+        w.localStorage.setItem('vela.samsung.v2.active','"guest"');
+        w.localStorage.setItem('vela.samsung.v2.guest.restStyle','"library"');
+    });
+    nav('Ajustes');press(40,13,40,40,40,40,40);
+    w.VelaLibrary.home=()=>{throw Error('guest tried to read household artwork');};
+    press(13);
+    assert.ok(d.querySelector('#rest time'));assert.equal(d.querySelector('#rest img'),null);
+});
+
+test('sidebar editor previews only known routes and saves movement and visibility per profile',t=>{
+    const {w,d,press,nav,focus}=screen(t),key='vela.samsung.v2.1.railFull';
+    const labels=()=>Array.from(d.querySelectorAll('#rail button'),b=>b.getAttribute('aria-label'));
+    nav('Ajustes');press(39,40,40,40,40,13);
+    assert.equal(focus(),'TV en directo');
+    press(39,13,40,13);
+    assert.equal(focus(),'TV en directo');
+    assert.equal(d.querySelectorAll('.editRows strong')[0].textContent,'Películas');
+    press(38,39,40,13); // Hide Movies in the draft.
+    assert.equal(d.querySelectorAll('.editRail svg').length,10);
+    assert.equal(w.localStorage.getItem(key),null);
+    assert.ok(labels().includes('Películas'));
+    press(40,13);
+    assert.equal(d.querySelector('.editHome'),null);
+    assert.ok(!labels().includes('Películas'));
+    const layout=JSON.parse(w.localStorage.getItem(key));
+    assert.equal(layout.live.order,1);assert.equal(layout.movies.hidden,true);
+    assert.equal(w.localStorage.getItem('vela.samsung.v2.2.railFull'),null);
+    press(13,38,13); // Reset and cancel.
+    assert.equal(d.querySelectorAll('.editRail svg').length,11);
+    press(10009);
+    assert.deepEqual(JSON.parse(w.localStorage.getItem(key)),layout);
+    press(13,38,13,39,40,40,13);
+    assert.ok(labels().includes('Películas'));
+});
+test('Lite navigation ignores Full customizations and keeps profile, home, apps and settings accessible',t=>{
+    const {d,nav,press,focus}=screen(t,'es',w=>{
+        const set=(k,v)=>w.localStorage.setItem('vela.samsung.v2.1.'+k,JSON.stringify(v));
+        set('lite',true);set('railFull',{inputs:{hidden:true}});
+        set('railLite',{apps:{hidden:true},antenna:{hidden:true},live:{order:0},unknown:{order:-1}});
+    });
+    const labels=Array.from(d.querySelectorAll('#rail button'),b=>b.getAttribute('aria-label'));
+    assert.deepEqual(labels,['Perfil 1','Inicio','Entradas HDMI','Aplicaciones','Buscar','Ajustes']);
+    nav('Ajustes');press(39,40,40,40,40,13,40,40,39);
+    assert.equal(d.querySelectorAll('.editTool').length,1);
+    assert.match(focus(),/Mover/);
+    press(13,38,10009);
+    assert.equal(focus(),'Aplicaciones');
+    press(10009);
+    assert.match(focus(),/Barra lateral/);
+});
+test('HDMI and screensaver styles use independent settings and Back restores the source option',t=>{
+    const {w,d,press,nav,focus}=screen(t),prop=k=>w.localStorage.getItem('vela.samsung.v2.1.'+k);
+    nav('Ajustes');press(39,40,40,40,40,40,39);
+    assert.equal(prop('hdmiStyle'),'"monitor"');
+    press(13);assert.equal(prop('hdmiStyle'),'"cinema"');
+    press(10009,40,39,40,40,40,40,40,40,13);
+    assert.equal(prop('restStyle'),'"dark"');
+    press(13);assert.equal(prop('restStyle'),'"library"');
+    press(10009,40,39,40,40,40,40,40,40);
+    assert.match(focus(),/Entradas HDMI/);
+    press(13,10009);
+    assert.match(focus(),/Entradas HDMI/);
+    assert.ok(d.activeElement.classList.contains('prefRow'));
+});
+
+test('unchanged navigation reuses buttons and icons while updating the current section',t=>{
+    const {d,nav,press}=screen(t);
+    const original=Array.from(d.querySelectorAll('#rail button'));
+    const icons=Array.from(d.querySelectorAll('#rail svg'));
+    for(const section of ['Ajustes','Películas','Buscar','Inicio']){
+        nav(section);
+        assert.equal(d.querySelector('#rail [aria-current]').getAttribute('aria-label'),section);
+        assert.equal(d.querySelectorAll('#rail [aria-current]').length,1);
+        assert.ok(original.every(node=>node.isConnected));
+        assert.ok(icons.every(node=>node.isConnected));
+    }
+    press(37);
+    assert.equal(d.activeElement,original[1]);
 });

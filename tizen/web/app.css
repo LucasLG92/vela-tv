@@ -114,3 +114,32 @@ input:focus { border-color:white }
 #tv.still * { animation:none; transition:none }
 #tv.still #status { transform:translate(-50%,-50%) }
 @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important } }
+
+/* The clock changes position once per minute even with movement disabled. */
+#tv #rest { background:#020203;display:block;padding:0;overflow:hidden;text-align:left;color:#c5c6c7;text-shadow:none }
+#tv #rest.landscape,#tv #rest.gallery { color:#f7f8f5 }
+#rest.landscape img { width:100%;height:100%;object-fit:cover;object-position:72% center;display:block }
+#rest.landscape::before { content:'';position:absolute;inset:0;top:0;bottom:0;left:0;right:0;
+  background:linear-gradient(90deg,#090a0d80,transparent 71%),linear-gradient(0deg,#090a0df2,transparent 65%) }
+#tv #rest.gallery { background:radial-gradient(ellipse at var(--light,74%) 40%,#393735,#111114 55%,#090a0d 85%) }
+#rest.gallery[data-corner="2"],#rest.gallery[data-corner="3"] { --light:26% }
+#rest.gallery img { position:absolute;right:208px;top:184px;width:504px;height:712px;object-fit:contain;
+  border-radius:20px;box-shadow:0 28px 80px #0007 }
+#rest.gallery[data-corner="2"] img,#rest.gallery[data-corner="3"] img { left:208px;right:auto }
+#tv:not(.still) #rest.gallery img { animation:restDrift 60s ease-in-out both }
+@keyframes restDrift { from {transform:translateY(12px)} to {transform:translateY(-12px)} }
+#restInfo { position:absolute;left:144px;bottom:136px;max-width:890px }
+#rest:not(.landscape)[data-corner="1"] #restInfo { left:272px;top:178px;bottom:auto }
+#rest:not(.landscape)[data-corner="2"] #restInfo { left:940px;bottom:225px }
+#rest:not(.landscape)[data-corner="3"] #restInfo { left:804px;top:322px;bottom:auto }
+#restInfo time { display:block;margin-left:-9px;font-size:178px;line-height:1;font-weight:310;letter-spacing:-10px }
+#restDate { margin-top:12px;font-weight:470;font-size:37px;line-height:1.2;letter-spacing:-1px }
+#restDate::first-letter { text-transform:uppercase }
+#restWeather,#restWeather .weatherPlace { display:flex;align-items:center }
+#restWeather { margin-top:28px;letter-spacing:-.4px }
+#restWeather .weatherIcon { display:flex;margin-right:14px }
+#restWeather svg { width:40px;height:40px;stroke-width:1.6 }
+#restWeather .weatherPlace { max-width:790px }
+#restWeather strong { font-size:32px;white-space:nowrap;line-height:1.2 }
+#restWeather small { border-left:1px solid #ffffff50;padding-left:22px;margin:0 0 0 22px;
+  font-size:28px;font-weight:420;line-height:1.2;opacity:.86;color:inherit }

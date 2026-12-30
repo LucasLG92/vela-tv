@@ -1,4 +1,23 @@
 .dv { position:relative; width:100%; height:100%; padding:38px 6px 0 0; color:#f7f8f6; }
+/* Home uses a static HDMI glyph. Showing a source still takes an explicit OK. */
+#content [data-hdmi] {
+  --dv-hdmi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 65' fill='none' stroke='%23f4f4f1' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9 10h78v28L72 53H24L9 38zM27 27v7m14-7v7m14-7v7m14-7v7'/%3E%3C/svg%3E");
+}
+#content .hero[data-hdmi] .kind:before {
+  content:""; display:inline-block; width:13px; height:13px; background:#e2ebe6; vertical-align:3px;
+  margin:0 16px 0 6px; border-radius:50%; box-shadow:0 0 0 6px #ffffff18;
+}
+#content .hero[data-hdmi]::after {
+  content:""; pointer-events:none; position:absolute; left:1050px; top:-14px; width:530px; height:350px;
+  border-radius:40px; box-shadow:inset 0 0 0 1px #ffffff24;
+  background:var(--dv-hdmi) center / 168px auto no-repeat,radial-gradient(ellipse at 47% 20%,#55565599,transparent 76%),linear-gradient(130deg,#2c2d2f,#151618 75%);
+}
+#content .card[data-hdmi]::before {
+  content:""; pointer-events:none; position:absolute; width:74px; height:57px; top:42%; left:50%;
+  transform:translate(-50%,-50%); background:var(--dv-hdmi) center / contain no-repeat;
+}
+#content .card[data-hdmi] .fallback { top:64%; font-size:25px; font-weight:550; }
+#tv.eco #content .hero[data-hdmi]::after { background:var(--dv-hdmi) center / 168px auto no-repeat #242528; }
 .dv-row, .dv-hero, .dv-top { display:flex; align-items:center; }
 .dv-row > button { position:relative; flex-shrink:0; color:#ecedeb; transition:background-color .12s, color .12s; }
 .dv-row > button:focus, .dv-row > button:hover { color:#18191b; background:#f7f8f6; }
@@ -31,11 +50,6 @@
 .dv-return { position:absolute; top:0; left:0; padding:20px 34px; border-radius:50px; background:#101115d9; }
 .dv-sources { margin-top:68px; }
 .dv-sources .dv-tile { flex-basis:calc((100% - 66px)/4); }
-.dv-sources.dv-four .dv-tile { flex-basis:calc((100% - 88px)/5); padding:0 18px; }
-.dv-sources.dv-four .dv-symbol { width:52px; height:52px; border-radius:17px; margin-right:14px; }
-.dv-sources.dv-four svg { width:33px; height:33px; }
-.dv-sources.dv-four .dv-tile strong { font-size:25px; }
-.dv-sources.dv-four .dv-tile small { font-size:21px; }
 .dv-sources .dv-tile+.dv-tile, .dv-cells button+button { margin-left:22px; }
 .dv-tile,.dv-app { display:flex; padding:0 26px; height:150px; background:#ffffff0f; border-radius:26px; align-items:center; min-width:0; }
 .dv-tile.dv-active { box-shadow:inset 0 0 0 2px #ffffff56; background-color:#ffffff18; }
@@ -53,12 +67,83 @@
 .dv-grid { margin-top:38px; }
 .dv-cells + .dv-cells { margin-top:19px; }
 .dv-cells .dv-tile { flex-basis:calc((100% - 44px)/3); height:127px; }
-.dv-app { flex-direction:column; justify-content:center; flex-basis:calc((100% - 88px)/5); height:184px; }
-.dv-logo { width:134px; height:83px; font-size:57px; display:grid; place-items:center; position:relative; }
+.dv-apps { padding-top:9px; }
+.dv-apps .dv-hero .dv-actions { margin-top:16px; }
+.dv-apps .dv-top .dv-actions { background:#ffffff0b; border-radius:42px; padding:6px; }
+.dv-apps .dv-top .dv-action { margin:0; padding:0 20px; font-size:24px; min-height:62px; white-space:nowrap; }
+.dv-apps .dv-top .dv-action:not(:focus):not(:hover) { background:none; }
+.dv-apps .dv-overview h2 { font-size:37px; letter-spacing:-1.3px; }
+.dv-apps .dv-overview p { font-size:22px; white-space:normal; line-height:1.2; margin-top:4px; }
+.dv-apps .dv-grid { margin-top:31px; }
+.dv-apps .dv-pages { margin-top:14px; }
+.dv-apps .dv-pages button { min-height:56px; padding:0 27px; }
+.dv-apps .dv-count { bottom:20px; }
+.dv-apps .dv-cells + .dv-cells { margin-top:20px; }
+.dv-apps .dv-cells .dv-app { flex-direction:column; justify-content:center; flex-basis:calc((100% - 110px)/6); height:210px;
+  padding:0; background:none; color:#f1f1ef; box-shadow:none; }
+.dv-logo { width:151px; height:151px; font-size:60px; display:grid; place-items:center; position:relative;
+  border-radius:36px; overflow:hidden; background:linear-gradient(145deg,#363639,#1e1e21); }
 .dv-logo img { position:absolute; top:0; left:0; height:100%; width:100%; object-fit:contain; }
-.dv-logo.has-icon { font-size:0; }
-.dv-title { font-size:25px; text-align:center; width:100%; margin-top:16px; }
-.dv-star { font-size:30px; position:absolute; top:9px; right:19px; }
+.dv-logo.has-icon { font-size:0; background:#ffffff06; }
+.dv-caption { display:flex; align-items:center; max-width:100%; border-radius:22px; padding:4px 14px; margin-top:13px;
+  font-size:23px; font-weight:480; }
+.dv-title { min-width:0; }
+.dv-star { margin-right:6px; font-size:18px; white-space:nowrap; flex-shrink:0; }
+.dv-app:focus .dv-logo,.dv-app:hover .dv-logo { box-shadow:0 0 0 4px #f7f8f6; }
+.dv-app:focus .dv-caption,.dv-app:hover .dv-caption { color:#141518; background:#f7f8f6; }
+.dv-app:focus .dv-title { font-weight:590; }
+
+/* All HDMI windows use integral 16:9 dimensions for Samsung's hardware plane. */
+.dv-switch { position:relative; height:100%; }
+.dv-switch .dv-stage { position:absolute; top:0; right:0; width:736px; height:414px; }
+.dv-switch .dv-stage .dv-symbol { transform:none; }
+.dv-art svg { width:203px; height:203px; stroke-width:.9; }
+.dv-switch .dv-status { bottom:39px; letter-spacing:1.4px; }
+.dv-summary { position:absolute; top:63px; left:0; width:835px; }
+.dv-state { display:block; font-size:26px; font-weight:510; color:#d5d6d5; }
+.dv-state::before,.dv-ports .dv-tile small::before { content:""; display:inline-block; border-radius:50%; width:9px;
+  height:9px; border:1px solid currentColor; margin:0 10px 3px 1px; }
+.dv-state.dv-linked::before,.dv-ports .dv-linked small::before { background:currentColor; }
+.dv-ports .dv-tile:last-child small::before { display:none; }
+.dv-summary h1 { margin-top:16px; font-size:75px; letter-spacing:-3px; line-height:1.07; }
+.dv-switch .dv-actions { position:absolute; top:294px; left:0; margin:0; max-width:865px; }
+.dv-switch .dv-action { min-height:65px; padding:0 24px; font-size:24px; margin-right:12px; }
+.dv-switch h2 { position:absolute; top:459px; font-size:32px; }
+.dv-ports { position:absolute; left:0; top:539px; width:100%; }
+.dv-ports .dv-tile { flex-basis:19.2%; margin-right:1%; height:139px; padding:0 18px; }
+.dv-ports .dv-tile:last-child { margin-right:0; }
+.dv-ports .dv-symbol { width:53px; height:53px; margin-right:15px; border-radius:15px; }
+.dv-ports .dv-symbol svg { width:35px; height:35px; }
+.dv-ports .dv-labels strong { font-size:25px; }
+.dv-ports .dv-labels small { font-size:20px; }
+.dv-ports .dv-tile:focus, .dv-ports .dv-tile:hover { color:#141518; background-color:#f7f8f6; }
+.dv-cards .dv-ports .dv-tile { flex-direction:column; justify-content:flex-start; flex-basis:15.8%; margin-right:3%; padding:0;
+  background:none; color:#f6f7f5; box-shadow:none; height:302px; }
+.dv-cards .dv-tile .dv-symbol { width:209px; height:209px; margin:0 0 17px; border-radius:42px;
+  background:linear-gradient(145deg,#39393c,#202023); box-shadow:inset 0 0 0 1px #ffffff12; }
+.dv-cards .dv-tile .dv-symbol svg { width:107px; height:107px; stroke-width:1.1; }
+.dv-cards .dv-labels { max-width:100%; text-align:center; }
+.dv-cards .dv-tile:focus .dv-symbol,.dv-cards .dv-tile:hover .dv-symbol { box-shadow:0 0 0 4px #f7f8f6; }
+.dv-cards .dv-tile.dv-active .dv-symbol { background:linear-gradient(145deg,#525255,#28282b); }
+.dv-monitor .dv-ports { top:0; flex-direction:column; width:467px; align-items:stretch; }
+.dv-monitor .dv-tile { flex-basis:116px; margin:0 0 11px; padding:0 25px; }
+.dv-monitor .dv-tile:not(:focus):not(:hover):not(.dv-active) { background:none; }
+.dv-monitor .dv-labels strong { font-size:29px; }
+.dv-monitor .dv-labels small { font-size:23px; }
+.dv-monitor .dv-stage { width:1120px; height:630px; }
+.dv-monitor .dv-summary { top:650px; left:auto; right:0; width:1120px; display:flex; align-items:center; flex-direction:row-reverse; }
+.dv-monitor .dv-state { margin-left:28px; font-size:24px; white-space:nowrap; }
+.dv-monitor .dv-summary h1 { margin:0; flex:1; white-space:nowrap; display:block; text-overflow:ellipsis; font-size:38px; letter-spacing:-1px; line-height:1.22; }
+.dv-monitor .dv-actions { top:743px; left:auto; right:0; max-width:1120px; }
+.dv-cinema .dv-stage { width:832px; height:468px; top:66px; }
+.dv:not(.dv-previewing) .dv-cinema .dv-stage { box-shadow:none; background:radial-gradient(ellipse,#50505466,transparent 71%); }
+.dv-cinema .dv-art svg { width:270px; height:270px; }
+.dv-cinema .dv-summary { top:242px; width:759px; }
+.dv-cinema .dv-summary h1 { font-size:80px; }
+.dv-cinema .dv-actions { top:472px; max-width:799px; }
+.dv-cinema .dv-action { padding:0 18px; font-size:23px; margin-right:10px; }
+.dv-cinema .dv-ports { top:683px; }
+#tv.eco .dv-switch .dv-stage,#tv.eco .dv-logo:not(.has-icon),#tv.eco .dv-cards .dv-tile .dv-symbol { background:#242528; }
 .dv-pages { justify-content:flex-end; margin-top:25px; }
 .dv-count { position:absolute; bottom:45px; font-size:25px; color:#c6ccc9; }
 .still .dv-row > button { transition:none; }

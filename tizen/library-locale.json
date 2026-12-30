@@ -1,4 +1,6 @@
 {
+  "Temporadas": ["Seasons","Temporadas","Saisons","Staffeln","Stagioni"],
+  "Temporada": ["Season","Temporada","Saison","Staffel","Stagione"],
   "Sesión disponible solo hasta cerrar Vela.": ["Session available only until Vela closes.","Sessão disponível apenas até fechar o Vela.","Session disponible uniquement tant que Vela est ouvert.","Sitzung nur bis zum Schließen von Vela verfügbar.","Sessione disponibile solo fino alla chiusura di Vela."],
   "Reintentar": ["Retry","Tentar novamente","Réessayer","Erneut versuchen","Riprova"],
   "Volver": ["Back","Voltar","Retour","Zurück","Indietro"],
