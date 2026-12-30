@@ -1,20 +1,20 @@
-**Vela for Samsung TV · 0.6.1-beta.1** adds update notifications and an optional Windows installer for GitHub releases. For Android TV and Google TV, use [Vela 3.0.13](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.13).
+**Vela for Samsung TV · 0.6.2-beta.1** lets you choose where Vela opens. Samsung still controls the Home button and Smart Hub. For Android TV and Google TV, use [Vela 3.0.13](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.13).
 
-[![Vela settings showing online Samsung releases](https://raw.githubusercontent.com/LucasLG92/vela-tv/tizen-v0.6.1-beta.1/gallery/samsung-061-updates.webp)](https://github.com/LucasLG92/vela-tv/blob/tizen-v0.6.1-beta.1/tizen/README.md#github-updates)
+[![Samsung startup settings in Vela](https://raw.githubusercontent.com/LucasLG92/vela-tv/tizen-v0.6.2-beta.1/gallery/samsung-062-startup.webp)](https://github.com/LucasLG92/vela-tv/blob/tizen-v0.6.2-beta.1/tizen/README.md#samsung-startup)
 
 ### What's new
 
-- Open Settings → System → Updates in Full or Lite for a daily check, a manual check and recent release notes.
-- Get a quiet notification when a newer Samsung beta is available. The TV waits for playback to finish before checking automatically.
-- Use the optional Windows helper to check GitHub at sign-in and every four hours, verify the Samsung widget and sign it on your PC.
-- Offline TVs can retry on the next cycle. Check the last result or disable automatic installation from the Windows menu.
+- Open Settings → System → Samsung startup in Full or Lite. Pick a fixed screen or return to your last section per profile.
+- Test startup with the remote. Press Back to return to the panel.
+- Choose whether to keep your current screen or go back to your preferred start screen when Vela resumes.
+- Open Vela from a configured Windows laptop with option 7. Option 8 can open it once on TV reconnection. Option 9 turns this off independently of updates.
 
-### First setup
+### Setting up your TV
 
-Download **Vela-Samsung-0.6.1-beta.1.zip** and follow the [Windows and TV setup guide](https://github.com/LucasLG92/vela-tv/blob/tizen-v0.6.1-beta.1/tizen/README.md#github-updates). Use **Actualizar-Samsung.cmd** after setting up the Samsung certificate and TV tools. Previous versions require this one-time setup. The unsigned WGT needs local signing.
+Try Samsung's **Autorun Last App** with Vela open before turning the TV off. Support varies by app and firmware. This beta cannot replace Smart Hub or take over the Home key. Physical Q80B testing is pending.
 
-Automatic installation requires a signed-in Windows session, a TV in Developer Mode and both devices on the same network. Installation may interrupt Vela. TV notifications and Windows installation are separate settings. The helper never downloads or executes PC scripts from future releases.
+Download **Vela-Samsung-0.6.2-beta.1.zip** for the [Windows helper and setup guide](https://github.com/LucasLG92/vela-tv/blob/tizen-v0.6.2-beta.1/tizen/README.md#samsung-startup). The WGT requires local signing with a Samsung TV certificate. Existing users should run option **2** of the new kit to refresh the PC helper.
 
-**Beta** targeting Q80B and Tizen 6.5. The public download and browser interface have been tested. Signing and installation were simulated and still need validation on a physical Samsung TV.
+Optional launch on reconnection requires the laptop online and signed in on the same network with Developer Mode authorized. A network drop could interrupt another app, and standby may keep the TV connected. The helper does not wake the TV. No automatic launch task is enabled by default.
 
-**Español** · [Configurar las actualizaciones](https://github.com/LucasLG92/vela-tv/blob/tizen-v0.6.1-beta.1/tizen/LEEME.md#actualizaciones-desde-github). Descarga el ZIP, prepara el certificado de la TV y abre **Actualizar-Samsung.cmd** en Windows.
+**Español** · [Configurar el inicio en Samsung](https://github.com/LucasLG92/vela-tv/blob/tizen-v0.6.2-beta.1/tizen/LEEME.md#inicio-en-samsung). El botón Inicio sigue siendo de Samsung. Puedes probar la última aplicación o la apertura opcional desde Windows.

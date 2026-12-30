@@ -4,7 +4,11 @@
 
 ## Samsung TV beta
 
-[Download the Samsung kit](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.1-beta.1) · [Set up a TV](../tizen/README.md) · [En español](../tizen/LEEME.md)
+[Download the Samsung kit](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.2-beta.1) · [Set up a TV](../tizen/README.md) · [En español](../tizen/LEEME.md)
+
+**Samsung 0.6.2** · [Choose your start screen](../tizen/README.md#samsung-startup). Browser preview of the options inside Vela. The TV's Home button stays with Samsung.
+
+[![Startup settings](samsung-062-startup.webp)](samsung-062-startup.webp)
 
 **Samsung 0.6.1** · [GitHub updates](../tizen/README.md#github-updates). This browser preview shows the public release history before 0.6.1 shipped.
 

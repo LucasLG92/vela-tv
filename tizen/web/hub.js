@@ -731,7 +731,7 @@
             return true;
         }};
     }
-    const settingsKeys=['start','clock','date','units','idle','performance','large','margin','contrast','motion','dense','language','libRows','tvRows','appRows','samples','inputRows','peek','resumePlex','resumeJellyfin','clean','mergeResume','liveNow','liveTonight','liveView','artTone','shortcut','upcoming'];
+    const settingsKeys=['start','clock','date','units','idle','performance','large','margin','contrast','motion','dense','language','libRows','tvRows','appRows','samples','inputRows','peek','resumePlex','resumeJellyfin','clean','mergeResume','liveNow','liveTonight','liveView','artTone','shortcut','upcoming','returnStart'];
     function backup(){
         const values={clock:true,libRows:true,tvRows:true,appRows:true,samples:!ctx.native,inputRows:true,peek:true,resumePlex:true,resumeJellyfin:true,
             artTone:'normal',shortcut:'off',upcoming:true,mergeResume:true,liveView:ctx.get('live',{}).mode||'guide',start:'home',units:'C',idle:0,performance:'normal',margin:0,language:'es'};
@@ -742,16 +742,20 @@
             try{
                 if(!val.startsWith('V2-'))throw Error();
                 const data=JSON.parse(atob(val.slice(3)));
-                if(!Array.isArray(data)||![19,20,25,settingsKeys.length].includes(data.length))throw Error();
+                if(!Array.isArray(data)||![19,20,25,28,settingsKeys.length].includes(data.length))throw Error();
                 data.forEach((v,i)=>{
                     const allowed={
-                        start:['home','live','inputs','antenna','apps'],units:['C','F'],idle:[0,5,10,20],
+                        start:['home','live','inputs','antenna','apps','movies','series','library','fav','last'],units:['C','F'],idle:[0,5,10,20],
                         shortcut:['off','live','now','movies','series','inputs','antenna','apps','search','fav','library','settings'],
                         artTone:['dim','normal','clear'],liveView:['guide','list'],performance:['normal','eco','cinema'],margin:[0,2,4,6],language:['es','en','de','fr','pt','it']
                     }[settingsKeys[i]]||[true,false];
                     if(v!==null&&!allowed.includes(v))throw Error();
                 });
-                data.forEach((v,i)=>{if(v!==null)ctx.set(settingsKeys[i],v);});
+                data.forEach((v,i)=>{
+                    if(v===null)return;
+                    if(settingsKeys[i]==='start')ctx.saveStart(v==='last'||ctx.destinations().includes(v)?v:'home');
+                    else ctx.set(settingsKeys[i],v);
+                });
                 close();ctx.style();ctx.go('settings',{replace:true});ctx.toast(t('Preferencias restauradas'));
             }catch(_){ctx.toast(t('Código no válido'));return false;}
         },'text',700);
@@ -775,7 +779,7 @@
             ['profiles','Perfiles','M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21Q4 14 12 14T20 21'],
             ['system','Sistema','M3 6H21M3 12H21M3 18H21M8 4V8M16 10V14M10 16V20']
         ];
-        const parent={reading:'layout',rows:'layout',long:'keys',short:'keys',tvPrefs:'sources',updates:'system'};
+        const parent={reading:'layout',rows:'layout',long:'keys',short:'keys',tvPrefs:'sources',updates:'system',startup:'system'};
         let tab=section==='profiles'?'profiles':opts.tab||'layout',pos=0,rows=[],selections=[];
         let atMenu=section==='settings'&&!opts.tab;
         const saved=atMenu&&opts.restore&&positions.get('settings');
@@ -793,13 +797,19 @@
             rows.push({label:t(label),value,run,adjust});
         }
         function change(k,v){
-            ctx.set(k,v);ctx.style();ctx.refreshRail();draw();ctx.refreshClock();
+            if(k==='start')ctx.saveStart(v);
+            else ctx.set(k,v);
+            ctx.style();ctx.refreshRail();draw();ctx.refreshClock();
         }
         function cycle(label,k,values,labels,d){
             const idx=Math.max(0,values.indexOf(ctx.get(k,d)));
             const step=dir=>change(k,values[(idx+values.length+dir)%values.length]);
             add(label,t(labels[idx]),()=>step(1),step);
             rows[rows.length-1].key=k;
+        }
+        function startupChoice(){
+            const starts=[...ctx.destinations(),'last'];
+            cycle('Al abrir Vela','start',starts,starts.map(k=>k==='last'?'Última sección':ctx.labels[k]),'home');
         }
         function toggle(label,k,d=false){cycle(label,k,[true,false],['Sí','No'],d);}
         function sub(label,next,value='›'){add(label,value,()=>{selections.push(pos);pos=0;tab=next;draw();});}
@@ -862,8 +872,7 @@
             switch(tab){
             case 'layout':
                 title='Inicio y aspecto';description='Elige qué aparece al abrir Vela y cómo se ve cada fila.';
-                const starts=lite?['home','antenna','inputs','apps']:['home','live','antenna','inputs','apps'];
-                cycle('Al abrir Vela','start',starts,starts.map(k=>ctx.labels[k]),'home');
+                startupChoice();
                 sub('Organizar filas','rows');
                 sub('Lectura y movimiento','reading');
                 cycle('Intensidad del fondo','artTone',['dim','normal','clear'],['Suave','Equilibrado','Intensa'],'normal');
@@ -947,9 +956,22 @@
                 });
                 cycle('Idioma','language',['es','en','pt','fr','it','de'],['Español','English','Português','Français','Italiano','Deutsch'],'es');
                 sub('Actualizaciones','updates',ctx.updates.state().available||'›');
+                sub('Inicio en Samsung','startup');
                 add('Prueba de vídeo','40 s',demo);add('Acerca de Vela',w.VelaUpdates.version,()=>{
                     popup('Vela · Samsung TV',t('Sintel y los carteles son muestras de Blender. El fragmento no incluye sonido. La TV necesita permisos para algunas funciones.')+'\n© Blender Foundation · CC BY 3.0/4.0 · Inter OFL 1.1 · Open-Meteo.',{buttons:[]});
                 });break;
+            case 'startup': {
+                title='Inicio en Samsung';
+                description='Elige qué abrir en Vela. El botón Inicio sigue abriendo Smart Hub.';
+                startupChoice();
+                cycle('Al volver a Vela','returnStart',[false,true],['Continuar','Pantalla inicial'],false);
+                dest('Probar inicio',ctx.startSection(),{replace:true,previewStart:true});
+                const help=(label,body)=>add(label,'›',()=>popup(t(label),t(body),{buttons:[]}));
+                help('Al encender la TV','En la TV, abre Todos los ajustes → General y privacidad → Opción de pantalla Inicio. Activa «Ejecutar automáticamente la última aplicación». Apaga la TV con Vela abierta. Samsung puede omitir esta opción para algunas apps.');
+                help('Fijar en Smart Hub','En Apps, abre los ajustes de Vela Beta y selecciona «Añadir a Inicio» si está disponible. Mantén OK sobre el icono y elige «Mover» para colocarlo primero.');
+                help('Abrir desde Windows','En Actualizar-Samsung.cmd, la opción 7 abre Vela. La 8 permite abrirla al recuperar la conexión con la TV. Una caída de red podría interrumpir otra app. La 9 desactiva esta opción.');
+                break;
+            }
             case 'updates': {
                 title='Actualizaciones';
                 description='Vela consulta GitHub. El PC firma e instala las versiones de Samsung.';

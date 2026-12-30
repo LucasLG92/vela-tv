@@ -1,5 +1,11 @@
 # Changelog
 
+## Samsung TV · 0.6.2-beta.1
+
+- Settings → System → Samsung startup adds per-profile launch and return options, a test action and Smart Hub instructions.
+- The [Windows helper](tizen/README.md#samsung-startup) can request Vela once on demand or after a sustained loss of the TV development connection. This opt-in task is separate from application updates.
+- Smart Hub remains the system launcher. Samsung's last-app behavior and the optional reconnection trigger still need validation on a physical Q80B.
+
 ## Samsung TV · 0.6.1-beta.1
 
 - Settings → System → Updates checks for Samsung releases and shows recent notes in both Full and Lite.

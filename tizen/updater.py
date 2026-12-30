@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile, ZIP_STORED, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-# Isolated mode deliberately omits the working directory. Load the three local
+# Isolated mode deliberately omits the working directory. Load the local
 # modules only from the copy provisioned by this user, never from a release.
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -24,15 +24,20 @@ import update_feed as feed
 import update_task as task
 
 PRIVATE = tuple(map(ipaddress.IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
-MODULES = ("updater.py", "update_feed.py", "update_task.py", "package.py", "web/config.xml")
+MODULES = ("updater.py", "update_feed.py", "update_task.py", "auto_start.py", "package.py", "web/config.xml")
 SYSTEM = os.environ.get("LOCALAPPDATA")
 HOME = Path(SYSTEM) / "VelaSamsung" if SYSTEM else Path.home() / ".vela-samsung"
 MAX_UNPACKED = 96 * 1024 * 1024
+VELA_APP_ID = "VelaTVQ80B.Vela"
 PROFILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ .-]{0,80}")
 
 
 class UpdateError(RuntimeError):
     """User-facing diagnostic with no TV addresses, certificate paths or process output."""
+
+
+class TVOffline(UpdateError):
+    """The configured SDB endpoint is absent, rather than misconfigured or unauthorized."""
 
 
 def message(text):
@@ -163,24 +168,34 @@ def command(args, *, cwd=None, timeout=20):
     return result.stdout.decode("utf-8", "replace")
 
 
-def connect(config):
+def connect(config, *, retry=True):
     serial = check_ip(config["ip"]) + ":26101"
     sdb = config["sdb"]
+    offline = ("La Samsung no está disponible." +
+               (" Se volverá a intentar." if retry else " Comprueba la red y vuelve a intentarlo."))
     def name():
         for line in command([sdb, "devices"]).splitlines():
             parts = line.split(maxsplit=2)
-            if len(parts) == 3 and parts[:2] == [serial, "device"]:
-                return parts[2].strip()
+            if not parts or parts[0] != serial:
+                continue
+            if len(parts) >= 2 and parts[1] == "offline":
+                continue
+            if len(parts) != 3 or parts[1] != "device":
+                raise UpdateError("Comprueba la autorización de la Samsung en Tizen Studio.")
+            return parts[2].strip()
         return ""
     try:
         target = name()
         if not target:
-            command([sdb, "connect", serial])
+            try:
+                command([sdb, "connect", serial])
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                raise TVOffline(offline) from exc
             target = name()
     except (OSError, subprocess.SubprocessError) as exc:
         raise UpdateError("No se pudo conectar con la Samsung. Comprueba SDB y el modo desarrollador.") from exc
     if not target:
-        raise UpdateError("Televisor apagado, desconectado o sin autorizar. Se volverá a intentar.")
+        raise TVOffline(offline)
     if config.get("target") and config["target"] != target:
         raise UpdateError("Ha cambiado el destino de Samsung. Vuelve a configurar el asistente.")
     config["target"] = target
@@ -224,6 +239,24 @@ def load():
         raise UpdateError("Configura antes el asistente de Vela para Samsung.") from exc
 
 
+def connect_configured(config, *, retry=True):
+    config["cli"] = sdk_path(config["cli"], "tizen", "")
+    config["sdb"] = sdk_path(config["sdb"], "sdb", "")
+    return connect(config, retry=retry)
+
+
+def launch(config):
+    """Request foreground launch of Vela on the registered TV. Caller holds the lock."""
+    serial = connect_configured(config, retry=False)
+    try:
+        output = command([config["cli"], "run", "-s", serial, "-p", VELA_APP_ID], timeout=45)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise UpdateError("No se pudo abrir Vela. Comprueba la instalación y la conexión.") from exc
+    if re.search(r"\b(?:failed|failure|error|fail|not found|not installed)\b", output, re.I):
+        raise UpdateError("Samsung no pudo abrir Vela. Comprueba que esté instalada en Apps.")
+    return "Solicitud enviada. Comprueba que Vela se abra en la Samsung."
+
+
 def run():
     config = load()
     current = config["installed"]
@@ -232,9 +265,7 @@ def run():
         return "Vela está al día. Versión " + current
     if feed.version_key(release.version) <= feed.version_key(current):
         raise UpdateError("La versión ofrecida no es posterior.")
-    config["cli"] = sdk_path(config["cli"], "tizen", "")
-    config["sdb"] = sdk_path(config["sdb"], "sdb", "")
-    connect(config)
+    connect_configured(config)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         widget = feed.download(release, work / release.name)
@@ -277,6 +308,12 @@ def setup(args):
             shutil.copyfile(ROOT / name, path)
     settings = HOME / "settings.json"
     previous = json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else None
+    if previous is not None and not isinstance(previous, dict):
+        raise UpdateError("Revisa la configuración anterior del asistente de Vela.")
+    if previous is not None and any(previous.get(k) != config[k] for k in ("ip", "target")):
+        # Consent to automatic launch belongs to the previously paired TV.
+        import auto_start
+        auto_start.disable()
     save(settings, config)
     try:
         task.enable(Path(sys.executable), folder / "updater.py")
@@ -317,7 +354,14 @@ def wizard():
     message("4. Consultar estado")
     message("5. Desactivar y olvidar la tele en este ordenador")
     message("6. Verificar descarga sin contactar con la tele")
+    message("7. Abrir Vela en la Samsung configurada")
+    message("8. Activar la apertura de Vela al reconectarse la TV")
+    message("9. Desactivar la apertura al reconectarse la TV")
     option = input("Elige una opción o pulsa Intro para salir. ").strip()
+    if option == "8":
+        message("Esta opción requiere el PC conectado y la TV configurada con este kit.")
+        message("Si se corta la red, Vela podría interrumpir otra aplicación al volver la conexión.")
+        return ["auto-on"] if input("¿Activar la apertura automática? [S/N] ").strip().lower() == "s" else None
     if option in ("1", "2"):
         message("Necesitas la Samsung encendida, en modo desarrollador y con la actualización del sistema terminada.")
         message("Windows buscará betas al iniciar sesión y cada 4 horas. Una instalación puede interrumpir Vela.")
@@ -328,7 +372,8 @@ def wizard():
             args.extend(["--installed", input("Versión instalada en la TV (ej. 0.6.1): ").strip()])
         if input("¿Continuar? [S/N] ").strip().lower() == "s":
             return args
-    return {"3": ["run"], "4": ["status"], "5": ["disable"], "6": ["verify"]}.get(option)
+    return {"3": ["run"], "4": ["status"], "5": ["disable"], "6": ["verify"],
+            "7": ["launch"], "9": ["auto-off"]}.get(option)
 
 
 def main(argv=None):
@@ -342,7 +387,7 @@ def main(argv=None):
         sub.add_argument("--sdb")
         if action == "enable":
             sub.add_argument("--installed", required=True)
-    for action in ("run", "status", "disable", "verify"):
+    for action in ("run", "status", "disable", "verify", "launch", "auto-on", "auto-off", "watch"):
         subs.add_parser(action)
     if argv is None:
         argv = sys.argv[1:] or wizard()
@@ -350,17 +395,29 @@ def main(argv=None):
         return 0
     args = parser.parse_args(argv)
     try:
+        if args.action in ("status", "disable", "auto-on", "auto-off", "watch"):
+            import auto_start
         if args.action == "verify":
             message(verify())
         elif args.action == "status":
             status()
+            message("Apertura al reconectar la TV " + ("activa" if auto_start.status() else "inactiva"))
         else:
             with lock():
                 if args.action == "disable":
+                    auto_start.disable()
                     task.disable()
                     for name in ("settings.json", "status.json"):
                         (HOME / name).unlink(missing_ok=True)
-                    message("Actualizaciones desactivadas. Vela sigue instalada en la TV.")
+                    message("Actualizaciones y apertura automática desactivadas. Vela sigue instalada en la TV.")
+                elif args.action == "launch":
+                    message(launch(load()))
+                elif args.action in ("auto-on", "auto-off", "watch"):
+                    operation = {"auto-on": auto_start.enable, "auto-off": auto_start.disable,
+                                 "watch": auto_start.poll}[args.action]
+                    result = operation()
+                    if result:
+                        message(result)
                 else:
                     report(run() if args.action == "run" else setup(args))
         return 0
@@ -378,4 +435,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # auto_start imports this module. Share the same TVOffline type and helper state.
+    sys.modules["updater"] = sys.modules[__name__]
     raise SystemExit(main())

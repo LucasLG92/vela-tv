@@ -1,4 +1,4 @@
-# Vela for Samsung TV · 0.6.1-beta.1
+# Vela for Samsung TV · 0.6.2-beta.1
 
 [Leer en español](LEEME.md) · [Device checks and permissions (ES)](PRIVILEGIOS.md) · [Media credits](web/media/credits.txt) · [Inter license](web/media/OFL.txt)
 
@@ -8,7 +8,29 @@ Browse your library, switch channels and return to your HDMI inputs from one rem
 
 [Set up automatic updates on Windows](#github-updates)
 
-## What to try in beta 0.6.1
+## Samsung startup
+
+In Vela, open **Settings → System → Samsung startup**. Pick a fixed launch destination or the last section used in the current profile. Last section saves only a section identifier and excludes searches, settings and forms. Choose whether returning to Vela should continue where you left off or bring you back to your start screen. Press **Test startup**, then **Back** to return to the panel.
+
+### Powering on a Q80B
+
+1. On the TV, open **All Settings → General & Privacy → Start Screen Options** and enable **Autorun Last App**. [Samsung describes the setting and its app compatibility limits](https://www.samsung.com/au/support/tv-audio-video/use-autorun-start-screen-options-on-your-samsung-tv/).
+2. Leave Vela in the foreground, turn the TV off using the remote, then turn it back on. Support for this developer-installed beta is unconfirmed.
+3. In Apps, open settings for **Vela Beta**. Choose **Add to Home** and move it to the first position if the TV offers those commands. The Home button stays with Smart Hub. Vela cannot replace the system launcher.
+
+### Optional Windows launch
+
+Upgrading from an earlier kit? Extract 0.6.2 and use option **2** in `Actualizar-Samsung.cmd` to refresh the local Windows helper. Updating the TV widget only changes the TV app. For a first installation, use option **1** after completing certificate setup.
+
+| Option | Action |
+| --- | --- |
+| 7 | Request Vela on the configured TV now. |
+| 8 | Enable a separate task that checks the development connection once a minute. After two consecutive offline checks it requests Vela once when the connection returns. |
+| 9 | Stop automatic launch while keeping Windows updates active. |
+
+Keep the laptop awake and signed in on the same network with Developer Mode authorized. **Reconnection is only an approximation of power-on.** A network outage could interrupt another app. A short power cycle or a TV that keeps its development connection open in standby may go undetected. The helper sends no wake command. Try Samsung's setting first and use the Windows option only if needed.
+
+## What to try in beta 0.6.2
 
 - **Arrange the sidebar.** Open **Settings → Home and appearance → Sidebar**. Hold OK, move with Up or Down and press OK again. Press Right to hide or show a section. Review the icons, then choose **Save changes** or **Cancel**. Each profile keeps separate Full and Lite layouts. Home and Settings stay fixed. Apps can move and always remains available.
 - **Choose an HDMI layout.** Select **Cards**, **Monitor** or **Cinema** under **Home and appearance → HDMI layout**. Moving between ports leaves the current source alone. Connected ports can show a device icon based on your chosen name. Preview and switching depend on Samsung permissions.
@@ -35,7 +57,7 @@ Browse your library, switch channels and return to your HDMI inputs from one rem
 
 ## Try it without installing
 
-Extract **Vela-Samsung-0.6.1-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
+Extract **Vela-Samsung-0.6.2-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
 
 1. On a PC, open `web/index.html`. Use the arrows, Enter and Escape. To switch from Spanish, choose **Ajustes → Sistema → Idioma → English**.
 2. To preview on the TV, put a Windows PC with Python 3.12 and the TV on the same trusted home network. Run `Probar-Samsung.cmd`, press **S**, then enter the full address shown on the PC in Samsung Internet. Use the pointer if the browser captures arrow keys.

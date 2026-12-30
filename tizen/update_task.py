@@ -1,4 +1,4 @@
-"""Windows per-user scheduler for the locally configured Vela Samsung updater."""
+"""Separate opt-in Windows tasks for Vela updates and TV reconnection checks."""
 from datetime import datetime, timedelta
 import json
 import os
@@ -8,7 +8,7 @@ import sys
 from xml.sax.saxutils import escape
 
 
-def _definition(python_exe: Path, script: Path) -> str:
+def _definition(python_exe: Path, script: Path, *, watch=False) -> str:
     # pythonw keeps the console closed. The task itself remains visible in Task Scheduler.
     runner = Path(python_exe).resolve().with_name('pythonw.exe')
     script = Path(script).resolve()
@@ -18,20 +18,24 @@ def _definition(python_exe: Path, script: Path) -> str:
     for path in (runner, script):
         if str(path).startswith('\\\\') or any(s in str(path) for s in ('%', '$(', '"')):
             raise RuntimeError('Usa rutas locales sin variables para el actualizador.')
-    args = subprocess.list2cmdline(['-I', '-B', str(script), 'run'])
-    # A separate time trigger also serves an already logged-on user.
-    start = (datetime.now() + timedelta(hours=4)).isoformat(timespec='seconds')
+    args = subprocess.list2cmdline(['-I', '-B', str(script), 'watch' if watch else 'run'])
+    # One repeating time trigger is sufficient for the watcher. Adding a logon
+    # trigger there would run two probes in the same minute after sign-in.
+    minutes = 1 if watch else 240
+    start = (datetime.now() + timedelta(minutes=minutes)).isoformat(timespec='seconds')
+    logon = '' if watch else '<LogonTrigger><UserId>SELF</UserId><Delay>PT1M</Delay></LogonTrigger>'
+    description = 'Open Vela when the configured TV reconnects' if watch else 'GitHub updates for the configured TV'
     return f"""<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>Vela</Author>
-    <Source>Vela.Tizen.Update.v1</Source>
-    <Description>Vela for Samsung TV · GitHub updates for the configured TV</Description>
+    <Source>Vela.Tizen.{'Start' if watch else 'Update'}.v1</Source>
+    <Description>Vela for Samsung TV · {description}</Description>
   </RegistrationInfo>
   <Triggers>
-    <LogonTrigger><UserId>SELF</UserId><Delay>PT1M</Delay></LogonTrigger>
+    {logon}
     <TimeTrigger>
       <StartBoundary>{start}</StartBoundary>
-      <Repetition><Interval>PT4H</Interval></Repetition>
+      <Repetition><Interval>{'PT1M' if watch else 'PT4H'}</Interval></Repetition>
     </TimeTrigger>
   </Triggers>
   <Principals>
@@ -47,8 +51,9 @@ def _definition(python_exe: Path, script: Path) -> str:
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <StartWhenAvailable>true</StartWhenAvailable>
     <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
+    <Hidden>false</Hidden>
     <WakeToRun>false</WakeToRun>
-    <ExecutionTimeLimit>PT20M</ExecutionTimeLimit>
+    <ExecutionTimeLimit>{'PT2M' if watch else 'PT20M'}</ExecutionTimeLimit>
   </Settings>
   <Actions Context="User">
     <Exec>
@@ -65,7 +70,9 @@ _SCHEDULE = r"""
 $ErrorActionPreference = 'Stop'
 $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$name = 'Vela Tizen Update ' + $sid
+$kind = if ($request.watch -eq $true) { 'Start' } else { 'Update' }
+$name = 'Vela Tizen ' + $kind + ' ' + $sid
+$source = 'Vela.Tizen.' + $kind + '.v1'
 $service = New-Object -ComObject 'Schedule.Service'
 $service.Connect()
 $folder = $service.GetFolder('\')
@@ -81,7 +88,7 @@ if ($null -ne $task) {
     if ($owner -and $owner -notlike 'S-1-*') {
         $owner = ([Security.Principal.NTAccount]$owner).Translate([Security.Principal.SecurityIdentifier]).Value
     }
-    if ($owner -ne $sid -or $prior.RegistrationInfo.Source -ne 'Vela.Tizen.Update.v1') {
+    if ($owner -ne $sid -or $prior.RegistrationInfo.Source -ne $source) {
         'foreign'
         exit 0
     }
@@ -104,14 +111,17 @@ if ($null -ne $task -and $task.Enabled) { 'on' } else { 'off' }
 """
 
 
-def _schedule(action, xml='') -> bool:
+def _schedule(action, xml='', *, watch=False) -> bool:
     if sys.platform != 'win32':
         raise RuntimeError('El programador de actualizaciones necesita Windows.')
     shell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+    request = {'action': action, 'xml': xml}
+    if watch:
+        request['watch'] = True
     try:
         result = subprocess.run(
             [str(shell), '-NoProfile', '-NonInteractive', '-Command', _SCHEDULE],
-            input=json.dumps({'action': action, 'xml': xml}).encode('ascii'),
+            input=json.dumps(request).encode('ascii'),
             capture_output=True, timeout=30, check=True,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except (OSError, subprocess.SubprocessError) as exc:
@@ -136,3 +146,18 @@ def disable() -> None:
 
 def status() -> bool:
     return _schedule('status')
+
+
+def enable_start(python_exe: Path, script: Path) -> None:
+    definition = _definition(python_exe, script, watch=True)
+    if not _schedule('enable', definition, watch=True):
+        raise RuntimeError('No se pudo activar la apertura de Vela al recuperar la conexión.')
+
+
+def disable_start() -> None:
+    if _schedule('disable', watch=True):
+        raise RuntimeError('La apertura de Vela al recuperar la conexión sigue activa.')
+
+
+def start_status() -> bool:
+    return _schedule('status', watch=True)

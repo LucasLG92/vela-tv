@@ -1,4 +1,4 @@
-# Vela para televisores Samsung · 0.6.1-beta.1
+# Vela para televisores Samsung · 0.6.2-beta.1
 
 [Read in English](README.md) · [Pruebas y permisos del televisor](PRIVILEGIOS.md) · [Créditos de las imágenes y el vídeo](web/media/credits.txt) · [Licencia de Inter](web/media/OFL.txt)
 
@@ -8,7 +8,29 @@ Pasa de tu biblioteca a la guía de televisión o a una entrada HDMI con el mand
 
 [Configurar las actualizaciones automáticas en Windows](#actualizaciones-desde-github)
 
-## Qué probar en la beta 0.6.1
+## Inicio en Samsung
+
+Ve a **Ajustes → Sistema → Inicio en Samsung** en Vela. **Al abrir Vela** permite elegir una sección fija o recuperar la última sección de ese perfil. El acceso a **Última sección** guarda solo el identificador de la pantalla. Las búsquedas, los ajustes y los formularios quedan fuera. **Al volver a Vela** permite continuar donde estabas o volver a la pantalla de arranque. Pulsa **Probar inicio** y luego **Atrás** para volver a los ajustes.
+
+### Al encender tu Q80B
+
+1. En el menú de Samsung, abre **Todos los ajustes → General y privacidad → Opción de pantalla Inicio** y activa **Ejecutar automáticamente la última aplicación**. Los nombres pueden cambiar con el firmware. [Instrucciones de Samsung](https://www.samsung.com/es/support/tv-audio-video/como-activar-o-desactivar-el-smart-hub/).
+2. Abre Vela, déjala en primer plano, apaga la TV con el mando y vuelve a encenderla. [Samsung advierte que depende de la aplicación](https://www.samsung.com/au/support/tv-audio-video/use-autorun-start-screen-options-on-your-samsung-tv/). No está confirmado para esta beta instalada en modo desarrollador.
+3. En **Apps**, busca los ajustes de **Vela Beta**. Si aparece **Añadir a Inicio**, elígelo. Si está disponible, utiliza **Mover** para colocar el acceso primero. El botón Inicio del mando sigue abriendo Smart Hub. Vela no puede sustituirlo.
+
+### Apertura opcional desde el portátil
+
+Si ya tenías una versión anterior, extrae el ZIP de la 0.6.2 y usa la opción **2** de `Actualizar-Samsung.cmd` para renovar el asistente de Windows. La actualización del WGT solo cambia la aplicación de TV. Para instalar por primera vez utiliza la opción **1** una vez completados los pasos de certificados.
+
+| Opción | Función |
+| --- | --- |
+| 7 | Solicita abrir Vela en la Samsung configurada. |
+| 8 | Activa una tarea opcional que comprueba la conexión de desarrollo una vez por minuto. Tras dos comprobaciones consecutivas sin respuesta, intenta abrir Vela una sola vez cuando la conexión vuelve. |
+| 9 | Desactiva la apertura automática y conserva las actualizaciones. |
+
+El portátil tiene que estar encendido, con sesión iniciada y conectado a la misma red. Hace falta que la tele autorice ese portátil en modo desarrollador. **La conexión no indica con certeza que la tele se haya encendido.** Un corte de red puede abrir Vela sobre otra app. Un apagado breve o un televisor que mantiene la conexión durante el reposo pueden pasar inadvertidos. No se envía ninguna orden de encendido. Empieza por probar la opción de Samsung y utiliza la del portátil solo si la necesitas.
+
+## Qué probar en la beta 0.6.2
 
 - **Organizar la barra lateral.** Entra en **Ajustes → Inicio y aspecto → Barra lateral**. Mantén OK, mueve la sección con las flechas y confirma con OK. Pulsa derecha para ocultar o mostrar una sección. Revisa los iconos y elige **Guardar cambios** o **Cancelar**. Cada perfil guarda por separado el orden de Completa y Lite. Inicio y Ajustes permanecen fijos. Puedes mover Aplicaciones, que siempre queda accesible.
 - **Elegir cómo ver los HDMI.** En **Inicio y aspecto → Vista de HDMI**, elige **Tarjetas**, **Monitor** o **Cine**. Puedes recorrer los puertos sin cambiar la señal. Si hay conexión, el icono puede reflejar el nombre que le des al dispositivo. La vista previa y el cambio de entrada dependen de los permisos de Samsung.
@@ -35,7 +57,7 @@ Pasa de tu biblioteca a la guía de televisión o a una entrada HDMI con el mand
 
 ## Probar sin instalar
 
-Extrae **Vela-Samsung-0.6.1-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
+Extrae **Vela-Samsung-0.6.2-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
 
 1. En un PC, abre `web/index.html`. Las flechas, Intro y Escape hacen de mando. El idioma se cambia en **Ajustes → Sistema → Idioma**.
 2. Para verlo en la tele, conecta un PC Windows con Python 3.12 y el televisor a la misma red doméstica de confianza. Abre `Probar-Samsung.cmd`, pulsa **S** y escribe en Samsung Internet la dirección completa que aparece en el PC. Si el navegador se queda con las flechas, usa el puntero.

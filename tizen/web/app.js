@@ -264,13 +264,26 @@
     function dismissDialog(){
         $('dialog').hidden=true;$('dialog').textContent='';shell.removeAttribute('aria-hidden');
     }
+    let testingStart=false;
     function back(){
         if(shell.classList.contains('open'))return closeRail();
+        if(testingStart&&$('dialog').hidden&&$('drawer').hidden)return go('settings',{replace:true,restore:true});
         if(screen&&screen.back&&screen.back())return;
         if(history.length)return go(history.pop(),{replace:true,restore:true});
         if(current!=='home')return go('home',{replace:true});
         if(!native)return openRail();
         if(root.confirm(t('¿Salir de Vela?')))root.tizen.application.getCurrentApplication().exit();
+    }
+    // A Samsung power-on can be a new process or a return to the existing one.
+    // Remember a section id only, never a programme, query or login screen.
+    const allStarts=['home','live','antenna','inputs','apps','movies','series','library','fav'];
+    const liteStarts=['home','antenna','inputs','apps'];
+    const destinations=()=>lite()?liteStarts:allStarts;
+    let lastSection='home',wasHidden=document.hidden;
+    function startSection(){
+        const choice=get('start','home');
+        const page=choice==='last'?lastSection:choice;
+        return destinations().includes(page)?page:'home';
     }
     function go(request,options={}){
         if(!sections[request])return;
@@ -289,6 +302,7 @@
         if(target&&target.unmount)target.unmount();
         fullscreen(false);
         current=request;target=destination;screen=null;
+        testingStart=options.previewStart===true;
         pane.textContent='';pane.className='';shell.className='';
         $('heading').textContent=t(sections[current]);
         refreshRail();
@@ -296,6 +310,11 @@
         const generation=++session;
         screen=current==='live'?target.mount(context,options):target.mount(context,current,options);
         if(generation!==session)return;
+        if(destinations().includes(current)){
+            lastSection=current;
+            if(get('start','home')==='last'&&get('lastSection','')!==current)set('lastSection',current);
+        }
+        if(testingStart)toast(t('Atrás para volver a Ajustes'));
         if(slide&&!tv.classList.contains('still'))pane.classList.add('enter');
         if(screen && screen.focus && !pane.contains(document.activeElement) && $('dialog').hidden)screen.focus();
         updateClock();
@@ -319,11 +338,17 @@
     }
     function init(){
         const fixed=profile;
+        lastSection=get('start','home')==='last'?get('lastSection','home'):'home';
         style();
         context={
             pane,native,updates,profileId:profile,profileName,profiles:ids,selectProfile,
             get:(k,d)=>read(fixed+'.'+k,d),set:(k,v)=>write(fixed+'.'+k,v),
-            switchMode(value){set('lite',value);set('start','home');selectProfile(profile,true);},
+            destinations,startSection,
+            saveStart(value){
+                set('start',value);
+                set('lastSection',value==='last'&&destinations().includes(lastSection)?lastSection:'home');
+            },
+            switchMode(value){set('lite',value);set('start','home');set('lastSection','home');selectProfile(profile,true);},
             get lang(){return language;}, get section(){return current;},
             t,go,back,toast,rail:()=>openRail(),changed,fullscreen,style,lite,sources,
             play:o=>{if(fixed===profile){wake();player.play(o);}},
@@ -336,8 +361,7 @@
         if(!player)player=root.VelaPlayback({t,fullscreen,toast,changed,native,get,set});
         activity=Date.now();
         modules.forEach(m=>{if(m.init&&(!lite()||m===device||m===root.VelaHub))m.init(context);});
-        const start=get('start','home');
-        go(['home','live','antenna','apps','inputs'].includes(start)?start:'home',{replace:true});
+        go(startSection(),{replace:true});
         if(native && profile!=='guest' && get('lite',null)===null && current==='home')root.VelaHub.firstRun();
     }
     function updateClock(){
@@ -449,6 +473,7 @@
             ({Enter:'OK',Escape:'Back',BrowserBack:'Back',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Tab:'Tab',ContextMenu:'Menu',F1:'Red',F2:'Green',F3:'Yellow',F4:'Blue'})[e.key]);
         if(!k||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
         if(up&&!$('rest').hidden){delete lastKeys[k];e.preventDefault();return;}
+        if(!up&&testingStart&&k!=='Back'){testingStart=false;toast('');}
         if(!up&&wake()){lastKeys[k]={woke:true};e.preventDefault();return;}
         if(lastKeys[k]&&lastKeys[k].woke&&(up||e.repeat)){
             if(up)delete lastKeys[k];
@@ -544,6 +569,8 @@
         if(k==='Menu'){e.preventDefault();go('settings');}
     }
     function suspend(){
+        if(wasHidden)return;
+        wasHidden=true;
         clearTimeout(minuteTimer);clearTimeout(saveTimer);clearTimeout(updateTimer);
         started=true;updates.cancel();
         if(restFrame)clearRest();
@@ -554,8 +581,21 @@
         lastKeys={};
     }
     function resume(){
-        if(closed)return;
-        activity=Date.now();updateClock();idle();
+        if(closed||document.hidden||!wasHidden)return;
+        wasHidden=false;
+        activity=Date.now();
+        const start=startSection();
+        // Keep an active editor, sign-in or setup dialog intact. A bare pageshow
+        // on first load, or a duplicate resume, must not redirect another time.
+        if(get('returnStart',false)===true&&$('dialog').hidden&&$('drawer').hidden&&
+            !pane.querySelector('.editHome,input,textarea')&&!editPin){
+            if(!$('rest').hidden)wake();
+            history=[];
+            if(current!==start||shell.classList.contains('open')){
+                go(start,{replace:true});idle();return;
+            }
+        }
+        updateClock();idle();
         if(shell.classList.contains('open')){
             const i=Array.from(rail.children).indexOf(document.activeElement);
             if(routes[i])preview(routes[i]);
@@ -566,7 +606,10 @@
     document.addEventListener('keydown',key);
     document.addEventListener('keyup',key);
     document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
-    document.addEventListener('pointerdown',e=>{if(wake())e.preventDefault();});
+    document.addEventListener('pointerdown',e=>{
+        if(testingStart){testingStart=false;toast('');}
+        if(wake())e.preventDefault();
+    });
     $('shade').onclick=()=>closeRail();
     pane.addEventListener('animationend',e=>{if(e.target===pane)pane.classList.remove('enter');});
     window.addEventListener('resize',resize);

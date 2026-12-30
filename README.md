@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Android TV, Google TV and Samsung TV (Tizen beta).](gallery/vela-header.svg)
 
-**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.1 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.2 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -22,9 +22,11 @@ Choose what opens when you press **Home** on Android TV. On Samsung, open **Vela
 
 ## Samsung TV · Tizen beta
 
-[**Download Samsung 0.6.1 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.1-beta.1/Vela-Samsung-0.6.1-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.1-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
+[**Download Samsung 0.6.2 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.2-beta.1/Vela-Samsung-0.6.2-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.2-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
 
-**New in 0.6.1** · Check for Samsung betas in **Settings → System → Updates**. Set up [automatic installation on Windows](tizen/README.md#github-updates) to verify, sign and install future versions using your own TV certificate.
+**New in 0.6.2** · [Choose your start screen](tizen/README.md#samsung-startup) or reopen the last section in your profile. Try Samsung’s Autorun Last App or opt into the Windows helper to open Vela on TV reconnection. The Home button stays with Smart Hub.
+
+Check for Samsung betas in **Settings → System → Updates**. Set up [automatic installation on Windows](tizen/README.md#github-updates) to verify, sign and install future versions using your own TV certificate.
 
 Put your most-used sections first, hide the ones you skip and see a preview before you save. **Lite** keeps HDMI, antenna and apps close. **Full** adds Plex, Jellyfin, M3U and Xtream. Each profile remembers its sidebar layout for each mode.
 

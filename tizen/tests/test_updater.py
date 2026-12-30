@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +22,8 @@ class UpdaterTest(unittest.TestCase):
         self.enterContext(patch.object(up, "HOME", self.home))
         self.enterContext(patch.object(up, "SYSTEM", "test"))
         self.enterContext(patch.object(up, "message"))
+        self.auto = Mock(spec=["enable", "disable", "status", "poll"])
+        self.enterContext(patch.dict(sys.modules, {"auto_start": self.auto}))
         self.enable = self.enterContext(patch.object(up.task, "enable"))
         self.disable = self.enterContext(patch.object(up.task, "disable"))
         self.sdk = self.temp / "Tizen CLI"
@@ -100,6 +102,21 @@ class UpdaterTest(unittest.TestCase):
         self.sign.assert_not_called()
         self.read.assert_not_called()
 
+    def test_only_absent_serial_or_failed_connect_reports_offline(self):
+        timeout = subprocess.TimeoutExpired("sdb", 20)
+        failure = subprocess.CalledProcessError(1, ["sdb"])
+        for responses in (["", "connecting", ""], ["", failure], ["", timeout],
+                          [self.serial + " offline", "", self.serial + " offline"]):
+            self.command.side_effect = responses
+            with self.assertRaises(up.TVOffline):
+                up.connect(self.cfg)
+        for responses in ([timeout], [failure], ["", "connected", failure], ["", OSError()],
+                          [self.serial + " unauthorized"], [self.serial + " device Other"]):
+            self.command.side_effect = responses
+            with self.assertRaises(up.UpdateError) as caught:
+                up.connect(self.cfg)
+            self.assertNotIsInstance(caught.exception, up.TVOffline)
+
     def test_invalid_widgets_never_signed(self):
         bad = ZipInfo("media/test.png")
         bad.external_attr = 0o120777 << 16
@@ -148,6 +165,76 @@ class UpdaterTest(unittest.TestCase):
         self.command.assert_not_called()
         self.enable.assert_not_called()
 
+    def test_manual_launch_targets_configured_tv_and_read_only(self):
+        manifest = up.ElementTree.parse(ROOT / "web/config.xml")
+        app_id = manifest.find("{http://tizen.org/ns/widgets}application").get("id")
+        saved = self.settings.read_bytes()
+        status = self.home / "status.json"
+        status.write_bytes(b"last update result")
+        with patch("builtins.input", return_value="7"):
+            self.assertEqual(up.wizard(), ["launch"])
+        self.command.side_effect = ["other:26101 device Another\n", "connected",
+                                    f"other:26101 device Another\n{self.serial} device Q80B\n", "Launched"]
+        self.assertEqual(up.main(["launch"]), 0)
+        self.assertEqual([call.args[0] for call in self.command.call_args_list],
+                         [[str(self.sdb), "devices"], [str(self.sdb), "connect", self.serial],
+                          [str(self.sdb), "devices"], [str(self.cli), "run", "-s", self.serial, "-p", app_id]])
+        self.assertEqual(self.settings.read_bytes(), saved)
+        self.assertEqual(status.read_bytes(), b"last update result")
+        for action in (self.latest, self.read, self.sign, self.enable, self.disable):
+            action.assert_not_called()
+
+    def test_launch_rejects_missing_settings_wrong_device_and_cli_errors(self):
+        self.settings.unlink()
+        self.assertEqual(up.main(["launch"]), 1)
+        self.assertIn("Configura antes", up.message.call_args.args[0])
+        self.command.assert_not_called()
+        up.save(self.settings, self.cfg)
+        self.command.side_effect = [f"{self.serial} device Other"]
+        self.assertEqual(up.main(["launch"]), 1)
+        self.command.assert_called_once_with([str(self.sdb), "devices"])
+        for error in ("application not installed", "Launch failed", subprocess.TimeoutExpired("private", 45)):
+            self.command.side_effect = [f"{self.serial} device Q80B", error]
+            self.assertEqual(up.main(["launch"]), 1)
+            self.assertNotIn("private", up.message.call_args.args[0])
+        self.assertFalse((self.home / "status.json").exists())
+        self.latest.assert_not_called()
+
+    def test_watch_requires_consent_and_never_changes_update_status(self):
+        for choice in ("n", "", "x"):
+            with patch("builtins.input", side_effect=["8", choice]):
+                self.assertIsNone(up.wizard())
+        with patch("builtins.input", side_effect=["8", "S"]):
+            self.assertEqual(up.wizard(), ["auto-on"])
+        with patch("builtins.input", return_value="9"):
+            self.assertEqual(up.wizard(), ["auto-off"])
+        self.auto.poll.return_value = None
+        self.auto.status.return_value = True
+        status = self.home / "status.json"
+        up.save(status, {"time": "now", "result": "ok"})
+        saved = status.read_bytes()
+        with patch.object(up.task, "status", return_value=True):
+            for action in ("auto-on", "watch", "status", "auto-off"):
+                self.assertEqual(up.main([action]), 0)
+        for fn in (self.auto.enable, self.auto.poll, self.auto.status, self.auto.disable):
+            fn.assert_called_once_with()
+        self.assertEqual(status.read_bytes(), saved)
+        self.latest.assert_not_called()
+        self.enable.assert_not_called()
+        self.disable.assert_not_called()
+        self.command.assert_not_called()
+
+    def test_switching_tv_requires_new_auto_launch_consent(self):
+        with patch.object(sys, "platform", "win32"):
+            args = self.args("enable") + ["--installed", "0.6.1"]
+            self.assertEqual(up.main(args), 0)
+            self.auto.disable.assert_not_called()
+            for change in ({"ip": str(up.PRIVATE[0].network_address + 12)}, {"target": "other"}):
+                up.save(self.settings, {**self.cfg, **change})
+                self.assertEqual(up.main(args), 0)
+            self.assertEqual(self.auto.disable.call_count, 2)
+            self.auto.enable.assert_not_called()
+
     def test_setup_provisions_local_copy_after_confirmation_and_disable_forgets_device(self):
         with patch.object(sys, "platform", "win32"):
             self.assertEqual(up.main(self.args("setup")), 0)
@@ -161,6 +248,7 @@ class UpdaterTest(unittest.TestCase):
         self.assertFalse(self.settings.exists())
         self.assertFalse((self.home / "status.json").exists())
         self.disable.assert_called_once()
+        self.auto.disable.assert_called_once_with()
 
     def test_enable_existing_installation_and_failure_rollback(self):
         with patch.object(sys, "platform", "win32"):

@@ -786,3 +786,60 @@ test('a late update request never takes focus after the user leaves settings',as
     resolve(new Response('[]'));await settle();
     assert.equal(d.activeElement,active);assert.equal(d.querySelector('#dialog').hidden,true);
 });
+
+test('Samsung startup panel selects, previews and explains startup without changing Smart Hub',t=>{
+    const {w,d,nav,focus,press}=screen(t),prefix='vela.samsung.v2.1.';
+    nav('Ajustes');press(40,40,40,40,40,39,40,40,40,13);
+    assert.match(focus(),/Al abrir VelaInicio/);
+    press(39);
+    assert.equal(w.localStorage.getItem(prefix+'start'),'"live"');
+    press(40,39,40,13);
+    assert.equal(w.localStorage.getItem(prefix+'returnStart'),'true');
+    assert.equal(d.querySelector('#rail .current').getAttribute('aria-label'),'TV en directo');
+    press(10009);
+    assert.match(focus(),/Probar inicio/);
+    press(40,13);
+    assert.match(d.getElementById('dialog').textContent,/última aplicación/);
+    press(10009,40,13);
+    assert.match(d.getElementById('dialog').textContent,/Smart Hub/);
+    press(10009,40,13);
+    assert.match(d.getElementById('dialog').textContent,/Actualizar-Samsung/);
+});
+test('cold start restores only allowed last sections per profile and does not play media',t=>{
+    const boot=(last,lite=false)=>screen(t,'es',w=>{
+        for(const [k,v] of Object.entries({start:'last',lastSection:last,lite}))
+            w.localStorage.setItem('vela.samsung.v2.1.'+k,JSON.stringify(v));
+    });
+    const f=boot('movies');
+    assert.equal(f.d.querySelector('nav .current').getAttribute('aria-label'),'Películas');
+    f.nav('Series');f.nav('Buscar');f.nav('Ajustes');
+    assert.equal(f.w.localStorage.getItem('vela.samsung.v2.1.lastSection'),'"series"');
+    assert.equal(f.w.localStorage.getItem('vela.samsung.v2.2.lastSection'),null);
+    assert.equal(f.opened.length,0);
+    for(const invalid of [boot('settings'),boot('live',true),boot('movies',true),boot('not-a-section')])
+        assert.equal(invalid.d.querySelector('nav .current').getAttribute('aria-label'),'Inicio');
+});
+test('return to start requires a real suspension, preserves dialogs and never repeats on pageshow',t=>{
+    const {w,d,nav,press,focus}=screen(t,'es',w=>w.localStorage.setItem('vela.samsung.v2.1.returnStart','true'));
+    const visible=ok=>{
+        Object.defineProperty(d,'hidden',{value:!ok,configurable:true});
+        d.dispatchEvent(new w.Event('visibilitychange'));
+    };
+    const current=()=>d.querySelector('nav .current').getAttribute('aria-label');
+    nav('Películas');
+    w.dispatchEvent(new w.Event('pageshow'));
+    assert.equal(current(),'Películas');
+    visible(false);visible(true);
+    assert.equal(current(),'Inicio');
+    nav('Series');w.dispatchEvent(new w.Event('pageshow'));
+    assert.equal(current(),'Series');
+    nav('Ajustes');press(40,40,40,40,40,39,13);
+    assert.match(focus(),/Cambiar/);
+    visible(false);visible(true);
+    assert.equal(current(),'Ajustes');
+    assert.equal(d.getElementById('dialog').hidden,false);
+    press(10009,10009,38,38,38,38,38,39,40,13);
+    assert.ok(d.querySelector('.editHome'));
+    visible(false);visible(true);
+    assert.ok(d.querySelector('.editHome'));
+});

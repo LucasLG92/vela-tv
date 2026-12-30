@@ -1125,5 +1125,96 @@
     "Configurez la mise à jour sur le PC avec le certificat du téléviseur. Les deux appareils doivent être allumés sur le même réseau. La vérification quotidienne concerne uniquement les avis de Vela.",
     "Richte den Updater am PC mit deinem TV-Zertifikat ein. PC und Fernseher müssen eingeschaltet und im selben Netzwerk sein. Die tägliche Prüfung steuert nur die Hinweise in Vela.",
     "Configura il programma di aggiornamento sul PC con il certificato della TV. Entrambi devono essere accesi e sulla stessa rete. La verifica giornaliera controlla solo gli avvisi di Vela."
+  ],
+  "Última sección": [
+    "Last section",
+    "Última seção",
+    "Dernière rubrique",
+    "Letzter Bereich",
+    "Ultima sezione"
+  ],
+  "Inicio en Samsung": [
+    "Samsung startup",
+    "Início na Samsung",
+    "Démarrage Samsung",
+    "Start auf Samsung",
+    "Avvio su Samsung"
+  ],
+  "Elige qué abrir en Vela. El botón Inicio sigue abriendo Smart Hub.": [
+    "Choose what opens in Vela. The Home button still opens Smart Hub.",
+    "Escolha o que abrir no Vela. O botão Início continua abrindo o Smart Hub.",
+    "Choisissez l’écran de Vela. La touche Accueil ouvre toujours Smart Hub.",
+    "Wähle die Startseite von Vela. Die Home-Taste öffnet weiterhin Smart Hub.",
+    "Scegli cosa aprire in Vela. Il tasto Home continua ad aprire Smart Hub."
+  ],
+  "Al volver a Vela": [
+    "When returning to Vela",
+    "Ao voltar ao Vela",
+    "Au retour dans Vela",
+    "Bei Rückkehr zu Vela",
+    "Al ritorno in Vela"
+  ],
+  "Pantalla inicial": [
+    "Start screen",
+    "Tela inicial",
+    "Écran de départ",
+    "Startseite",
+    "Schermata iniziale"
+  ],
+  "Probar inicio": [
+    "Test startup",
+    "Testar início",
+    "Tester le démarrage",
+    "Start testen",
+    "Prova avvio"
+  ],
+  "Al encender la TV": [
+    "When the TV turns on",
+    "Ao ligar a TV",
+    "À l’allumage du téléviseur",
+    "Beim Einschalten des TV",
+    "All’accensione della TV"
+  ],
+  "Fijar en Smart Hub": [
+    "Pin to Smart Hub",
+    "Fixar no Smart Hub",
+    "Épingler à Smart Hub",
+    "An Smart Hub anheften",
+    "Fissa su Smart Hub"
+  ],
+  "Abrir desde Windows": [
+    "Open from Windows",
+    "Abrir pelo Windows",
+    "Ouvrir depuis Windows",
+    "Über Windows öffnen",
+    "Apri da Windows"
+  ],
+  "En la TV, abre Todos los ajustes → General y privacidad → Opción de pantalla Inicio. Activa «Ejecutar automáticamente la última aplicación». Apaga la TV con Vela abierta. Samsung puede omitir esta opción para algunas apps.": [
+    "On the TV, open All Settings → General & Privacy → Start Screen Options. Enable Autorun Last App. Leave Vela open when you turn the TV off. Samsung may skip some apps.",
+    "Na TV, abra Todas as configurações → Geral e privacidade → Opções da tela inicial. Ative a execução automática do último aplicativo. Desligue a TV com o Vela aberto. A Samsung pode ignorar alguns apps.",
+    "Sur le téléviseur, ouvrez Tous les paramètres → Général et confidentialité → Options de l’écran d’accueil. Activez le lancement automatique de la dernière application. Éteignez le téléviseur avec Vela ouverte. Samsung peut ignorer certaines apps.",
+    "Am TV unter Alle Einstellungen → Allgemein und Datenschutz → Startbildschirmoptionen die Option zum automatischen Start der letzten App aktivieren. Vela beim Ausschalten geöffnet lassen. Samsung unterstützt dies nicht für alle Apps.",
+    "Sulla TV apri Tutte le impostazioni → Generali e privacy → Opzioni schermata iniziale. Attiva l’avvio automatico dell’ultima app. Spegni la TV con Vela aperta. Samsung può ignorare alcune app."
+  ],
+  "En Apps, abre los ajustes de Vela Beta y selecciona «Añadir a Inicio» si está disponible. Mantén OK sobre el icono y elige «Mover» para colocarlo primero.": [
+    "In Apps, open settings for Vela Beta and select Add to Home if available. Hold OK on the icon and choose Move to put it first.",
+    "Em Apps, abra as configurações do Vela Beta e escolha Adicionar à tela inicial, se disponível. Segure OK no ícone e escolha Mover para colocá-lo primeiro.",
+    "Dans Apps, ouvrez les réglages de Vela Beta et sélectionnez Ajouter à l’accueil si disponible. Maintenez OK sur l’icône et choisissez Déplacer pour la mettre en premier.",
+    "Öffne in Apps die Einstellungen für Vela Beta. Wähle, falls verfügbar, Zum Startbildschirm hinzufügen. Halte OK auf dem Symbol gedrückt und wähle Verschieben, um es an die erste Stelle zu setzen.",
+    "In Apps apri le impostazioni di Vela Beta e scegli Aggiungi a Home, se disponibile. Tieni premuto OK sull’icona e scegli Sposta per metterla al primo posto."
+  ],
+  "En Actualizar-Samsung.cmd, la opción 7 abre Vela. La 8 permite abrirla al recuperar la conexión con la TV. Una caída de red podría interrumpir otra app. La 9 desactiva esta opción.": [
+    "In Actualizar-Samsung.cmd, option 7 opens Vela. Option 8 can open it when the TV reconnects. A network drop could interrupt another app. Option 9 turns this off.",
+    "Em Actualizar-Samsung.cmd, a opção 7 abre o Vela. A 8 permite abri-lo quando a TV reconecta. Uma queda de rede pode interromper outro app. A 9 desativa a opção.",
+    "Dans Actualizar-Samsung.cmd, l’option 7 ouvre Vela. La 8 permet de l’ouvrir à la reconnexion du téléviseur. Une coupure réseau peut interrompre une autre app. La 9 désactive cette option.",
+    "In Actualizar-Samsung.cmd öffnet Option 7 Vela. Option 8 öffnet Vela beim erneuten Verbinden des TV. Eine Netzstörung könnte eine andere App unterbrechen. Option 9 deaktiviert dies.",
+    "In Actualizar-Samsung.cmd l’opzione 7 apre Vela. La 8 permette di aprirla quando la TV si riconnette. Un’interruzione della rete può interrompere un’altra app. La 9 disattiva questa opzione."
+  ],
+  "Atrás para volver a Ajustes": [
+    "Press Back to return to Settings",
+    "Voltar para retornar às configurações",
+    "Retour pour revenir aux réglages",
+    "Zurück für die Einstellungen",
+    "Indietro per tornare alle impostazioni"
   ]
 }

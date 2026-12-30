@@ -43,6 +43,8 @@ class UpdateTaskTest(unittest.TestCase):
         ns = {'': 'http://schemas.microsoft.com/windows/2004/02/mit/task'}
         def value(xpath):
             return tree.findtext(xpath, namespaces=ns)
+        self.assertEqual(value('RegistrationInfo/Source'), 'Vela.Tizen.Update.v1')
+        self.assertNotIn('watch', request)
         self.assertEqual(value('Triggers/LogonTrigger/UserId'), 'SELF')
         self.assertEqual(value('Triggers/LogonTrigger/Delay'), 'PT1M')
         self.assertEqual(value('Triggers/TimeTrigger/Repetition/Interval'), 'PT4H')
@@ -64,6 +66,60 @@ class UpdateTaskTest(unittest.TestCase):
         self.assertNotIn('-ExecutionPolicy', command)
         self.assertTrue(self.run.call_args.kwargs['check'])
         self.assertFalse(self.run.call_args.kwargs.get('shell', False))
+
+    def test_watch_has_one_minute_trigger_and_runs_only_in_the_current_user_session(self):
+        self.run.return_value.stdout = b'on'
+        now = datetime.now().replace(microsecond=0)
+        update_task.enable_start(self.python, self.script)
+        request = self.request()
+        self.assertEqual(request['action'], 'enable')
+        self.assertIs(request['watch'], True)
+        tree = ElementTree.fromstring(request['xml'])
+        ns = {'': 'http://schemas.microsoft.com/windows/2004/02/mit/task'}
+        def value(xpath):
+            return tree.findtext(xpath, namespaces=ns)
+        self.assertEqual(value('RegistrationInfo/Source'), 'Vela.Tizen.Start.v1')
+        self.assertEqual(len(tree.findall('Triggers/*', ns)), 1)
+        self.assertEqual(value('Triggers/TimeTrigger/Repetition/Interval'), 'PT1M')
+        start = datetime.fromisoformat(value('Triggers/TimeTrigger/StartBoundary'))
+        self.assertLessEqual(now + timedelta(minutes=1), start)
+        self.assertLessEqual(start, datetime.now() + timedelta(minutes=1))
+        self.assertEqual(value('Principals/Principal/UserId'), 'SELF')
+        self.assertEqual(value('Principals/Principal/LogonType'), 'InteractiveToken')
+        self.assertEqual(value('Principals/Principal/RunLevel'), 'LeastPrivilege')
+        self.assertEqual(value('Settings/Hidden'), 'false')
+        self.assertEqual(value('Settings/RunOnlyIfNetworkAvailable'), 'true')
+        self.assertEqual(value('Settings/WakeToRun'), 'false')
+        self.assertEqual(value('Settings/MultipleInstancesPolicy'), 'IgnoreNew')
+        self.assertEqual(value('Actions/Exec/Command'), str(self.runner))
+        self.assertEqual(value('Actions/Exec/Arguments'), f'-I -B "{self.script}" watch')
+        self.assertEqual(value('Actions/Exec/WorkingDirectory'), str(self.script.parent))
+        self.assertEqual(len(tree.findall('Actions/*', ns)), 1)
+
+    def test_watch_status_and_disable_never_target_the_update_task(self):
+        self.run.return_value.stdout = b'on'
+        self.assertTrue(update_task.start_status())
+        self.assertEqual(self.request(), {'action': 'status', 'xml': '', 'watch': True})
+        self.run.return_value.stdout = b'off'
+        update_task.disable_start()
+        self.assertEqual(self.request(), {'action': 'disable', 'xml': '', 'watch': True})
+        self.assertFalse(update_task.start_status())
+        self.assertFalse(update_task.status())
+        self.assertNotIn('watch', self.request())
+
+    def test_watch_does_not_replace_or_remove_an_unrelated_task(self):
+        self.run.return_value.stdout = b'foreign'
+        for action in (update_task.start_status, update_task.disable_start,
+                       lambda: update_task.enable_start(self.python, self.script)):
+            with self.assertRaisesRegex(RuntimeError, 'ajena'):
+                action()
+            self.assertIs(self.request()['watch'], True)
+        self.run.return_value.stdout = b'off'
+        with self.assertRaises(RuntimeError):
+            update_task.enable_start(self.python, self.script)
+        self.run.return_value.stdout = b'on'
+        with self.assertRaises(RuntimeError):
+            update_task.disable_start()
 
     def test_status_and_disable_are_distinct_and_idempotent(self):
         self.run.return_value.stdout = b'off'

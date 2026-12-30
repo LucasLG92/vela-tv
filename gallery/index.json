@@ -2859,5 +2859,16 @@
     "height": 720,
     "version": "0.6.1-beta.1",
     "sha256": "5cf78578a2123550c67363b97dcfe55f2c09ae6a3910ce800073a5a339b8bc01"
+  },
+  {
+    "file": "samsung-062-startup.webp",
+    "title": "Vela for Samsung TV · Startup preferences",
+    "source": "Chromium browser preview of the Tizen startup settings with a sample profile.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.2-beta.1",
+    "sha256": "b9be10115fbefee3d2ce6760dceab7cd0e3c8013f6cb5cd437a77275dce92fd5"
   }
 ]
