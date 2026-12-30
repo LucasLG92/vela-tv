@@ -11,13 +11,15 @@ ROOT = package.ROOT
 BETA = 1
 INCLUDE = (
     "README.md", "LEEME.md", "PRIVILEGIOS.md", "BETA.md", "Probar-Samsung.cmd",
+    "Actualizar-Samsung.cmd", "updater.py", "update_feed.py", "update_task.py",
     "bundle.py", "install.py", "package.py", "locales.py", "preview.py",
     "demo-locale.json", "device-extra-locale.json", "device-live-locale.json",
     "hub-locale.json", "library-locale.json", "shared-locale.json", "player-locale.json",
     "tests/device.test.js", "tests/interface.test.js", "tests/library.test.js",
     "tests/live.test.js", "tests/player.test.js", "tests/playback.test.js",
     "tests/vault.test.js", "tests/test_install.py", "tests/test_package.py",
-    "tests/test_preview.py", "tests/test_bundle.py",
+    "tests/test_preview.py", "tests/test_bundle.py", "tests/updates.test.js",
+    "tests/test_updater.py", "tests/test_update_feed.py", "tests/test_update_task.py",
 )
 
 

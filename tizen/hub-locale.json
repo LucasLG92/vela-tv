@@ -1041,5 +1041,89 @@
     "Vue HDMI",
     "HDMI-Ansicht",
     "Vista HDMI"
+  ],
+  "Disponible": [
+    "Available",
+    "Disponível",
+    "Disponible",
+    "Verfügbar",
+    "Disponibile"
+  ],
+  "Actualización disponible": [
+    "Update available",
+    "Atualização disponível",
+    "Mise à jour disponible",
+    "Update verfügbar",
+    "Aggiornamento disponibile"
+  ],
+  "Actualizaciones": [
+    "Updates",
+    "Atualizações",
+    "Mises à jour",
+    "Updates",
+    "Aggiornamenti"
+  ],
+  "Novedades": [
+    "What's new",
+    "Novidades",
+    "Nouveautés",
+    "Neuerungen",
+    "Novità"
+  ],
+  "Sin notas de versión": [
+    "No release notes",
+    "Sem notas da versão",
+    "Aucune note de version",
+    "Keine Versionshinweise",
+    "Nessuna nota di rilascio"
+  ],
+  "Vela consulta GitHub. El PC firma e instala las versiones de Samsung.": [
+    "Vela checks GitHub. The PC signs and installs Samsung updates.",
+    "O Vela consulta o GitHub. O PC assina e instala as versões Samsung.",
+    "Vela consulte GitHub. Le PC signe et installe les versions Samsung.",
+    "Vela prüft GitHub. Der PC signiert und installiert Samsung-Updates.",
+    "Vela controlla GitHub. Il PC firma e installa le versioni Samsung."
+  ],
+  "No se pudo comprobar": [
+    "Check failed",
+    "Falha na consulta",
+    "Vérification impossible",
+    "Prüfung fehlgeschlagen",
+    "Verifica non riuscita"
+  ],
+  "Al día": [
+    "Up to date",
+    "Atualizado",
+    "À jour",
+    "Aktuell",
+    "Aggiornato"
+  ],
+  "Comprobar ahora": [
+    "Check now",
+    "Verificar agora",
+    "Vérifier maintenant",
+    "Jetzt prüfen",
+    "Verifica ora"
+  ],
+  "Comprobación diaria": [
+    "Daily check",
+    "Verificação diária",
+    "Vérification quotidienne",
+    "Täglich prüfen",
+    "Verifica giornaliera"
+  ],
+  "Cómo actualizar": [
+    "How to update",
+    "Como atualizar",
+    "Comment mettre à jour",
+    "Updates einrichten",
+    "Come aggiornare"
+  ],
+  "Configura el actualizador en el PC con el certificado de tu televisor. El PC y la TV deben estar encendidos en la misma red. La comprobación diaria solo controla los avisos de Vela.": [
+    "Set up the PC updater with your TV certificate. The PC and TV must both be on and on the same network. The daily check only controls alerts in Vela.",
+    "Configure o atualizador no PC com o certificado da TV. O PC e a TV devem estar ligados na mesma rede. A verificação diária controla apenas os avisos do Vela.",
+    "Configurez la mise à jour sur le PC avec le certificat du téléviseur. Les deux appareils doivent être allumés sur le même réseau. La vérification quotidienne concerne uniquement les avis de Vela.",
+    "Richte den Updater am PC mit deinem TV-Zertifikat ein. PC und Fernseher müssen eingeschaltet und im selben Netzwerk sein. Die tägliche Prüfung steuert nur die Hinweise in Vela.",
+    "Configura il programma di aggiornamento sul PC con il certificato della TV. Entrambi devono essere accesi e sulla stessa rete. La verifica giornaliera controlla solo gli avvisi di Vela."
   ]
 }

@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 FILES = ("config.xml", "index.html", "icon.png", "app.css", "data.js", "player.js", "vault.js",
-         "locales.js", "live.js", "library.js", "device.js", "playback.js", "editor.js", "hub.js", "live.css", "library.css", "device.css", "shell.css", "playback.css", "app.js")
+         "locales.js", "live.js", "library.js", "device.js", "playback.js", "editor.js", "updates.js", "hub.js", "live.css", "library.css", "device.css", "shell.css", "playback.css", "app.js")
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".woff2", ".ttf"}
 NOTICES = {"media/OFL.txt", "media/credits.txt"}
 SIGNATURES = {"author-signature.xml", "signature1.xml"}
@@ -50,7 +50,7 @@ def unsigned(assets, target):
                 shutil.copyfileobj(src, dst)
 
 
-def signed(assets, target, profile, cli):
+def signed(assets, target, profile, cli, *, unattended=False):
     # The CLI (a .bat file on Windows) owns the certificate profile and passwords.
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ .-]*", profile):
         raise ValueError("Use a profile name with letters, digits, spaces, dots, '_' or '-'")
@@ -63,8 +63,13 @@ def signed(assets, target, profile, cli):
             (stage / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, stage / name)
         # All files are already static web resources. No source transpilation is necessary.
+        options = {}
+        if unattended:
+            options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=100,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         subprocess.run([executable, "package", "-t", "wgt", "-s", profile, "--", "."],
-                       cwd=work, check=True)
+                       cwd=work, check=True, **options)
         packages = list(stage.glob("*.wgt"))
         if len(packages) != 1:
             raise ValueError("Tizen CLI did not produce exactly one WGT")

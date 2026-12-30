@@ -54,6 +54,18 @@
         $('toast').textContent=String(text||'').slice(0,200);$('toast').hidden=!text;
         if(text)toastTimer=setTimeout(()=>{$('toast').hidden=true;},4200);
     }
+    // A check never opens a dialog or steals focus. Use the existing minute tick after startup.
+    let updateTimer,started=false;
+    const updates=root.VelaUpdates.create({native,read,write,
+        ready:()=>!closed&&!document.hidden&&!videoLayer&&!player.active()&&
+            $('dialog').hidden&&$('rest').hidden&&$('drawer').hidden&&$('toast').hidden&&
+            !shell.classList.contains('open')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName),
+        notify:v=>toast(t('Actualización disponible')+'  ·  Vela '+v+'  ·  '+t('Sistema')),
+        changed:()=>{
+            if(current==='settings'&&screen&&screen.updateStatus&&!document.hidden&&
+                $('dialog').hidden&&!shell.classList.contains('open'))screen.updateStatus();
+        }
+    });
     function fullscreen(on) {
         videoLayer=!!on;
         document.documentElement.classList.toggle('tv-window',videoLayer);
@@ -223,6 +235,7 @@
         if(restore){
             if(focusReturn && pane.contains(focusReturn)) focusReturn.focus({preventScroll:true});
             else if(screen&&screen.focus) screen.focus();
+            if(current==='settings'&&screen&&screen.updateStatus)screen.updateStatus();
         }
         focusReturn=null;
     }
@@ -308,7 +321,7 @@
         const fixed=profile;
         style();
         context={
-            pane,native,profileId:profile,profileName,profiles:ids,selectProfile,
+            pane,native,updates,profileId:profile,profileName,profiles:ids,selectProfile,
             get:(k,d)=>read(fixed+'.'+k,d),set:(k,v)=>write(fixed+'.'+k,v),
             switchMode(value){set('lite',value);set('start','home');selectProfile(profile,true);},
             get lang(){return language;}, get section(){return current;},
@@ -343,6 +356,7 @@
         root.VelaHub.updateWidgets();
         if(!$('rest').hidden)drawRest(now);
         else if(screen&&screen.tick&&current==='home'&&!player.active()&&!shell.classList.contains('open'))screen.tick();
+        if(started)updates.tick();
         minuteTimer=setTimeout(updateClock,60050-Date.now()%60000);
     }
     // Share the minute tick and the existing weather result, including late arrivals.
@@ -530,7 +544,8 @@
         if(k==='Menu'){e.preventDefault();go('settings');}
     }
     function suspend(){
-        clearTimeout(minuteTimer);clearTimeout(saveTimer);
+        clearTimeout(minuteTimer);clearTimeout(saveTimer);clearTimeout(updateTimer);
+        started=true;updates.cancel();
         if(restFrame)clearRest();
         player.close(true);
         if (screen && screen.suspend)screen.suspend();
@@ -573,4 +588,5 @@
         input.registerKeyBatch(supported.map(k=>k.name));
     } catch (_) { /* The D-pad and Back are mandatory keys. */ }
     init();idle();
+    updateTimer=setTimeout(()=>{started=true;updates.tick();},12000);
 })(window);

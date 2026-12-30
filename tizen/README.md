@@ -1,4 +1,4 @@
-# Vela for Samsung TV · 0.6.0-beta.1
+# Vela for Samsung TV · 0.6.1-beta.1
 
 [Leer en español](LEEME.md) · [Device checks and permissions (ES)](PRIVILEGIOS.md) · [Media credits](web/media/credits.txt) · [Inter license](web/media/OFL.txt)
 
@@ -6,7 +6,9 @@ Browse your library, switch channels and return to your HDMI inputs from one rem
 
 **Samsung beta** targeting the Q80B family and Tizen 6.5. Vela opens from Smart Hub. The TV keeps its system Home button. This edition uses a signed WGT and has a separate installation and update process from the Android APK. Pairing, AVPlay, hardware controls and memory use still need validation on a physical Q80B.
 
-## What to try in beta 0.6.0
+[Set up automatic updates on Windows](#github-updates)
+
+## What to try in beta 0.6.1
 
 - **Arrange the sidebar.** Open **Settings → Home and appearance → Sidebar**. Hold OK, move with Up or Down and press OK again. Press Right to hide or show a section. Review the icons, then choose **Save changes** or **Cancel**. Each profile keeps separate Full and Lite layouts. Home and Settings stay fixed. Apps can move and always remains available.
 - **Choose an HDMI layout.** Select **Cards**, **Monitor** or **Cinema** under **Home and appearance → HDMI layout**. Moving between ports leaves the current source alone. Connected ports can show a device icon based on your chosen name. Preview and switching depend on Samsung permissions.
@@ -33,7 +35,7 @@ Browse your library, switch channels and return to your HDMI inputs from one rem
 
 ## Try it without installing
 
-Extract **Vela-Samsung-0.6.0-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
+Extract **Vela-Samsung-0.6.1-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
 
 1. On a PC, open `web/index.html`. Use the arrows, Enter and Escape. To switch from Spanish, choose **Ajustes → Sistema → Idioma → English**.
 2. To preview on the TV, put a Windows PC with Python 3.12 and the TV on the same trusted home network. Run `Probar-Samsung.cmd`, press **S**, then enter the full address shown on the PC in Samsung Internet. Use the pointer if the browser captures arrow keys.
@@ -53,6 +55,22 @@ python -B install.py --profile "MyProfile" --target MY_TV
 ```
 
 If needed, add `--tizen "path to tizen.bat"`. To build only, run `python -B package.py --profile "MyProfile"`. Without a profile the WGT in `out/` is for inspection only. To update, run the install command from the new version using the same author certificate.
+
+## GitHub updates
+
+Open **Settings → System → Updates → Check now** to check for a new build and read notes for up to three Samsung betas. The installed app checks daily when Vela is in the foreground and idle. In a browser the switch starts off. **Daily check** controls TV notifications. Manage automatic installation separately in Windows.
+
+### Set up the Windows helper
+
+1. Extract the ZIP, install Python 3.12 and complete the Tizen Studio and certificate steps above. Wait for any Samsung firmware update to finish. Keep Developer Mode and installation permission enabled for this PC.
+2. Open **Actualizar-Samsung.cmd**. Option **1** signs and installs this kit and enables the helper. Option **2** registers an existing installation. Enter the private IP **of the TV**, your local certificate profile name and, for option 2, the installed Vela version. The helper does not ask for your password.
+3. Choose **3** to check and install now, **4** for status or **5** to remove the scheduled task and forget the TV on this PC. Option **6** verifies the public download without contacting the TV.
+
+Windows checks at sign-in and every four hours with the user logged in and a network connection. Installation requires the PC and TV to be on and on the same network. An offline TV is retried in a later cycle. Installation may interrupt Vela. The helper leaves the app closed after installation. If the TV changes address or you install manually, register it again using option 2.
+
+A small helper in `%LOCALAPPDATA%\VelaSamsung` keeps the TV address, target, tool paths, profile name and last confirmed or declared version. Tizen Studio manages certificates and passwords. **Keep the same author certificate**. Only the Samsung widget is downloaded, checked for SHA-256, version, identity and permissions, then signed locally. Temporary files are cleaned up after each run. Review a new kit manually for manifest or helper changes.
+
+For a custom SDK location, run `python -I -B updater.py setup --help` to see the `--tizen` and `--sdb` options. Use `python -I -B updater.py verify` to test without installation.
 
 ## Using the remote
 

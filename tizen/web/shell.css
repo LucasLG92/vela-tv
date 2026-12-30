@@ -34,6 +34,8 @@ nav button:focus,button.pill:focus,.row:focus,.actions button:focus,.result:focu
     text-align:center;border-radius:38px;box-shadow:0 8px 26px #0005;padding:20px 46px;z-index:30;pointer-events:none;overflow-wrap:anywhere }
 .popupContent { min-width:0;flex:1 }
 .popupContent p { white-space:pre-line }
+#dialog.releaseNotes h2 {font-size:38px;letter-spacing:-.7px}
+#dialog.releaseNotes p {overflow-wrap:anywhere;line-height:1.45}
 .popupContent h2 { overflow-wrap:anywhere }
 .popupContent .actions {flex-wrap:wrap;row-gap:12px}
 #content>.settings { margin-top:75px }

@@ -749,3 +749,40 @@ test('unchanged navigation reuses buttons and icons while updating the current s
     press(37);
     assert.equal(d.activeElement,original[1]);
 });
+
+for(const lite of [false,true])test('Updates on the remote in '+(lite?'Lite':'Full')+' checks GitHub, reads notes and never installs',async t=>{
+    const {w,d,press,nav,focus}=screen(t,'es',win=>{
+        win.localStorage.setItem('vela.samsung.v2.1.lite',JSON.stringify(lite));
+    });
+    let count=0;
+    w.fetch=async url=>{
+        count++;
+        assert.ok(url.startsWith('https://api.github.com/repos/LucasLG92/vela-tv/releases?'));
+        const tag_name='tizen-v0.99.0-beta.1';
+        const names=['Vela-Samsung-0.99.0-beta.1.zip','Vela-Tizen-0.99.0-unsigned.wgt','SHA256SUMS'];
+        const prefix='https://github.com/LucasLG92/vela-tv/releases/download/'+tag_name+'/';
+        const assets=names.map(name=>({name,size:1024,state:'uploaded',browser_download_url:prefix+name}));
+        return new Response(JSON.stringify([{tag_name,assets,prerelease:true,draft:false,
+            published_at:'2026-01-01T10:00:00Z',body:'- Mejor selección\n- Otra mejora'}]));
+    };
+    nav('Ajustes');press(40,40,40,40,40,39,40,40,13);
+    assert.match(focus(),/Comprobar ahora/);
+    press(13);await settle();
+    assert.match(focus(),/Disponible · 0.99.0-beta.1/);
+    press(40,13);assert.match(focus(),/Comprobación diariaSí/);
+    press(40,13);assert.match(d.querySelector('#dialog').textContent,/certificado/);
+    press(10009,40,13);
+    assert.match(d.querySelector('#dialog').textContent,/Mejor selección/);
+    press(13);assert.match(d.querySelector('#dialog').textContent,/Otra mejora/);
+    press(10009,10009);assert.match(focus(),/Actualizaciones0.99.0-beta.1/);
+    assert.equal(count,1);
+});
+test('a late update request never takes focus after the user leaves settings',async t=>{
+    const {d,w,press,nav,focus}=screen(t);
+    let resolve;
+    w.fetch=()=>new Promise(r=>{resolve=r;});
+    nav('Ajustes');press(40,40,40,40,40,39,40,40,13,13);
+    assert.match(focus(),/Buscando/);nav('Inicio');const active=d.activeElement;
+    resolve(new Response('[]'));await settle();
+    assert.equal(d.activeElement,active);assert.equal(d.querySelector('#dialog').hidden,true);
+});

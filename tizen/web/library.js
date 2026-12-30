@@ -47,12 +47,12 @@
     function headers(s) {
         if (s.plex) {
             const h = {'X-Plex-Client-Identifier': s.device || clientID(), 'X-Plex-Product': 'Vela',
-                'X-Plex-Version': '0.6.0', 'X-Plex-Platform': 'Tizen'};
+                'X-Plex-Version': '0.6.1', 'X-Plex-Platform': 'Tizen'};
             if (s.token) h['X-Plex-Token'] = s.token;
             return h;
         }
         return {Authorization: 'MediaBrowser Client="Vela", Device="Samsung TV", DeviceId="' +
-            (s.device || clientID()) + '", Version="0.6.0"' + (s.token ? ', Token="' + s.token + '"' : '')};
+            (s.device || clientID()) + '", Version="0.6.1"' + (s.token ? ', Token="' + s.token + '"' : '')};
     }
 
     async function request(s, path, options) {

@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Android TV, Google TV and Samsung TV (Tizen beta).](gallery/vela-header.svg)
 
-**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.0 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.1 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -22,7 +22,9 @@ Choose what opens when you press **Home** on Android TV. On Samsung, open **Vela
 
 ## Samsung TV · Tizen beta
 
-[**Download Samsung 0.6.0 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.0-beta.1/Vela-Samsung-0.6.0-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.0-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
+[**Download Samsung 0.6.1 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.1-beta.1/Vela-Samsung-0.6.1-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.1-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
+
+**New in 0.6.1** · Check for Samsung betas in **Settings → System → Updates**. Set up [automatic installation on Windows](tizen/README.md#github-updates) to verify, sign and install future versions using your own TV certificate.
 
 Put your most-used sections first, hide the ones you skip and see a preview before you save. **Lite** keeps HDMI, antenna and apps close. **Full** adds Plex, Jellyfin, M3U and Xtream. Each profile remembers its sidebar layout for each mode.
 
@@ -30,7 +32,7 @@ Put your most-used sections first, hide the ones you skip and see a preview befo
 | --- | --- |
 | [![Movies selected in Vela for Samsung](gallery/samsung-060-rail.webp)](gallery/samsung-060-rail.webp) | [![Search results in Vela for Samsung](gallery/samsung-060-search.webp)](gallery/samsung-060-search.webp) |
 
-[See all six Samsung screens](gallery/README.md#samsung-tv-beta) from the browser demo with [Blender Foundation sample media](tizen/web/media/credits.txt). Extract the ZIP and open `web/index.html` to try it without an account.
+[Explore the Samsung screens](gallery/README.md#samsung-tv-beta) from the browser demo with [Blender Foundation sample media](tizen/web/media/credits.txt). Extract the ZIP and open `web/index.html` to try it without an account.
 
 **Testing on a TV** requires a WGT signed for your device. Vela opens from Smart Hub. Samsung manages the Home button and tuner guide. The beta targets the Q80B family on Tizen 6.5, with physical TV validation still pending.
 

@@ -4,9 +4,13 @@
 
 ## Samsung TV beta
 
-[Download the Samsung kit](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.0-beta.1) · [Set up a TV](../tizen/README.md) · [En español](../tizen/LEEME.md)
+[Download the Samsung kit](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.1-beta.1) · [Set up a TV](../tizen/README.md) · [En español](../tizen/LEEME.md)
 
-These are browser captures of **Vela for Tizen 0.6.0-beta.1** using the included sample collection and fictional schedule. The [Blender Foundation artwork and credits](../tizen/web/media/credits.txt) are included in the kit.
+**Samsung 0.6.1** · [GitHub updates](../tizen/README.md#github-updates). This browser preview shows the public release history before 0.6.1 shipped.
+
+[![Update settings](samsung-061-updates.webp)](samsung-061-updates.webp)
+
+The next six images are browser captures of **Vela for Tizen 0.6.0-beta.1** using the included sample collection and fictional schedule. The [Blender Foundation artwork and credits](../tizen/web/media/credits.txt) are included in the kit.
 
 | Home | Expanded sidebar |
 | --- | --- |

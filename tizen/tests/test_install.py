@@ -16,7 +16,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(locales.bundle(), (ROOT/'web/locales.js').read_text(encoding='utf-8'))
 
     def test_targeted_install_uses_signed_name_then_starts_app(self):
-        widget = ROOT / 'out' / 'Vela-Tizen-0.6.0.wgt'
+        widget = ROOT / 'out' / 'Vela-Tizen-0.6.1.wgt'
         with patch.object(install.shutil, 'which', return_value='tizen'), \
              patch.object(install.package, 'build', return_value=widget) as make, \
              patch.object(subprocess, 'run') as run:

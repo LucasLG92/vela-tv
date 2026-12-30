@@ -1,4 +1,4 @@
-# Vela para televisores Samsung · 0.6.0-beta.1
+# Vela para televisores Samsung · 0.6.1-beta.1
 
 [Read in English](README.md) · [Pruebas y permisos del televisor](PRIVILEGIOS.md) · [Créditos de las imágenes y el vídeo](web/media/credits.txt) · [Licencia de Inter](web/media/OFL.txt)
 
@@ -6,7 +6,9 @@ Pasa de tu biblioteca a la guía de televisión o a una entrada HDMI con el mand
 
 **Beta para Samsung** con la familia Q80B y Tizen 6.5 como referencia. Vela se abre desde Smart Hub y el botón Inicio sigue a cargo del sistema. Esta edición usa un WGT firmado y se instala y actualiza por separado de la APK de Android. Falta validar la vinculación de cuentas, AVPlay, los controles de hardware y el consumo de memoria en una Q80B real.
 
-## Qué probar en la beta 0.6.0
+[Configurar las actualizaciones automáticas en Windows](#actualizaciones-desde-github)
+
+## Qué probar en la beta 0.6.1
 
 - **Organizar la barra lateral.** Entra en **Ajustes → Inicio y aspecto → Barra lateral**. Mantén OK, mueve la sección con las flechas y confirma con OK. Pulsa derecha para ocultar o mostrar una sección. Revisa los iconos y elige **Guardar cambios** o **Cancelar**. Cada perfil guarda por separado el orden de Completa y Lite. Inicio y Ajustes permanecen fijos. Puedes mover Aplicaciones, que siempre queda accesible.
 - **Elegir cómo ver los HDMI.** En **Inicio y aspecto → Vista de HDMI**, elige **Tarjetas**, **Monitor** o **Cine**. Puedes recorrer los puertos sin cambiar la señal. Si hay conexión, el icono puede reflejar el nombre que le des al dispositivo. La vista previa y el cambio de entrada dependen de los permisos de Samsung.
@@ -33,7 +35,7 @@ Pasa de tu biblioteca a la guía de televisión o a una entrada HDMI con el mand
 
 ## Probar sin instalar
 
-Extrae **Vela-Samsung-0.6.0-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
+Extrae **Vela-Samsung-0.6.1-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
 
 1. En un PC, abre `web/index.html`. Las flechas, Intro y Escape hacen de mando. El idioma se cambia en **Ajustes → Sistema → Idioma**.
 2. Para verlo en la tele, conecta un PC Windows con Python 3.12 y el televisor a la misma red doméstica de confianza. Abre `Probar-Samsung.cmd`, pulsa **S** y escribe en Samsung Internet la dirección completa que aparece en el PC. Si el navegador se queda con las flechas, usa el puntero.
@@ -53,6 +55,22 @@ python -B install.py --profile "MiPerfil" --target MI_TV
 ```
 
 Si hace falta, añade `--tizen "ruta a tizen.bat"`. Para solo firmar, ejecuta `python -B package.py --profile "MiPerfil"`. Sin perfil, el WGT de `out/` sirve únicamente para inspección. Para actualizar, repite la instalación desde la versión nueva con el mismo certificado de autor.
+
+## Actualizaciones desde GitHub
+
+En **Ajustes → Sistema → Actualizaciones**, pulsa **Comprobar ahora** para ver la versión disponible y las novedades de las tres últimas betas. La aplicación instalada consulta GitHub una vez al día mientras Vela está abierta y en reposo. En el navegador la opción empieza desactivada. **Comprobación diaria** controla los avisos en la tele. La tarea de instalación se controla en Windows.
+
+### Configuración inicial en Windows
+
+1. Extrae el ZIP, instala Python 3.12 y completa los pasos de Tizen Studio y certificados anteriores. Espera a que termine cualquier actualización de firmware de Samsung. Mantén el modo desarrollador y el permiso de instalación para ese PC.
+2. Abre **Actualizar-Samsung.cmd**. La opción **1** firma e instala el kit local y activa el asistente. Si ya tienes Vela en la tele, la opción **2** registra la versión instalada sin reinstalarla. Indica la IP privada **de la TV**, el nombre del perfil de certificados del PC y, en la opción 2, la versión que muestra Vela. No escribas la contraseña en el asistente.
+3. Pulsa **3** para comprobar e instalar ahora o espera a que se ejecute la tarea. Con **4** consultas el estado y con **5** desactivas la tarea y borras la configuración del televisor en el PC. La opción **6** comprueba la descarga pública sin conectar con la TV.
+
+La tarea de Windows se ejecuta al iniciar sesión y cada cuatro horas, con la sesión abierta y conexión de red. El PC y la TV deben estar encendidos en la misma red para instalar. Si la TV no responde, se reintentará en otro ciclo. La instalación puede interrumpir Vela. El asistente no abre la app por su cuenta. Si cambia la IP o actualizas manualmente, vuelve a usar la opción 2 con los datos actuales.
+
+El asistente conserva una copia local en `%LOCALAPPDATA%\VelaSamsung`, con la dirección, el destino, el nombre del perfil, las rutas de las herramientas y la última versión confirmada o declarada. Los certificados y contraseñas siguen en Tizen Studio. **Conserva el mismo certificado de autor**. El asistente descarga solo el WGT de Samsung, valida SHA-256, versión, identidad y permisos, y firma en el PC. Los archivos temporales se eliminan al terminar. Si una beta cambia el manifiesto o se actualiza el asistente, revisa el nuevo kit manualmente.
+
+Si tu SDK está en otra carpeta, ejecuta `python -I -B updater.py setup --help` para indicar las rutas con `--tizen` y `--sdb`. El comando `python -I -B updater.py verify` realiza la prueba sin instalación.
 
 ## Manejo con el mando
 

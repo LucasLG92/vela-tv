@@ -2848,5 +2848,16 @@
     "height": 720,
     "version": "0.6.0-beta.1",
     "sha256": "86af3cd3cb8f6eb359e39093aacda433a057b263e84a843626961b30494931dc"
+  },
+  {
+    "file": "samsung-061-updates.webp",
+    "title": "Vela for Samsung TV · GitHub updates",
+    "source": "Chromium browser preview of the Tizen update panel, showing GitHub results before release. Daily check enabled for the preview.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "0.6.1-beta.1",
+    "sha256": "5cf78578a2123550c67363b97dcfe55f2c09ae6a3910ce800073a5a339b8bc01"
   }
 ]

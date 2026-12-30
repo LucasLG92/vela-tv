@@ -1,5 +1,11 @@
 # Changelog
 
+## Samsung TV · 0.6.1-beta.1
+
+- Settings → System → Updates checks for Samsung releases and shows recent notes in both Full and Lite.
+- The optional [Windows helper](tizen/README.md#github-updates) checks at sign-in and every four hours. It verifies the widget and signs it with the local Samsung certificate profile before installing on the configured TV.
+- An unavailable TV is retried later. Control the Windows task and TV notifications independently. Android stays on its own release channel.
+
 ## Samsung TV · 0.6.0-beta.1
 
 - Arrange Home rows and sidebar sections with the remote. Preview changes and save separate sidebar layouts for Full and Lite.

@@ -34,6 +34,7 @@
         $('dialog').textContent='';$('dialog').hidden=true;$('shell').removeAttribute('aria-hidden');
         if(old.el&&old.el.isConnected)focus(old.el);
         else if(active) active.focus();
+        if(active&&active.updateStatus)active.updateStatus();
     }
     function popup(title,body,options) {
         const el=layer?layer.el:document.activeElement;
@@ -774,7 +775,7 @@
             ['profiles','Perfiles','M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21Q4 14 12 14T20 21'],
             ['system','Sistema','M3 6H21M3 12H21M3 18H21M8 4V8M16 10V14M10 16V20']
         ];
-        const parent={reading:'layout',rows:'layout',long:'keys',short:'keys',tvPrefs:'sources'};
+        const parent={reading:'layout',rows:'layout',long:'keys',short:'keys',tvPrefs:'sources',updates:'system'};
         let tab=section==='profiles'?'profiles':opts.tab||'layout',pos=0,rows=[],selections=[];
         let atMenu=section==='settings'&&!opts.tab;
         const saved=atMenu&&opts.restore&&positions.get('settings');
@@ -801,11 +802,18 @@
             rows[rows.length-1].key=k;
         }
         function toggle(label,k,d=false){cycle(label,k,[true,false],['Sí','No'],d);}
-        function sub(label,next){add(label,'›',()=>{selections.push(pos);pos=0;tab=next;draw();});}
+        function sub(label,next,value='›'){add(label,value,()=>{selections.push(pos);pos=0;tab=next;draw();});}
         function dest(label,id,options){add(label,'›',()=>{
             positions.set('settings',{tab,pos,selections:selections.slice()});
             ctx.go(id,options);
         });}
+        function changeLog(release,n=0){
+            const more=release.notes.length>1;
+            const label=t('Novedades')+' · '+release.id+(more?' · '+(n+1)+' / '+release.notes.length:'');
+            const buttons=more?[button(t('Siguiente'),()=>changeLog(release,(n+1)%release.notes.length))]:[];
+            popup(label,release.notes[n]||t('Sin notas de versión'),{buttons});
+            $('dialog').classList.add('releaseNotes');
+        }
         let saving=false;
         function connections(){
             if(saving)return;
@@ -938,9 +946,24 @@
                     })]});
                 });
                 cycle('Idioma','language',['es','en','pt','fr','it','de'],['Español','English','Português','Français','Italiano','Deutsch'],'es');
-                add('Prueba de vídeo','40 s',demo);add('Acerca de Vela','0.6.0 Beta',()=>{
+                sub('Actualizaciones','updates',ctx.updates.state().available||'›');
+                add('Prueba de vídeo','40 s',demo);add('Acerca de Vela',w.VelaUpdates.version,()=>{
                     popup('Vela · Samsung TV',t('Sintel y los carteles son muestras de Blender. El fragmento no incluye sonido. La TV necesita permisos para algunas funciones.')+'\n© Blender Foundation · CC BY 3.0/4.0 · Inter OFL 1.1 · Open-Meteo.',{buttons:[]});
                 });break;
+            case 'updates': {
+                title='Actualizaciones';
+                description='Vela consulta GitHub. El PC firma e instala las versiones de Samsung.';
+                const info=ctx.updates.state();
+                const status=info.busy?t('Buscando…'):info.failed?t('No se pudo comprobar'):
+                    info.available?t('Disponible')+' · '+info.available:
+                    info.history.length?t('Al día'):'GitHub';
+                add('Comprobar ahora',status,ctx.updates.check);
+                add('Comprobación diaria',t(info.enabled?'Sí':'No'),ctx.updates.toggle,ctx.updates.toggle);
+                add('Cómo actualizar','›',()=>popup(t('Cómo actualizar'),
+                    t('Configura el actualizador en el PC con el certificado de tu televisor. El PC y la TV deben estar encendidos en la misma red. La comprobación diaria solo controla los avisos de Vela.'),{buttons:[]}));
+                for(const release of info.history)add('Novedades',release.id+'   ›',()=>changeLog(release));
+                break;
+            }
             }
             const current=index();
             desc.append(element('h1','',t(title)),element('p','',t(description)));
@@ -956,7 +979,7 @@
                 choices.append(b);
             });
             const foot=element('div','prefOwner');
-            foot.append(element('span','ellipsis',ctx.profileName(ctx.profileId)),element('span','','Vela 0.6.0  ·  '+t(lite?'Lite':'Completa')));
+            foot.append(element('span','ellipsis',ctx.profileName(ctx.profileId)),element('span','','Vela '+w.VelaUpdates.version.split('-')[0]+'  ·  '+t(lite?'Lite':'Completa')));
             desc.append(choices,foot);
             list.setAttribute('aria-label',t(title));
             pos=Math.min(pos,rows.length-1);
@@ -1004,6 +1027,8 @@
         }
         draw();
         return {focus:()=>editor?editor.focus():focus(main.querySelector('[data-sel]')),back,
+            updateStatus(){if(main.isConnected&&!layer&&(tab==='updates'||tab==='system'))draw();},
+            resume(){this.updateStatus();},
             dispose(){if(editor)editor.dispose();},
             suspend(){if(editor)editor.cancelHold();},
             key(k,e){
@@ -1223,6 +1248,7 @@
         return {
             focus(){if(active)active.focus();},
             refresh(){if(active&&active.refresh)active.refresh();},
+            updateStatus(){if(active&&active.updateStatus)active.updateStatus();},
             tick(){if(active&&active.tick)active.tick();},
             blur(){if(active&&active.blur)active.blur();},
             suspend(){if(active&&active.suspend)active.suspend();},
