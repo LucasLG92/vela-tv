@@ -22,7 +22,8 @@
 - Full groups compatible channel variants and can try another signal for the same channel.
 - Full IPTV Multiview supports two to four windows with audio on the selected window. Add or remove channels with the remote and retry a failed IPTV window independently. Xtream can prefer HLS or MPEG-TS where available.
 - Full and Lite offer antenna Multiview when Android reports at least two tuners for that input. [Setup and controls](IPTV.md#multiview).
-- Channel drawer over the current video, shared now/next information, Left/MENU controls, sleep timer and timed badges.
+- Press **OK** for the current programme, its remaining time and what follows. Press **Right** to browse while the current channel plays. The bars mark the playing channel and the highlight follows the remote.
+- With programme information visible, press **Left** for playback controls. The remote skips unavailable groups and keeps the selected track in focus through repeated updates. **More** includes the sleep timer.
 - Manual EPG identity/time correction and genre-based Now/Tonight/48-hour discovery.
 - Optional compatible clear-HLS pause/rewind and advertised provider archives in Full; OEM-supported antenna time shifting in both.
 

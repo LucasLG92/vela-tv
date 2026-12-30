@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Open-source launcher for Android TV and Google TV.](gallery/vela-header.svg)
 
-**[Download Vela 3.0.12](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.12/Vela-3.0.12.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Download Vela 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; [Install on your TV](#get-started) &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -10,7 +10,7 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 **You choose what opens when you press Home.** No sponsored rows. No Vela account.
 
-[![Vela Home with Continue watching, a focused episode and newly added films](gallery/previews/170-home.webp)](gallery/170-home.webp)
+[![Vela Home with Continue watching, a focused episode and newly added films](gallery/313-home.webp)](gallery/313-home.webp)
 
 <div align="center">
 
@@ -18,30 +18,36 @@ Pick up last night's episode, check when the match starts or jump to your consol
 
 </div>
 
-**[New in 3.0.12](guide/releases/3.0.12.md)** · See what OK will open on the poster itself. Pause on Series to see where you stopped. Move from live programmes to upcoming shows without shifting the time ruler.
+**[New in 3.0.13](guide/releases/3.0.13.md)** · See what’s on now and next in one glance. Browse other channels while your show keeps playing. Switch sections with a short slide that never holds up the remote.
 
 ## Follow the evening across channels
 
-[![Six channels with the selected programme, playback progress and next show in the guide header](gallery/312-guide.webp)](gallery/312-guide.webp)
+[![Six channels with the selected programme, playback progress and next show in the guide header](gallery/313-guide.webp)](gallery/313-guide.webp)
 
 **One picture, one selection.** The header shows the selected programme, its times and what’s next. The schedule keeps its width as you move between programmes. Open categories over the guide, then press **Back** to return to the same channel.
 
-**Browse without leaving the picture.** Press **Right** while watching to check what’s on other channels and what starts next. The list opens on demand. **OK** brings back the programme title, time left and next show.
+**Browse without leaving the picture.** Press **Right** to see other channels. Three bars mark the one you’re watching. Move the highlight to check another programme. Only **OK** changes the channel.
+
+| OK brings up the current and next show | Right opens the channel list |
+| --- | --- |
+| [![Programme information and time remaining over Sintel](gallery/313-player.webp)](gallery/313-player.webp) | [![The current channel keeps playing while you browse](gallery/313-channels.webp)](gallery/313-channels.webp) |
+
+With the programme information visible, press **Left** for [audio, subtitles and picture controls](gallery/313-controls.webp). The remote skips unavailable options.
 
 **Plan the evening.** Move right in the guide and press **OK** on a future show to open its details. Choose **Switch when it starts** to schedule the change. When the guide has no picture, Vela can show the synopsis instead.
 
 **Make the guide yours.** Compare Guide and Channels side by side in Settings. Preview text size, row density, margins and contrast before settling back on the sofa.
 
-[Release notes](guide/releases/3.0.12.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
+[Release notes](guide/releases/3.0.13.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
 
 ## Explore Home and the guide
 
 | Full artwork on Home | A preview in the sidebar |
 | --- | --- |
-| [![The action sits below the focused poster, leaving quality badges visible](gallery/312-posters.webp)](gallery/312-posters.webp) | [![An episode, its progress and two more shows to resume](gallery/312-series.webp)](gallery/312-series.webp) |
+| [![The action sits below the focused poster, leaving quality badges visible](gallery/313-posters.webp)](gallery/313-posters.webp) | [![An episode, its progress and two more shows to resume](gallery/313-series.webp)](gallery/313-series.webp) |
 | Move down to **Recently added**. Press **OK** to open the selected film or hold it for details. Returning puts you back on the same poster. | Pause on **Series** in Full to see your unfinished episodes. Move to **Movies** for up to three recent titles, using posters already loaded on Home. |
 
-These three views were captured on an Android 16 emulator with demo libraries and schedules. [See the gallery and earlier TCL captures](gallery/README.md).
+Captured on an Android 16 emulator with a demo library and schedule. Player and guide images feature *Sintel* © Blender Foundation, [CC BY 3.0](gallery/CREDITS.md). [See the gallery and earlier TCL captures](gallery/README.md).
 
 **Tune the picture to your TV.** Keep Adaptive or choose Essential, Balanced or Cinematic. Full preserves the edges of your Home artwork. In the catalogue, Clean posters can zoom past printed labels.
 
@@ -160,7 +166,7 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 
 ## Get started
 
-1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.12/Vela-3.0.12.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

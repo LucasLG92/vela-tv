@@ -21,6 +21,7 @@ final class VelaPosterCard extends FrameLayout {
         private final float size;
         private String label,source;
         private int boundWidth;
+        private boolean withGlyph;
         private float start,baseline;
         Action(Context c){
             size=26*VelaReading.scale(c);
@@ -36,23 +37,29 @@ final class VelaPosterCard extends FrameLayout {
             ink.setTextSize(size);
             label=full;
             float measured=ink.measureText(full);
-            if(measured>space&&!resume){
+            // A near miss should not drop the service name. Prefer a short
+            // translation over tiny type on narrow posters and large text.
+            if(measured>space*1.1f&&!resume){
                 label=L10n.text("Play");measured=ink.measureText(label);
             }
+            withGlyph=measured<=space*1.2f;
+            if(!withGlyph)space+=32;
             if(measured>space){
                 ink.setTextSize(size*space/measured);measured=ink.measureText(label);
             }
-            start=(width-32-measured)*.5f;
+            start=(width-measured-(withGlyph?32:0))*.5f;
             baseline=-(ink.ascent()+ink.descent())*.5f;
         }
         void draw(Canvas canvas,int bottom,float light){
             ink.setAlpha(Math.round(255*light));
             int save=canvas.save();
             canvas.translate(start,bottom+HEIGHT*.5f);
-            ink.setStyle(Paint.Style.FILL_AND_STROKE);
-            canvas.drawPath(triangle,ink);
-            ink.setStyle(Paint.Style.FILL);
-            canvas.drawText(label,32,baseline,ink);
+            if(withGlyph){
+                ink.setStyle(Paint.Style.FILL_AND_STROKE);
+                canvas.drawPath(triangle,ink);
+                ink.setStyle(Paint.Style.FILL);
+            }
+            canvas.drawText(label,withGlyph?32:0,baseline,ink);
             canvas.restoreToCount(save);
         }
     }

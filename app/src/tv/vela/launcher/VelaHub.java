@@ -500,7 +500,7 @@ final class VelaHub extends FrameLayout {
         if(!controls.isEmpty()&&(!isAttachedToWindow()||hasFocus()))
             controls.get(Math.min(index,controls.size()-1)).requestFocus();
     }
-    private static final class ProfileBadge extends android.graphics.drawable.Drawable {
+    static final class ProfileBadge extends android.graphics.drawable.Drawable {
         private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final String initial;
         private final int fill;

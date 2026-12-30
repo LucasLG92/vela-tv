@@ -85,6 +85,8 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         check(drawer.getAlpha()==0f,"Category controls cover the programme grid");
         android.widget.TextView keyHint=(android.widget.TextView)field(field(tv,"guideHeader"),"command");
         check(keyHint.isShown()&&keyHint.getText().toString().equals(L10n.text("Watch")),"Wrong key legend for a live channel");
+        android.widget.TextView coming=(android.widget.TextView)field(tv,"guideNextWhen");
+        check(coming.getText().toString().equals(L10n.text("Coming up")),"The next programme repeated the current end time");
         int hintY=keyHint.getTop();
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         await(()->((TvTimelineView)guide).programme()!=null&&((TvTimelineView)guide).programme().title.equals("La ruleta de la suerte"));
@@ -109,12 +111,16 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         check(keyHint.isShown()&&keyHint.getTop()==hintY&&keyHint.getText().toString().equals(L10n.text("View details")),
                 "Future programme should offer details in the same legend");
         check(keyHint.getLineCount()==1&&keyHint.getLayout().getEllipsisCount(0)==0&&keyHint.getLayout().getHeight()<=keyHint.getHeight(),"Future programme prompt clipped");
-        check(action.getBottom()<keyHint.getTop()&&action.getLineCount()==1&&action.getLayout().getEllipsisCount(0)==0,"Future programme action overlaps prompt");
-        check(action.getText().toString().equals(L10n.text("Back to live guide")),"No route back to live from a future programme");
+        check(action.getTop()==hintY&&action.getLeft()>keyHint.getRight()&&action.getLineCount()==1&&action.getLayout().getEllipsisCount(0)==0,
+                "Future programme controls do not fit together on one line");
+        check(L10n.text("Back · Return to live TV").contentEquals(action.getContentDescription())&&action.getCompoundDrawables()[0]!=null,
+                "No labelled route back to live from a future programme");
         check(synopsis.isShown()&&synopsis.getText().toString().equals(current.title),"Future slot without artwork lost the live programme");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         await(()->grid.followsNow()&&grid.getWidth()==guideWidth&&grid.programme()==current);
         check(!synopsis.isShown(),"The next slot's text leaked into live artwork");
+        check(action.getCompoundDrawables()[0]==null&&action.getBottom()<hintY&&coming.getText().toString().equals(L10n.text("Coming up")),
+                "Live programme retained the Back key legend");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(()->!grid.followsNow()&&grid.getWidth()==guideWidth);
         key(KeyEvent.KEYCODE_BACK);
@@ -160,6 +166,14 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
             await(info::isShown);
             Thread.sleep(450);
             shot("informacion");
+            android.widget.TextView keys=(android.widget.TextView)field(info,"shortcuts");
+            android.widget.TextView nextHeading=(android.widget.TextView)field(info.next,"label");
+            check(!info.hasFocusable()&&keys.isShown()&&keys.getLayout().getEllipsisCount(0)==0,
+                    "The manual hints took focus or lost a remote action");
+            check(rect(info.remaining).right<rect(keys).left&&rect(info.next).bottom<rect(keys).top
+                    &&rect(info.rail).top==rect(info.remaining).top,"The footer crossed a title or a time label");
+            check(Math.abs(rect(info.channel).top-rect(nextHeading).top)<=1
+                    &&nextHeading.getLayout().getEllipsisCount(0)==0,"Next programme clock is misaligned or clipped");
             // Compare the same panel over another frame of the local test stream.
             Thread.sleep(600);
             check(player.rendered&&info.isShown(),"Manual programme information vanished early");
@@ -172,7 +186,12 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
         }
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         ListView drawer=(ListView)field(player,"quickList");
-        await(drawer::hasFocus);
+        await(()->drawer.hasFocus()&&drawer.getSelectedItemPosition()==0&&drawer.getSelectedView()!=null);
+        phase="remote round trip through the active channel filter";
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        await(()->((View)field(player,"quickAll")).hasFocus());
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(()->drawer.hasFocus()&&drawer.getSelectedItemPosition()==0);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         if(playbackPort!=0){
             await(()->!player.pickerGuide.isEmpty()&&drawer.getSelectedItemPosition()==1);
@@ -186,14 +205,30 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
             String group=(String)field(player,"pickerGroup");
             android.widget.TextView footer=(android.widget.TextView)field(player,"quickStatus");
             View prev=(View)field(player,"quickPrevious");
-            ui(()->{player.channels(batch,guidePage,group,2,30);drawer.setSelection(1);});
+            phase="same station refresh while browsing over video";
+            View highlighted=drawer.getSelectedView();
+            int generation=(Integer)field(player,"pickerGeneration");
+            check((Boolean)field(drawer.getChildAt(0),"playing")&&!(Boolean)field(highlighted,"playing"),
+                    "Browsing changed the playback marker");
+            ui(()->player.channels(new ArrayList<>(batch),guidePage,group,0,6));
+            check(drawer.getSelectedView()==highlighted&&drawer.hasFocus()&&generation==(Integer)field(player,"pickerGeneration"),
+                    "A same-page refresh replaced rows or restarted logo reads");
+            phase="last page of the live channel picker";
+            // Let ListView commit the page boundary before moving the remote.
+            // Two selections in one layout can leave the original ID unchanged.
+            ui(()->player.channels(batch,guidePage,group,2,30));
+            await(()->prev.isShown()&&drawer.hasFocus()&&drawer.getSelectedItemPosition()==0&&drawer.getSelectedView()!=null);
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
             await(()->prev.isShown()&&footer.getText().toString().contains("25–30 / 30")&&
                     footer.getText().toString().contains("Antena 3 Noticias")&&footer.getLineCount()==2);
             check(footer.getLayout().getEllipsisCount(1)==0,"Next title clipped between page controls");
             shot("selector-paginas");
             ui(prev::requestFocus);
             await(()->"25–30 / 30".contentEquals(footer.getText()));
-            ui(()->{player.channels(batch,guidePage,group,0,6);drawer.requestFocus();drawer.setSelection(1);});
+            phase="return to the single page of live channels";
+            ui(()->{player.channels(batch,guidePage,group,0,6);drawer.requestFocus();});
+            await(()->drawer.hasFocus()&&drawer.getSelectedItemPosition()==0&&drawer.getSelectedView()!=null);
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
             await(()->!prev.isShown()&&drawer.hasFocus()&&drawer.getSelectedItemPosition()==1&&
                     footer.getText().toString().contains("Antena 3 Noticias")&&!footer.getText().toString().contains("/ 30"));
         }
@@ -273,9 +308,9 @@ public class AndroidDiscoveryUiTest extends DiscoveryUiContract {
     protected void verifyGuideEntry()throws Exception{
         ListView categories=(ListView)field(field(scene,"liveTv"),"categoryList");
         TvTimelineView grid=(TvTimelineView)timeline();
-        // The entire guide slides in 16 px on first entry. Start comparing
-        // physical coordinates once that transition has reached its resting point.
-        await(()->grid.hasFocus()&&grid.programme()!=null&&((View)grid.getParent()).getTranslationY()==0f);
+        // Compare physical bounds only after the foreground has settled.
+        View pane=(View)grid.getParent();
+        await(()->grid.hasFocus()&&grid.programme()!=null&&pane.getTranslationX()==0f&&pane.getTranslationY()==0f);
         android.graphics.Rect bounds=rect(grid);
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         View drawer=(View)field(field(scene,"liveTv"),"categoryDrawer");

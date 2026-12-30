@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.13
+
+- Live TV puts current and upcoming programmes side by side. The channel list distinguishes what is playing from the row you are browsing. Playback controls skip unavailable options and keep focus through track updates.
+- Section changes keep navigation in place. Opening the sidebar interrupts an entry immediately. Essential and reduced motion skip the movement.
+- Home handles quick changes of direction. Movies and Series share a preview header, while Settings keeps the profile and navigation hints in a consistent place.
+- Full and Lite reuse channel rows when possible. The guide no longer repeats matching times, and the English future-programme view labels the Back key.
+
 ## 3.0.12
 
 - On Home, the selected poster shows the action for OK and keeps its original artwork visible. Hold OK for details.

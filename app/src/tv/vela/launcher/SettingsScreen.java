@@ -155,6 +155,7 @@ class SettingsScreen extends VelaScreen {
             });
         }
         private final TextView heading,detail,status;
+        private final SettingsViewport.Identity identity;
         private String pageHelp="",optionHelp="";
         private final boolean largeText;
         private final Handler main=new Handler(Looper.getMainLooper());
@@ -179,10 +180,10 @@ class SettingsScreen extends VelaScreen {
             largeText=VelaReading.scale(a)>1.05f;
             heading=text("",40,WHITE,Ui.displaySemibold);heading.setLetterSpacing(-.018f);
             heading.setMaxLines(2);heading.setAutoSizeTextTypeUniformWithConfiguration(26,40,2,TypedValue.COMPLEX_UNIT_PX);
-            put(stage,heading,78,14,428,78);
+            put(stage,heading,78,20,422,92);
             detail=text("",24,DIM,Ui.regular);
             detail.setMaxLines(3);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);detail.setGravity(Gravity.TOP);
-            put(stage,detail,79,93,420,104);
+            SettingsViewport.note(stage,detail);
             surface=new FrameLayout(a);put(stage,surface,520,12,1218,904);
             pane=new FrameLayout(a);pane.setClipChildren(true);put(surface,pane,42,12,1176,800);
             status=text("",24,DIM,Ui.regular);status.setMaxLines(3);status.setHorizontallyScrolling(false);status.setAutoSizeTextTypeUniformWithConfiguration(22,largeText?30:24,1,android.util.TypedValue.COMPLEX_UNIT_PX);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -193,7 +194,7 @@ class SettingsScreen extends VelaScreen {
                 TextView label=text(categoryTitles[i],27,WHITE,Ui.medium);
                 categoryText[i]=label;label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 SettingsSample.categoryText(label);
-                put(row,label,74,0,308,66);put(stage,row,78,199+i*75,422,66);
+                put(row,label,74,0,308,66);put(stage,row,78,144+i*75,422,66);
                 categories[i]=row;
                 row.setOnFocusChangeListener((v,focus)->{
                     if(!building&&focus&&categoryFor(page)!=index){
@@ -207,7 +208,7 @@ class SettingsScreen extends VelaScreen {
                 row.setOnClickListener(v->{accountDestination=-1;if(page!=destinations[index])render(destinations[index]);focusOptions();});
                 row.setOnKeyListener((v,key,event)->{if(key!=KeyEvent.KEYCODE_DPAD_UP&&key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_LEFT&&key!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_DPAD_LEFT)navigation();else if(key==KeyEvent.KEYCODE_DPAD_RIGHT)focusOptions();else categories[Math.max(0,Math.min(categories.length-1,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();}return true;});
             }
-            SettingsViewport.footer(stage,version());
+            identity=new SettingsViewport.Identity(stage,heading,version());
             building=false;render(22);categories[0].requestFocus();
         }
         private int categoryFor(int value){if(value==22||value==25)return 0;if(value==26||value==24||value==2||value>=17&&value<=20)return 1;if(value>=6&&value<=10)return 2;if(value==3||value>=14&&value<=16||value==21)return 3;if(value==11||value==12)return 4;if(value==23)return 5;if(value==4||value==5)return 7;return 6;}
@@ -269,7 +270,8 @@ class SettingsScreen extends VelaScreen {
             }
             boolean tvPreview=page==22&&rows.size()<2;
             boolean appearance=page==17;
-            if(appearance&&(rows.size()==3||rows.size()==7))contentY+=20;
+            // Ten controls and three section gaps exactly fill the 800-unit viewport.
+            if(appearance&&(rows.size()==3||rows.size()==6||rows.size()==7))contentY+=20;
             int height;
             // Fit every TV group, including Maintenance, above the help line at normal size.
             // At large sizes let the pane scroll and keep the full two-line height.
@@ -277,7 +279,7 @@ class SettingsScreen extends VelaScreen {
             else if(tvPreview||!secondary.isEmpty())height=116;
             else if(page==22)height=106;
             else if(largeText)height=110;
-            else height=appearance?76:87;
+            else height=appearance?74:87;
             if(tvPreview){
                 height=VelaGuidePreview.CARD_HEIGHT;
                 put(rowHost,row,rows.isEmpty()?0:VelaGuidePreview.CARD_STEP,0,VelaGuidePreview.CARD_WIDTH,height);
@@ -342,7 +344,10 @@ class SettingsScreen extends VelaScreen {
             put(pane,scroll,0,0,1176,LayoutParams.MATCH_PARENT);
             rowHost=new FrameLayout(activity);
             scroll.addView(rowHost,new ScrollView.LayoutParams(1134,LayoutParams.WRAP_CONTENT));
-            String[] captions={L10n.text("Choose your live TV view and connect your channels."),L10n.text("Colour, posters, backgrounds and performance."),L10n.text("A break with your style, clock and weather."),L10n.text("Your libraries and services, connected."),L10n.text("Choose the apps in your sidebar."),"Vela "+version(),L10n.text("Your home screen and television controls."),L10n.text("Version, settings and licences.")};detail.setText(captions[categoryFor(page)]);skin();
+            String[] captions={L10n.text("Choose your live TV view and connect your channels."),L10n.text("Colour, posters, backgrounds and performance."),L10n.text("A break with your style, clock and weather."),L10n.text("Your libraries and services, connected."),L10n.text("Choose the apps in your sidebar."),"Vela "+version(),L10n.text("Your home screen and television controls."),L10n.text("Version, settings and licences.")};int categoryIndex=categoryFor(page);
+            detail.setText(captions[categoryIndex]);
+            identity.show(page==destinations[categoryIndex]);
+            skin();
             if(page==0){
                 section(Ui.tr("SISTEMA","SYSTEM","SISTEMA"),0);
                 row(L10n.text("Home screen"),mode(),0,L10n.text("Your television, your way."),L10n.text("Choose Vela as your home screen or return to your TV's original home."),()->open(1,0));
@@ -358,7 +363,7 @@ class SettingsScreen extends VelaScreen {
                 row(L10n.text("Your Vela"),"›",0,L10n.text("Your Vela."),L10n.text("Backups, profiles, search, programmes, reading and diagnostics."),()->tools(1));
                 note(L10n.text("Your original home screen and screensaver are kept so you can return whenever you like."),0);
             }else if(page==23){
-                section(Ui.tr("ATUALIZAÇÕES","UPDATES","ACTUALIZACIONES"),0);detail.setText("Vela "+version());openUpdates();
+                section(Ui.tr("ATUALIZAÇÕES","UPDATES","ACTUALIZACIONES"),0);detail.setText("");openUpdates();
             }else if(page==1){
                 section(L10n.text("HOME SCREEN"),0);
                 row("Vela",isVela()?"✓":L10n.text("Activate"),L10n.text("Home screen, screensaver and recovery."),54,L10n.text("Your personal home screen."),L10n.text("Enable Vela and its screensaver. Vela saves a route back to the TV's original home before completing setup."),()->switchHome(true));
@@ -403,7 +408,7 @@ class SettingsScreen extends VelaScreen {
                 row(L10n.text("Reading and margins"),"›",0,L10n.text("Comfortable from the sofa."),L10n.text("Text size, guide density, contrast and screen margins."),()->tools(2));
                 row(L10n.text("Language"),L10n.name(),0,L10n.text("Vela in your language."),L10n.text("Choose a language or follow this television's system language."),()->render(24));
                 row(L10n.text("Picture and performance"),"›",0,L10n.text("The picture you prefer."),L10n.text("Colour, posters, backgrounds and performance."),()->open(2,7));
-                note(Ui.tr("As mudanças aparecem ao voltar ao início. Sem fundos adicionais, vídeos ou animações permanentes.","Changes appear when you return home. No additional backgrounds, videos or continuous animations.","Los cambios aparecen al volver al inicio. Sin fondos adicionales, vídeos ni animaciones permanentes."),520);
+                note(L10n.text("Changes are saved automatically and applied when you return home."),520);
             }else if(page==26){
                 heading.setText(L10n.text("HDMI layout"));
                 detail.setText(L10n.text("Choose how HDMI inputs appear for this profile."));

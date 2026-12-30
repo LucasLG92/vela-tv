@@ -459,6 +459,14 @@ public final class AndroidGuideFocusTest extends Instrumentation {
         });
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT);waitForIdleSync();
         check(earlierWindows==1&&categoryRequests==1,"Left at the 24-hour limit reloaded the same archive page");
+        phase="aligned antenna channel numbers";
+        LiveTvData.Channel shortName=new LiveTvData.Channel(7,"test-input","7","Cuatro",false,true,false);
+        LiveTvData.Channel longName=new LiveTvData.Channel(101,"test-input","101","UnbrokenInternationalStation",false,true,false);
+        ui(()->timeline.data(Arrays.asList(shortName,longName),Collections.emptyMap(),from,shortName,false));
+        RecordingCanvas dials=draw();
+        Text seven=dials.title("7"),cuatro=dials.title("Cuatro"),longNumber=dials.title("101");
+        check(seven.x>cuatro.x+80&&Math.abs(seven.y-cuatro.y)<=3,"A short dial was not aligned with its station");
+        check(longNumber.x==cuatro.x&&longNumber.y>cuatro.y,"A long name lost the normal two-line channel layout");
         result.putString("result","PASS current/next focus geometry, unchanged programme footprint, idle minute/redraw stability, retained selection during same-window refresh, short programmes browsed from both sides of a gap, interrupted and resumed programme details, half-hour grid across time-zone changes, honest completed gaps and new-window isolation. Shared native guide, synthetic metadata, no stream or tuner opened.");
     }catch(Throwable error){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(error));}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);if(priorMode!=null&&!priorMode.isEmpty())VelaEdition.select(context,priorMode);}}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}
 }

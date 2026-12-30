@@ -11,6 +11,36 @@ public final class AndroidNavigationTest extends Instrumentation {
     void boundedImages(View v){if(v instanceof ImageView){Drawable d=((ImageView)v).getDrawable();if(d instanceof BitmapDrawable){Bitmap b=((BitmapDrawable)d).getBitmap();check(b.getWidth()<=192&&b.getHeight()<=192,"Menu retained oversized art: "+b.getWidth()+"x"+b.getHeight()+" in "+v.getContentDescription());}}if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++)boundedImages(((ViewGroup)v).getChildAt(i));}
     void fixedCanvas(Object owner,boolean lite)throws Exception{View canvas=(View)field(owner,lite?"stage":"wallpaper");check(canvas.getWidth()==(lite?activity.findViewById(android.R.id.content).getWidth():1920)&&canvas.getHeight()==(lite?activity.findViewById(android.R.id.content).getHeight():1080)&&canvas.getScaleX()==1f&&canvas.getScaleY()==1f&&canvas.getTranslationX()==0f&&canvas.getTranslationY()==0f,"Full-screen background inherited the content preview transform");if(!lite){View image=(View)field(owner,"backdrop"),surface=(View)field(owner,"surface"),menu=(View)field(owner,"pageBackdrop");check(image.getParent()==canvas&&image.getParent()!=surface,"Home artwork still scales with foreground");check(menu.getWidth()==1920&&menu.getHeight()==1080&&menu.getScaleX()==1f&&menu.getTranslationX()==0,"Menu canvas is cropped");}}
     void opaque(View menu){Bitmap a=Bitmap.createBitmap(menu.getWidth(),menu.getHeight(),Bitmap.Config.ARGB_8888),b=Bitmap.createBitmap(menu.getWidth(),menu.getHeight(),Bitmap.Config.ARGB_8888);try{a.eraseColor(Color.RED);b.eraseColor(Color.BLUE);menu.draw(new Canvas(a));menu.draw(new Canvas(b));for(int x=40;x<menu.getWidth()-40;x+=32)for(int y=40;y<menu.getHeight()-40;y+=40)check(a.getPixel(x,y)==b.getPixel(x,y)&&Color.alpha(a.getPixel(x,y))==255,"Menu surface depends on content beneath it");}finally{a.recycle();b.recycle();}}
+    void sectionEntry(Object owner,boolean lite,View rail,View settings,boolean reduced)throws Exception{
+        View heading=(View)field(owner,lite?"heading":"pageTitle");
+        View widgets=(View)field(owner,lite?"headerWidgets":"headerStatus");
+        View base=(View)field(owner,lite?"content":"surface");
+        check(base.getTranslationX()==0&&base.getTranslationY()==0,"First page entered off axis");
+        ui(()->{
+            try{
+                // Inspect one event turn so a slow emulator cannot hide an
+                // interrupted entry or a deferred request for focus.
+                settings.requestFocus();
+                settings.performClick();
+                View pane=lite?base:(View)field(field(owner,"panels"),"pane");
+                check(pane.hasFocus()&&!rail.hasFocus(),"Focus waited for the section animation");
+                boolean instant=reduced||VelaFocus.reduced(context);
+                check(instant?pane.getTranslationX()==0:pane.getTranslationX()>0&&pane.getTranslationX()<=32,
+                        "Unexpected entry offset "+pane.getTranslationX());
+                check(pane.getTranslationY()==0&&pane.getAlpha()==1&&pane.getLayerType()==View.LAYER_TYPE_NONE,
+                        "Section entry used a second axis, fade or backing layer");
+                for(View anchor:new View[]{rail,heading,widgets,(View)widgets.getParent()})
+                    check(anchor.getTranslationX()==0&&anchor.getTranslationY()==0,"Section entry moved shared chrome");
+                fixedCanvas(owner,lite);
+                settings.requestFocus();
+                check(rail.hasFocus()&&pane.getTranslationX()==0&&pane.getTranslationY()==0,
+                        "Rapid navigation left the previous section displaced");
+                settings.performClick();
+                check(pane.hasFocus()&&pane.getTranslationX()==0&&pane.getTranslationY()==0,
+                        "Selecting the same section replayed its entry");
+            }catch(Exception e){throw new AssertionError(e);}
+        });
+    }
     void shot(String name,List<View> rows)throws Exception{
         Thread.sleep(200);
         Bitmap b=getUiAutomation().takeScreenshot();
@@ -72,7 +102,9 @@ public final class AndroidNavigationTest extends Instrumentation {
                     }
                 }
             }
-            View origin=activity.getCurrentFocus();ui(rows.get(0)::requestFocus);key(KeyEvent.KEYCODE_BACK);Thread.sleep(150);check(!(Boolean)field(owner,"sidebarOpen")&&activity.getCurrentFocus()==origin&&scene.getScaleX()==1f&&scene.getScaleY()==1f,"Back did not restore the original content focus and geometry");ui(activity::finish);activity=null;cases++;
+            View origin=activity.getCurrentFocus();ui(rows.get(0)::requestFocus);key(KeyEvent.KEYCODE_BACK);Thread.sleep(150);check(!(Boolean)field(owner,"sidebarOpen")&&activity.getCurrentFocus()==origin&&scene.getScaleX()==1f&&scene.getScaleY()==1f,"Back did not restore the original content focus and geometry");
+            if(code.equals("es"))sectionEntry(owner,lite,rail,rows.get(lite?3:7),textSize==2);
+            ui(activity::finish);activity=null;cases++;
         }
         result.putInt("language_and_text_cases",cases);result.putString("result","PASS twelve language/text combinations including reduced motion, stationary content and exact focus restoration, actual profile/section/content D-pad and Back return, full label and hit-area bounds, opaque vector navigation independent of underlay and no scene-sized menu bitmaps. Native TV captures; isolated local profile, no physical television.");
     }catch(Throwable e){result.putString("error",phase+"\n"+android.util.Log.getStackTraceString(e));}finally{try{if(activity!=null)ui(activity::finish);if(profile!=null){VelaWorkspace.select(context,previous);VelaWorkspace.delete(context,profile);}if(language!=null)L10n.choose(context,language);if(previousMode!=null&&!previousMode.isEmpty())VelaEdition.select(context,previousMode);}catch(Exception ignored){}}finish(result.containsKey("error")?1:-1,result);}

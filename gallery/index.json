@@ -2705,5 +2705,82 @@
     "height": 720,
     "version": "3.0.12",
     "sha256": "12a48970b56801ecc8da7f9bc295bcd24f75a6842cf2330a3870b044d6eb8a67"
+  },
+  {
+    "file": "313-player.webp",
+    "title": "Vela 3.0.13 · On now and coming up on one line of sight",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles and schedule. Sintel © Blender Foundation (CC BY 3.0).",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "c714aad175fa2bb2f72a0287d33d5155853a058fe0a516fd46fe698ec2963145"
+  },
+  {
+    "file": "313-channels.webp",
+    "title": "Vela 3.0.13 · Browse other channels while the current one keeps playing",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles and schedule. Sintel © Blender Foundation (CC BY 3.0).",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "2ae5567ceca807b5e73014f61cf8d8ed0cf68eaee2c20e3a896692ab10324fde"
+  },
+  {
+    "file": "313-controls.webp",
+    "title": "Vela 3.0.13 · Playback controls with the available groups in focus",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles and schedule. Sintel © Blender Foundation (CC BY 3.0).",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "a383213aa18ed4f29634cec9ba5126c01bee875c8891397694b94f14f171e9f3"
+  },
+  {
+    "file": "313-guide.webp",
+    "title": "Vela 3.0.13 · Guide with a fixed time ruler and a programme preview",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profiles and schedule. Sintel © Blender Foundation (CC BY 3.0).",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "780b2a27ef559b21d4cfd871183e646ddc4396d8abda7fbd0faf5528513d47bc"
+  },
+  {
+    "file": "313-home.webp",
+    "title": "Vela 3.0.13 · Continue watching and a row of recent arrivals",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and library.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "bc523c8e174e014244875fcf5c8935bf5cb4163d3ab5f73c591f273ae257454a"
+  },
+  {
+    "file": "313-posters.webp",
+    "title": "Vela 3.0.13 · Full posters with the action below",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and library.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "5681e6626ec68089d78dbb9a0acd7b0b4d99de634b5cb955599ea9495e24258d"
+  },
+  {
+    "file": "313-series.webp",
+    "title": "Vela 3.0.13 · Episode progress in the sidebar",
+    "source": "Native Android 16 emulator capture from the unified app. Demonstration profile and library.",
+    "language": "en",
+    "personal_data": false,
+    "width": 1280,
+    "height": 720,
+    "version": "3.0.13",
+    "sha256": "1705b8103849b5bcae24d84dcb213d9ee145e3fbf30c7f99fdf900bc08fdee24"
   }
 ]

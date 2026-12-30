@@ -11,6 +11,7 @@ import java.util.*;
 /** One mounted screen, with a bounded stack of routes and safe navigation state, never hidden views. */
 final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation {
     static final String APPS="tv.vela.launcher.APPS",INPUTS="tv.vela.launcher.INPUTS";
+    private static final int RESTORE=0,FORWARD=1,BACK=-1;
     interface Actions {
         void navigation();
         void contentFocused();
@@ -59,7 +60,7 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
     public View navigationTarget(VelaScreen value){return actions.navigationTarget();}
     public void changed(VelaScreen value){if(screen==value)actions.changed();}
     public boolean embedded(){return true;}
-    void root(Intent intent){history.clear();show(safe(intent),null,0,++sequence);}
+    void root(Intent intent){history.clear();show(safe(intent),null,0,++sequence,FORWARD);}
     private VelaScreen create(Intent intent){
         if(APPS.equals(intent.getAction()))return new AppsScreen(activity,this);
         if(INPUTS.equals(intent.getAction()))return new InputsScreen(activity,this,((HomeActivity)activity).createInputsSource(),intent.getBooleanExtra("velaHome",false));
@@ -85,11 +86,23 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
     }
     void finishEntry(){VelaFocus.settle(pane);}
     private void detach(){finishEntry();VelaScreen previous=screen;screen=null;if(previous!=null)previous.destroy();pane.removeAllViews();lastFocus=null;if(full){full=false;pane.setLayoutParams(contentBounds(false));actions.fullscreen(false);}}
-    private void show(Intent intent,Bundle state,int focus,long id){
+    private void show(Intent intent,Bundle state,int focus,long id,int direction){
+        // Settings tabs share a destination. HDMI can also serve as Home.
+        boolean entering=direction!=RESTORE&&(route==null||!route.filterEquals(intent)
+                ||route.getBooleanExtra("velaHome",false)!=intent.getBooleanExtra("velaHome",false));
         detach();if(closed)return;route=intent;token=id;sequence=Math.max(sequence,id);screen=create(intent);
         navigationIndex=screen instanceof AppsScreen?4:screen instanceof InputsScreen?(((InputsScreen)screen).home?0:5):7;actions.title(title(screen));
         VelaScreen current=screen;current.navigationToken=token;current.create(intent,state);if(screen!=current)return;
-        if(active)current.resume();if(screen==current){if(!full&&state==null)VelaFocus.enter(pane);focus(focus);pane.post(()->{if(!closed&&screen==current)focus(focus);});}
+        if(active)current.resume();
+        if(screen!=current)return;
+        focus(focus);
+        if(entering&&!full)VelaFocus.enter(pane,direction==BACK);
+        // Some grids need a layout pass. Never take focus back from a user
+        // who already moved to another control or reopened navigation.
+        if(!pane.hasFocus()){
+            View pending=activity.getCurrentFocus();
+            pane.post(()->{if(!closed&&screen==current&&activity.getCurrentFocus()==pending)focus(focus);});
+        }
     }
     public void content(VelaScreen value,View view){if(screen!=value)return;pane.removeAllViews();pane.addView(view,new LayoutParams(-1,-1));}
     public void open(VelaScreen from,Intent intent){
@@ -97,7 +110,7 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
         if(intent.getComponent()!=null&&intent.getComponent().getClassName().equals(HomeActivity.class.getName())){actions.exit();return;}
         if(!handles(intent)){activity.startActivity(intent);return;}
         if(screen instanceof UpdatesScreen&&intent.getComponent()!=null&&intent.getComponent().getClassName().equals(UpdatesActivity.class.getName()))return;
-        history.add(snapshot());if(history.size()>8)history.remove(1);show(safe(intent),null,0,++sequence);
+        history.add(snapshot());if(history.size()>8)history.remove(1);show(safe(intent),null,0,++sequence,FORWARD);
     }
     public void close(VelaScreen value){
         if(screen!=value){for(int i=history.size()-1;i>=0;i--)if(history.get(i).getLong("token")==value.navigationToken)history.remove(i);return;}
@@ -105,7 +118,7 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
             if(screen instanceof SettingsScreen||screen instanceof AppsScreen||screen instanceof InputsScreen){actions.navigation();return;}
             actions.exit();return;
         }
-        Bundle saved=history.remove(history.size()-1);show(saved.getParcelable("route"),saved.getBundle("state"),saved.getInt("focus"),saved.getLong("token"));
+        Bundle saved=history.remove(history.size()-1);show(saved.getParcelable("route"),saved.getBundle("state"),saved.getInt("focus"),saved.getLong("token"),BACK);
     }
     public void fullscreen(VelaScreen value,boolean enabled){if(screen!=value)return;finishEntry();full=enabled;pane.setLayoutParams(contentBounds(enabled));actions.fullscreen(enabled);}
     public void permission(VelaScreen value,String[] names,int request){if(screen!=value)return;permissions.put(request,token);activity.requestPermissions(names,request);}
@@ -126,5 +139,5 @@ final class HomeScreenHost extends FrameLayout implements VelaScreen.Navigation 
     }
     private Bundle snapshot(){Bundle b=new Bundle();b.putParcelable("route",safe(screen.getIntent()));b.putBundle("state",screen.save());b.putInt("focus",focusIndex());b.putLong("token",token);return b;}
     Bundle save(){Bundle b=new Bundle();if(screen!=null)b.putBundle("current",snapshot());b.putParcelableArrayList("history",new ArrayList<>(history));b.putInt("nav",navigationIndex);Bundle pending=new Bundle();for(Map.Entry<Integer,Long> request:permissions.entrySet())pending.putLong(String.valueOf(request.getKey()),request.getValue());b.putBundle("permissions",pending);return b;}
-    void restore(Bundle saved){if(saved==null)return;Bundle pending=saved.getBundle("permissions");if(pending!=null)for(String key:pending.keySet())try{int request=Integer.parseInt(key);if(request==80||request==81)permissions.put(request,pending.getLong(key));}catch(NumberFormatException invalid){}ArrayList<Bundle> old=saved.getParcelableArrayList("history");if(old!=null)for(Bundle entry:old)if(history.size()<8)history.add(entry);Bundle now=saved.getBundle("current");if(now!=null){Intent i=now.getParcelable("route");if(i!=null&&handles(i))show(safe(i),now.getBundle("state"),now.getInt("focus"),now.getLong("token",++sequence));}}
+    void restore(Bundle saved){if(saved==null)return;Bundle pending=saved.getBundle("permissions");if(pending!=null)for(String key:pending.keySet())try{int request=Integer.parseInt(key);if(request==80||request==81)permissions.put(request,pending.getLong(key));}catch(NumberFormatException invalid){}ArrayList<Bundle> old=saved.getParcelableArrayList("history");if(old!=null)for(Bundle entry:old)if(history.size()<8)history.add(entry);Bundle now=saved.getBundle("current");if(now!=null){Intent i=now.getParcelable("route");if(i!=null&&handles(i))show(safe(i),now.getBundle("state"),now.getInt("focus"),now.getLong("token",++sequence),RESTORE);}}
 }

@@ -155,9 +155,9 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(receiveSearch(intent))return;
         if(intent.hasExtra("velaTools")){int page=intent.getIntExtra("velaTools",0);intent.removeExtra("velaTools");tools(page);return;}
         boolean home=intent.hasCategory(Intent.CATEGORY_HOME);
-        if(home)section=startSection();
+        if(home&&(!visible||hub!=null))section=startSection();
         if(hub!=null)hub.close();
-        else if(home&&visible)show(section,false);
+        else if(home&&visible)show(startSection(),false);
     }
     @Override public void onConfigurationChanged(Configuration configuration){super.onConfigurationChanged(configuration);if(voiceSearchUI!=null)voiceSearchUI.cancel();if(hub!=null){recreate();return;}buildShell();if(visible){show(section==PROFILE?INPUTS:section,false);startMinuteUpdates();}}
     private void hideSystemBars(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
@@ -187,6 +187,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private GradientDrawable plate(int color,int radius){GradientDrawable drawable=new GradientDrawable();drawable.setColor(color);drawable.setCornerRadius(radius);return drawable;}
     private TextView button(String label,Runnable run){TextView view=text(label,25,VelaTheme.WHITE);view.setGravity(Gravity.CENTER);view.setFocusable(true);view.setFocusableInTouchMode(true);view.setDefaultFocusHighlightEnabled(false);view.setBackground(VelaTheme.pill(false,VelaReading.accent(this)));view.setOnFocusChangeListener((v,focus)->{view.setBackground(VelaTheme.pill(focus,VelaReading.accent(this)));view.setTextColor(focus?VelaTheme.INK:VelaTheme.WHITE);});view.setOnClickListener(v->run.run());return view;}
     private void buildShell(){
+        if(content!=null)VelaFocus.settle(content);
         if(headerWidgets!=null)headerWidgets.stop();
         if(shell!=null&&shell.getViewTreeObserver().isAlive()){shell.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);shell.getViewTreeObserver().removeOnGlobalLayoutListener(reading);}
         closeTelevision();windowRoot=new FrameLayout(this);windowRoot.setBackgroundColor(VelaTheme.BACKGROUND);Stage scaled=new Stage();stage=scaled;shell=new FrameLayout(this);scaled.addView(shell);windowRoot.addView(scaled,new FrameLayout.LayoutParams(-1,-1));setContentView(windowRoot);
@@ -255,11 +256,14 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         if(visible&&headerWidgets!=null)headerWidgets.start();
         if(hub!=null){hub.close();if(destroying)return;}
         if(destination>=SETTINGS&&VelaSessions.blocked(this)){tools(4);return;}
-        boolean entering=visible&&!keepNavigation&&section!=destination;
+        int previous=section;
+        boolean switching=visible&&!keepNavigation&&content.getChildCount()>0;
         section=destination;inputSource.stop();resetContent();setSidebar(false);styleNavigation();FrameLayout.LayoutParams footerBounds=(FrameLayout.LayoutParams)footer.getLayoutParams();footerBounds.leftMargin=188;footerBounds.topMargin=988;footerBounds.width=1100;footer.setLayoutParams(footerBounds);
         if(destination==INPUTS){heading.setText(VelaLayout.title(this,"inputs"));inputSource.start(()->{main.removeCallbacks(inputsChanged);main.postDelayed(inputsChanged,150);});renderInputs();}
-        else if(destination==TV)renderTelevision();else if(destination==APPS)loadApps(entering);else if(destination==SETTINGS||destination==LICENSES||destination==TV_SETTINGS||destination==UPDATES||destination==APPEARANCE)renderSettings(destination);
-        if(entering&&destination!=APPS&&!sidebarOpen)VelaFocus.enter(content);
+        else if(destination==TV)renderTelevision();else if(destination==APPS)loadApps();else if(destination==SETTINGS||destination==LICENSES||destination==TV_SETTINGS||destination==UPDATES||destination==APPEARANCE)renderSettings(destination);
+        // Compare resolved sections, not Settings subpages. Animate once on
+        // selection, never on a later apps scan or after a return to the rail.
+        if(switching&&!sidebarOpen&&previous!=section)VelaFocus.enter(content,previous==PROFILE&&section==INPUTS);
         if(keepNavigation&&destination<4)railTarget(destination).requestFocus();
     }
     private void focusFirst(){if(!tiles.isEmpty()){headerWidgets.returnTo(tiles.get(0));tiles.get(0).requestFocus();}else railTarget(section).requestFocus();}
@@ -437,14 +441,14 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
     private void openNativeTv(LiveTvData.Channel channel){if(channel!=null){launch(new Intent(Intent.ACTION_VIEW,TvContract.buildChannelUri(channel.providerId)));return;}LiteCatalog.Tuner tuner=readTuner();if(tuner!=null)launch(tuner.intent);else openSettings(Settings.ACTION_SETTINGS);}
     private void playAntenna(LiveTvData.Channel channel,List<LiveTvData.Channel> channels){if(headerWidgets!=null)headerWidgets.stop();resetContent();setSidebar(false);stage.setVisibility(View.GONE);player=new LiteAntennaPlayer(this,createAntennaData(),channel,channels,new LiteAntennaPlayer.Host(){public void exit(){show(TV,false);}public void nativeTv(LiveTvData.Channel ch){openNativeTv(ch);}});windowRoot.addView(player,new FrameLayout.LayoutParams(-1,-1));}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(voiceSearchUI!=null&&voiceSearchUI.permission(request))return;if(request==41&&visible&&section==TV){if(guide!=null)guide.reload(true);else show(TV,false);}}
-    private void loadApps(boolean entering){
+    private void loadApps(){
         heading.setText(VelaLayout.title(this,"apps"));put(content,text(t("Carregando aplicativos…","Loading apps…","Cargando aplicaciones…"),30,VelaTheme.SECONDARY),0,100,1300,70);
         // Only the visible page owns icons. Remove cancelled tasks before the next 12 are queued.
         worker=new ThreadPoolExecutor(1,1,10,TimeUnit.SECONDS,new ArrayBlockingQueue<>(12),
             r->new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);r.run();},"vela-lite-apps"));
         worker.allowCoreThreadTimeOut(true);
         int token=generation;
-        jobs.add(worker.submit(()->{List<LiteCatalog.App> found;try{found=readApps();}catch(RuntimeException unavailable){found=Collections.emptyList();}List<LiteCatalog.App> result=found;main.post(()->{if(!visible||section!=APPS||token!=generation)return;apps=new ArrayList<>(result);List<String> order=VelaLayout.apps(this);if(!order.isEmpty())apps.sort(Comparator.comparingInt(app->{int at=order.indexOf(app.component.getPackageName());return at<0?10000:at;}));renderAppsPage();if(entering&&!sidebarOpen)VelaFocus.enter(content);});}));
+        jobs.add(worker.submit(()->{List<LiteCatalog.App> found;try{found=readApps();}catch(RuntimeException unavailable){found=Collections.emptyList();}List<LiteCatalog.App> result=found;main.post(()->{if(!visible||section!=APPS||token!=generation)return;apps=new ArrayList<>(result);List<String> order=VelaLayout.apps(this);if(!order.isEmpty())apps.sort(Comparator.comparingInt(app->{int at=order.indexOf(app.component.getPackageName());return at<0?10000:at;}));renderAppsPage();});}));
     }
     private final VelaAppActions.GridCursor appCursor=new VelaAppActions.GridCursor();
     private void renderAppsPage(){renderAppsPage(false);}
@@ -617,6 +621,7 @@ public class LiteHomeActivity extends Activity implements VelaHub.Owner {
         ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);put(content,scroll,0,0,1600,770);String chosen=TvInputs.preset(this,entry.key);
         VelaHdmiPorts.actions(this,list,entry,()->{selectedPort=entry.key;show(INPUTS,false);});
         for(String profile:TvInputs.PRESETS){TextView item=button(TvInputs.name(profile)+(profile.equals(chosen)?"  ✓":""),()->{TvInputs.assign(this,entry.key,profile);selectedPort=entry.key;show(INPUTS,false);});item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(30,0,30,0);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,76);params.bottomMargin=12;list.addView(item,params);}list.getChildAt(0).requestFocus();footer.setText(t("O modelo só aparece com conexão ativa. Voltar · Cancelar","A device model is shown only with an active connection. Back · Cancel","El modelo solo aparece con conexión activa. Atrás · Cancelar"));
+        if(!sidebarOpen)VelaFocus.enter(content);
     }
     private void renderSettings(int destination){
         if(destination==TV_SETTINGS)settingsCategory=0;else if(destination==APPEARANCE)settingsCategory=1;else if(destination==UPDATES)settingsCategory=2;else if(destination==LICENSES)settingsCategory=4;section=SETTINGS;heading.setText(t("Ajustes","Settings","Ajustes"));styleNavigation();settingsView=new LiteSettingsView(this,updates,settingsCategory,new LiteSettingsView.Host(){public void navigation(){LiteHomeActivity.this.navigation[SETTINGS].requestFocus();}public void category(int page){settingsCategory=page;}public void homeSettings(){openSettings(Settings.ACTION_HOME_SETTINGS);}public void systemSettings(){openSettings(Settings.ACTION_SETTINGS);}public void antenna(){openNativeTv(null);}public void appearance(){headerWidgets.start();stage.invalidate();}public void install(){updates.requestInstall(LiteHomeActivity.this);}});put(content,settingsView,0,0,1790,940);

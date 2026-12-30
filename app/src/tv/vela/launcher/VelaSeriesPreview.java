@@ -18,14 +18,14 @@ import java.util.Objects;
 
 /** One non-interactive caption, created only after the viewer stops on Series. */
 final class VelaSeriesPreview extends View {
-    static final int HEIGHT=864;
+    private final CinemaHomeView.SidebarHeading heading=new CinemaHomeView.SidebarHeading();
     private final TextPaint paint=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final TextPaint titlePaint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF logoBounds=new RectF();
     private final String[] names=new String[2],numbers=new String[2];
-    private String heading,detail,time,more;
+    private String detail,time,more;
     private float scale,progress,barWidth,numberLeft;
-    private int accent,count;
+    private int accent,count,secondary;
     private StaticLayout title;
     private Bitmap logo;
 
@@ -71,25 +71,27 @@ final class VelaSeriesPreview extends View {
         PlexClient.Film first=queue.get(0);
         scale=VelaReading.scale(getContext());
         accent=VelaTheme.cue(Appearance.accent(getContext()));
-        heading=L10n.text("Up next for you").toUpperCase(Ui.locale());
+        secondary=VelaReading.prefs(getContext()).getBoolean("contrast",false)?VelaTheme.WHITE:VelaTheme.SECONDARY;
+        heading.bind(L10n.text("Up next for you"),first.provider,scale);
         more=L10n.text("Also in progress");
         titlePaint.setColor(VelaTheme.WHITE);
         titlePaint.setTypeface(Ui.displaySemibold);
         titlePaint.setLetterSpacing(-.028f);
-        titlePaint.setTextSize(84);
+        titlePaint.setTextSize(76);
         title=StaticLayout.Builder.obtain(first.title,0,first.title.length(),titlePaint,784)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
                 .setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).build();
-        font(Ui.medium,29,VelaTheme.WHITE);
+        font(Ui.displaySemibold,36,VelaTheme.WHITE);
         String info=CinemaHomeView.episodeCoordinates(first.episodeLabel);
         if(!TextUtils.isEmpty(first.detailTitle)&&!first.title.equals(first.detailTitle))
             info+=(info.isEmpty()?"":"   ·   ")+first.detailTitle;
-        detail=fit(info,756);
-        font(Ui.medium,25,VelaTheme.WHITE);
+        detail=fit(info,804);
+        font(Ui.medium,26,VelaTheme.WHITE);
         time=first.remainingMs()>0||first.nextEpisode?ContinueWatching.remaining(first):"";
         progress=!first.nextEpisode&&first.progress>0?Math.min(1,first.progress):0;
-        barWidth=Math.min(380,748-paint.measureText(time));
+        barWidth=Math.max(110,Math.min(380,748-paint.measureText(time)));
         StringBuilder description=new StringBuilder(first.title);
+        if(!TextUtils.isEmpty(first.provider))description.append(", ").append(first.provider);
         if(!info.isEmpty())description.append(", ").append(info);
         if(!time.isEmpty())description.append(", ").append(time);
         count=queue.size()-1;
@@ -97,9 +99,9 @@ final class VelaSeriesPreview extends View {
         if(count>0)description.append(". ").append(more);
         for(int i=0;i<count;i++){
             PlexClient.Film next=queue.get(i+1);
-            font(Ui.medium,25,VelaTheme.WHITE);
+            font(Ui.medium,24,secondary);
             numbers[i]=fit(CinemaHomeView.episodeCoordinates(next.episodeLabel),204);
-            font(Ui.displaySemibold,31,VelaTheme.WHITE);
+            font(Ui.medium,28,VelaTheme.WHITE);
             names[i]=fit(next.title,480);
             numberLeft=Math.max(numberLeft,paint.measureText(names[i])+36);
             description.append(", ").append(next.title).append(' ').append(numbers[i]);
@@ -110,9 +112,12 @@ final class VelaSeriesPreview extends View {
 
     void logo(Bitmap value){
         logo=value;
-        float factor=Math.min(630f/value.getWidth(),384f/value.getHeight());
+        // Match Home's title height. Keep a wide logo in proportion without
+        // requesting a second, larger decode for a temporary preview.
+        float factor=Math.min(620f/value.getWidth(),286f/value.getHeight());
         float height=value.getHeight()*factor;
-        logoBounds.set(0,294-height/2,value.getWidth()*factor,294+height/2);
+        float top=112+(286-height)*.42f;
+        logoBounds.set(0,top,value.getWidth()*factor,top+height);
         invalidate();
     }
 
@@ -127,39 +132,43 @@ final class VelaSeriesPreview extends View {
 
     @Override protected void onDraw(Canvas canvas){
         if(title==null)return;
-        float center=count==0?96:0;
+        heading.draw(canvas);
         canvas.save();
-        canvas.translate(4,center);
-        font(Ui.displaySemibold,23,VelaTheme.WHITE);
-        paint.setLetterSpacing(.28f);
-        canvas.drawText(heading,0,58,paint);
-        paint.setLetterSpacing(0);
+        canvas.translate(4,count==0?70:0);
+        float bottom;
         if(logo!=null){
+            paint.setColor(VelaTheme.WHITE);
             canvas.drawBitmap(logo,null,logoBounds,paint);
+            bottom=logoBounds.bottom;
         }else{
+            float top=112+(286-title.getHeight())*.42f;
             canvas.save();
-            canvas.translate(0,294-title.getHeight()/2f);
+            canvas.translate(0,top);
             title.draw(canvas);
             canvas.restore();
+            bottom=top+title.getHeight();
         }
-        font(Ui.medium,29,VelaTheme.WHITE);
-        canvas.drawText(detail,0,548,paint);
+        float episode=bottom+72;
+        font(Ui.displaySemibold,36,VelaTheme.WHITE);
+        canvas.drawText(detail,0,episode,paint);
+        float timing=episode+(detail.isEmpty()?0:66);
         if(progress>0){
             paint.setColor(0x43F1F4F1);
-            canvas.drawRoundRect(0,584,barWidth,591,4,4,paint);
+            canvas.drawRoundRect(0,timing-13,barWidth,timing-6,4,4,paint);
             paint.setColor(accent);
-            canvas.drawRoundRect(0,584,barWidth*progress,591,4,4,paint);
+            canvas.drawRoundRect(0,timing-13,barWidth*progress,timing-6,4,4,paint);
         }
-        font(Ui.medium,25,VelaTheme.WHITE);
-        canvas.drawText(time,progress>0?barWidth+26:0,597,paint);
+        font(Ui.medium,26,VelaTheme.WHITE);
+        canvas.drawText(time,progress>0?barWidth+26:0,timing,paint);
         if(count>0){
-            font(Ui.displaySemibold,30,VelaTheme.SECONDARY);
-            canvas.drawText(more,0,715,paint);
+            float pending=Math.max(540,timing+(progress>0||!time.isEmpty()?112:56));
+            font(Ui.displaySemibold,25,secondary);
+            canvas.drawText(more,0,pending,paint);
             for(int i=0;i<count;i++){
-                int baseline=775+i*54;
-                font(Ui.displaySemibold,31,VelaTheme.WHITE);
+                float baseline=pending+58+i*56;
+                font(Ui.medium,28,VelaTheme.WHITE);
                 canvas.drawText(names[i],0,baseline,paint);
-                font(Ui.medium,25,VelaTheme.WHITE);
+                font(Ui.medium,24,secondary);
                 canvas.drawText(numbers[i],numberLeft,baseline,paint);
             }
         }

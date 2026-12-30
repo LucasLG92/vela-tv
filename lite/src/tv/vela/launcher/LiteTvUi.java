@@ -32,8 +32,29 @@ final class LiteTvUi {
     static final class Logo extends FrameLayout {
         final ImageView image;final TextView fallback;private boolean plated;
         void plated(){plated=true;setBackground(plate(VelaTheme.CARD,14));}
-        Logo(Context c,LiveTvData.Channel channel){super(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);fallback=text(c,channel.number.isEmpty()?channel.name.substring(0,1):channel.number,28,VelaTheme.SECONDARY);fallback.setGravity(Gravity.CENTER);addView(fallback,new LayoutParams(-1,-1));image=new ImageView(c);image.setScaleType(ImageView.ScaleType.FIT_CENTER);addView(image,new LayoutParams(-1,-1));}
-        void bitmap(Bitmap b){image.setImageBitmap(b);fallback.setVisibility(b==null?VISIBLE:GONE);int count=0,dark=0;if(b!=null)for(int y=0;y<b.getHeight();y+=Math.max(1,b.getHeight()/10))for(int x=0;x<b.getWidth();x+=Math.max(1,b.getWidth()/10)){int color=b.getPixel(x,y);if(Color.alpha(color)<160)continue;count++;if((.2126*Color.red(color)+.7152*Color.green(color)+.0722*Color.blue(color))/255<.25)dark++;}boolean needsContrast=count>2&&dark>count*.65;setBackground(needsContrast?plate(0xFFF0F1F6,10):plated?plate(VelaTheme.CARD,14):null);int pad=needsContrast?5:0;image.setPadding(pad,pad,pad,pad);}
+        private void inset(int width,int height){
+            int pad=Math.round(Math.min(width,height)*.12f);
+            image.setPadding(pad,pad,pad,pad);
+        }
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+            super.onSizeChanged(w,h,oldW,oldH);
+            if(plated)inset(w,h);
+        }
+        Logo(Context c,LiveTvData.Channel channel){super(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);fallback=text(c,initial(channel),28,VelaTheme.SECONDARY);fallback.setGravity(Gravity.CENTER);addView(fallback,new LayoutParams(-1,-1));image=new ImageView(c);image.setScaleType(ImageView.ScaleType.FIT_CENTER);addView(image,new LayoutParams(-1,-1));}
+        private static String initial(LiveTvData.Channel channel){
+            return channel.number.isEmpty()?channel.name.substring(0,Math.min(1,channel.name.length())):channel.number;
+        }
+        void rebind(LiveTvData.Channel channel){
+            if(fallback.getVisibility()!=VISIBLE)bitmap(null);
+            fallback.setText(initial(channel));fallback.setVisibility(VISIBLE);
+        }
+        void bitmap(Bitmap b){
+            if(b!=null&&image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                    &&((android.graphics.drawable.BitmapDrawable)image.getDrawable()).getBitmap()==b)return;
+            image.setImageBitmap(b);fallback.setVisibility(b==null?VISIBLE:GONE);int count=0,dark=0;if(b!=null)for(int y=0;y<b.getHeight();y+=Math.max(1,b.getHeight()/10))for(int x=0;x<b.getWidth();x+=Math.max(1,b.getWidth()/10)){int color=b.getPixel(x,y);if(Color.alpha(color)<160)continue;count++;if((.2126*Color.red(color)+.7152*Color.green(color)+.0722*Color.blue(color))/255<.25)dark++;}boolean needsContrast=count>2&&dark>count*.65;setBackground(needsContrast?plate(0xFFF0F1F6,10):plated?plate(VelaTheme.CARD,14):null);
+            if(plated)inset(getWidth(),getHeight());
+            else{int pad=needsContrast?5:0;image.setPadding(pad,pad,pad,pad);}
+        }
         void clear(){image.setImageDrawable(null);}
     }
     static final class Logos {

@@ -2,6 +2,23 @@
 
 [Home](../README.md) · [Install Vela](../guide/INSTALL.md) · [Lite tour](../lite/gallery/README.md) · [Media kit](../guide/MEDIA-KIT.md)
 
+## Vela 3.0.13
+
+**Press OK during a show** to see how much time is left and what starts next. With that strip open, press **Left** for playback controls or **Right** to browse channels.
+
+[![One strip with Sintel, the next show and remote shortcuts](313-player.webp)](313-player.webp)
+
+| Browse without tuning away | Change subtitles and picture settings |
+| --- | --- |
+| [![Three bars mark 24h while Antena 3 is selected](313-channels.webp)](313-channels.webp) | [![Playback controls with Subtitles selected](313-controls.webp)](313-controls.webp) |
+
+| Guide | Home |
+| --- | --- |
+| [![A preview of Sintel above six channels](313-guide.webp)](313-guide.webp) | [![Continue watching and recently added titles](313-home.webp)](313-home.webp) |
+| [![Full posters with the action below](313-posters.webp)](313-posters.webp) | [![Episode progress in the sidebar](313-series.webp)](313-series.webp) |
+
+Captured at 1280 × 720 on Android 16 in the emulator using a demo library and schedule. Player and guide images show [Sintel](https://durian.blender.org/) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Credits](CREDITS.md) · [Release notes](../guide/releases/3.0.13.md)
+
 ## Vela 3.0.12
 
 These are native 1280 × 720 captures from Android 16 with demonstration profiles, films, TV channels and schedules. Artwork and progress come from the connected services on your TV.

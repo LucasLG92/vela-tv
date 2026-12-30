@@ -82,32 +82,47 @@ final class VelaPlayerUi {
             c.drawRoundRect(edge,40*unit,40*unit,ink);
             ink.setStyle(Paint.Style.FILL);ink.setColor(0x16FFFFFF);
             c.drawRoundRect(b.left+28*unit,b.top+146*unit,b.right-52*unit,b.top+206*unit,30*unit,30*unit,ink);
-            ink.setColor(0x24FFFFFF);
-            c.drawRect(b.left+46*unit,b.top+897*unit,b.right-70*unit,b.top+899*unit,ink);
         }
         @Override public void setAlpha(int a){}
         @Override public void setColorFilter(android.graphics.ColorFilter f){}
         @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
-    static String pickerHint(){
-        return "OK  ·  "+L10n.text("Watch")+"       "+L10n.text("Hold OK")+"  ·  "+L10n.text("Options");
+    static void pickerHint(TextView hint,boolean multiview){
+        if(multiview){hint.setText(L10n.text("OK · Add channel     Back · Cancel"));return;}
+        SpannableStringBuilder line=new SpannableStringBuilder("OK");
+        line.setSpan(new ForegroundColorSpan(VelaTheme.WHITE),0,2,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        line.append("  ").append(L10n.text("Watch")).append("       ");
+        int key=line.length();
+        line.append(L10n.text("Hold OK"));
+        line.setSpan(new ForegroundColorSpan(VelaTheme.WHITE),key,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        line.append("  ").append(L10n.text("Options"));
+        hint.setText(line);
     }
-    /** One drawing kit per drawer. These drawables are painted directly, never installed on a view. */
+    static String channelLabel(LiveTvData.Channel channel,String name,boolean favorite){
+        String dial=channel.antenna()&&!channel.number.isEmpty()?channel.number+" · ":"";
+        return (favorite?"★ ":"")+dial+name;
+    }
+    /** One brush per open drawer, shared by every row. No per-focus drawables or animations. */
     static final class PickerRows {
-        private final Drawable normal,selected;
+        private final int highlight;
         private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
-        PickerRows(Context context){
-            int accent=VelaReading.accent(context);
-            normal=VelaTheme.row(false,accent);
-            selected=VelaTheme.row(true,accent);
-        }
+        PickerRows(Context context){highlight=VelaTheme.pearl(VelaReading.accent(context));}
         void draw(Canvas canvas,int width,int height,float scale,boolean focused,boolean playing,int progress){
-            Drawable background=focused?selected:normal;
-            background.setBounds(0,0,width,height);
-            background.draw(canvas);
+            if(focused){
+                ink.setColor(highlight);
+                float radius=VelaTheme.CONTROL_RADIUS*scale;
+                canvas.drawRoundRect(0,0,width,height,radius,radius,ink);
+            }else{
+                ink.setColor(VelaTheme.LINE);
+                canvas.drawRect(20*scale,height-Math.max(1,scale),width-20*scale,height,ink);
+            }
             if(playing){
+                // Broadcast marker is separate from the remote focus and never pulses.
                 ink.setColor(focused?VelaTheme.INK:VelaTheme.WHITE);
-                canvas.drawCircle(13*scale,55*scale,4*scale,ink);
+                float cap=2*scale;
+                canvas.drawRoundRect(8*scale,51*scale,12*scale,63*scale,cap,cap,ink);
+                canvas.drawRoundRect(15*scale,43*scale,19*scale,63*scale,cap,cap,ink);
+                canvas.drawRoundRect(22*scale,47*scale,26*scale,63*scale,cap,cap,ink);
             }
             if(!focused||progress<0)return;
             float left=116*scale,top=91*scale,bottom=97*scale,length=478*scale,r=3*scale;
@@ -127,7 +142,7 @@ final class VelaPlayerUi {
         PickerCaption(Context c){
             super(c);setGravity(Gravity.CENTER);setTextColor(VelaTheme.SILVER);setTypeface(Ui.medium);
             setIncludeFontPadding(false);setMaxLines(2);setEllipsize(android.text.TextUtils.TruncateAt.END);
-            setTextSize(TypedValue.COMPLEX_UNIT_PX,21);
+            setTextSize(TypedValue.COMPLEX_UNIT_PX,20);
         }
         void message(String text){
             programme=null;
@@ -145,15 +160,18 @@ final class VelaPlayerUi {
             // Keep the range and the next programme together, even on a long playlist.
             // Reuse the two caption lines between the paging buttons.
             SpannableStringBuilder line=new SpannableStringBuilder();
-            if(paged)line.append(window).append("   ·   ");
+            if(paged)line.append(window).append("     ");
             int prefix=line.length();
-            line.append(L10n.text("Next")).append("   ").append(at);
-            if(paged&&getWidth()>0&&getPaint().measureText(line,0,line.length())>getWidth()-2){
-                line.delete(prefix,line.length()).append("→  ").append(at);
+            line.append(L10n.text("Coming up")).append(" · ").append(at);
+            int width=getLayoutParams()==null?getWidth():getLayoutParams().width;
+            if(paged&&width>0&&getPaint().measureText(line,0,line.length())>width-2){
+                line.delete(prefix,line.length()).append(L10n.text("Next")).append(" · ").append(at);
+                if(getPaint().measureText(line,0,line.length())>width-2)line.delete(prefix,line.length()).append("→  ").append(at);
             }
-            line.append(paged?"\n":"    ");
+            line.append("\n");
             line.setSpan(new ForegroundColorSpan(VelaTheme.SECONDARY),0,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             int start=line.length();line.append(p.title);
+            line.setSpan(new android.text.style.RelativeSizeSpan(1.18f),start,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             line.setSpan(new ForegroundColorSpan(VelaTheme.WHITE),start,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             setText(line);
         }
@@ -165,9 +183,9 @@ final class VelaPlayerUi {
         final Timeline rail;
         private View logo;
         private LiveTvData.Programme current,following,replay;
-        private String channelName="",onAir="",interval="";
+        private String channelName="",station="",interval="",begins="",ends="";
         private LiveTvData.Programme timed;
-        private boolean hasArtwork,hasLiveTitle;
+        private boolean hasArtwork,hasLiveTitle,joined;
         private long shownMinutes=Long.MIN_VALUE;
         private String shownStation="",shownInterval="";
         private float scale=1;
@@ -178,7 +196,8 @@ final class VelaPlayerUi {
             channel=label(context,Ui.semibold,VelaTheme.cue(VelaReading.accent(context)));
             title=label(context,Ui.displaySemibold,VelaTheme.WHITE);
             remaining=label(context,Ui.medium,VelaTheme.WHITE);
-            remaining.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+            remaining.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+            remaining.setFontFeatureSettings("tnum");
             title.setLetterSpacing(-.024f);
             title.setSingleLine(false);title.setMaxLines(1);title.setHorizontallyScrolling(false);
             title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
@@ -202,20 +221,19 @@ final class VelaPlayerUi {
             if(name==null)name="";
             if(name.equals(channelName))return;
             channelName=name;shownStation=null;
-            // Keep a favourite and a tuner dial visible even when the channel has a logo.
-            onAir=name.contains(" · ")?name:(name.startsWith("★ ")?"★ ":"")+L10n.text("On now");
+            // A station logo can be ambiguous. Retain the actual dial, name and favourite.
+            station=name.isEmpty()?L10n.text("On now"):name+"   ·   "+L10n.text("On now");
             updateLabel();
         }
         void artAvailable(boolean available){
             if(hasArtwork!=available){hasArtwork=available;updateLabel();}
         }
         private void updateLabel(){
-            String station=hasLiveTitle&&hasArtwork?onAir:channelName;
+            String name=hasLiveTitle&&hasArtwork?station:channelName;
             String slot=hasLiveTitle?interval:"";
-            if(station.equals(shownStation)&&slot.equals(shownInterval))return;
-            shownStation=station;shownInterval=slot;
-            String label=slot.isEmpty()?station:station.isEmpty()?slot:station+"   ·   "+slot;
-            channel.setText(label);
+            if(name.equals(shownStation)&&slot.equals(shownInterval))return;
+            shownStation=name;shownInterval=slot;
+            if(!name.contentEquals(channel.getText()))channel.setText(name);
             channel.setContentDescription(channelName+(slot.isEmpty()?"":" · "+slot));
         }
         void bind(LiveTvData.Programme on,LiveTvData.Programme after,LiveTvData.Programme archive,long now){
@@ -230,10 +248,15 @@ final class VelaPlayerUi {
             boolean future=replay==null&&following!=null&&(on==null||following.start>=on.end)
                     &&next.bind(following.title,following.start,following.end,now);
             if(!future)next.bind(null,0,0,now);
+            boolean consecutive=future&&live&&following.start==on.end;
             if(timed!=on){
+                if(on!=null&&(timed==null||timed.start!=on.start||timed.end!=on.end)){
+                    begins=time(on.start);ends=time(on.end);interval=begins+"–"+ends;
+                    shownMinutes=Long.MIN_VALUE;
+                }
                 timed=on;
-                interval=on==null?"":time(on.start)+"–"+time(on.end);
             }
+            if(joined!=consecutive){joined=consecutive;shownMinutes=Long.MIN_VALUE;}
             hasLiveTitle=live;updateLabel();
             String programme=replay!=null?replay.title:live?on.title:L10n.text("Programme information unavailable");
             if(!programme.contentEquals(title.getText())){
@@ -245,12 +268,14 @@ final class VelaPlayerUi {
             long minutes=live?on.remainingMinutes(now):replay==null?-1:-2;
             if(shownMinutes!=minutes){
                 shownMinutes=minutes;
-                remaining.setText(replay!=null?L10n.text("Past programme · ")+time(replay.start):
-                        live?LiveTvActivity.remainingText(minutes):"");
+                // A contiguous hand-off is labelled once, above the following title.
+                String text=replay!=null?L10n.text("Past programme · ")+time(replay.start):
+                        live?(joined?"":ends+"   ·   ")+LiveTvActivity.remainingText(minutes):"";
+                if(!text.contentEquals(remaining.getText())){remaining.setText(text);requestLayout();}
             }
             boolean newRail=live&&rail.getVisibility()!=VISIBLE;
             rail.setVisibility(live?VISIBLE:GONE);
-            rail.value(live?on.progress(now):0,future&&live&&following.start==on.end);
+            rail.value(live?on.progress(now):0,joined);
             if(newRail)rail.reveal();
             remaining.setVisibility(live||replay!=null?VISIBLE:GONE);
         }
@@ -259,7 +284,11 @@ final class VelaPlayerUi {
             if(getVisibility()!=VISIBLE)return;
             if(shortcuts==null){
                 shortcuts=label(getContext(),Ui.medium,VelaTheme.SILVER);
-                shortcuts.setText("←  "+L10n.text("Playback controls")+"       "+L10n.text("Channels")+"  →");
+                SpannableStringBuilder keys=new SpannableStringBuilder("←  ").append(L10n.text("Playback controls"))
+                        .append("       ").append(L10n.text("Channels")).append("  →");
+                keys.setSpan(new ForegroundColorSpan(VelaTheme.WHITE),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                keys.setSpan(new ForegroundColorSpan(VelaTheme.WHITE),keys.length()-1,keys.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                shortcuts.setText(keys);
                 shortcuts.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 addView(shortcuts,new LayoutParams(0,0));
             }
@@ -293,18 +322,32 @@ final class VelaPlayerUi {
         }
         @Override protected void onMeasure(int w,int h){
             scale=Math.min(MeasureSpec.getSize(w)/1920f,MeasureSpec.getSize(h)/1080f);
+            if(scale<=0){super.onMeasure(w,h);return;}
             boolean withNext=next.getVisibility()==VISIBLE;
             int origin=100,span=1720,split=origin+Math.round(span*Timeline.NEXT);
-            // Allocate each programme its own lane. Minutes never chase the playhead.
             int edge=withNext?split:origin+span;
-            if(logo!=null)place(logo,origin,818,104,110,0);
-            place(channel,230,810,edge-258,38,26);
-            place(title,228,850,edge-252,90,0);
-            fitTitle(title,(edge-252)*scale,62*scale,39*scale);
-            place(next,split+18,810,origin+span-split-18,130,0);
-            place(rail,origin,948,span,24,0);
-            place(remaining,origin,982,870,42,25);
-            if(shortcuts!=null)place(shortcuts,980,982,840,42,23);
+            boolean missing=!hasLiveTitle&&replay==null;
+            if(logo!=null)place(logo,origin,799,108,118,0);
+            place(channel,236,777,edge-268,44,missing?32:28);
+            place(title,234,825,edge-262,108,0);
+            fitTitle(title,(edge-262)*scale,(missing?44:62)*scale,41*scale);
+            place(next,split+20,777,origin+span-split-20,156,0);
+            // The time row is independent of the title length and the remote hints.
+            // Its right endpoint is shared with the current programme's title.
+            int gap=28,footer=951;
+            place(remaining,origin,footer,split-origin-gap,54,27);
+            if(hasLiveTitle){
+                int label=Math.min(720,10+(int)Math.ceil(remaining.getPaint().measureText(remaining.getText(),0,remaining.length())/scale));
+                place(remaining,split-gap-label,footer,label,54,0);
+                place(rail,origin,footer,joined?span:split-origin,54,0);
+                rail.timing(begins,(label+gap+24)*scale,27*scale);
+            }
+            remaining.setGravity((hasLiveTitle?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);
+            if(shortcuts!=null){
+                int room=origin+span-split-16;
+                float em=shortcuts.getPaint().measureText(shortcuts.getText(),0,shortcuts.length())/shortcuts.getTextSize();
+                place(shortcuts,split+16,footer,room,54,Math.max(19,Math.min(25,(int)((room-6)/em))));
+            }
             super.onMeasure(w,h);
         }
     }
@@ -397,37 +440,55 @@ final class VelaPlayerUi {
     static final class Timeline extends View {
         static final float NEXT=.70f;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint clock=new Paint(Paint.ANTI_ALIAS_FLAG);
         private int progress;
         private final int elapsedColor;
         private boolean next;
-        private float reveal=1;
-        private android.animation.ValueAnimator entrance;
-        Timeline(Context c){super(c);elapsedColor=VelaTheme.cue(VelaReading.accent(c));setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        private String start="";
+        private float trackLeft,reserved,baseline;
+        private long revealStart;
+        Timeline(Context c){
+            super(c);elapsedColor=VelaTheme.cue(VelaReading.accent(c));setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            clock.setTypeface(Ui.medium);clock.setColor(VelaTheme.WHITE);clock.setFontFeatureSettings("tnum");
+        }
+        void timing(String time,float right,float textSize){
+            if(start.equals(time)&&reserved==right&&clock.getTextSize()==textSize)return;
+            start=time;reserved=right;
+            clock.setTextSize(textSize);
+            trackLeft=clock.measureText(time)+textSize*.88f;
+            baseline=-(clock.ascent()+clock.descent())*.5f;
+            invalidate();
+        }
         void value(int elapsed,boolean hasNext){
             if(progress==elapsed&&next==hasNext)return;
             progress=Math.max(0,Math.min(1000,elapsed));next=hasNext;invalidate();
         }
         float position(){return (next?NEXT:1f)*progress/1000f;}
         void reveal(){
-            if(entrance!=null)entrance.cancel();
-            if(!isShown()||VelaFocus.reduced(getContext())){reveal=1;invalidate();return;}
-            if(entrance==null){
-                entrance=android.animation.ValueAnimator.ofFloat(0,1);entrance.setDuration(260);
-                entrance.setInterpolator(new android.view.animation.DecelerateInterpolator());
-                entrance.addUpdateListener(a->{reveal=(float)a.getAnimatedValue();invalidate();});
-            }
-            entrance.start();
+            revealStart=isShown()&&!VelaFocus.reduced(getContext())?android.view.animation.AnimationUtils.currentAnimationTimeMillis():0;
+            invalidate();
         }
         @Override protected void onVisibilityChanged(View v,int state){
             super.onVisibilityChanged(v,state);
-            if(state!=VISIBLE&&entrance!=null){entrance.cancel();reveal=1;}
+            if(state!=VISIBLE)revealStart=0;
         }
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),mid=getHeight()/2f,stroke=Math.max(1,mid*.21f),r=mid*.58f;
-            float end=next?w*NEXT:w,head=Math.max(r*1.35f,Math.min(end-r*1.35f,w*position()));
-            int save=c.save();c.clipRect(0,0,end*reveal,getHeight());
-            paint.setColor(0x54FFFFFF);c.drawRoundRect(0,mid-stroke,end,mid+stroke,stroke,stroke,paint);
-            paint.setColor(elapsedColor);c.drawRoundRect(0,mid-stroke,head,mid+stroke,stroke,stroke,paint);
+            float w=getWidth(),mid=getHeight()/2f,stroke=Math.max(1,mid*.12f),r=mid*.28f;
+            c.drawText(start,0,mid+baseline,clock);
+            float lane=next?NEXT:1f,end=w*lane-reserved;
+            if(end<=trackLeft+4*r)return;
+            float head=trackLeft+(end-trackLeft)*position()/lane;
+            head=Math.max(trackLeft+r*1.35f,Math.min(end-r*1.35f,head));
+            int save=c.save();
+            if(revealStart!=0){
+                // Only invalidate the thin timeline during its short entrance. No per-frame
+                // objects, animation listener, new timer or work while the panel is hidden.
+                float left=1-(android.view.animation.AnimationUtils.currentAnimationTimeMillis()-revealStart)/180f;
+                if(left>0){c.clipRect(0,0,end-(end-trackLeft)*left*left,getHeight());postInvalidateOnAnimation();}
+                else revealStart=0;
+            }
+            paint.setColor(0x63FFFFFF);c.drawRoundRect(trackLeft,mid-stroke,end,mid+stroke,stroke,stroke,paint);
+            paint.setColor(elapsedColor);c.drawRoundRect(trackLeft,mid-stroke,head,mid+stroke,stroke,stroke,paint);
             paint.setColor(0xFF171719);c.drawCircle(head,mid,r*1.35f,paint);
             paint.setColor(elapsedColor);c.drawCircle(head,mid,r,paint);c.restoreToCount(save);
         }
@@ -446,7 +507,6 @@ final class VelaPlayerUi {
         return count>1&&dark*10>=count*6;
     }
     static String time(long seconds){return new java.text.SimpleDateFormat("HH:mm",Ui.locale()).format(new java.util.Date(seconds*1000));}
-    static Drawable row(Context c,boolean focus){return VelaTheme.row(focus,VelaReading.accent(c));}
     static void tab(TextView v,boolean selected){
         v.setSelected(selected);control(v,selected,true);
     }

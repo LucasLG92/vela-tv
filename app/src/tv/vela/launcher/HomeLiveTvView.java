@@ -185,7 +185,9 @@ final class HomeLiveTvView extends FrameLayout {
             groups.clear();allGroups.clear();guideOffset=0;selected=null;total=0;
             displayedGroup="";categoryPositions.clear();pendingPosition=null;categoryColumn=0;preferredSlot=-1;
             firstHomeCategory=startPage;main.removeCallbacks(switchCategory);categoryPending=false;
-            mode=LiveTvData.mode(activity);group=startPage?FAVORITES:LiveTvData.prefs(activity).getString("tv-group-"+LiveTvData.hash(source),ALL);page=startPage?0:LiveTvData.prefs(activity).getInt("tv-page-"+LiveTvData.hash(source),0);render(false);}origin.setText((mode.equals("xtream")?"Xtream":mode.equals("antenna")?t("Antena","Antenna","Antena"):"M3U")+"  ⌄");if(player!=null){player.resume();if(loading)load(page,false);}else {
+            mode=LiveTvData.mode(activity);group=startPage?FAVORITES:LiveTvData.prefs(activity).getString("tv-group-"+LiveTvData.hash(source),ALL);page=startPage?0:LiveTvData.prefs(activity).getInt("tv-page-"+LiveTvData.hash(source),0);render(false);}origin.setText((mode.equals("xtream")?"Xtream":mode.equals("antenna")?t("Antena","Antenna","Antena"):"M3U")+"  ⌄");
+        VelaGuideHeader.toolbar(0,0,origin,organizeAction,discoverAction,guideMode);
+        if(player!=null){player.resume();if(loading)load(page,false);}else {
             boolean enteringGuide=guideMode&&channels.isEmpty();
             if(enteringGuide){
                 if(groups.isEmpty()){groups.addAll(baseGroups());syncCategories();}
@@ -461,7 +463,6 @@ final class HomeLiveTvView extends FrameLayout {
         if(!guideMode)ensureChannelControls();
         boolean moveFocus=host.ownsFocus()&&(categoryList.hasFocus()||guidePane.hasFocus()||hero.hasFocus()||channelPane.hasFocus());
         guideBackdrop.setVisibility(guideMode?VISIBLE:GONE);if(!guideMode)guideBackdrop.release();
-        VelaGuideHeader.toolbar(0,0,origin,organizeAction,discoverAction,guideMode);
         categoryDrawer.setVisibility(guideMode?VISIBLE:GONE);
         categoryViewport.setVisibility(guideMode?VISIBLE:GONE);
         hero.setVisibility(guideMode?GONE:VISIBLE);channelPane.setVisibility(guideMode?GONE:VISIBLE);guidePane.setVisibility(guideMode?VISIBLE:GONE);

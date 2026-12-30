@@ -255,6 +255,11 @@ public final class AndroidWidgetsTest extends Instrumentation {
         weatherPrefs.edit().clear().putString("city","").putString("mode","manual").commit();
         await(()->field(strip(),"snapshot")==null&&card("weather")!=null
                 &&((TextView)field(strip(),"city")).getText().toString().equals(L10n.text("Choose your city")));
+        if((Boolean)field(strip(),"ambient")){
+            await(()->((View)field(strip(),"city")).getHeight()==72);
+            check(((View)field(strip(),"temperature")).getVisibility()==View.GONE,"Empty weather duplicated its title");
+            check(card("weather").getContentDescription().toString().contains(L10n.text("Choose your city")),"Missing weather location prompt");
+        }
         openWeather();
         await(()->hub()!=null&&hub().page()==VelaHub.WEATHER);
         check(!windowText(L10n.text("Weather forecast")),"Unconfigured location displayed a forecast");
@@ -299,6 +304,11 @@ public final class AndroidWidgetsTest extends Instrumentation {
         long now=System.currentTimeMillis()/1000;VelaShows.prefs(context).edit().putString("rules","[\"Cine de noche\"]").putString("airings",new JSONArray().put(new JSONObject().put("title","Cine de noche").put("channel","La 1").put("start",now+1800).put("end",now+7200)).toString()).commit();
         String cls="tv.vela.launcher."+(lite?"LiteHomeActivity":"HomeActivity");activity=startActivitySync(new Intent().setClassName(context,cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));await(()->strip()!=null&&field(strip(),"snapshot")!=null);
         phase="native-header";await(()->{Object refresh=field(activity,"programmes");return refresh==null||field(refresh,"job")==null||((java.util.concurrent.Future<?>)field(refresh,"job")).isDone();});ui(()->{VelaShows.replace(context,Collections.singletonList(new VelaShows.Airing("Cine de noche","La 1",now+1800,now+7200)));});check(((Map<?,?>)field(strip(),"cards")).size()==4,"Header did not render the selected widgets");check(((TextView)field(strip(),"temperature")).getText().toString().equals("4 °C"),"Cached weather did not reach the header");check(!((View)((Map<?,?>)field(strip(),"details")).get("clock")).isShown(),"Clock still shows a subtitle");TextView clockOnly=(TextView)field(strip(),"clock");check(clockOnly.getTop()==0&&clockOnly.getHeight()==72,"Clock is not centred in its existing card");View parent=(View)strip().getParent();check(strip().getRight()<=parent.getWidth(),"Widget strip leaves its canvas");List<View> cards=new ArrayList<>((Collection<View>)((Map<?,?>)field(strip(),"cards")).values());for(int i=1;i<cards.size();i++)check(cards.get(i-1).getRight()<cards.get(i).getLeft(),"Widget cards overlap");
+        if((Boolean)field(strip(),"ambient")){
+            LinearLayout line=(LinearLayout)field(strip(),"line");
+            check(line.getShowDividers()==LinearLayout.SHOW_DIVIDER_MIDDLE,"Missing quiet header separators");
+            for(View v:cards)check((v.getBackground()!=null)==v.hasFocus(),"Only the active widget should have a plate");
+        }
         phase="programme widget invalidation";
         SharedPreferences.OnSharedPreferenceChangeListener observer=(SharedPreferences.OnSharedPreferenceChangeListener)field(strip(),"showsChanged");
         TextView headerClock=(TextView)field(strip(),"clock");

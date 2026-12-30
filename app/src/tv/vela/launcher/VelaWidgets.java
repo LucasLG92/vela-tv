@@ -109,9 +109,9 @@ final class VelaWidgets {
             if(active&&state.has("programme")&&(k==null||"airings".equals(k)||"rules".equals(k)))updateClock();
         };
         Strip(Context c){super(c);setFocusable(false);setClipChildren(false);line=new LinearLayout(c);line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);addView(line,new LayoutParams(-2,72,Gravity.RIGHT));refresh();}
-        private void pairDivider(){
-            // The common clock/weather pair reads as one unit. Preserve the width of custom strips.
-            if(ambient&&cards.size()==2&&cards.containsKey("clock")&&cards.containsKey("weather")){
+        private void dividers(){
+            // Share the existing gaps. Even the widest four widgets must fit alongside the guide.
+            if(ambient&&cards.size()>1){
                 GradientDrawable seam=VelaTheme.shape(0x4AF4F6F4,1);
                 seam.setSize(2,34);
                 line.setDividerDrawable(seam);
@@ -125,14 +125,12 @@ final class VelaWidgets {
         void ambient(boolean enabled){
             if(ambient==enabled)return;
             ambient=enabled;
-            pairDivider();
-            for(Map.Entry<String,FrameLayout> entry:cards.entrySet()){
-                FrameLayout card=entry.getValue();
-                card.setBackground(background(entry.getKey(),card.hasFocus()));
-            }
+            dividers();
+            for(FrameLayout card:cards.values())card.setBackground(background(card.hasFocus()));
+            updateWeather();
         }
-        private Drawable background(String id,boolean focused){
-            if(ambient&&!focused&&(id.equals("clock")||id.equals("weather")))return null;
+        private Drawable background(boolean focused){
+            if(ambient&&!focused)return null;
             return plate(focused);
         }
         void host(Host value){host=value;}
@@ -153,8 +151,8 @@ final class VelaWidgets {
                 boolean wasFocused=hasFocus();signature=key;state=next;line.removeAllViews();cards.clear();values.clear();details.clear();icons.clear();clock=null;temperature=null;city=null;icon=null;symbol="";
                 for(String id:state.items){
                     int width=id.equals("clock")?180:id.equals("weather")?224:id.equals("date")?184:id.equals("programme")?300:id.equals("playing")?260:208;
-                    FrameLayout card=new FrameLayout(getContext());card.setId(View.generateViewId());card.setFocusable(true);card.setFocusableInTouchMode(true);card.setDefaultFocusHighlightEnabled(false);card.setBackground(background(id,false));
-                    LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(width,72);if(!cards.isEmpty())bounds.leftMargin=12;line.addView(card,bounds);cards.put(id,card);
+                    FrameLayout card=new FrameLayout(getContext());card.setId(View.generateViewId());card.setFocusable(true);card.setFocusableInTouchMode(true);card.setDefaultFocusHighlightEnabled(false);card.setBackground(background(false));
+                    LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(width,72);if(!cards.isEmpty())bounds.leftMargin=10;line.addView(card,bounds);cards.put(id,card);
                     boolean weatherCard=id.equals("weather"),withIcon=weatherCard||id.equals("programme")||id.equals("shortcut");int inset=weatherCard?66:withIcon?52:18,detailInset=weatherCard?inset:18;
                     TextView value=text(id.equals("clock")?32:weatherCard?26:20,VelaTheme.WHITE),detail=text(weatherCard?16:15,VelaTheme.SECONDARY);put(card,value,inset,10,width-inset-16,32);put(card,detail,detailInset,44,width-detailInset-(weatherCard?16:18),20);values.put(id,value);details.put(id,detail);
                     if(withIcon){ImageView image=new ImageView(getContext());image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setColorFilter(VelaTheme.WHITE);put(card,image,18,weatherCard?18:16,weatherCard?36:24,weatherCard?36:24);icons.put(id,image);if(id.equals("programme"))icon(image,"bell");}
@@ -174,10 +172,10 @@ final class VelaWidgets {
                         }else if(id.equals("shortcut")&&state.shortcut.startsWith("app:"))openShortcutApp();
                         else host.activate(id.equals("shortcut")?state.shortcut:id);
                     });
-                    card.setOnFocusChangeListener((v,f)->{card.setBackground(background(id,f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null&&!(id.equals("shortcut")&&shortcutAppIcon))icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
+                    card.setOnFocusChangeListener((v,f)->{card.setBackground(background(f));value.setTextColor(f?VelaTheme.INK:VelaTheme.WHITE);detail.setTextColor(f?VelaTheme.INK:VelaTheme.SECONDARY);if(icons.get(id)!=null&&!(id.equals("shortcut")&&shortcutAppIcon))icons.get(id).setColorFilter(f?VelaTheme.INK:VelaTheme.WHITE);if(f&&host!=null)host.focused();});
                     card.setOnKeyListener((v,k,e)->{if(k==KeyEvent.KEYCODE_DPAD_UP)return true;if(k==KeyEvent.KEYCODE_DPAD_DOWN){if(e.getAction()==KeyEvent.ACTION_DOWN&&(down==null||!down.isShown()||!down.requestFocus())&&host!=null)host.navigation();return true;}if(k==KeyEvent.KEYCODE_DPAD_LEFT&&cards.values().iterator().next()==v&&host!=null){if(e.getAction()==KeyEvent.ACTION_DOWN)host.navigation();return true;}return false;});
                 }
-                pairDivider();
+                dividers();
                 List<FrameLayout> ordered=new ArrayList<>(cards.values());for(int i=0;i<ordered.size();i++){FrameLayout card=ordered.get(i);card.setNextFocusRightId(ordered.get(Math.min(i+1,ordered.size()-1)).getId());if(i>0)card.setNextFocusLeftId(ordered.get(i-1).getId());if(down!=null)card.setNextFocusDownId(down.getId());}
                 if(wasFocused&&!focusFirst()&&down!=null)down.requestFocus();
             }
@@ -292,12 +290,16 @@ final class VelaWidgets {
                     if(!snapshot.fresh(now.getTime()))detail+=", "+snapshot.savedAge(now.getTime());
                     detail+=", "+AmbientWeather.condition(snapshot.code);
                 }
-                cards.get(id).setContentDescription(label(id)+", "+values.get(id).getText()+", "+detail);
+                CharSequence value=values.get(id).getText();
+                String name=label(id);
+                String reading=name.contentEquals(value)?name:name+", "+value;
+                cards.get(id).setContentDescription(detail.isEmpty()?reading:reading+", "+detail);
             }
         }
         private void updateWeather(){
             if(temperature==null)return;long now=System.currentTimeMillis();
             if(snapshot!=null&&snapshot.usable(now)){
+                cityPrompt(false);
                 temperature.setText(snapshot.degrees(AmbientWeather.fahrenheit(getContext())));
                 city.setText(snapshot.fresh(now)?snapshot.city:snapshot.compactAge(now));
                 weatherSymbol(AmbientWeather.icon(snapshot.code,snapshot.day));
@@ -305,10 +307,21 @@ final class VelaWidgets {
                 AmbientWeather.Place place=weather==null?null:weather.place();
                 boolean loading=weather!=null && (weather.recovering()||message.isEmpty()
                         ||message.startsWith(L10n.text("Loading weather for ")));
+                cityPrompt(ambient&&place==null&&!loading);
                 temperature.setText(L10n.text(place!=null && !loading?"No data":"Weather"));
                 city.setText(place!=null?place.name:loading?L10n.text("Loading weather…"):L10n.text("Choose your city"));
                 weatherSymbol("");
             }
+        }
+        // Keep the weather action reachable with no empty reading or two-line setup prompt.
+        private void cityPrompt(boolean prompt){
+            if((temperature.getVisibility()==GONE)==prompt)return;
+            temperature.setVisibility(prompt?GONE:VISIBLE);
+            LayoutParams params=(LayoutParams)city.getLayoutParams();
+            params.topMargin=prompt?0:44;
+            params.height=prompt?72:20;
+            city.setLayoutParams(params);
+            city.setTextSize(TypedValue.COMPLEX_UNIT_PX,prompt?21:16);
         }
         private void weatherSymbol(String name){
             boolean visible=!name.isEmpty();

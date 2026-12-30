@@ -27,7 +27,8 @@ final class VelaPlaybackTray extends FrameLayout {
     private LinearLayout row;
     private final String programme;
     private final Drawable.ConstantState art;
-    private float pixels=1;
+    private float pixels;
+    private final int accent,cue;
     private final String channel;
     private final VelaPlaybackPanel.Model model;
     private final Runnable exit;
@@ -47,12 +48,21 @@ final class VelaPlaybackTray extends FrameLayout {
         this.programme=TextUtils.isEmpty(programme)?channel:programme.toString();
         art=logo==null?null:logo.getConstantState();
         canvas=new FrameLayout(c);addView(canvas,new LayoutParams(-1,-1));setBackground(VelaPlayerUi.shade());
-        buildStrip();
+        accent=VelaReading.accent(c);cue=VelaTheme.cue(accent);
+        // Usually the window already matches the display. Avoid building a 1080p
+        // strip and immediately throwing it away on HD and UHD televisions.
+        android.util.DisplayMetrics metrics=c.getResources().getDisplayMetrics();
+        resize(metrics.widthPixels,metrics.heightPixels);
     }
     private String focusedChoice(){
         return page!=null&&choiceIndex<options.size()?options.get(choiceIndex).choiceId:"";
     }
-    private void buildStrip(){
+    private void resize(int width,int height){
+        float fit=Math.min(width/1920f,height/1080f)*(1-2*VelaReading.margin(getContext()));
+        if(fit<=0||fit==pixels)return;
+        pixels=fit;
+        LayoutParams params=(LayoutParams)canvas.getLayoutParams();
+        params.width=px(1920);params.height=px(1080);params.gravity=Gravity.CENTER;
         String focused=focusedChoice();
         Context c=getContext();canvas.removeAllViews();
         int titleX=100;
@@ -60,21 +70,15 @@ final class VelaPlaybackTray extends FrameLayout {
             ImageView image=new ImageView(c);image.setImageDrawable(art.newDrawable(getResources()));
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);put(canvas,image,100,817,54,54);titleX=176;
         }
-        TextView title=label(38,VelaTheme.WHITE);
+        TextView title=label(40,VelaTheme.WHITE);
         title.setText(TextUtils.isEmpty(programme)?channel:programme);title.setTypeface(Ui.displaySemibold);put(canvas,title,titleX,806,990,69);
-        breadcrumb=label(20,VelaTheme.cue(VelaReading.accent(c)));breadcrumb.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(canvas,breadcrumb,1185,817,635,52);
+        breadcrumb=label(23,VelaTheme.SECONDARY);breadcrumb.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);put(canvas,breadcrumb,1185,817,635,52);
         View rule=new View(c);rule.setBackgroundColor(0x3DF4F6F5);put(canvas,rule,100,894,1720,1);
-        row=new LinearLayout(c);put(canvas,row,100,921,1720,103);
+        row=new LinearLayout(c);put(canvas,row,100,916,1720,108);
         render(focused);
     }
     @Override protected void onMeasure(int w,int h){
-        int width=MeasureSpec.getSize(w),height=MeasureSpec.getSize(h);
-        float fit=Math.min(width/1920f,height/1080f)*(1-2*VelaReading.margin(getContext()));
-        if(fit>0&&fit!=pixels){
-            pixels=fit;LayoutParams p=(LayoutParams)canvas.getLayoutParams();
-            p.width=px(1920);p.height=px(1080);p.gravity=Gravity.CENTER;
-            buildStrip();
-        }
+        resize(MeasureSpec.getSize(w),MeasureSpec.getSize(h));
         super.onMeasure(w,h);
     }
     private int px(int value){return Math.round(value*pixels);}
@@ -88,14 +92,17 @@ final class VelaPlaybackTray extends FrameLayout {
     }
     private void render(){render("");}
     private void render(String focused){
-        int target=page==null?groupIndex:choiceIndex;List<Item> all=model.items();options.clear();row.removeAllViews();
+        int target=page==null?groupIndex:choiceIndex;
+        List<Item> all=model.items();
+        options.clear();
+        int visible=0;
         if(page==null){
             for(int i=0;i<GROUPS.length;i++){
                 Group group=GROUPS[i];Item first=null,selected=null;
                 for(Item item:all)if(item.group==group){if(first==null)first=item;if(item.selected)selected=item;}
                 boolean available=first!=null;
                 String value=!available?L10n.text("Unavailable"):group==Group.MORE?L10n.text("Signal and playback"):selected!=null?selected.title:"—";
-                addChoice(i,L10n.text(group.label),value,false,available,i==target);
+                choice(visible++,i,L10n.text(group.label),value,false,available,"");
             }
         }else{
             for(Item item:all)if(item.group==page)options.add(item);
@@ -106,49 +113,102 @@ final class VelaPlaybackTray extends FrameLayout {
             choiceIndex=Math.min(target,options.size()-1);target=choiceIndex;
             int start=(choiceIndex/choicesPerPage)*choicesPerPage;
             for(int i=start;i<Math.min(start+choicesPerPage,options.size());i++){
-                Item item=options.get(i);addChoice(i,item.title,"",item.selected,true,i==target);
+                Item item=options.get(i);
+                choice(visible++,i,item.title,"",item.selected,true,item.choiceId);
             }
         }
+        if(row.getChildCount()>visible)row.removeViews(visible,row.getChildCount()-visible);
+        int slot=page==null?target:target%choicesPerPage;
+        // A tuner without audio tracks should enter on its first usable control.
+        if(!row.getChildAt(slot).isFocusable()){
+            int before=slot,after=slot;
+            while(++after<visible&&!row.getChildAt(after).isFocusable()){}
+            while(--before>=0&&!row.getChildAt(before).isFocusable()){}
+            slot=after<visible?after:before;
+        }
+        if(slot>=0)row.getChildAt(slot).requestFocus();
         updateBreadcrumb();
     }
     private void updateBreadcrumb(){
         String hint=page==null?L10n.text("Back · Return to programme"):L10n.text(page.label)+"   /   "+L10n.text("Back");
         if(page!=null&&options.size()>choicesPerPage)hint+="    "+(choiceIndex+1)+" / "+options.size();
-        breadcrumb.setText(hint);
+        if(!TextUtils.equals(hint,breadcrumb.getText()))breadcrumb.setText(hint);
     }
-    private void addChoice(int index,String title,String detail,boolean checked,boolean available,boolean focus){
-        Context c=getContext();FrameLayout tile=new FrameLayout(c);TextView name=label(26,VelaTheme.WHITE),value=label(19,VelaTheme.SECONDARY);
-        int width=page==null?416:1720/choicesPerPage-14;
-        int left=page==null?88:26;
-        if(page==null)put(tile,new Symbol(c,GROUPS[index]),26,29,44,44);
-        name.setText(title);value.setText(detail);
-        if(page!=null){
-            name.setSingleLine(false);
-            name.setMaxLines(2);
-            put(tile,name,left,4,width-(checked?59:11)-left,95);
-        }else put(tile,name,left,detail.isEmpty()?12:8,405-left,detail.isEmpty()?77:46);
-        if(!detail.isEmpty())put(tile,value,left,55,405-left,36);
-        TextView tick=label(27,VelaTheme.cue(VelaReading.accent(c)));if(checked){tick.setText("✓");put(tile,tick,width-49,29,38,40);}
-        tile.setFocusable(true);tile.setFocusableInTouchMode(true);tile.setDefaultFocusHighlightEnabled(false);
-        tile.setContentDescription(title+(detail.isEmpty()?"":", "+detail));tile.setSelected(checked);
-        tile.setOnFocusChangeListener((v,f)->{
-            if(f){
-                if(page==null)groupIndex=index;
-                else if(choiceIndex!=index){choiceIndex=index;updateBreadcrumb();}
+    // Slots survive repeated track callbacks and page turns. Keep only the
+    // visible page. The current action always comes from the latest options.
+    private void choice(int slot,int index,String title,String detail,boolean checked,boolean available,String id){
+        Choice tile=(Choice)row.getChildAt(slot);
+        if(tile!=null&&tile.group!=(page==null)){
+            row.removeAllViews();tile=null;
+        }
+        if(tile==null){
+            tile=new Choice(index);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(px(tile.width),px(108));
+            lp.rightMargin=px(14);row.addView(tile,lp);
+        }
+        tile.bind(index,title,detail,checked,available,id);
+    }
+    private final class Choice extends FrameLayout {
+        final boolean group=page==null;
+        final int width=group?416:1720/choicesPerPage-14;
+        final TextView name,value;
+        final Symbol symbol;
+        private int index=-1;
+        private String id;
+        Choice(int slot){
+            super(VelaPlaybackTray.this.getContext());
+            setDefaultFocusHighlightEnabled(false);
+            name=label(27,VelaTheme.WHITE);
+            name.setTypeface(Ui.displaySemibold);
+            if(group){
+                symbol=new Symbol(getContext(),GROUPS[slot]);
+                put(this,symbol,24,31,46,46);
+                put(this,name,88,10,width-104,44);
+                value=label(22,VelaTheme.SECONDARY);
+                put(this,value,88,53,width-104,40);
+            }else{
+                symbol=null;
+                name.setSingleLine(false);name.setMaxLines(2);
+                put(this,name,24,4,width-42,100);
+                value=label(27,cue);value.setText("✓");
+                put(this,value,width-49,31,38,44);
             }
-            style(tile,name,value,tick,available,f);
-        });
-        tile.setOnClickListener(v->{if(closed||tile.getParent()!=row)return;if(!available){Toast.makeText(c,L10n.text("This option is unavailable for the current signal."),Toast.LENGTH_SHORT).show();return;}activate(index);});
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(px(width),px(103));p.rightMargin=px(14);row.addView(tile,p);
-        style(tile,name,value,tick,available,false);if(focus)tile.requestFocus();
-    }
-    private void style(View tile,TextView name,TextView value,TextView tick,boolean available,boolean focused){
-        int accent=VelaReading.accent(getContext()),cue=VelaTheme.cue(accent);
-        tile.setBackground(focused?VelaTheme.shape(VelaTheme.pearl(accent),px(26)):null);
-        View first=((FrameLayout)tile).getChildAt(0);
-        if(first instanceof Symbol)((Symbol)first).tint(focused?VelaTheme.INK:available?cue:VelaTheme.MUTED);
-        name.setTextColor(focused?VelaTheme.INK:available?VelaTheme.WHITE:VelaTheme.SECONDARY);
-        value.setTextColor(focused?0xFF393F40:VelaTheme.SECONDARY);tick.setTextColor(focused?VelaTheme.INK:cue);
+            setOnFocusChangeListener((v,f)->{
+                if(f){
+                    if(group)groupIndex=index;
+                    else if(choiceIndex!=index){choiceIndex=index;updateBreadcrumb();}
+                }
+                style(f);
+            });
+            setOnClickListener(v->{if(!closed&&getParent()==row&&isEnabled())activate(index);});
+        }
+        void bind(int next,String title,String detail,boolean checked,boolean enabled,String choiceId){
+            boolean same=index==next&&TextUtils.equals(id,choiceId);
+            if(!same||!enabled){cancelPendingInputEvents();setPressed(false);}
+            if(same&&checked==isSelected()&&enabled==isEnabled()&&TextUtils.equals(title,name.getText())
+                    &&(!group||TextUtils.equals(detail,value.getText())))return;
+            index=next;id=choiceId;
+            setEnabled(enabled);setFocusable(enabled);setFocusableInTouchMode(enabled);
+            setClickable(enabled);setSelected(checked);
+            if(!TextUtils.equals(title,name.getText()))name.setText(title);
+            if(group)value.setText(detail);
+            else{
+                value.setVisibility(checked?VISIBLE:GONE);
+                int textWidth=px(width-(checked?82:42));
+                if(name.getLayoutParams().width!=textWidth){
+                    name.getLayoutParams().width=textWidth;
+                    name.requestLayout();
+                }
+            }
+            setContentDescription(detail.isEmpty()?title:title+", "+detail);
+            style(hasFocus());
+        }
+        void style(boolean focused){
+            setBackground(focused?VelaTheme.shape(VelaTheme.pearl(accent),px(26)):null);
+            if(group)symbol.tint(focused?VelaTheme.INK:isEnabled()?cue:VelaTheme.MUTED);
+            name.setTextColor(focused?VelaTheme.INK:isEnabled()?VelaTheme.WHITE:VelaTheme.MUTED);
+            value.setTextColor(focused?(group?0xFF393F40:VelaTheme.INK):group?VelaTheme.SECONDARY:cue);
+        }
     }
     /** Four small line symbols in the same coordinate space as their focus tile. */
     private static final class Symbol extends View {
@@ -195,7 +255,7 @@ final class VelaPlaybackTray extends FrameLayout {
         if(!closed)render();
     }
     void moreOptionsChanged(){if(advanced!=null)advanced.refreshOptions();}
-    void tracksChanged(){removeCallbacks(redraw);post(redraw);}
+    void tracksChanged(){if(!closed){removeCallbacks(redraw);post(redraw);}}
     boolean remote(KeyEvent e){
         if(advanced!=null)return advanced.remote(e);
         int key=e.getKeyCode();boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
@@ -209,7 +269,12 @@ final class VelaPlaybackTray extends FrameLayout {
         if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
             if(down){
                 int delta=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;
-                if(page==null){int next=Math.max(0,Math.min(GROUPS.length-1,groupIndex+delta));row.getChildAt(next).requestFocus();}
+                if(page==null){
+                    for(int i=groupIndex+delta;i>=0&&i<row.getChildCount();i+=delta){
+                        View next=row.getChildAt(i);
+                        if(next.isFocusable()&&next.requestFocus())break;
+                    }
+                }
                 else{int next=Math.max(0,Math.min(options.size()-1,choiceIndex+delta));if(next/choicesPerPage==choiceIndex/choicesPerPage)row.getChildAt(next%choicesPerPage).requestFocus();else{choiceIndex=next;render();}}
             }return true;
         }

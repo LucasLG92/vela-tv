@@ -49,6 +49,7 @@ final class TvTimelineView extends FrameLayout {
     private final List<List<ProgrammeSchedule.Slot>> rowSlots=new ArrayList<>();
     private final Actions actions;
     private final String[] fullNames=new String[ROWS],names=new String[ROWS],qualities=new String[ROWS],secondLines=new String[ROWS];
+    private final int[] dialWidth=new int[ROWS];
     private String dateLabel="";
     private long start,cursor,now;
     private int row,rowHeight=88;
@@ -117,6 +118,8 @@ final class TvTimelineView extends FrameLayout {
         names[i]=fullNames[i]=LiveTvActivity.displayName(channel.name);
         qualities[i]=channel.antenna()?channel.number:TvChannelNames.quality(channel.name);
         secondLines[i]=null;
+        dialWidth[i]=0;
+        if(categoryLabel!=null&&channel.antenna()&&!qualities[i].isEmpty()&&bindDial(i,channel))return;
         paint.setTypeface(Ui.semibold);
         paint.setTextSize((categoryLabel!=null&&qualities[i].isEmpty()?24:22)*textScale);
         int fit=paint.breakText(names[i],true,nameWidth(favoriteIds.contains(channel.id)),null);
@@ -132,6 +135,28 @@ final class TvTimelineView extends FrameLayout {
             qualities[i]=footer;
         }
         names[i]=names[i].substring(0,split);
+    }
+    // Keep an antenna number on the programme baseline when its full station
+    // name fits. For long or unbroken names preserve the wider two-line layout.
+    private boolean bindDial(int i,LiveTvData.Channel channel){
+        paint.setTypeface(Ui.medium);
+        paint.setTextSize(19*textScale);
+        int digits=Math.max(14,(int)Math.ceil(paint.measureText(qualities[i]))+2);
+        float room=nameWidth(favoriteIds.contains(channel.id))-digits-12;
+        if(room<40*textScale)return false;
+        paint.setTypeface(Ui.semibold);
+        paint.setTextSize(24*textScale);
+        if(paint.measureText(names[i])>room){
+            paint.setTextSize(22*textScale);
+            int fit=paint.breakText(names[i],true,room,null);
+            int split=names[i].lastIndexOf(' ',fit);
+            if(split<=0)return false;
+            String tail=names[i].substring(split+1);
+            if(paint.measureText(tail)>room)return false;
+            secondLines[i]=tail;names[i]=names[i].substring(0,split);
+        }
+        dialWidth[i]=digits;
+        return true;
     }
     private long loadStarted=android.os.SystemClock.elapsedRealtime();
     void data(List<LiveTvData.Channel> visible,Map<String,List<LiveTvData.Programme>> values,long from,LiveTvData.Channel selected,boolean waiting){
@@ -407,15 +432,17 @@ final class TvTimelineView extends FrameLayout {
                 c.drawRoundRect(0,top+21,4,top+rowHeight-29,2,2,paint);
             }
             boolean favorite=favoriteIds.contains(channels.get(i).id);
-            if(favorite)label(c,"★",stationWidth()-27,top+24,24,16,cue,Ui.medium);
-            boolean quality=!qualities[i].isEmpty();
+            int dial=dialWidth[i],reserve=dial==0?0:dial+12;
+            if(favorite)label(c,"★",stationWidth()-27-reserve,top+24,24,16,cue,Ui.medium);
+            boolean quality=dial==0&&!qualities[i].isEmpty();
             float middle=top+rowHeight/2f;
             float lineOffset=14*textScale;
-            float width=nameWidth(favorite);
+            float width=nameWidth(favorite)-reserve;
             boolean twoLines=quality||secondLines[i]!=null;
             label(c,names[i],CHANNEL_X,middle+(twoLines?3-lineOffset:5),width,integrated&&!twoLines?24:22,focused?cue:VelaTheme.WHITE,Ui.semibold);
             if(quality)label(c,qualities[i],CHANNEL_X,middle+3+lineOffset,nameWidth(),18,focused?cue:VelaTheme.SECONDARY,Ui.medium);
-            else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,nameWidth(),22,VelaTheme.WHITE,Ui.semibold);
+            else if(secondLines[i]!=null)label(c,secondLines[i],CHANNEL_X,middle+3+lineOffset,nameWidth()-reserve,22,VelaTheme.WHITE,Ui.semibold);
+            if(dial!=0)label(c,qualities[i],stationWidth()-12-dial,middle+3,dial,19,VelaTheme.SECONDARY,Ui.medium);
             c.save();c.clipRect(stationWidth(),top,w,top+rowHeight-2);
             List<ProgrammeSchedule.Slot> slots=rowSlots.get(i);
             for(int j=0;j<slots.size();j++){

@@ -1,6 +1,6 @@
 # Qué puedes hacer con Vela
 
-[Descargar Vela 3.0.12](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.12) · [Reproducción en directo](PLAYBACK.md) · [Novedades y rendimiento](releases/3.0.12.md#espa%C3%B1ol) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
+[Descargar Vela 3.0.13](https://github.com/LucasLG92/vela-tv/releases/tag/v3.0.13) · [Reproducción en directo](PLAYBACK.md) · [Novedades](releases/3.0.13.md#espa%C3%B1ol) · [Galería](../gallery/README.md) · [Instalación](INSTALL.es.md) · [English](FEATURES.md)
 
 Vela es un lanzador gratuito para Android TV y Google TV. La misma APK ofrece **Completa** desde Android 11 y **Lite** desde Android 8. Puedes cambiar de modo en **Ajustes → Sistema → Modo de Vela**.
 
@@ -24,6 +24,10 @@ En **Últimas subidas**, la acción aparece al pie del cartel que has selecciona
 En la barra lateral, detente en **Series** para ver el capítulo pendiente y el progreso. **Películas** aprovecha hasta tres carátulas que ya estén cargadas.
 
 ## Televisión y multivista
+
+Con el vídeo en pantalla, pulsa **OK** para ver el programa actual, cuánto queda y qué viene después. **Derecha** abre la lista de canales sobre el vídeo. Las tres barras señalan qué canal está sonando y la fila clara muestra dónde estás con el mando. Pulsa **OK** para cambiar de canal o **Atrás** para seguir viendo el mismo.
+
+Con la información del programa visible, **Izquierda** abre los controles. El mando salta las opciones que la señal no ofrece. Al cambiar una pista de audio o subtítulos, Vela vuelve a su grupo de controles.
 
 La guía conserva el ancho de las columnas al pasar del directo a la siguiente emisión. La cabecera reúne el horario, la foto, el progreso y el próximo programa. Si falta la imagen, Vela puede mostrar la sinopsis. Si consultas un programa futuro sin foto ni sinopsis, verás qué se emite ahora en ese canal cuando el dato esté disponible.
 

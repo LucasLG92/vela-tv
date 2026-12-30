@@ -27,7 +27,8 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         VelaWidgets.State state=new VelaWidgets.State();state.items.add("clock");state.format=1;
         ui(()->VelaWidgets.save(context,state));
         TvTimelineView guide=(TvTimelineView)timeline();
-        await(()->guide.programme()!=null);
+        View pane=(View)field(home,"content");
+        await(()->guide.programme()!=null&&pane.getTranslationX()==0f&&pane.getTranslationY()==0f);
         ui(entry::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         List<View> categories=(List<View>)field(field(home,"guide"),"categoryViews");
@@ -35,6 +36,10 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(guide::hasFocus);
         await(()->((ImageView)field(field(home,"guide"),"guideBackdrop")).getDrawable()!=null);
+        TextView coming=(TextView)field(field(home,"guide"),"nextWhen");
+        TextView secondary=(TextView)field(field(home,"guide"),"nextTitle");
+        TextView command=(TextView)field(field(field(home,"guide"),"guideHeader"),"command");
+        check(L10n.text("Coming up").contentEquals(coming.getText()),"Repeated the end of the current show");
         shot("guia");
         int width=guide.getWidth();
         android.graphics.Rect bounds=rect(guide);
@@ -42,6 +47,9 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
         check(width==1658&&drawer.getAlpha()==0f,"Guide does not use all available space");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         await(()->!guide.followsNow()&&bounds.equals(rect(guide)));
+        check(secondary.getTop()==command.getTop()&&secondary.getLeft()>command.getRight()&&
+                L10n.text("Back · Return to live TV").contentEquals(secondary.getContentDescription()),
+                "Future antenna programme does not show both keys together");
         shot("guia-despues");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         await(()->guide.hasFocus()&&guide.getWidth()==width&&guide.followsNow());
@@ -79,12 +87,24 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
             LiteAntennaPlayer p=holder[0];
             List<View> rows=(List<View>)field(p,"pickerRows");
             await(()->rows.size()==6&&rows.get(0).hasFocus());
-            ui(rows.get(1)::requestFocus);
+            View first=rows.get(0),last=rows.get(5);
+            ViewGroup picker=(ViewGroup)field(p,"picker");
+            View active=picker.findViewWithTag("@list");
+            key(KeyEvent.KEYCODE_DPAD_UP);
+            await(active::hasFocus);
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            await(first::hasFocus);
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            await(()->rows.get(1).hasFocus());
             await(()->((TextView)field(p,"pickerCaption")).getText().toString().contains("Antena 3 Noticias"));
             TextView counter=(TextView)field(p,"pickerCaption");
             await(()->counter.getLineCount()==2);
             check(counter.getText().toString().contains("1–6 / 7")&&counter.getLayout().getEllipsisCount(1)==0,"Next programme displaced the antenna count");
             check(((TextView)rows.get(1).findViewWithTag("show")).getText().toString().equals("La ruleta de la suerte"),"Antenna picker title mismatch");
+            check(((ViewGroup)first).getChildCount()==4&&(Boolean)field(first,"playing")&&!(Boolean)field(rows.get(1),"playing"),
+                    "Antenna progress or playback marker inflated extra views or followed focus");
+            check(((TextView)rows.get(1).findViewWithTag("name")).getText().toString().contains("2 · Antena 3")
+                    &&((TextView)rows.get(1).findViewWithTag("left")).length()>0,"Antenna dial or time missing");
             shot("antena-selector");
             TextView notice=(TextView)field(p,"message");
             check(Math.abs(notice.getPaddingRight()-notice.getPaddingLeft()-696*notice.getWidth()/1920f)<=1,"Tuner message is not centered in the uncovered picture");
@@ -95,8 +115,13 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
             ui(rows.get(5)::requestFocus);
             key(KeyEvent.KEYCODE_DPAD_DOWN);
             await(()->rows.size()==1&&rows.get(0).hasFocus()&&"7–7 / 7".contentEquals(((TextView)field(p,"pickerCaption")).getText()));
+            check(rows.get(0)==first&&field(p,"pickerCaption")==counter&&last.getVisibility()==View.GONE
+                    &&!(Boolean)field(first,"playing")&&((TextView)first.findViewWithTag("left")).length()==0,
+                    "Paging rebuilt the shell or kept the previous channel's playback state");
             key(KeyEvent.KEYCODE_DPAD_UP);
             await(()->rows.size()==6&&rows.get(5).hasFocus());
+            check(rows.get(5)==last&&picker.findViewWithTag("@list")==active&&(Boolean)field(first,"playing"),
+                    "Returning to the first page rebuilt the row slots or lost the tuned channel");
             ui(rows.get(1)::requestFocus);
             await(()->((TextView)field(p,"pickerCaption")).getText().toString().contains("Antena 3 Noticias"));
             ui(()->{
@@ -104,7 +129,8 @@ public final class LiteDiscoveryUiTest extends DiscoveryUiContract {
                 p.remote(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK));
             });
             check(notice.getPaddingRight()==notice.getPaddingLeft(),"Tuner notice stayed off centre after closing the list");
-            check(rows.isEmpty()&&field(p,"pickerCaption")==null,"Antenna drawer held onto its off-screen list");
+            check(rows.isEmpty()&&field(p,"pickerCaption")==null&&field(p,"pickerSlots")==null&&picker.getChildCount()==0
+                    &&((Map<?,?>)field(p,"programmes")).size()<=1,"Antenna drawer retained off-screen rows or programmes");
         }finally{
             ui(()->{if(holder[0]!=null){holder[0].close();surface.removeView(holder[0]);}});
         }

@@ -1,6 +1,18 @@
 # M3U, Xtream and antenna playback
 
-IPTV playback is available in Full mode. Open **Settings → Television** or hold OK while watching and open playback controls. The guide and player keep Vela's existing design.
+Full supports M3U, Xtream and antenna. Lite uses the TV’s antenna input. Open **Settings → Television** to configure your source.
+
+## While watching
+
+| Button | Action |
+| --- | --- |
+| OK | Show the current title, progress, time left and next programme, where available. |
+| Right | Browse channels over the video. The bars mark what is playing. Press OK on the highlighted row to tune in. |
+| Up from the first row | Return to the active list filter. Down takes you back into the list. |
+| Left or Menu | Left shows programme information, then opens playback controls on the next press. Menu opens them directly. Move sideways to choose an available group. |
+| Back | Leave a submenu or close the overlay. |
+
+When an audio or subtitle track list refreshes, the highlight follows the track by its identifier. If the track disappears, you can still choose from the remaining options.
 
 ## Start automatically, adjust when needed
 

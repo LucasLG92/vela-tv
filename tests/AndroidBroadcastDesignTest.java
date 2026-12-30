@@ -203,13 +203,15 @@ public final class AndroidBroadcastDesignTest extends Instrumentation {
             check(!view("panel").isShown()&&!view("intro").isShown(),"The video should be clear");photo("02-emision");if(tour)Thread.sleep(1400);
             key(KeyEvent.KEYCODE_DPAD_CENTER);check(view("panel").isShown(),"OK should restore programme information");Thread.sleep(350);photo("03-informacion");if(tour)Thread.sleep(2400);
             key(KeyEvent.KEYCODE_DPAD_LEFT);check(view("controls")!=null&&!view("panel").isShown(),"Playback controls should replace the programme HUD");photo("04-controles");if(tour)Thread.sleep(2200);
-            key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
-            VelaPlaybackTray activeTray=(VelaPlaybackTray)view("controls");
-            if(activeTray.findFocus()!=null&&activeTray.findFocus().getContentDescription()!=null&&!activeTray.findFocus().getContentDescription().toString().contains(",")){
-                photo("06-subtitulos");key(KeyEvent.KEYCODE_BACK);
-            }
-            key(KeyEvent.KEYCODE_DPAD_RIGHT);key(KeyEvent.KEYCODE_DPAD_CENTER);
             VelaPlaybackTray tray=(VelaPlaybackTray)view("controls");
+            // Only available groups take remote focus. A silent clip can start on Picture.
+            if(tray.findFocus().getContentDescription().toString().startsWith(L10n.text("Audio")+","))key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            if(tray.findFocus().getContentDescription().toString().startsWith(L10n.text("Subtitles")+",")){
+                key(KeyEvent.KEYCODE_DPAD_CENTER);
+                photo("06-subtitulos");key(KeyEvent.KEYCODE_BACK);key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            }
+            check(tray.findFocus().getContentDescription().toString().startsWith(L10n.text("Picture")+","),"Picture missing from the command strip");
+            key(KeyEvent.KEYCODE_DPAD_CENTER);
             check(tray!=null&&tray.findFocus()!=null,"Missing picture choices");
             View pictureChoice=tray.findFocus();
             cancelKey(KeyEvent.KEYCODE_DPAD_CENTER);
