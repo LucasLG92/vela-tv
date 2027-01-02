@@ -47,12 +47,12 @@
     function headers(s) {
         if (s.plex) {
             const h = {'X-Plex-Client-Identifier': s.device || clientID(), 'X-Plex-Product': 'Vela',
-                'X-Plex-Version': '0.6.2', 'X-Plex-Platform': 'Tizen'};
+                'X-Plex-Version': '0.6.3', 'X-Plex-Platform': 'Tizen'};
             if (s.token) h['X-Plex-Token'] = s.token;
             return h;
         }
         return {Authorization: 'MediaBrowser Client="Vela", Device="Samsung TV", DeviceId="' +
-            (s.device || clientID()) + '", Version="0.6.2"' + (s.token ? ', Token="' + s.token + '"' : '')};
+            (s.device || clientID()) + '", Version="0.6.3"' + (s.token ? ', Token="' + s.token + '"' : '')};
     }
 
     async function request(s, path, options) {
@@ -246,6 +246,7 @@
             rating && rating <= 10 ? '★ ' + rating.toFixed(1) : ''].filter(Boolean).join(' · ');
         const series = String(p ? raw.grandparentRatingKey : raw.SeriesId);
         const item = {s, id, type, title, parent, number, year, subtitle, path, backdrop: backdropPath(s, raw),
+            added: p ? amount(raw.addedAt)*1000 : Date.parse(raw.DateCreated)||0,
             series: type === 'episode' && validID(s, series) ? series : '', art: name(s) + ':' + path, length,
             summary: label(p ? raw.summary : raw.Overview, 700), offset: offset < length ? offset : 0,
             watched: p ? amount(raw.viewCount) > 0 : !!user.Played};
@@ -280,7 +281,7 @@
     function publicCard(item, resume = false) {
         const image = pictures.get(item.art);
         const card = {id: item.s.serial + ':' + item.id, title: item.parent || item.title, subtitle: [name(item.s), item.number || item.subtitle].filter(Boolean).join(' · '),
-            description: item.summary, year: item.year, metadata: item.subtitle, episodeTitle: item.parent ? item.title : '',
+            description: item.summary, year: item.year, added: item.added, metadata: item.subtitle, episodeTitle: item.parent ? item.title : '',
             image: image && image.url || '', progress: item.length ? item.offset / item.length : 0,
             saved: item.s.saved.includes(item.id), section: category(item), service: name(item.s),
             secondsLeft: item.offset ? Math.ceil(item.length - item.offset) : 0,
@@ -290,7 +291,18 @@
                 current = item.s;
                 ctx.go('library', {item: item.id});
             }};
-        if (item.backdrop && !eco()) card.loadBackdrop = () => backdrop(item);
+        if (item.backdrop && !eco()) {
+            card.loadBackdrop = () => backdrop(item);
+            card.railArt = deliver => {
+                const before = background, job = backdrop(item), owned = background;
+                let active = true;
+                job.then(url => { if (active && url) deliver(url); });
+                return () => {
+                    active = false;
+                    if (owned !== before && background === owned) clearBackdrop();
+                };
+            };
+        }
         if (ctx.native && root.webapis && root.webapis.avplay && item.type !== 'show') {
             if (resume === true) card.play = () => quickPlay(item);
             else card.playFromHome = () => quickPlay(item, false);

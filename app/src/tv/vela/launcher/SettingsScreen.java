@@ -24,6 +24,11 @@ class SettingsScreen extends VelaScreen {
     private boolean returnToSetup,returnToCaller;
     private int entryPage;
     @Override protected void onCreate(Bundle state) {
+        if(navigation instanceof RailDestination){
+            view=new SettingsView(this);
+            setContentView(view);
+            return;
+        }
         super.onCreate(state);Watchdog.install(this);Ui.init(this);returnToCaller=getIntent().getBooleanExtra("returnToCaller",false);
         if(!getIntent().getBooleanExtra("fromSetup",false)&&Personalization.launchIfNeeded(owner)){finish();return;}
         if(HomeMode.state(this).optBoolean("switchPending"))HomeMode.verify(this);
@@ -209,7 +214,10 @@ class SettingsScreen extends VelaScreen {
                 row.setOnKeyListener((v,key,event)->{if(key!=KeyEvent.KEYCODE_DPAD_UP&&key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_LEFT&&key!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;if(event.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_DPAD_LEFT)navigation();else if(key==KeyEvent.KEYCODE_DPAD_RIGHT)focusOptions();else categories[Math.max(0,Math.min(categories.length-1,index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1)))].requestFocus();}return true;});
             }
             identity=new SettingsViewport.Identity(stage,heading,version());
-            building=false;render(22);categories[0].requestFocus();
+            building=false;
+            boolean preview=a.navigation instanceof RailDestination;
+            render(22,preview?-1:0);
+            if(!preview)categories[0].requestFocus();
         }
         private int categoryFor(int value){if(value==22||value==25)return 0;if(value==26||value==24||value==2||value>=17&&value<=20)return 1;if(value>=6&&value<=10)return 2;if(value==3||value>=14&&value<=16||value==21)return 3;if(value==11||value==12)return 4;if(value==23)return 5;if(value==4||value==5)return 7;return 6;}
         private int categoryAccent;

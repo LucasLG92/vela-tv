@@ -515,11 +515,14 @@ test('the expanded rail reuses a local image, skips remote images and restores t
     const data=[{title:'Drama',section:'series',description:'D',image:'https://remote.invalid/photo.jpg',progress:.5,secondsLeft:120}];
     let fetches=0;
     w.fetch=async()=>{fetches++;throw Error('preview request');};
-    w.VelaLibrary.home=()=>[{section:'resume',items:data}];
+    w.VelaLibrary.home=()=>[{section:'resume',items:[{title:'Pending',section:'series',progress:.7}]},
+        {section:'series',items:data}];
     press(40,37,40,40,40);
     await new Promise(resolve=>setTimeout(resolve,260));
     assert.equal(focus(),'Series');
     assert.match(d.querySelector('.railStory').textContent,/Drama/);
+    assert.doesNotMatch(d.querySelector('.railStory').textContent,/Pending/);
+    assert.equal(d.querySelector('.storyProgress'),null);
     assert.equal(d.querySelector('.railStory img'),null);
     assert.equal(fetches,0);
     data[0]={title:'Film',section:'movies',image:'media/p2.jpg'};
@@ -842,4 +845,42 @@ test('return to start requires a real suspension, preserves dialogs and never re
     assert.ok(d.querySelector('.editHome'));
     visible(false);visible(true);
     assert.ok(d.querySelector('.editHome'));
+});
+
+test('rail carousel releases its only artwork job and leaves remote focus alone',async t=>{
+    const {w,d,press,focus}=screen(t);
+    const later=w.setTimeout.bind(w);
+    let advance,released=0;
+    w.setTimeout=(fn,ms,...args)=>ms===6500?(advance=fn,0):later(fn,ms,...args);
+    const railArt=deliver=>{deliver('blob:fixture');return ()=>released++;};
+    const items=['Film A','Film A','Film B'].map(title=>({title,section:'movies',railArt}));
+    w.VelaLibrary.home=()=>[{section:'movies',items}];
+    press(40,37,40,40);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    assert.equal(d.querySelectorAll('.storyDots i').length,2);
+    assert.equal(d.querySelector('#peek h2').textContent,'Film A');
+    advance();
+    assert.equal(focus(),'Películas');
+    assert.equal(d.querySelector('#peek h2').textContent,'Film B');
+    assert.equal(released,1);
+    press(10009);
+    assert.equal(released,2);
+    assert.equal(d.querySelector('#peek').childElementCount,0);
+});
+
+test('rail renders the guide and the actual settings, HDMI and apps panels without entering',async t=>{
+    const {d,press,focus}=screen(t);
+    press(40,37);
+    for(const [name,selector] of [['TV en directo','.vl-timeline .vl-line'],['Entradas HDMI','.dv-inputs'],
+            ['Aplicaciones','.dv-apps'],['Ajustes','.preferences .prefRow']]){
+        for(let n=0;n<16&&focus()!==name;n++)press(40);
+        await new Promise(resolve=>setTimeout(resolve,300));
+        assert.equal(focus(),name);
+        assert.ok(d.querySelector('.railDestination '+selector),name);
+        assert.equal(d.querySelectorAll('.railDestination').length,1);
+        assert.equal(d.querySelector('#peek').hidden,true);
+    }
+    press(10009);
+    assert.equal(d.querySelector('.railDestination'),null);
+    assert.equal(focus(),'Sintel');
 });

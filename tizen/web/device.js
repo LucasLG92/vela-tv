@@ -114,7 +114,7 @@
         let rows = [], last, requested = false;
         const p = {
             c, t, root, section,
-            alive: () => current === p,
+            alive: () => c.preview ? root.isConnected : current === p,
             owns: () => root.contains(document.activeElement),
             clear() {
                 requested = requested && p.owns();
@@ -390,7 +390,7 @@
     function invalidateInputs(){
         if(inputRequest){
             clearTimeout(inputRequest.timer);
-            inputRequest.listener=null;
+            inputRequest.listener=inputRequest.preview=null;
             inputRequest=null;
         }
         ports=[];inputCache=null;inputTime=0;
@@ -439,6 +439,7 @@
             ports=detected;
             const notify=request.listener;request.listener=null;
             if(notify)notify(inputCache);
+            if(request.preview)request.preview(inputCache);
             if(changed&&context===c)c.changed();
         };
         if(!info||typeof info.getPropertyValue!=='function'){done(null);return;}
@@ -718,7 +719,8 @@
                 render(data ? (options.length ? '' : t('Sin fuentes disponibles')) : t('Acceso no disponible'));
             };
             render(t('Consultando…'));
-            queryInputs(force,done);
+            if(c.preview && inputRequest)inputRequest.preview=done;
+            else queryInputs(force,done);
         }
         const leave = event => {
             if (document.hidden || (event.type==='focusin' && !p.owns())) {
@@ -728,7 +730,10 @@
         document.addEventListener('visibilitychange',leave);
         document.addEventListener('focusin',leave);
         p.cleanup = () => {
-            if(inputRequest)inputRequest.listener=null;
+            if(inputRequest){
+                if(c.preview)inputRequest.preview=null;
+                else inputRequest.listener=null;
+            }
             document.removeEventListener('visibilitychange',leave);
             document.removeEventListener('focusin',leave);
             if (usb) usb.close();
@@ -947,7 +952,14 @@
         else sources(current,options.port);
         return current;
     }
+    function previewPanel(pane,section){
+        const p=panel({...context,pane,preview:true},section);
+        if(section==='apps')applications(p);
+        else sources(p);
+        return ()=>{if(p.cleanup)p.cleanup();};
+    }
     window.VelaDevice = {
+        previewPanel,
         init, mount, unmount, reset, refreshInputs,
         movePin,
         unpin(index) {

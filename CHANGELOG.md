@@ -1,5 +1,11 @@
 # Changelog
 
+## Android TV 3.0.14 and Samsung TV 0.6.3-beta.1
+
+- Preview the guide, HDMI, Apps and Settings from the sidebar. The remote stays in the menu until you enter.
+- Browse recent films and series with a motion-aware carousel and larger artwork.
+- [Android release notes](guide/releases/3.0.14.md) · [Samsung beta](tizen/BETA.md)
+
 ## Samsung TV · 0.6.2-beta.1
 
 - Settings → System → Samsung startup adds per-profile launch and return options, a test action and Smart Hub instructions.

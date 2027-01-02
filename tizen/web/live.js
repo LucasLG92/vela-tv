@@ -1089,6 +1089,56 @@
         }
         stage.append(categoryList);
     }
+    function programmeCells(slots,c,selectedProgramme,from,now,i,interactive){
+        for (const p of c.shows) {
+            if (p.end <= from || p.start >= from + SPAN) continue;
+            const x = Math.max(0,(p.start-from)/SPAN*100);
+            const width = Math.min(100,(p.end-from)/SPAN*100) - x;
+            const el = cell(c,p,p===selectedProgramme,now,true);
+            el.dataset.start=p.start;
+            el.style.left = x+'%';
+            el.style.width = width+'%';
+            el.classList.add('vl-absolute');
+            if (width < 10) el.classList.add('vl-narrow');
+            if (width < 5) el.classList.add('vl-thin');
+            if(interactive)el.onclick = ev => {
+                ev.stopPropagation(); row = i;
+                visit(p);
+                main('row:'+i); select(i);
+            };
+            slots.append(el);
+        }
+        if (!slots.children.length) slots.append(cell(c,null,true,now));
+        if (!selectedProgramme) slots.classList.add('vl-blank');
+    }
+    function previewGuide(container){
+        if(!db)return;
+        const now=Date.now(),from=Math.floor(now/(30*MIN))*30*MIN;
+        const channels=visible(), start=Math.min(offset(),Math.max(0,channels.length-1));
+        const root=make('section','vl vl-main'),timeline=make('section','vl-timeline');
+        const axis=make('div','vl-axis'),hours=make('div','vl-hours');
+        const selected=channels[row]||channels[start], show=selected&&activeShow(selected,now);
+        const feature=make('section','vl-feature'),title=make('h2');
+        if(show&&show.image){
+            const art=image(show.image);art.className='vl-art';feature.append(art);
+        }
+        title.append(make('span','',show?show.title:tr('Sin información')));
+        feature.append(title,make('div','vl-meta',selected?selected.title+(show?'   ·   '+time(show.start)+' – '+time(show.end):''):''));
+        const next=selected&&nextShow(selected,show);
+        if(next)feature.append(make('p','vl-after',tr('A continuación')+'   ·   '+time(next.start)+'   '+next.title));
+        for(let j=0;j<6;j++)hours.append(make('span','',time(from+j*30*MIN)));
+        const mark=make('i','vl-needle');mark.style.left=(100*(now-from)/SPAN)+'%';hours.append(mark);
+        axis.append(make('div','vl-tick',db.demo?tr('Guía de prueba'):tr('Canales')),hours);
+        timeline.append(axis);
+        for(let i=start;i<Math.min(channels.length,start+PAGE);i++){
+            const c=channels[i], line=make('button','vl-line'+(c===selected?' vl-chosen':''));
+            const name=make('div','vl-channel'),slots=make('div','vl-slots');
+            name.append(c.image?image(c.image):make('small','',pad(i+1)),make('span','',(favorite(c)?'★ ':'')+c.title));
+            programmeCells(slots,c,activeShow(c,now),from,now,i,false);
+            line.append(name,slots);timeline.append(line);
+        }
+        root.append(feature,timeline);container.append(root);
+    }
     function main(target) {
         if (!pane) return;
         if(target&&target.startsWith('row:'))beforeGroups=null;
@@ -1158,26 +1208,7 @@
                 const next = nextShow(c,selectedProgramme);
                 slots.append(cell(c,selectedProgramme,true,now),cell(c,next,false,now));
             } else {
-                for (const p of c.shows) {
-                    if (p.end <= from || p.start >= from + SPAN) continue;
-                    const x = Math.max(0,(p.start-from)/SPAN*100);
-                    const width = Math.min(100,(p.end-from)/SPAN*100) - x;
-                    const el = cell(c,p,p===selectedProgramme,now,true);
-                    el.dataset.start=p.start;
-                    el.style.left = x+'%';
-                    el.style.width = width+'%';
-                    el.classList.add('vl-absolute');
-                    if (width < 10) el.classList.add('vl-narrow');
-                    if (width < 5) el.classList.add('vl-thin');
-                    el.onclick = ev => {
-                        ev.stopPropagation(); row = i;
-                        visit(p);
-                        main('row:'+i); select(i);
-                    };
-                    slots.append(el);
-                }
-                if (!slots.children.length) slots.append(cell(c,null,true,now));
-                if (!selectedProgramme) slots.classList.add('vl-blank');
+                programmeCells(slots,c,selectedProgramme,from,now,i,true);
             }
             line.append(slots);
             line.addEventListener('focus',()=>{
@@ -1834,5 +1865,5 @@
         pane=controls=stage=dialog=categoryList=list=categories=discovery=returnToShelf=null;
         activeKey='';
     }
-    w.VelaLive = {init,mount,unmount,search,home,nextNotice,reset,publicURL,resume,remember,clearSaved};
+    w.VelaLive = {previewGuide,init,mount,unmount,search,home,nextNotice,reset,publicURL,resume,remember,clearSaved};
 })(window);

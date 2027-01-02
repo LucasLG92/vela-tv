@@ -1,7 +1,7 @@
 // Public metadata only. The PC signs and installs widgets. No APK, tokens or local data here.
 (function(root){
     'use strict';
-    const version='0.6.2-beta.1';
+    const version='0.6.3-beta.1';
     const repo='LucasLG92/vela-tv';
     const base='https://api.github.com/repos/'+repo+'/releases?per_page=24&page=';
     const limit=512*1024,hour=3600000;

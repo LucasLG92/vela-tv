@@ -167,10 +167,12 @@
             item.classList.toggle('more-below',i===start+slots-1&&start+slots<count);
         }
     }
-    let previewTimer,pinWait,editPin;
+    let previewTimer,pinWait,editPin,disposeStory;
     const peek=$('peek');
     function endPreview(){
-        clearTimeout(previewTimer);peek.hidden=true;peek.textContent='';peek.className='';
+        clearTimeout(previewTimer);
+        if(disposeStory){disposeStory();disposeStory=null;}
+        peek.hidden=true;peek.textContent='';peek.className='';
         $('shade').classList.remove('hasPeek');
     }
     const editable=r=>r&&(r.id==='home'||(lite()&&r.id==='inputs'));
@@ -180,12 +182,29 @@
         if(!pin && (!get('peek',true)||get('performance')==='eco'))return;
         previewTimer=setTimeout(()=>{
             if(!shell.classList.contains('open'))return;
-            const objects=pin?[]:root.VelaHub.peek(route.id);
-            if(!pin&&!objects.length&&!editable(route))return;
-            peek.hidden=false;
-            if(!pin && objects.length){
+            if(['settings','inputs','apps','live'].includes(route.id)){
+                const preview=document.createElement('section'), content=document.createElement('section');
+                preview.className='railDestination';preview.setAttribute('aria-hidden','true');
+                preview.setAttribute('inert','');
+                const heading=document.createElement('h1');
+                heading.textContent=route.id==='live'?t('Guía'):route.title;
+                preview.append(heading,content);$('shade').append(preview);
                 $('shade').classList.add('hasPeek');
-                root.VelaHub.renderPeek(peek,route,objects,editable(route));
+                const cleanup=route.id==='live'?root.VelaLive.previewGuide(content):
+                    route.id==='settings'?root.VelaHub.previewSettings(content):
+                    device.previewPanel(content,route.id);
+                for(const node of content.querySelectorAll('button,input,[tabindex]'))node.tabIndex=-1;
+                disposeStory=()=>{if(cleanup)cleanup();preview.remove();};
+                return;
+            }
+            const objects=pin?[]:root.VelaHub.peek(route.id);
+            const panel=['movies','series','library'].includes(route.id);
+            if(!pin&&!objects.length&&!editable(route)&&!panel)return;
+            peek.hidden=false;
+            if(!pin && (objects.length||panel)){
+                $('shade').classList.add('hasPeek');
+                disposeStory=root.VelaHub.renderPeek(peek,route,objects,editable(route),railIcon(route.id),
+                    !tv.classList.contains('still'));
                 return;
             }
             const label=document.createElement('h2');
@@ -193,6 +212,21 @@
             if(pin&&routes.length>15){
                 const start=routes.findIndex(r=>r.id.startsWith('pin'));
                 label.textContent+='   ·   '+(routes.indexOf(route)-start+1)+' / '+(routes.length-start-1);
+            }
+            if(pin&&!editPin){
+                $('shade').classList.add('hasPeek');
+                peek.className='railStory';
+                const copy=document.createElement('section');copy.className='storyCopy';
+                const tag=document.createElement('p');tag.className='kind';tag.textContent=t('Aplicaciones');
+                const hint=document.createElement('p');hint.textContent='OK  ·  '+t('Abrir')+'     /     '+t('Mantén OK para mover');
+                copy.append(tag,label,hint);peek.append(copy);
+                const badge=document.createElement('strong');badge.className='storyBadge';
+                badge.textContent=route.title.slice(0,1);peek.append(badge);
+                if(/^(media\/|blob:|file:|data:image\/|icon\.png$)/i.test(route.image||'')){
+                    const pic=document.createElement('img');pic.className='storyApp';pic.alt='';
+                    pic.onload=()=>{badge.hidden=true;};pic.src=route.image;peek.append(pic);
+                }
+                return;
             }
             if(pin){
                 const hint=document.createElement('p');

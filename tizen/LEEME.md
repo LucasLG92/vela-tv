@@ -1,4 +1,6 @@
-# Vela para televisores Samsung · 0.6.2-beta.1
+# Vela para televisores Samsung · 0.6.3-beta.1
+
+Explora la guía, los ajustes, las aplicaciones y las entradas HDMI desde la barra lateral. Películas y Series muestran las últimas incorporaciones.
 
 [Read in English](README.md) · [Pruebas y permisos del televisor](PRIVILEGIOS.md) · [Créditos de las imágenes y el vídeo](web/media/credits.txt) · [Licencia de Inter](web/media/OFL.txt)
 
@@ -20,7 +22,7 @@ Ve a **Ajustes → Sistema → Inicio en Samsung** en Vela. **Al abrir Vela** pe
 
 ### Apertura opcional desde el portátil
 
-Si ya tenías una versión anterior, extrae el ZIP de la 0.6.2 y usa la opción **2** de `Actualizar-Samsung.cmd` para renovar el asistente de Windows. La actualización del WGT solo cambia la aplicación de TV. Para instalar por primera vez utiliza la opción **1** una vez completados los pasos de certificados.
+Si ya tenías una versión anterior, extrae el ZIP de la 0.6.3 y usa la opción **2** de `Actualizar-Samsung.cmd` para renovar el asistente de Windows. La actualización del WGT solo cambia la aplicación de TV. Para instalar por primera vez utiliza la opción **1** una vez completados los pasos de certificados.
 
 | Opción | Función |
 | --- | --- |
@@ -30,7 +32,7 @@ Si ya tenías una versión anterior, extrae el ZIP de la 0.6.2 y usa la opción 
 
 El portátil tiene que estar encendido, con sesión iniciada y conectado a la misma red. Hace falta que la tele autorice ese portátil en modo desarrollador. **La conexión no indica con certeza que la tele se haya encendido.** Un corte de red puede abrir Vela sobre otra app. Un apagado breve o un televisor que mantiene la conexión durante el reposo pueden pasar inadvertidos. No se envía ninguna orden de encendido. Empieza por probar la opción de Samsung y utiliza la del portátil solo si la necesitas.
 
-## Qué probar en la beta 0.6.2
+## Qué probar en la beta 0.6.3
 
 - **Organizar la barra lateral.** Entra en **Ajustes → Inicio y aspecto → Barra lateral**. Mantén OK, mueve la sección con las flechas y confirma con OK. Pulsa derecha para ocultar o mostrar una sección. Revisa los iconos y elige **Guardar cambios** o **Cancelar**. Cada perfil guarda por separado el orden de Completa y Lite. Inicio y Ajustes permanecen fijos. Puedes mover Aplicaciones, que siempre queda accesible.
 - **Elegir cómo ver los HDMI.** En **Inicio y aspecto → Vista de HDMI**, elige **Tarjetas**, **Monitor** o **Cine**. Puedes recorrer los puertos sin cambiar la señal. Si hay conexión, el icono puede reflejar el nombre que le des al dispositivo. La vista previa y el cambio de entrada dependen de los permisos de Samsung.
@@ -57,7 +59,7 @@ El portátil tiene que estar encendido, con sesión iniciada y conectado a la mi
 
 ## Probar sin instalar
 
-Extrae **Vela-Samsung-0.6.2-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
+Extrae **Vela-Samsung-0.6.3-beta.1.zip** o abre la carpeta `tizen/` del repositorio. Ejecuta los comandos desde la carpeta que contiene `preview.py`.
 
 1. En un PC, abre `web/index.html`. Las flechas, Intro y Escape hacen de mando. El idioma se cambia en **Ajustes → Sistema → Idioma**.
 2. Para verlo en la tele, conecta un PC Windows con Python 3.12 y el televisor a la misma red doméstica de confianza. Abre `Probar-Samsung.cmd`, pulsa **S** y escribe en Samsung Internet la dirección completa que aparece en el PC. Si el navegador se queda con las flechas, usa el puntero.

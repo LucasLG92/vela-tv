@@ -309,9 +309,9 @@ nav button.more-below::after { border-width:0 2px 2px 0;bottom:10px }
 #tv .shelf.selected .card {border-radius:15px}
 
 /* Settings keep section names, preview and navigation in one fixed TV safe area. */
-#content>.settings.preferences {position:absolute;top:15px;bottom:15px;width:100%;margin:0;align-items:stretch}
+#content>.settings.preferences,.railDestination .settings.preferences {position:absolute;top:15px;bottom:15px;width:100%;margin:0;align-items:stretch}
 .preferences article {position:relative;width:462px;flex:none;border-right:1px solid #ffffff1a;padding:0 36px 0 0}
-#content .preferences h1 {font-size:41px;font-weight:600;line-height:1.13;letter-spacing:-1.6px;margin:6px 0 15px}
+#content .preferences h1,.railDestination .preferences h1 {font-size:41px;font-weight:600;line-height:1.13;letter-spacing:-1.6px;margin:6px 0 15px}
 #tv .preferences article p {font-size:24px;color:#c5c6c7;line-height:1.32;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 #tv .preferences .groups {position:absolute;top:196px;left:0;right:36px}
 #tv .preferences .groupButton {display:flex;justify-content:flex-start;background:none;height:72px;margin-bottom:8px;
@@ -437,3 +437,36 @@ nav button.more-below::after { border-width:0 2px 2px 0;bottom:10px }
 .editRail svg {width:62px;height:62px;padding:15px;fill:none;stroke:#d2d3d4;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .editRail .selected {background:#f6f7f5;stroke:#101113;border-radius:50%}
 .editTabs .hint {margin-left:24px}
+
+/* Expanded navigation only. The underlying pane retains its scroll and focus. */
+#peek .storyDots {display:flex;margin-top:56px}
+#peek .storyDots i {width:11px;height:11px;border-radius:8px;margin-right:14px;background:#ffffff50}
+#peek .storyDots .selected {width:54px;background:#fff}
+#peek .storySymbol,#peek .storyBadge {position:absolute;right:260px;top:380px;width:310px;height:310px}
+#peek .storySymbol {fill:none;stroke:#ffffff42;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+#peek .storyBadge {background:#ffffff12;border-radius:70px;text-align:center;line-height:310px;font-size:155px}
+#shade .railDestination {position:absolute;left:435px;top:82px;width:1645px;height:1010px;
+    transform-origin:top left;transform:scale(.85);pointer-events:none}
+.railDestination>h1 {font-size:44px;font-weight:600;letter-spacing:-1.6px;margin:0}
+.railDestination>section {position:absolute;top:100px;bottom:0;left:0;right:0}
+
+.railDestination .vl-feature .vl-meta {top:205px}
+
+#peek .storyReel {position:absolute;left:460px;bottom:110px;display:flex}
+#peek .storyReel figure {margin:0 24px 0 0;width:296px;min-width:0;opacity:.63}
+#peek .storyReel figure.selected {opacity:1}
+#peek .storyReel figure.selected img {transform:translateY(-9px)}
+#peek .storyReel figure.selected figcaption {border-color:#f4f4f6}
+#peek.railStory .storyReel img {width:296px;height:166px;position:static;border-radius:20px;object-fit:cover;display:block;-webkit-mask-image:none}
+#peek .storyReel figcaption {border-top:4px solid transparent;padding-top:16px;font-size:24px}
+#peek.withReel .storyCopy {top:39%;width:920px}
+#peek.withReel h2 {margin-top:23px}
+#peek.withReel .storyHint {margin-top:26px}
+
+/* Keep the last synopsis line clear of the filmstrip at large reading sizes. */
+#peek.withReel .storyCopy {top:72px;transform:none;height:640px;display:flex;flex-direction:column;justify-content:center}
+#peek.withReel .storyDescription {line-height:1.28}
+#peek.withReel .storyReel figcaption {color:#f5f5f7}
+#peek.withReel .storyReel figure:not(.selected) {opacity:1}
+#peek.withReel .storyReel figure:not(.selected) img {opacity:.68}
+.railDestination .vl-feature img.vl-art {border-radius:0;top:-182px;height:716px}

@@ -1,4 +1,6 @@
-# Vela for Samsung TV · 0.6.2-beta.1
+# Vela for Samsung TV · 0.6.3-beta.1
+
+Preview the guide, settings, apps and HDMI from the sidebar. Movies and Series now highlight recent additions.
 
 [Leer en español](LEEME.md) · [Device checks and permissions (ES)](PRIVILEGIOS.md) · [Media credits](web/media/credits.txt) · [Inter license](web/media/OFL.txt)
 
@@ -20,7 +22,7 @@ In Vela, open **Settings → System → Samsung startup**. Pick a fixed launch d
 
 ### Optional Windows launch
 
-Upgrading from an earlier kit? Extract 0.6.2 and use option **2** in `Actualizar-Samsung.cmd` to refresh the local Windows helper. Updating the TV widget only changes the TV app. For a first installation, use option **1** after completing certificate setup.
+Upgrading from an earlier kit? Extract 0.6.3 and use option **2** in `Actualizar-Samsung.cmd` to refresh the local Windows helper. Updating the TV widget only changes the TV app. For a first installation, use option **1** after completing certificate setup.
 
 | Option | Action |
 | --- | --- |
@@ -30,7 +32,7 @@ Upgrading from an earlier kit? Extract 0.6.2 and use option **2** in `Actualizar
 
 Keep the laptop awake and signed in on the same network with Developer Mode authorized. **Reconnection is only an approximation of power-on.** A network outage could interrupt another app. A short power cycle or a TV that keeps its development connection open in standby may go undetected. The helper sends no wake command. Try Samsung's setting first and use the Windows option only if needed.
 
-## What to try in beta 0.6.2
+## What to try in beta 0.6.3
 
 - **Arrange the sidebar.** Open **Settings → Home and appearance → Sidebar**. Hold OK, move with Up or Down and press OK again. Press Right to hide or show a section. Review the icons, then choose **Save changes** or **Cancel**. Each profile keeps separate Full and Lite layouts. Home and Settings stay fixed. Apps can move and always remains available.
 - **Choose an HDMI layout.** Select **Cards**, **Monitor** or **Cinema** under **Home and appearance → HDMI layout**. Moving between ports leaves the current source alone. Connected ports can show a device icon based on your chosen name. Preview and switching depend on Samsung permissions.
@@ -57,7 +59,7 @@ Keep the laptop awake and signed in on the same network with Developer Mode auth
 
 ## Try it without installing
 
-Extract **Vela-Samsung-0.6.2-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
+Extract **Vela-Samsung-0.6.3-beta.1.zip** or open the repository’s `tizen/` directory. Run commands from the folder containing `preview.py`.
 
 1. On a PC, open `web/index.html`. Use the arrows, Enter and Escape. To switch from Spanish, choose **Ajustes → Sistema → Idioma → English**.
 2. To preview on the TV, put a Windows PC with Python 3.12 and the TV on the same trusted home network. Run `Probar-Samsung.cmd`, press **S**, then enter the full address shown on the PC in Samsung Internet. Use the pointer if the browser captures arrow keys.

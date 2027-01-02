@@ -2,7 +2,7 @@
 
 ![Vela — Your library. Live TV. One remote. Android TV, Google TV and Samsung TV (Tizen beta).](gallery/vela-header.svg)
 
-**[Android APK 3.0.13](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.2 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
+**[Android APK 3.0.14](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.14/Vela-3.0.14.apk)** &nbsp; · &nbsp; **[Samsung TV · 0.6.3 beta](#samsung-tv--tizen-beta)** &nbsp; · &nbsp; [Explore screenshots](gallery/README.md) &nbsp; · &nbsp; [Español](guide/FEATURES.es.md)
 
 </div>
 
@@ -18,13 +18,13 @@ Choose what opens when you press **Home** on Android TV. On Samsung, open **Vela
 
 </div>
 
-**[New in 3.0.13](guide/releases/3.0.13.md)** · See what’s on now and next in one glance. Browse other channels while your show keeps playing. Switch sections with a short slide that never holds up the remote.
+**[New in 3.0.14](guide/releases/3.0.14.md)** · Explore the TV guide, apps, HDMI inputs and settings right from the sidebar. Pause on Movies or Series to see recent additions.
 
 ## Samsung TV · Tizen beta
 
-[**Download Samsung 0.6.2 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.2-beta.1/Vela-Samsung-0.6.2-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.2-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
+[**Download Samsung 0.6.3 beta · ZIP**](https://github.com/LucasLG92/vela-tv/releases/download/tizen-v0.6.3-beta.1/Vela-Samsung-0.6.3-beta.1.zip) · [Release notes](https://github.com/LucasLG92/vela-tv/releases/tag/tizen-v0.6.3-beta.1) · [Setup](tizen/README.md) · [En español](tizen/LEEME.md)
 
-**New in 0.6.2** · [Choose your start screen](tizen/README.md#samsung-startup) or reopen the last section in your profile. Try Samsung’s Autorun Last App or opt into the Windows helper to open Vela on TV reconnection. The Home button stays with Smart Hub.
+**New in 0.6.3** · Preview your guide and settings from the sidebar. Browse the latest additions from Plex and Jellyfin without losing your place.
 
 Check for Samsung betas in **Settings → System → Updates**. Set up [automatic installation on Windows](tizen/README.md#github-updates) to verify, sign and install future versions using your own TV certificate.
 
@@ -58,7 +58,7 @@ With the programme information visible, press **Left** for [audio, subtitles and
 
 **Make the guide yours.** Compare Guide and Channels side by side in Settings. Preview text size, row density, margins and contrast before settling back on the sofa.
 
-[Release notes](guide/releases/3.0.13.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
+[Release notes](guide/releases/3.0.14.md) · [See the guide](#live-tv) · [Playback settings](guide/PLAYBACK.md)
 
 ## Explore Home and the guide
 
@@ -188,7 +188,7 @@ These are navigation choices. We have not benchmarked Vela against the stock lau
 
 For Samsung TVs, use the [Tizen beta instructions](tizen/README.md). These steps install the Android release.
 
-1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.13/Vela-3.0.13.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
+1. **[Download the signed APK](https://github.com/LucasLG92/vela-tv/releases/download/v3.0.14/Vela-3.0.14.apk)** and open it on your TV with a file manager. Approve installation if Android asks.
 2. **Choose a mode and layout.** Try Vela as an app before setting it as your default Home. Check that you can return to the original launcher.
 3. **Connect your sources.** Use your own libraries, authorised playlists and installed apps. Vela does not supply films, paid channels or subscriptions.
 

@@ -769,6 +769,7 @@
             'Lite   ·   HDMI, '+t('Antena')+', '+t('Aplicaciones')
         ].join('\n'),{buttons:[button(t('Completa'),()=>choose(false)),button('Lite',()=>choose(true))]});
     }
+    function previewSettings(container){settings({container});}
     function settings(opts) {
         const lite=ctx.lite();
         const groups=[
@@ -780,10 +781,10 @@
             ['system','Sistema','M3 6H21M3 12H21M3 18H21M8 4V8M16 10V14M10 16V20']
         ];
         const parent={reading:'layout',rows:'layout',long:'keys',short:'keys',tvPrefs:'sources',updates:'system',startup:'system'};
-        let tab=section==='profiles'?'profiles':opts.tab||'layout',pos=0,rows=[],selections=[];
-        let atMenu=section==='settings'&&!opts.tab;
+        let tab=!opts.container&&section==='profiles'?'profiles':opts.tab||'layout',pos=0,rows=[],selections=[];
+        let atMenu=!!opts.container||section==='settings'&&!opts.tab;
         const saved=atMenu&&opts.restore&&positions.get('settings');
-        positions.delete('settings');
+        if(!opts.container)positions.delete('settings');
         if(saved){
             tab=saved.tab;pos=saved.pos;selections=saved.selections;atMenu=false;
         }
@@ -792,7 +793,7 @@
         function openGroup(i,enter){
             tab=groups[i][0];pos=0;selections=[];atMenu=!enter;draw();
         }
-        pane.append(main);main.append(desc,list);
+        (opts.container||pane).append(main);main.append(desc,list);
         function add(label,value,run,adjust){
             rows.push({label:t(label),value,run,adjust});
         }
@@ -1038,7 +1039,7 @@
             hints.append(element('span','ellipsis',t(atMenu?'← Menú de Vela     → Opciones':'Atrás para volver')));
             if(rows.length>8)hints.append(element('span','',(pos+1)+' / '+rows.length+'   ↑ ↓'));
             list.append(hints);
-            focus(main.querySelector('[data-sel]'));
+            if(!opts.container)focus(main.querySelector('[data-sel]'));
         }
         function back(){
             if(editor)return editor.back();
@@ -1203,15 +1204,15 @@
         if(id==='live')return w.VelaLive.home().sort((a,b)=>Number(b.id==='live-recent')-Number(a.id==='live-recent')).flatMap(row=>row.items);
         if(id==='home')return shelves(true).filter(r=>!r.hidden).flatMap(r=>r.items);
         if(['movies','series','library'].includes(id)){
-            const titles=w.VelaLibrary.home(true).flatMap(row=>row.items);
-            if(!titles.length&&id!=='series'&&ctx.get('samples',!ctx.native))return films.slice(0,3).map(movie);
-            return titles.filter(item=>id==='library'||item.section===id);
+            const rows=w.VelaLibrary.home(true);
+            const titles=rows.filter(row=>row.section!=='resume').flatMap(row=>row.items);
+            if(!rows.length&&id!=='series'&&ctx.get('samples',!ctx.native))return films.slice(0,3).map(movie);
+            return titles.filter(item=>id==='library'||item.section===id).sort((a,b)=>(b.added||0)-(a.added||0));
         }
         return [];
     }
-    // Opening the rail must not start another artwork request or borrow a live player.
-    // Only use a local poster, the already decoded backdrop or a bundled sample.
-    function renderPeek(box,route,objects,editable){
+    // The shell owns the lifetime of this passive scene, including pending artwork.
+    function renderPeek(box,route,objects,editable,symbol,motion){
         box.className='railStory';
         const cards=[],seen=new Set();
         for(const it of objects){
@@ -1219,43 +1220,81 @@
             cards.push(it);seen.add(it.title);
             if(cards.length===3)break;
         }
-        const item=cards[0];
-        if(!item){box.append(element('h2','',route.title));return;}
-        const same=section==='home'&&pane.querySelector('.hero h1');
-        const art=same&&same.textContent===item.title&&pane.querySelector('.focusArt.panorama:not([hidden])');
-        const local=src=>src&&/^(media\/|blob:|file:|data:image\/)/i.test(src)?src:'';
-        const wide=local(art&&art.getAttribute('src'))||local(item.landscape);
-        const src=wide||local(item.image);
-        if(src){
-            const pic=image(src);
-            pic.className=wide?'storyBackdrop':route.id==='apps'?'storyApp':'storyPoster';
-            box.append(pic);
+        const carousel=route.id==='movies'||route.id==='series';
+        const local=src=>src&&/^(media\/|blob:|file:|data:image\/|icon\.png$)/i.test(src)?src:'';
+        if(!cards.length){
+            const panel=element('section','storyCopy');
+            symbol.classList.add('storySymbol');
+            panel.append(element('h2','',route.title));box.append(symbol,panel);
+            if(editable)panel.append(element('p','storyHint',t('Mantén OK para editar Inicio')));
+            return;
         }
-        const copy=element('section','storyCopy');
-        const label=route.id==='series'&&(item.progress>0||item.nextEpisode)?t('Sigue con tu serie'):route.title;
-        copy.append(element('div','kind ellipsis',label),element('h2','',item.title));
-        const subtitle=mediaLine(item);
-        if(subtitle)copy.append(element('p','ellipsis',subtitle));
-        if(item.progress>0||item.secondsLeft>0){
-            const progress=element('div','storyProgress');
-            if(item.progress>0){
-                const track=element('span'),fill=element('i');
-                fill.style.width=Math.min(100,item.progress*100)+'%';
-                track.append(fill);progress.append(track);
+        let timer,release;
+        function show(index){
+            if(release){release();release=null;}
+            box.textContent='';
+            const item=cards[index];
+            const same=section==='home'&&pane.querySelector('.hero h1');
+            const art=same&&same.textContent===item.title&&pane.querySelector('.focusArt.panorama:not([hidden])');
+            const wide=local(art&&art.getAttribute('src'))||local(item.landscape);
+            const src=wide||local(item.image);
+            if(src){
+                const pic=image(src);
+                pic.className=wide?'storyBackdrop':'storyPoster';
+                box.append(pic);
             }
-            progress.append(element('strong','',remaining(item)));copy.append(progress);
-        }else if(item.description)copy.append(element('p','storyDescription',item.description));
-        if(cards.length>1){
-            const rest=element('div','storyMore');
-            for(const it of cards.slice(1)){
-                const info=element('div','storyRow');
-                info.append(element('span','ellipsis',it.title),element('small','ellipsis',remaining(it)||it.subtitle));
-                rest.append(info);
+            const copy=element('section','storyCopy');
+            if(!wide && item.railArt && (carousel||route.id==='library')){
+                release=item.railArt(url=>{
+                    const pic=image(url);pic.className='storyBackdrop';
+                    const poster=box.querySelector('.storyPoster');
+                    if(poster)poster.remove();
+                    box.insertBefore(pic,box.firstChild);
+                });
             }
-            copy.append(rest);
+            const label=carousel?route.title+'    /    '+t('Últimas subidas'):route.title;
+            copy.append(element('div','kind ellipsis',label),element('h2','',item.title));
+            const subtitle=mediaLine(item);
+            if(subtitle)copy.append(element('p','ellipsis',subtitle));
+            if(!carousel&&route.id!=='library'&&(item.progress>0||item.secondsLeft>0)){
+                const progress=element('div','storyProgress');
+                if(item.progress>0){
+                    const track=element('span'),fill=element('i');
+                    fill.style.width=Math.min(100,item.progress*100)+'%';
+                    track.append(fill);progress.append(track);
+                }
+                progress.append(element('strong','',remaining(item)));copy.append(progress);
+            }else if(item.description)copy.append(element('p','storyDescription',item.description));
+            const reel=(carousel||route.id==='home')&&cards.length>1&&cards.every(it=>local(it.landscape)||local(it.image));
+            box.classList.toggle('withReel',reel);
+            if(reel){
+                const strip=element('section','storyReel');
+                cards.forEach((it,i)=>{
+                    const frame=element('figure',i===index?'selected':'');
+                    frame.append(image(local(it.landscape)||local(it.image)),element('figcaption','ellipsis',it.title));
+                    strip.append(frame);
+                });
+                box.append(strip);
+            }
+            if(carousel&&cards.length>1){
+                const dots=element('section','storyDots');
+                cards.forEach((_,i)=>dots.append(element('i',i===index?'selected':'')));
+                if(!reel)copy.append(dots);
+                if(motion)timer=setTimeout(()=>show((index+1)%cards.length),6500);
+            }else if(!reel&&cards.length>1){
+                const rest=element('div','storyMore');
+                for(const it of cards.slice(1)){
+                    const info=element('div','storyRow');
+                    info.append(element('span','ellipsis',it.title),element('small','ellipsis',remaining(it)||it.subtitle));
+                    rest.append(info);
+                }
+                copy.append(rest);
+            }
+            if(editable)copy.append(element('p','storyHint',t('Mantén OK para editar Inicio')));
+            box.append(copy);
         }
-        if(editable)copy.append(element('p','storyHint',t('Mantén OK para editar Inicio')));
-        box.append(copy);
+        show(0);
+        return ()=>{clearTimeout(timer);if(release)release();};
     }
     function unmount(){
         generation++;
@@ -1288,5 +1327,5 @@
             }
         };
     }
-    w.VelaHub={init,mount,unmount,reset,weather,updateWidgets,peek,renderPeek,firstRun,demo};
+    w.VelaHub={previewSettings,init,mount,unmount,reset,weather,updateWidgets,peek,renderPeek,firstRun,demo};
 })(window);

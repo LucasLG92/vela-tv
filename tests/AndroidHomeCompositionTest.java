@@ -281,16 +281,14 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         List<View> sections=(List<View>)field(home,"sideButtons");
         check(sections.get(6).hasFocus(),"Down from Home did not select Live TV");
+        await(()->field(home,"destination")!=null&&
+                !((List<?>)field(field(field(home,"destination"),"guide"),"guideChannels")).isEmpty());
         shot("sidebar");
-        View caption=(View)field(home,"sidebarCaption");
-        View rail=(View)field(home,"sidebar"),foreground=(View)field(home,"surface");
-        check(caption.isShown()&&caption.getLeft()>rail.getRight()&&caption.getBottom()<=1080,
-                "Expanded menu should leave room for the film caption");
-        check(foreground.getAlpha()==0f&&((View)field(home,"wallpaper")).getAlpha()==1f
-                &&((TextView)field(home,"captionTitle")).getText().toString().equals(L10n.text("Live TV")),
-                "Television must replace the previous video caption without loading a second backdrop");
+        View caption=(View)field(home,"scene"),foreground=(View)field(home,"surface");
+        Object preview=field(home,"destination");
+        check(preview!=null&&field(preview,"guide") instanceof HomeLiveTvView&&sections.get(6).hasFocus(),
+                "Guide is missing or stole rail focus");
         ui(sections.get(1)::requestFocus);shot("movie-preview");
-        check(!((TextView)field(home,"captionDetail")).getText().toString().isEmpty(),"No local movies in preview");
         seriesSidebarChecks(sections,hero);
         ui(sections.get(6)::requestFocus);
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -306,89 +304,84 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         await(()->(prior.provider+prior.key).equals(field(home,"heroKey"))&&field(home,"heroBitmap")!=null);
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         ui(sections.get(2)::requestFocus);
-        await(()->field(home,"seriesFilm")!=null&&(hero.provider+hero.key).equals(field(home,"heroKey"))
-                &&field(home,"heroBitmap")!=null);
+        await(()->field(home,"sceneFilm")!=null);
         check(field(home,"selected")==prior&&sections.get(2).hasFocus(),"Preview changed the selected poster");
         key(KeyEvent.KEYCODE_BACK);
         await(()->(prior.provider+prior.key).equals(field(home,"heroKey"))&&field(home,"heroBitmap")!=null);
-        check(activity.getCurrentFocus()==poster&&field(home,"seriesFilm")==null
-                &&field(home,"seriesLogo")==null&&field(field(home,"seriesPreview"),"logo")==null,
-                "Back did not release the series artwork and restore the original poster");
+        check(activity.getCurrentFocus()==poster&&field(home,"sceneFilm")==null
+                &&field(home,"sceneRequest")==null&&field(caption,"art")==null&&field(home,"contextJob")==null,
+                "Back did not release artwork and restore the original poster");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
         key(KeyEvent.KEYCODE_DPAD_CENTER);
         await(()->(Boolean)field(home,"livePage"));
     }
     void seriesSidebarChecks(List<View> sections,PlexClient.Film hero)throws Exception{
-        phase="sidebar episode preview";
-        Object before=field(home,"heroBitmap");
-        VelaMoviePreview movies=(VelaMoviePreview)field(home,"moviePreview");
-        check(movies!=null&&movies.isShown()&&!movies.isFocusable()&&sections.get(1).hasFocus(),
-                "The movies preview must leave focus in the sidebar");
-        Bitmap[] covers=(Bitmap[])field(movies,"covers");
-        for(Bitmap cover:covers){
-            if(cover==null)continue;
-            boolean shared=false;
-            for(ImageView image:(List<ImageView>)field(home,"posterImages"))
-                if(image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
-                        &&((android.graphics.drawable.BitmapDrawable)image.getDrawable()).getBitmap()==cover)shared=true;
-            check(shared,"Movie preview allocated a different bitmap");
+        phase="sidebar new releases";
+        View scene=(View)field(home,"scene");
+        List<PlexClient.Film> films=(List<PlexClient.Film>)field(home,"films");
+        List<PlexClient.Film> movies=VelaRailScene.latest(films,1),series=VelaRailScene.latest(films,2);
+        check(movies.size()>1&&movies.get(0)==field(home,"sceneFilm")&&sections.get(1).hasFocus(),"Wrong movie preview");
+        check(!series.isEmpty(),"Missing new shows");
+        if(Visuals.duration(activity,1)>0){
+            Thread.sleep(6650);
+            check(field(home,"sceneFilm")==movies.get(1),"Movie carousel stalled");
         }
-        int movieTop=((View)field(home,"sidebarCaption")).getTop();
-        check(movieTop>0&&movies.getHeight()==CinemaHomeView.SidebarHeading.HEIGHT,"Movie caption is clipped");
-        check(((String)field(field(movies,"heading"),"source")).contains("Plex"),"Movie preview lost its common service");
-        List<PlexClient.Film> top=new ArrayList<>();
-        for(PlexClient.Film f:(List<PlexClient.Film>)field(home,"posterFilms"))
-            if("movie".equals(f.type)&&top.size()<3)top.add(f);
-        check(top.size()==3,"Missing fixture movies");
-        ui(()->{
-            try{
-                VelaMoviePreview partial=new VelaMoviePreview(activity);
-                for(int n=0;n<=3;n++){
-                    String description=partial.bind(top,n>2?covers[0]:null,n>1?covers[1]:null,n>0?covers[2]:null);
-                    for(PlexClient.Film film:top)check(description.contains(film.title),"Missing artwork suppressed an available title");
-                    if(n>0)check(((Bitmap[])field(partial,"covers"))[2]==covers[2],"A missing first poster discarded the third one");
-                    partial.clear();
-                    for(Bitmap b:(Bitmap[])field(partial,"covers"))check(b==null,"Partial preview retained a bitmap");
-                }
-            }catch(Exception e){throw new RuntimeException(e);}
-        });
-        Object original=field(home,"extraResume");
-        PlexClient.Film one=hero.withAlternative(null),two=hero.withAlternative(null);
-        one.title="The Mandalorian";one.seriesKey="preview-1";one.key="episode-preview-1";
-        one.episodeLabel="S3 · E5";one.lastPlayedMs=hero.lastPlayedMs-1000;
-        two.title="Breaking Bad";two.seriesKey="preview-2";two.key="episode-preview-2";
-        two.episodeLabel="S4 · E7";two.lastPlayedMs=hero.lastPlayedMs-2000;
-        PlexClient.Film next=hero.withAlternative(null);
-        next.nextEpisode=true;next.key="preview-next";
-        check(VelaSeriesPreview.episodes(Arrays.asList(next,hero,hero,one,two)).equals(Arrays.asList(hero,one,two)),
-                "Series must choose distinct episodes with actual progress first");
-        try{
-            ui(()->{try{set(home,"extraResume",Arrays.asList(one,two));}catch(Exception e){throw new RuntimeException(e);}});
-            key(KeyEvent.KEYCODE_DPAD_DOWN);
-            await(()->field(home,"seriesFilm")!=null);
-            View scene=(View)field(home,"seriesPreview");
-            check(scene.isShown()&&!scene.isFocusable()&&sections.get(2).hasFocus(),"Series took focus away from the capsule");
-            check(before!=null&&before==field(home,"heroBitmap")&&field(home,"selected")==hero,
-                    "Preview reloaded the current backdrop or changed the Home selection");
-            for(Bitmap cover:(Bitmap[])field(movies,"covers"))
-                check(cover==null,"The hidden movie preview retained a poster");
-            check(((TextView)field(home,"captionDetail")).getCompoundDrawables()[0]==null,"A hidden preview retained a thumbnail");
-            for(ImageView icon:(List<ImageView>)field(home,"appIcons")){
-                if(((View)icon.getParent()).getVisibility()==View.VISIBLE)
-                    check(icon.isShown()&&icon.getAlpha()>0&&icon.getDrawable()!=null,"Pinned app icon hidden by series preview");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        await(()->series.get(0)==field(home,"sceneFilm"));
+        check(scene.isShown()&&!scene.isFocusable()&&sections.get(2).hasFocus(),"Series took focus away from the capsule");
+        check(field(home,"selected")==hero&&field(home,"sceneFilm")!=hero,"Resume title leaked into latest series");
+        for(PlexClient.Film f:series)check(!f.continuing&&!f.nextEpisode&&!"movie".equals(f.type),"Unexpected series item");
+        await(()->field(scene,"art")!=null);
+        shot("series-preview");
+        for(int i:new int[]{3,4,5,7}){
+            ui(sections.get(i)::requestFocus);
+            shot("rail-"+i);
+            check(sections.get(i).hasFocus(),"Lost rail focus");
+            if(i==3)check(scene.isShown(),"Missing library");
+            else{
+                Object panel=field(field(home,"destination"),"screen");
+                check(i==4?panel instanceof AppsScreen:i==5?panel instanceof InputsScreen:panel instanceof SettingsScreen,
+                        "Wrong destination");
+                check(((VelaScreen)panel).content.isShown(),"Missing destination content");
+                check(!((VelaScreen)panel).content.hasFocus(),"Preview must not display a second focus target");
             }
-            check((Integer)field(scene,"count")==2&&Arrays.equals((String[])field(scene,"names"),new String[]{one.title,two.title})
-                    &&(Float)field(scene,"progress")==hero.progress&&ContinueWatching.remaining(hero).equals(field(scene,"time")),
-                    "Wrong pending programmes or playback position in the sidebar");
-            if(demoLogo)await(()->field(scene,"logo")!=null);
-            shot("series-preview");
-            check(((View)field(home,"sidebarCaption")).getTop()==movieTop
-                    &&((View)field(home,"sharedHeader")).getAlpha()==0f,"Preview headings or widget visibility drifted");
-            if(demoLogo)check(((RectF)field(scene,"logoBounds")).height()<=286.1f,"Series logo enlarged beyond the Home title");
-            result.putString("sidebar_preview","PASS shared artwork, episode timing and two pending titles, no extra focus target");
-        }finally{
-            ui(()->{try{set(home,"extraResume",original);}catch(Exception e){throw new RuntimeException(e);}});
+        }
+        List<View> pins=(List<View>)field(home,"appButtons");
+        for(View pin:pins)if(pin.isShown()){
+            ui(pin::requestFocus);
+            shot("rail-pin");
+            check(pin.hasFocus()&&scene.isShown()&&field(scene,"icon")!=null,"Missing pin artwork");
+            break;
+        }
+        result.putString("sidebar_preview","PASS latest films and shows, passive panels, focus retained");
+    }
+    private void seedRailGuide()throws Exception{
+        new M3uClient(context).configure("https://vela-fixture.invalid/rail.m3u","",false);
+        String[] channels={"La 1","La 2","Antena 3","Cuatro","Telecinco","laSexta"};
+        String[] shows={"Robot salvaje","La aventura del saber","Espejo público","Callejeros viajeros","Vamos a ver","Al rojo vivo"};
+        long now=System.currentTimeMillis()/1000;
+        java.text.SimpleDateFormat clock=new java.text.SimpleDateFormat("yyyyMMddHHmmss Z",Locale.ROOT);
+        StringBuilder xml=new StringBuilder("<tv>");
+        try(TvCatalogCache.Writer writer=new TvCatalogCache(context).writer(LiveTvData.source(context))){
+            for(int i=0;i<channels.length;i++){
+                String id="rail-"+i;
+                writer.add(new LiveTvData.Channel(id,channels[i],"Generalistas","",Collections.singletonList("https://vela-fixture.invalid/"+i+".ts")),false);
+                xml.append("<channel id='"+id+"'><display-name>"+channels[i]+"</display-name></channel>");
+                long at=TvTimelineView.present(now)-900;
+                for(int j=0;j<4;j++){
+                    long end=at+3600+i*240;
+                    xml.append("<programme channel='"+id+"' start='"+clock.format(new Date(at*1000))+"' stop='"+clock.format(new Date(end*1000))+"'><title>"+
+                            (j==0?shows[i]:j==1?"Noticias":j==2?"Deportes":"El tiempo")+"</title>");
+                    if(i==0&&j==0)xml.append("<icon src='https://vela-fixture.invalid/image/backdrop-12.jpg'/>");
+                    xml.append("</programme>");at=end;
+                }
+            }
+            writer.commit(new JSONObject().put("headersVersion",1).toString());
+        }
+        XmlTvGuide guide=new XmlTvGuide(context);guide.configure("https://vela-fixture.invalid/rail.xml");
+        try(InputStream data=new ByteArrayInputStream(xml.append("</tv>").toString().getBytes("UTF-8"))){
+            guide.importGuide(data,LiveTvData.hash(guide.url()),now);
         }
     }
     void shot(String name)throws Exception{Thread.sleep(500);Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&(b.getWidth()==3840||fixture.equals("night")&&b.getWidth()==1280
@@ -647,6 +640,7 @@ public final class AndroidHomeCompositionTest extends Instrumentation {
         String eveningShow=captureLanguage.equals("en")?"Movie night":"Cine de noche";
         if(fixture.equals("widgets")){VelaWidgets.State widgets=VelaWidgets.read(context);widgets.items.clear();widgets.items.addAll(Arrays.asList("clock","weather","programme","shortcut"));widgets.format=1;widgets.shortcut="tv";VelaWidgets.save(context,widgets);long now=System.currentTimeMillis()/1000;VelaShows.prefs(context).edit().putString("rules",new JSONArray().put(eveningShow).toString()).putString("airings",new JSONArray().put(new JSONObject().put("title",eveningShow).put("channel","La 1").put("start",now+1800).put("end",now+7200)).toString()).commit();}
         PlexClient plex=new PlexClient(context);plex.prefs.edit().putString("serverUri","https://vela-fixture.invalid").putString("serverId","composition-"+SystemClock.elapsedRealtime()).putString("serverToken","fixture-session").putString("serverName",captureLanguage.equals("en")?"Demo Library":"Biblioteca Demo").commit();LibraryClient.activate(context,"Plex");
+        if(fixture.equals("night")&&!memorySample&&!tourSample&&!controlsSample)seedRailGuide();
         phase="home";activity=(HomeActivity)startActivitySync(new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));home=(CinemaHomeView)field(activity,"home");await(()->((List<?>)field(home,"posterFilms")).size()>=10);await(()->field(home,"heroBitmap")!=null);
         PlexClient.Film youtube=external(captureLanguage.equals("en")?"Dune: Part Two · Official trailer":"Dune: Parte dos · Tráiler oficial","YouTube",TvSuggestions.YOUTUBE,"youtube-dune.jpg",180000,60000,4000000),prime=external("Reacher","Prime Video","com.amazon.amazonvideo.livingroom","prime-reacher.jpg",3000000,1020000,3000000);prime.episodeLabel=captureLanguage.equals("en")?"S1 · E2":"T1 · E2";
         ui(()->{try{set(home,"watchGeneration",(Integer)field(home,"watchGeneration")+1);set(home,"watchNext",Arrays.asList(youtube,prime));call("showFilms",new Class[]{});}catch(Exception e){throw new RuntimeException(e);}});
